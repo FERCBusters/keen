@@ -297,7 +297,8 @@ for (const dir of [...new Set([...removed].map((f) => path.dirname(f)))].sort().
 
 const remaining = walk(distDir);
 for (const file of remaining.filter((f) => f.endsWith('.html'))) {
-  const html = fs.readFileSync(file, 'utf8').replace(COMMENT, '');
+  // Commented-out references are checked too: none should name a missing file.
+  const html = fs.readFileSync(file, 'utf8');
   for (const m of html.matchAll(ANY_TAG)) {
     const attrs = attributes(m[0]);
     for (const value of [attrs.get('src'), attrs.get('href')]) {
