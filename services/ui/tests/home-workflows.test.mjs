@@ -173,7 +173,7 @@ test('the activity band renders the chart payload with its accessibility text', 
   assert.equal(ui.el('homeActivity').hidden, false);
   assert.ok(ui.document.querySelector('#homeSpark .home-spark-svg'));
   assert.match(
-    ui.el('homeSpark').getAttribute('aria-label'),
+    ui.document.querySelector('#homeSpark .home-spark-link').getAttribute('aria-label'),
     /peaking at 3 on 2026-10-01; 5 collected and 4 mapped/,
   );
   assert.match(
@@ -183,6 +183,119 @@ test('the activity band renders the chart payload with its accessibility text', 
   const sourceLink = ui.el('homeSources').querySelector('a');
   assert.equal(sourceLink.getAttribute('href'), '/events.html?source=forgejo&framework=A');
   assert.equal(ui.el('homeSourcesMore').textContent, 'All sources');
+});
+
+test('the activity chart opens Events for its whole window, or for the days dragged across', async (t) => {
+  const location = {
+    origin: 'https://keen.example',
+    href: 'https://keen.example/index.html?framework=A',
+  };
+  const opened = [];
+  const ui = await home(t, {
+    globals: { location },
+    setup(window) {
+      window.open = (...args) => opened.push(args);
+    },
+  });
+  const link = ui.document.querySelector('#homeSpark .home-spark-link');
+  const svg = link.querySelector('svg');
+  const band = svg.querySelector('.home-spark-selection');
+  // The chart is drawn 640px wide from x=100: two pixels per SVG unit. With
+  // three days, day 0 sits at 108px, day 1 at 420px and day 2 at 732px.
+  svg.getBoundingClientRect = () => ({ left: 100, width: 640, top: 0, height: 128 });
+  const pointer = (type, target, clientX, extra = {}) =>
+    target.dispatchEvent(
+      new ui.window.MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX,
+        button: 0,
+        ...extra,
+      }),
+    );
+  const click = () => !link.dispatchEvent(new ui.window.MouseEvent('click', { cancelable: true }));
+  const start = location.href;
+
+  // A click, a keypress or a new-tab click follows the link to the whole window.
+  assert.equal(
+    link.getAttribute('href'),
+    '/events.html?start_date=2026-10-01&end_date=2026-10-03&framework=A',
+  );
+  assert.match(link.getAttribute('aria-label'), /^Open the events from 2026-10-01 to 2026-10-03\./);
+  assert.match(link.getAttribute('aria-label'), /Drag across the chart to open a shorter period/);
+  assert.equal(link.getAttribute('draggable'), 'false');
+  // The browser's own link dragging would swallow the selection.
+  assert.equal(pointer('dragstart', link, 0), false);
+
+  // A press that barely moves is a click: the link opens as usual.
+  pointer('pointerdown', link, 108);
+  pointer('pointermove', ui.window, 110);
+  pointer('pointerup', ui.window, 110);
+  assert.equal(band.getAttribute('width'), '0');
+  assert.equal(click(), false);
+  assert.equal(location.href, start);
+
+  // Another button starts no selection.
+  pointer('pointerdown', link, 420, { button: 2 });
+  pointer('pointermove', ui.window, 732);
+  assert.equal(band.getAttribute('width'), '0');
+
+  // Dragging from day 1 past the right edge selects days 1 to 2; the band
+  // snaps to whole days and stays inside the chart.
+  pointer('pointerdown', link, 420);
+  pointer('pointermove', ui.window, 422);
+  assert.equal(link.classList.contains('home-spark-selecting'), false);
+  pointer('pointermove', ui.window, 900);
+  assert.equal(link.classList.contains('home-spark-selecting'), true);
+  assert.deepEqual([band.getAttribute('x'), band.getAttribute('width')], ['82.00', '238.00']);
+  // Once selecting, even a small movement updates the band.
+  pointer('pointermove', ui.window, 898);
+  assert.equal(band.getAttribute('width'), '238.00');
+  // A second finger leaves the gesture under way alone.
+  pointer('pointerdown', link, 108);
+  pointer('pointerup', ui.window, 898);
+  assert.equal(location.href, '/events.html?start_date=2026-10-02&end_date=2026-10-03&framework=A');
+  assert.equal(link.classList.contains('home-spark-selecting'), false);
+  assert.equal(band.getAttribute('width'), '0');
+  // The click that follows a drag does not also open the whole window...
+  assert.equal(click(), true);
+  // ...but the next one does.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(click(), false);
+
+  // Dragging leftwards from day 1 past the left edge selects days 0 to 1, and
+  // Ctrl or Cmd opens it in a new tab.
+  location.href = start;
+  pointer('pointerdown', link, 420);
+  pointer('pointermove', ui.window, 0);
+  assert.deepEqual([band.getAttribute('x'), band.getAttribute('width')], ['0.00', '238.00']);
+  pointer('pointerup', ui.window, 0, { ctrlKey: true });
+  pointer('pointerdown', link, 732);
+  pointer('pointermove', ui.window, 420);
+  pointer('pointerup', ui.window, 420, { metaKey: true });
+  assert.deepEqual(opened, [
+    ['/events.html?start_date=2026-10-01&end_date=2026-10-02&framework=A', '_blank', 'noopener'],
+    ['/events.html?start_date=2026-10-02&end_date=2026-10-03&framework=A', '_blank', 'noopener'],
+  ]);
+  assert.equal(location.href, start);
+
+  // A drag within one day opens that day alone.
+  pointer('pointerdown', link, 420);
+  pointer('pointermove', ui.window, 430);
+  pointer('pointerup', ui.window, 430);
+  assert.equal(location.href, '/events.html?start_date=2026-10-02&end_date=2026-10-02&framework=A');
+
+  // A cancelled gesture opens nothing and leaves the next click alone.
+  location.href = start;
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  pointer('pointerdown', link, 108);
+  pointer('pointermove', ui.window, 732);
+  pointer('pointercancel', ui.window, 732);
+  assert.equal(band.getAttribute('width'), '0');
+  pointer('pointerup', ui.window, 732);
+  assert.equal(location.href, start);
+  assert.equal(click(), false);
+  assert.equal(opened.length, 2);
 });
 
 test('overview without coverage or structure points to the next step', async (t) => {

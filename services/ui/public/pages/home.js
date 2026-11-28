@@ -104,8 +104,11 @@ if (ensureHomeLayout()) {
     return `${u.pathname}${u.search}`;
   }
 
+  function homePath(href) {
+    return localPath(withFramework(href, framework)) || '#';
+  }
   function homeLink(href) {
-    return esc(localPath(withFramework(href, framework)) || '#');
+    return esc(homePath(href));
   }
   function homeNumber(value) {
     return value.toLocaleString();
@@ -321,6 +324,91 @@ if (ensureHomeLayout()) {
     }
   }
 
+  // The sparkline's drawing box, in SVG units; it stretches to its holder.
+  const SPARK_WIDTH = 320;
+  const SPARK_HEIGHT = 64;
+  const SPARK_PAD = 4;
+  // A press that travels less than this many pixels is a click, not a drag.
+  const SPARK_DRAG_PX = 4;
+
+  function sparkStep(days) {
+    return (SPARK_WIDTH - 2 * SPARK_PAD) / (days - 1);
+  }
+
+  // The Events page for whole UTC days, both ends inclusive, as the chart's
+  // day buckets and the Events histogram's day bars use them.
+  function eventsDaysPath(from, to) {
+    return `/events.html?${new URLSearchParams({ start_date: from, end_date: to })}`;
+  }
+
+  // The sparkline is a link to the Events page for its whole window, so a
+  // click, a keyboard press or a new-tab click opens the last 30 days. Dragging
+  // across it opens only the days the drag covers, as dragging on the Events
+  // histogram picks its window.
+  function wireSparkSelection(link, days) {
+    const svg = link.querySelector('svg');
+    const band = svg.querySelector('.home-spark-selection');
+    const step = sparkStep(days.length);
+    let drag = null;
+    let dragged = false;
+
+    const dayAt = (clientX) => {
+      const box = svg.getBoundingClientRect();
+      const x = ((clientX - box.left) / box.width) * SPARK_WIDTH;
+      return Math.max(0, Math.min(days.length - 1, Math.round((x - SPARK_PAD) / step)));
+    };
+    const span = (d) => [Math.min(d.from, d.to), Math.max(d.from, d.to)];
+
+    function move(ev) {
+      if (!drag.selecting && Math.abs(ev.clientX - drag.x) < SPARK_DRAG_PX) return;
+      drag.selecting = true;
+      drag.to = dayAt(ev.clientX);
+      link.classList.add('home-spark-selecting');
+      const [first, last] = span(drag);
+      const x0 = Math.max(0, SPARK_PAD + first * step - step / 2);
+      const x1 = Math.min(SPARK_WIDTH, SPARK_PAD + last * step + step / 2);
+      band.setAttribute('x', x0.toFixed(2));
+      band.setAttribute('width', (x1 - x0).toFixed(2));
+    }
+    function stop() {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', stop);
+      link.classList.remove('home-spark-selecting');
+      band.setAttribute('width', '0');
+      const finished = drag;
+      drag = null;
+      return finished;
+    }
+    function release(ev) {
+      const finished = stop();
+      if (!finished.selecting) return;
+      // The click that follows this release would open the whole window.
+      dragged = true;
+      setTimeout(() => {
+        dragged = false;
+      }, 0);
+      const [first, last] = span(finished);
+      const href = homePath(eventsDaysPath(days[first], days[last]));
+      if (ev.metaKey || ev.ctrlKey) window.open(href, '_blank', 'noopener');
+      else location.href = href;
+    }
+
+    link.addEventListener('pointerdown', (ev) => {
+      // A second finger, or another button, leaves the current gesture alone.
+      if (drag || ev.button !== 0) return;
+      drag = { x: ev.clientX, from: dayAt(ev.clientX), selecting: false };
+      drag.to = drag.from;
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', release);
+      window.addEventListener('pointercancel', stop);
+    });
+    link.addEventListener('click', (ev) => {
+      if (dragged) ev.preventDefault();
+    });
+    link.addEventListener('dragstart', (ev) => ev.preventDefault());
+  }
+
   function renderActivity() {
     const section = document.getElementById('homeActivity');
     const sparkHolder = document.getElementById('homeSpark');
@@ -335,7 +423,6 @@ if (ensureHomeLayout()) {
     if (activity.failed) {
       section.hidden = false;
       sourcesPanel.hidden = true;
-      sparkHolder.removeAttribute('aria-label');
       sparkHolder.innerHTML = '';
       note.textContent = 'The evidence activity summary could not be loaded.';
       return;
@@ -348,28 +435,31 @@ if (ensureHomeLayout()) {
     const peak = Math.max(0, ...totals);
     const peakDay = peak > 0 ? items[totals.indexOf(peak)].bucket : '';
     if (collected > 0 && items.length >= 2) {
-      const width = 320;
-      const height = 64;
-      const pad = 4;
+      const days = items.map((item) => String(item.bucket));
+      const step = sparkStep(items.length);
       const max = Math.max(peak, 1);
       const points = totals.map((value, i) => [
-        pad + (i * (width - 2 * pad)) / (items.length - 1),
-        pad + (1 - value / max) * (height - 2 * pad),
+        SPARK_PAD + i * step,
+        SPARK_PAD + (1 - value / max) * (SPARK_HEIGHT - 2 * SPARK_PAD),
       ]);
       const line = points
         .map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(2)} ${p[1].toFixed(2)}`)
         .join(' ');
-      const area = `${line} L${width - pad} ${height - pad} L${pad} ${height - pad} Z`;
+      const bottom = SPARK_HEIGHT - SPARK_PAD;
+      const area = `${line} L${SPARK_WIDTH - SPARK_PAD} ${bottom} L${SPARK_PAD} ${bottom} Z`;
+      const first = days[0];
+      const last = days[days.length - 1];
+      const label =
+        `Open the events from ${first} to ${last}. Evidence collected per day over the last 30 days, peaking at ${homeNumber(peak)} on ${peakDay}; ` +
+        `${homeNumber(collected)} collected and ${homeNumber(mapped)} mapped. Drag across the chart to open a shorter period.`;
       sparkHolder.innerHTML =
-        `<svg class="home-spark-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">` +
-        `<path class="home-spark-area" d="${area}"/><path class="home-spark-line" d="${line}" vector-effect="non-scaling-stroke"/></svg>`;
-      sparkHolder.setAttribute(
-        'aria-label',
-        `Evidence collected per day over the last 30 days, peaking at ${homeNumber(peak)} on ${esc(peakDay)}; ${homeNumber(collected)} collected and ${homeNumber(mapped)} mapped`,
-      );
+        `<a class="home-spark-link" href="${homeLink(eventsDaysPath(first, last))}" draggable="false" aria-label="${esc(label)}" title="Open these events, or drag across the chart to choose the days">` +
+        `<svg class="home-spark-svg" viewBox="0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}" preserveAspectRatio="none" aria-hidden="true">` +
+        `<path class="home-spark-area" d="${area}"/><path class="home-spark-line" d="${line}" vector-effect="non-scaling-stroke"/>` +
+        `<rect class="home-spark-selection" x="0" y="0" width="0" height="${SPARK_HEIGHT}"/></svg></a>`;
+      wireSparkSelection(sparkHolder.querySelector('.home-spark-link'), days);
       note.textContent = `${homeNumber(collected)} events collected · ${homeNumber(mapped)} mapped to this framework in the last 30 days`;
     } else {
-      sparkHolder.removeAttribute('aria-label');
       sparkHolder.innerHTML = '';
       note.textContent = 'No events collected in the last 30 days.';
     }
