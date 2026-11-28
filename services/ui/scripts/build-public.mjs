@@ -53,7 +53,32 @@ function fail(message) {
 const relative = (file) => path.relative(distDir, file).replaceAll('\\', '/');
 const contentName = (prefix, ext, text) =>
   `${prefix}-${crypto.createHash('sha256').update(text).digest('hex').slice(0, 16)}.${ext}`;
-const attribute = (tag, name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+// The build reads only the repository's own HTML, but it rewrites pages and
+// removes files, so it reads tags strictly and refuses what it cannot read
+// rather than skip it.
+// One start tag's attributes, read whole when quoted, so ">" inside a value
+// does not end the tag.
+const TAG_BODY = String.raw`(?:[^>"']|"[^"]*"|'[^']*')*>`;
+const SCRIPT_TAG = new RegExp(String.raw`<script\b${TAG_BODY}\s*<\/script\b[^>]*>`, 'gi');
+const SCRIPT_START = new RegExp(String.raw`^<script\b${TAG_BODY}`, 'i');
+const LINK_TAG = new RegExp(String.raw`<link\b${TAG_BODY}`, 'gi');
+const ANY_TAG = new RegExp(String.raw`<[a-z][a-z0-9-]*\b${TAG_BODY}`, 'gi');
+const COMMENT = /<!--[\s\S]*?--!?>/g;
+// A path segment never starts with ".", so no path leaves dist/.
+const MODULE_PATH = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*\.js$/;
+
+// A start tag's attributes by lower-case name; values may be double- or
+// single-quoted or bare, and a bare attribute has the value "".
+function attributes(tag) {
+  const attrs = new Map();
+  const body = tag.replace(/^<[a-z][a-z0-9-]*/i, '').replace(/\/?>$/, '');
+  for (const m of body.matchAll(
+    /([^\s"'<>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g,
+  ))
+    attrs.set(m[1].toLowerCase(), m[2] ?? m[3] ?? m[4] ?? '');
+  return attrs;
+}
+const count = (html, pattern) => (html.match(pattern) || []).length;
 const isVendor = (url) => url.startsWith('/vendor/');
 const isOwn = (url) => url.startsWith('/') && !url.startsWith('//') && !isVendor(url);
 
@@ -74,13 +99,23 @@ const pages = fs
   .map((f) => {
     const file = path.join(distDir, f);
     const html = fs.readFileSync(file, 'utf8');
+    // A tag inside a comment is not loaded, and rewriting it would put the
+    // bundle inside the comment.
+    if (count(html, /<!--/g) !== count(html, COMMENT)) fail(`${f}: a comment that does not end`);
+    for (const c of html.matchAll(COMMENT))
+      if (/<(?:script|link)\b/i.test(c[0])) fail(`${f}: a script or link inside a comment`);
+    // Every script is an empty element with a src; anything else is refused.
+    if (count(html, /<script\b/gi) !== count(html, SCRIPT_TAG))
+      fail(`${f}: a script with content, or one the build cannot read`);
     const entries = [];
     const scripts = [];
-    for (const m of html.matchAll(/<script\b[^>]*>\s*<\/script>/g)) {
+    for (const m of html.matchAll(SCRIPT_TAG)) {
       const tag = m[0];
-      const src = attribute(tag, 'src');
-      if (src === undefined) fail(`${f}: a script without a double-quoted src`);
-      const ordered = /\s(?:type="module"|defer|async)\b/.test(tag);
+      const attrs = attributes(tag.match(SCRIPT_START)[0]);
+      const src = attrs.get('src');
+      if (!src) fail(`${f}: a script without a src`);
+      const module = attrs.get('type')?.toLowerCase() === 'module';
+      const ordered = module || attrs.has('defer') || attrs.has('async');
       if (isVendor(src)) {
         // A vendored script that waits for the document would change its order
         // against the bundle, which runs where the first module script did.
@@ -90,22 +125,23 @@ const pages = fs
       if (!isOwn(src) || src.includes('?') || src.includes('#'))
         fail(`${f}: unexpected script ${src}`);
       const name = src.slice(1);
-      const module = /\stype="module"/.test(tag);
-      if (!module && !(CLASSIC_ENTRIES.includes(name) && /\sdefer\b/.test(tag)))
+      if (!module && !(CLASSIC_ENTRIES.includes(name) && attrs.has('defer')))
         fail(`${f}: ${src} is a classic script that the bundle does not cover`);
-      if (/\sasync\b/.test(tag)) fail(`${f}: ${src} is async, which the bundle cannot keep`);
-      if (!/^[a-z0-9][a-z0-9/._-]*\.js$/.test(name) || !fs.existsSync(path.join(distDir, name)))
+      if (attrs.has('async')) fail(`${f}: ${src} is async, which the bundle cannot keep`);
+      if (!MODULE_PATH.test(name) || !fs.existsSync(path.join(distDir, name)))
         fail(`${f}: ${src} is not a Keen module`);
       entries.push(name);
       scripts.push({ start: m.index, end: m.index + tag.length, module });
     }
     const styles = [];
     let vendorAfterOwn = false;
-    for (const m of html.matchAll(/<link\b[^>]*>/g)) {
+    for (const m of html.matchAll(LINK_TAG)) {
       const tag = m[0];
-      if (!/\srel="stylesheet"/.test(tag)) continue;
-      const href = attribute(tag, 'href');
-      if (href === undefined) fail(`${f}: a stylesheet without a double-quoted href`);
+      const attrs = attributes(tag);
+      const rel = (attrs.get('rel') || '').toLowerCase().split(/\s+/);
+      if (!rel.includes('stylesheet')) continue;
+      const href = attrs.get('href');
+      if (!href) fail(`${f}: a stylesheet without an href`);
       if (isVendor(href)) {
         if (styles.length) vendorAfterOwn = true;
         continue;
@@ -261,15 +297,18 @@ for (const dir of [...new Set([...removed].map((f) => path.dirname(f)))].sort().
 
 const remaining = walk(distDir);
 for (const file of remaining.filter((f) => f.endsWith('.html'))) {
-  const html = fs.readFileSync(file, 'utf8');
-  for (const m of html.matchAll(/\s(?:src|href)="([^"#?]+\.(?:js|css))(?:[?#][^"]*)?"/g)) {
-    const url = m[1];
-    if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(url)) continue;
-    const target = url.startsWith('/')
-      ? path.join(distDir, url)
-      : path.join(path.dirname(file), url);
-    if (!fs.existsSync(target))
-      fail(`${relative(file)} loads ${url}, which the build does not produce`);
+  const html = fs.readFileSync(file, 'utf8').replace(COMMENT, '');
+  for (const m of html.matchAll(ANY_TAG)) {
+    const attrs = attributes(m[0]);
+    for (const value of [attrs.get('src'), attrs.get('href')]) {
+      const url = value?.split(/[?#]/)[0];
+      if (!url || !/\.(?:js|css)$/i.test(url) || /^[a-z][a-z0-9+.-]*:|^\/\//i.test(url)) continue;
+      const target = url.startsWith('/')
+        ? path.join(distDir, url)
+        : path.join(path.dirname(file), url);
+      if (!fs.existsSync(target))
+        fail(`${relative(file)} loads ${url}, which the build does not produce`);
+    }
   }
 }
 
