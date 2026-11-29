@@ -6,6 +6,7 @@ import {
   apiGet,
   enableTableSorting,
   esc,
+  controlJustificationText,
   getCurrentFramework,
   shorten,
   titledLinksHtml,
@@ -179,7 +180,7 @@ function renderControls() {
 
   const rows = controls.filter((c) => {
     if (!q) return true;
-    return `${c.ref} ${c.title || ''} ${c.justification || ''}`.toLowerCase().includes(q);
+    return `${c.ref} ${c.title || ''} ${controlJustificationText(c)}`.toLowerCase().includes(q);
   });
 
   controlsRows.innerHTML = rows
@@ -189,7 +190,7 @@ function renderControls() {
       <td class="soa-sticky-col fw-semibold" data-sort="${esc(c.ref)}">${controlLink(c)}</td>
       <td class="wrap">${esc(c.title)}</td>
       <td>${scopeBadge(c)}</td>
-      <td class="small-muted">${esc(c.justification || '-')}</td>
+      <td class="small-muted wrap">${esc(controlJustificationText(c))}</td>
       ${clauses.map((clause) => `<td class="text-center" data-sort="${esc(applicabilityShort(links[clause.id]))}">${applicabilityCell(links[clause.id])}</td>`).join('')}
     </tr>`;
     })

@@ -216,7 +216,15 @@ def _control(item: dict) -> dict:
     return compact(
         {
             key: item.get(key)
-            for key in ("id", "ref", "title", "type", "in_scope", "justification")
+            for key in (
+                "id",
+                "ref",
+                "title",
+                "type",
+                "in_scope",
+                "justification",
+                "exclusion_reason",
+            )
         }
     )
 

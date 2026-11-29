@@ -42,19 +42,17 @@ def framework_nodes(slug: str, db: Session = Depends(get_db)):
     return service.framework_nodes(slug=slug, db=db)
 
 
-@router.put(
-    "/v1/admin/frameworks/{slug}/nodes/{kind}/{ref:path}",
-    dependencies=[Depends(require_admin)],
-)
+@router.put("/v1/admin/frameworks/{slug}/nodes/{kind}/{ref:path}")
 def save_framework_node(
     slug: str,
     kind: str,
     ref: str,
     payload: FrameworkNodeInput,
+    user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return service.save_framework_node(
-        slug=slug, kind=kind, ref=ref, payload=payload, db=db
+        slug=slug, kind=kind, ref=ref, payload=payload, user=user, db=db
     )
 
 

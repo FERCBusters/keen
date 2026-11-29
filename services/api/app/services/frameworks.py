@@ -10,7 +10,9 @@ from mosp.services.errors import DomainError
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.cache import cache_delete_prefix
 from app.core.config import settings
+from app.core.references import control_justification
 from app.db.models import (
     ControlClauseLink,
     ControlItem,
@@ -20,7 +22,17 @@ from app.db.models import (
 )
 from app.schemas import FrameworkUpsert
 from app.services.control_evidence_stats import clear_stats_caches
+from app.services.control_refs import (
+    CLAUSE_ROW_TYPE,
+    EXCLUSION_REASON_MAX_LENGTH,
+    control_exclusion_reason,
+)
+from app.services.entity_changelog import (
+    control_changelog_state,
+    record_entity_changelog,
+)
 from app.services.framework_catalogue import _framework_selection
+from app.services.presentation import validate_control_justification
 
 _SLUG_RE = scan_pattern(r"[A-Za-z0-9._:-]{1,64}")
 
@@ -158,6 +170,22 @@ class FrameworkNodeInput(BaseModel):
     clause_refs: list[str] = Field(default_factory=list)
     in_scope: bool = True
     sort_order: int = 0
+    # Controls only: the Statement of Applicability justification, and why an
+    # out-of-scope control is excluded (required while it is out of scope).
+    justification: str | None = Field(default=None, max_length=128)
+    exclusion_reason: str | None = Field(
+        default=None, max_length=EXCLUSION_REASON_MAX_LENGTH
+    )
+
+
+# Legacy keys a control justification may still be stored under; clearing the
+# justification clears them all.
+_JUSTIFICATION_KEYS = (
+    "justification",
+    "soa_justification",
+    "control_justification",
+    "applicability_justification",
+)
 
 
 def _url(value: str | None) -> str | None:
@@ -189,6 +217,8 @@ def _node(
         ),
         "clause_refs": links.get(row.id, []),
         "in_scope": row.in_scope,
+        "justification": control_justification(row),
+        "exclusion_reason": control_exclusion_reason(row),
         "sort_order": clauses[row.ref].sort_order
         if row.type == "clause" and row.ref in clauses
         else meta.get("sort_order", 0),
@@ -215,7 +245,7 @@ def framework_nodes(*, slug: str, db: Session):
 
 
 def save_framework_node(
-    *, slug: str, kind: str, ref: str, payload: FrameworkNodeInput, db: Session
+    *, slug: str, kind: str, ref: str, payload: FrameworkNodeInput, user, db: Session
 ):
     kind, ref = kind.strip(), ref.strip()
     if (
@@ -282,6 +312,13 @@ def save_framework_node(
             clause_rows.append(clause)
     elif payload.clause_refs:
         raise DomainError(400, "Only controls can link to clauses")
+    is_control = kind != CLAUSE_ROW_TYPE
+    justification = validate_control_justification(payload.justification)
+    exclusion_reason = (payload.exclusion_reason or "").strip() or None
+    if not is_control and (justification or exclusion_reason):
+        raise DomainError(400, "Only controls have a justification")
+    if is_control and not payload.in_scope and not exclusion_reason:
+        raise DomainError(400, "Explain why this control is out of scope")
     url = _url(payload.upstream_url)
     # A framework known only from its controls gains its row when its first
     # edited node is saved, in the same transaction.
@@ -293,18 +330,31 @@ def save_framework_node(
         .one_or_none()
     )
     created = row is None
+    before = None
     if row is None:
         row = ControlItem(framework_slug=slug, type=kind, ref=ref)
         db.add(row)
+    elif is_control:
+        before = control_changelog_state(db, row)
     row.title = payload.title.strip()
     row.in_scope = payload.in_scope
-    row.meta = {
+    meta = {
         **(row.meta or {}),
         "description": payload.description or "",
         "upstream_url": url,
         "parent_ref": parent_ref or None,
         "sort_order": payload.sort_order,
     }
+    if is_control:
+        for name in _JUSTIFICATION_KEYS:
+            meta.pop(name, None)
+        if justification:
+            meta["justification"] = justification
+        # A control back in scope has no reason to be excluded.
+        meta.pop("exclusion_reason", None)
+        if not payload.in_scope:
+            meta["exclusion_reason"] = exclusion_reason
+    row.meta = meta
     db.flush()
     if kind == "clause":
         clause = (
@@ -326,16 +376,39 @@ def save_framework_node(
         clause.sort_order = payload.sort_order
         clause.meta = {**(clause.meta or {}), **row.meta}
     else:
-        db.query(ControlClauseLink).filter_by(control_item_id=row.id).delete()
+        # Clauses that stay linked keep their applicability (a clause may be
+        # only partially applicable); newly linked ones start as applicable.
+        existing = {
+            link.clause_id: link
+            for link in db.query(ControlClauseLink).filter_by(control_item_id=row.id)
+        }
+        keep = {clause.id for clause in clause_rows}
+        for clause_id, link in existing.items():
+            if clause_id not in keep:
+                db.delete(link)
         for clause in clause_rows:
-            db.add(
-                ControlClauseLink(
-                    control_item_id=row.id,
-                    clause_id=clause.id,
-                    applicability="applicable",
+            if clause.id not in existing:
+                db.add(
+                    ControlClauseLink(
+                        control_item_id=row.id,
+                        clause_id=clause.id,
+                        applicability="applicable",
+                    )
                 )
-            )
+        db.flush()
+        record_entity_changelog(
+            db,
+            entity_type="control",
+            entity_id=row.id,
+            action="created" if created else "updated",
+            before=before,
+            after=control_changelog_state(db, row.id),
+            user=user,
+            request_method="PUT",
+            request_path=f"/v1/admin/frameworks/{slug}/nodes/{kind}/{ref}",
+        )
     db.commit()
+    cache_delete_prefix()
     return {"ok": True, "created": created, "id": str(row.id)}
 
 
@@ -376,4 +449,5 @@ def delete_framework_node(*, slug: str, kind: str, ref: str, db: Session):
         raise DomainError(409, "Remove event mappings before deleting this node")
     db.delete(row)
     db.commit()
+    cache_delete_prefix()
     return {"ok": True}

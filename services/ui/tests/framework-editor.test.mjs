@@ -31,14 +31,23 @@ const nodesA = [
   { kind: 'clause', ref: '4', title: 'Context', sort_order: 0, in_scope: true },
   { kind: 'clause', ref: '4.10', title: 'Later', parent_ref: '4', sort_order: 0, in_scope: true },
   { kind: 'clause', ref: '4.2', title: 'Earlier', parent_ref: '4', sort_order: 0, in_scope: true },
-  { kind: 'annex_control', ref: 'A.5', title: 'Policies', in_scope: true },
   {
+    id: 'id-a5',
+    kind: 'annex_control',
+    ref: 'A.5',
+    title: 'Policies',
+    in_scope: true,
+    justification: 'Best Practice',
+  },
+  {
+    id: 'id-a51',
     kind: 'annex_control',
     ref: 'A.5.1',
     title: '<img src=x>Policy',
     parent_ref: 'A.5',
     clause_refs: ['4.2'],
     in_scope: false,
+    exclusion_reason: 'Handled by the parent policy',
     sort_order: 2,
     description: 'D',
     upstream_url: 'https://u.example',
@@ -55,9 +64,13 @@ async function editor(t, options = {}) {
     put: [],
     posted: [],
     removed: [],
+    // Cross-framework links into each control, by control id.
+    links: structuredClone(options.links || {}),
+    sourceRequests: [],
   };
   const ui = await page(t, 'framework-editor', {
     htmlName: 'admin',
+    query: options.query,
     globals: options.globals,
     confirm: options.confirm,
     get: async (u) => {
@@ -69,6 +82,23 @@ async function editor(t, options = {}) {
       if (m && options.nodesFail?.includes(decodeURIComponent(m[1])))
         throw new Error('Nodes offline');
       if (m) return { items: structuredClone(state.nodes[decodeURIComponent(m[1])] || []) };
+      const links = u.pathname.match(/^\/api\/v1\/controls\/([^/]+)\/cross-framework$/);
+      if (links) {
+        await options.linksGate?.(decodeURIComponent(links[1]));
+        if (options.linksFail) throw new Error('Links offline');
+        return { items: structuredClone(state.links[decodeURIComponent(links[1])] || []) };
+      }
+      if (u.pathname === '/api/v1/controls') {
+        state.sourceRequests.push(u.searchParams.get('framework'));
+        await options.sourceGate;
+        if (options.sourceFail) throw new Error('Catalogue offline');
+        return {
+          items: [
+            { id: 'b7', ref: 'B7', title: '<b>Backups</b>', type: 'control' },
+            { id: 'b8', ref: 'B8', title: '', type: 'control' },
+          ],
+        };
+      }
       throw new Error('Unexpected GET ' + u);
     },
     put: async (u, b) => {
@@ -90,12 +120,38 @@ async function editor(t, options = {}) {
     },
     post: async (u, b) => {
       state.posted.push({ path: u.pathname, body: plain(b) });
+      const links = u.pathname.match(/^\/api\/v1\/controls\/([^/]+)\/cross-framework$/);
+      if (links) {
+        if (options.linkFail) throw new Error('Link refused');
+        const target = decodeURIComponent(links[1]);
+        state.links[target] = [
+          ...(state.links[target] || []),
+          {
+            id: `x-${b.source_control_id}`,
+            source_control_id: b.source_control_id,
+            source_framework: 'B',
+            source_ref: 'B7',
+            source_title: 'Backups',
+            rationale: b.rationale,
+          },
+        ];
+        return {};
+      }
       state.selection.items.push({ slug: b.slug, name: b.name, enabled: false, allowed: true });
       state.nodes[b.slug] = [];
       return b;
     },
     remove: async (u) => {
       state.removed.push(u.pathname);
+      const link = u.pathname.match(/^\/api\/v1\/controls\/([^/]+)\/cross-framework\/([^/]+)$/);
+      if (link) {
+        if (options.unlinkFail) throw new Error('Unlink refused');
+        const target = decodeURIComponent(link[1]);
+        state.links[target] = state.links[target].filter(
+          (item) => item.id !== decodeURIComponent(link[2]),
+        );
+        return null;
+      }
       if (options.deleteFail) throw new Error('Node has children');
       state.nodes.A = state.nodes.A.filter(
         (n) => !(n.kind === 'annex_control' && n.ref === 'A.5.1'),
@@ -236,6 +292,8 @@ test('selecting a node fills the editor and saving sends the full node definitio
       clause_refs: ['4', '4.10'],
       in_scope: false,
       sort_order: 2,
+      justification: null,
+      exclusion_reason: 'Handled by the parent policy',
     },
   });
   // The saved node stays selected after reloading.
@@ -616,4 +674,325 @@ test("a framework card's Edit reports nodes that cannot load", async (t) => {
   await settle(() => $('message').textContent === 'Nodes offline');
   assert.equal($('editor').hidden, false);
   assert.equal($('slug').value, 'B');
+});
+
+const pick = ($, prefix) => [...$('tree').children].find((b) => b.textContent.startsWith(prefix));
+const change = (ui, el) => el.dispatchEvent(new ui.window.Event('change'));
+
+test('a control shows its justification; taking it out of scope asks why', async (t) => {
+  const { ui, state, $ } = await editor(t);
+  pick($, '4.2').click();
+  // Clauses are structure: no applicability and no links.
+  assert.equal($('applicability').hidden, true);
+  assert.equal($('links').hidden, true);
+
+  pick($, 'A.5 ').click();
+  assert.equal($('applicability').hidden, false);
+  assert.equal($('justification').value, 'Best Practice');
+  assert.equal($('exclusion').hidden, true);
+  $('scope').checked = false;
+  change(ui, $('scope'));
+  assert.equal($('exclusion').hidden, false);
+  assert.equal($('exclusion-reason').required, true);
+  assert.equal(ui.document.activeElement, $('exclusion-reason'));
+  assert.equal(
+    $('message').textContent,
+    'Explain why this control is out of scope, then save the node.',
+  );
+  // Saving without a reason is refused before anything is sent.
+  $('exclusion-reason').value = '   ';
+  $('save-node').click();
+  await settle(() => $('message').textContent === 'Explain why this control is out of scope');
+  assert.equal(state.put.length, 0);
+  assert.equal(ui.document.activeElement, $('exclusion-reason'));
+
+  $('exclusion-reason').value = '  Run by our hosting provider  ';
+  $('justification').value = 'Limited Applicability';
+  $('save-node').click();
+  await settle(() => $('message').textContent === 'Node saved');
+  assert.deepEqual(
+    [
+      state.put[0].body.in_scope,
+      state.put[0].body.justification,
+      state.put[0].body.exclusion_reason,
+    ],
+    [false, 'Limited Applicability', 'Run by our hosting provider'],
+  );
+  assert.equal($('exclusion-reason').value, 'Run by our hosting provider');
+
+  // Back in scope, the reason is hidden and not sent.
+  $('scope').checked = true;
+  change(ui, $('scope'));
+  assert.equal($('exclusion').hidden, true);
+  assert.equal($('exclusion-reason').required, false);
+  $('justification').value = '';
+  $('save-node').click();
+  await settle(() => state.put.length === 2);
+  await settle(() => ui.idle());
+  assert.equal(state.put[1].body.justification, null);
+  assert.equal(state.put[1].body.exclusion_reason, null);
+});
+
+test('a control already excluded keeps its reason, and clauses send none', async (t) => {
+  const { ui, state, $ } = await editor(t);
+  pick($, 'A.5.1').click();
+  assert.equal($('exclusion').hidden, false);
+  assert.equal($('exclusion-reason').value, 'Handled by the parent policy');
+  // Unticking again with a reason already given asks nothing more.
+  $('scope').checked = true;
+  change(ui, $('scope'));
+  $('scope').checked = false;
+  change(ui, $('scope'));
+  assert.equal($('message').textContent, '');
+
+  // A new node switched to a clause hides applicability and sends none.
+  $('new').click();
+  assert.equal($('links').hidden, true);
+  $('kind').value = 'clause';
+  change(ui, $('kind'));
+  assert.equal($('applicability').hidden, true);
+  $('scope').checked = false;
+  change(ui, $('scope'));
+  assert.equal($('exclusion').hidden, true);
+  $('justification').value = 'Best Practice';
+  $('ref').value = '5';
+  $('title').value = 'Leadership';
+  $('save-node').click();
+  await settle(() => $('message').textContent === 'Node saved');
+  assert.deepEqual(
+    [
+      state.put[0].body.in_scope,
+      state.put[0].body.justification,
+      state.put[0].body.exclusion_reason,
+    ],
+    [false, null, null],
+  );
+});
+
+test("a control's links to other frameworks are listed, added and removed in the editor", async (t) => {
+  const prompts = [];
+  const { ui, state, $ } = await editor(t, {
+    confirm: (options) => (prompts.push(options), true),
+    links: {
+      'id-a5': [
+        {
+          id: 'x1',
+          source_control_id: 'b9',
+          source_framework: 'B',
+          source_ref: 'B9',
+          source_title: '<img src=x onerror=alert(1)>',
+          rationale: 'Overlap',
+        },
+      ],
+    },
+  });
+  pick($, 'A.5 ').click();
+  assert.equal($('links').hidden, false);
+  await settle(() => !ui.el('feCrossFrameworkBrowser').hidden);
+  // Source frameworks leave out the framework being edited.
+  assert.deepEqual(
+    [...$('link-framework').options].map((o) => [o.value, o.textContent]),
+    [
+      ['', 'Choose framework'],
+      ['B', 'Beta'],
+      ['C', '<b>Gamma</b>'],
+    ],
+  );
+  const view = ui.el('feCrossFrameworkView');
+  view.value = 'B';
+  change(ui, view);
+  assert.equal(ui.el('feCrossFrameworkLinks').querySelector('img'), null);
+
+  $('link-framework').value = 'B';
+  change(ui, $('link-framework'));
+  await settle(() => $('link-control').options.length === 3);
+  assert.equal($('link-control').querySelector('b'), null);
+  assert.deepEqual(
+    [...$('link-control').options].map((o) => [o.value, o.textContent]),
+    [
+      ['', 'Choose control'],
+      ['b7', 'B7 · <b>Backups</b>'],
+      ['b8', 'B8 · control'],
+    ],
+  );
+  $('link-control').value = 'b7';
+  $('link-rationale').value = 'Same backups';
+  $('link-form').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
+  await settle(() => /Control link saved/.test($('link-message').textContent));
+  assert.deepEqual(state.posted.at(-1), {
+    path: '/api/v1/controls/id-a5/cross-framework',
+    body: { source_control_id: 'b7', rationale: 'Same backups' },
+  });
+  assert.equal($('link-rationale').value, '');
+  assert.equal(state.links['id-a5'].length, 2);
+
+  // Moving to the next control keeps the source framework and its list,
+  // fetched once.
+  pick($, 'A.5.1').click();
+  await settle(
+    () => ui.el('feCrossFrameworkLinks').textContent === 'No related controls in other frameworks.',
+  );
+  assert.equal($('link-framework').value, 'B');
+  $('link-framework').value = '';
+  change(ui, $('link-framework'));
+  assert.deepEqual(
+    [...$('link-control').options].map((o) => o.value),
+    [''],
+  );
+  $('link-framework').value = 'B';
+  change(ui, $('link-framework'));
+  await settle(() => $('link-control').options.length === 3);
+  assert.deepEqual(state.sourceRequests, ['B']);
+
+  pick($, 'A.5 ').click();
+  await settle(() => !ui.el('feCrossFrameworkBrowser').hidden);
+  view.value = 'B';
+  change(ui, view);
+  // Clicks beside Remove do nothing.
+  ui.el('feCrossFrameworkLinks').firstElementChild.click();
+  ui.el('feCrossFrameworkLinks').querySelector('[data-remove-cross-link="x1"]').click();
+  await settle(() => /Control link removed/.test($('link-message').textContent));
+  assert.deepEqual(state.removed, ['/api/v1/controls/id-a5/cross-framework/x1']);
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].title, 'Remove inherited evidence relationship');
+});
+
+test('declined removals, failures and stale answers leave the links as they were', async (t) => {
+  let releaseSource;
+  const sourceGate = new Promise((resolve) => (releaseSource = resolve));
+  let releaseFirst;
+  const firstGate = new Promise((resolve) => (releaseFirst = resolve));
+  const { ui, state, $ } = await editor(t, {
+    confirm: () => false,
+    sourceGate,
+    linksGate: (id) => (id === 'id-a5' ? firstGate : null),
+    links: {
+      'id-a5': [
+        {
+          id: 'x1',
+          source_control_id: 'b9',
+          source_framework: 'B',
+          source_ref: 'B9',
+          source_title: 'Old link',
+          rationale: 'Overlap',
+        },
+      ],
+    },
+  });
+  // The first control's links arrive after the editor moved on: they are dropped.
+  pick($, 'A.5 ').click();
+  pick($, 'A.5.1').click();
+  await settle(
+    () => ui.el('feCrossFrameworkLinks').textContent === 'No related controls in other frameworks.',
+  );
+  releaseFirst();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(
+    ui.el('feCrossFrameworkLinks').textContent,
+    'No related controls in other frameworks.',
+  );
+
+  // A source list that arrives after the choice changed fills nothing.
+  $('link-framework').value = 'B';
+  change(ui, $('link-framework'));
+  $('link-framework').value = '';
+  change(ui, $('link-framework'));
+  releaseSource();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(
+    [...$('link-control').options].map((o) => o.value),
+    [''],
+  );
+
+  pick($, 'A.5 ').click();
+  await settle(() => !ui.el('feCrossFrameworkBrowser').hidden);
+  const view = ui.el('feCrossFrameworkView');
+  view.value = 'B';
+  change(ui, view);
+  ui.el('feCrossFrameworkLinks').querySelector('[data-remove-cross-link]').click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(state.removed, []);
+});
+
+test('link failures are reported beside the links', async (t) => {
+  const failing = await editor(t, { linksFail: true });
+  pick(failing.$, 'A.5 ').click();
+  await settle(() =>
+    /Could not load control links: Links offline/.test(
+      failing.ui.el('feCrossFrameworkLinks').textContent,
+    ),
+  );
+
+  const { ui, $ } = await editor(t, {
+    sourceFail: true,
+    linkFail: true,
+    unlinkFail: true,
+    confirm: () => true,
+    links: {
+      'id-a5': [
+        {
+          id: 'x1',
+          source_control_id: 'b9',
+          source_framework: 'B',
+          source_ref: 'B9',
+          source_title: 'Linked',
+          rationale: 'Overlap',
+        },
+      ],
+    },
+  });
+  pick($, 'A.5 ').click();
+  await settle(() => !ui.el('feCrossFrameworkBrowser').hidden);
+  $('link-framework').value = 'B';
+  change(ui, $('link-framework'));
+  await settle(
+    () => $('link-message').textContent === 'Could not load source controls: Catalogue offline',
+  );
+  $('link-control').add(new ui.window.Option('B7', 'b7'));
+  $('link-control').value = 'b7';
+  $('link-form').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
+  await settle(() => $('link-message').textContent === 'Could not link controls: Link refused');
+  const view = ui.el('feCrossFrameworkView');
+  view.value = 'B';
+  change(ui, view);
+  ui.el('feCrossFrameworkLinks').querySelector('[data-remove-cross-link]').click();
+  await settle(
+    () => $('link-message').textContent === 'Could not remove control link: Unlink refused',
+  );
+});
+
+test('a link to a node opens the editor on it', async (t) => {
+  const { $ } = await editor(t, { query: '&node=annex_control%3AA.5.1' });
+  // The tree fills from the first load before the linked node opens.
+  await settle(() => $('ref').value === 'A.5.1');
+  assert.equal($('editor').hidden, false);
+  assert.equal($('frameworks').value, 'A');
+  assert.equal($('ref').value, 'A.5.1');
+  assert.equal(
+    [...$('tree').children]
+      .find((b) => b.getAttribute('aria-current') === 'true')
+      .textContent.split(' ')[0],
+    'A.5.1',
+  );
+});
+
+test('a link to a missing node or framework opens nothing it cannot find', async (t) => {
+  const missing = await editor(t, { query: '&node=annex_control%3AZ.9' });
+  await settle(
+    () => missing.$('message').textContent === 'annex_control:Z.9 is not in this framework',
+  );
+  assert.equal(missing.$('editor').hidden, false);
+
+  // The address names framework A, which this catalogue does not have.
+  const unknown = await editor(t, {
+    query: '&node=annex_control%3AA.5.1',
+    selection: selection({
+      items: [{ slug: 'B', name: 'Beta', enabled: true, allowed: true }],
+      default: 'B',
+    }),
+  });
+  // Once every request has settled, nothing has opened.
+  await settle(() => unknown.ui.idle());
+  assert.equal(unknown.$('editor').hidden, true);
+  assert.equal(unknown.$('ref').value, '');
 });

@@ -341,7 +341,6 @@ POLICY = {
     "PATCH /v1/admin/clauses/{clause_id}/upstream-url": ADMIN,
     "POST /v1/admin/control-suggestions": ADMIN,
     "PATCH /v1/admin/controls/{control_id}/clauses": ADMIN,
-    "PATCH /v1/admin/controls/{control_id}/justification": ADMIN,
     "PUT /v1/admin/controls/{control_id}/owners": ADMIN,
     "PATCH /v1/admin/controls/{control_id}/upstream-url": ADMIN,
     "POST /v1/admin/diary": ADMIN,

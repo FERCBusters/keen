@@ -13,7 +13,7 @@ from app.core.references import control_upstream_url as _upstream_url
 from app.core.references import ref_sort_key as _ref_sort_key
 from app.db.models import ControlClauseLink, ControlItem, FrameworkClause
 from app.services.control_owners import owners_of
-from app.services.control_refs import clause_summary
+from app.services.control_refs import clause_summary, control_exclusion_reason
 from app.services.entity_changelog import list_entity_changelogs
 
 
@@ -181,6 +181,7 @@ def clause_controls(*, clause_id: str, limit: int = 5000, offset: int = 0, db: S
                 "title": control.title,
                 "in_scope": control.in_scope,
                 "justification": _control_justification(control),
+                "exclusion_reason": control_exclusion_reason(control),
                 "upstream_url": _upstream_url(control),
                 "applicability": link.applicability,
             }

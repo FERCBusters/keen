@@ -33,6 +33,7 @@ from app.services.control_inheritance import (
     mapped_event_count,
     recorded_control_evidence,
 )
+from app.services.control_refs import control_exclusion_reason
 from app.services.event_filters import (
     EventFilters,
     event_predicates,
@@ -296,6 +297,7 @@ def _controls_without_evidence(*, framework: str, limit: int, db: Session) -> di
             "title": c.title,
             "in_scope": c.in_scope,
             "justification": _control_justification(c),
+            "exclusion_reason": control_exclusion_reason(c),
             "upstream_url": _control_upstream_url(c),
             "evidence_count": None,
             "last_evidence": None,
@@ -342,6 +344,7 @@ def _stats_controls(
                 "title": c.title,
                 "in_scope": c.in_scope,
                 "justification": _control_justification(c),
+                "exclusion_reason": control_exclusion_reason(c),
                 "upstream_url": _control_upstream_url(c),
                 "evidence_count": int(evidence_count or 0),
                 "last_evidence": last_evidence_value,

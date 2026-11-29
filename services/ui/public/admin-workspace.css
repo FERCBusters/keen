@@ -197,6 +197,38 @@ body[data-page='admin'] .btn-outline-primary {
   --bs-btn-border-color: var(--bs-link-color);
 }
 
+/* A framework can have hundreds of nodes. Beside Node details, the tree's card
+   takes that card's height and the tree scrolls inside it, so moving from node
+   to node keeps both in view. Stacked on narrower screens, the tree scrolls
+   within part of the window instead. */
+#fe-tree {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+@media (min-width: 992px) {
+  #fe-node-editor > .col-lg-5 {
+    display: flex;
+    flex-direction: column;
+    min-height: 28rem;
+  }
+  /* Sized by its column rather than its content, so Node details alone sets
+     the row's height. */
+  #fe-node-editor > .col-lg-5 > .card {
+    flex: 1 1 auto;
+    contain: size;
+  }
+  #fe-node-editor > .col-lg-5 > .card > .card-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  #fe-tree {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
 /* Pastel section grouping; body colours preserve contrast across themes. */
 .framework-section-row {
   background: color-mix(in srgb, hsl(var(--section-hue) 65% 80%) 28%, var(--bs-body-bg));

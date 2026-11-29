@@ -230,7 +230,11 @@ def test_framework_nodes_are_edited_with_parent_and_clause_rules(keen, admin):  
     )
     assert clause.parent.ref == "4" and clause.title == HOSTILE
 
-    again = admin("PUT", f"{base}/annex_control/A.1", _node(ref="A.1", in_scope=False))
+    again = admin(
+        "PUT",
+        f"{base}/annex_control/A.1",
+        _node(ref="A.1", in_scope=False, exclusion_reason="No logging in scope"),
+    )
     assert again == {"ok": True, "created": False, "id": control["id"]}
     scope = {n["ref"]: n["in_scope"] for n in admin("GET", base)["items"]}
     assert scope["A.1"] is False and scope["4.1"] is True

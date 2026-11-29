@@ -19,7 +19,6 @@ from app.schemas import (
     ClauseControlLinksPayload,
     ClauseEvidenceUrlsPayload,
     ControlClauseLinksPayload,
-    ControlJustificationPayload,
     GroupCreatePayload,
     GroupDetailOut,
     GroupMembersPayload,
@@ -50,18 +49,6 @@ def admin_update_control_clauses(
     db: Session = Depends(get_db),
 ):
     return service.admin_update_control_clauses(
-        control_id=control_id, payload=payload, user=user, db=db
-    )
-
-
-@router.patch("/v1/admin/controls/{control_id}/justification")
-def admin_update_control_justification(
-    control_id: str,
-    payload: ControlJustificationPayload,
-    user=Depends(require_admin),
-    db: Session = Depends(get_db),
-):
-    return service.admin_update_control_justification(
         control_id=control_id, payload=payload, user=user, db=db
     )
 

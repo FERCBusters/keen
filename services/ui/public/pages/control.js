@@ -11,8 +11,6 @@ import {
   apiGet,
   apiPost,
   apiPatch,
-  apiDelete,
-  confirmAction,
   esc,
   fmtTs,
   tsSortKey,
@@ -56,10 +54,6 @@ const meta = document.getElementById('resultMeta');
 const localQ = document.getElementById('localQ');
 const sourceFilter = document.getElementById('sourceFilter');
 const linksEl = document.getElementById('ctrlLinks');
-const crossForm = document.getElementById('crossFrameworkForm');
-const crossList = document.getElementById('crossFrameworkLinks');
-const crossFrameworkSource = document.getElementById('crossFrameworkSource');
-const crossFrameworkControl = document.getElementById('crossFrameworkControl');
 const selLimit = document.getElementById('limit');
 // The Related items tab: every card is the design system's related-item
 // card, so the frame, the headings and the tables match those of other
@@ -159,12 +153,9 @@ relatedCards(
   ],
   document.getElementById('controlRelatedItems'),
 );
-const controlJustificationCard = document.getElementById('controlJustificationCard');
 const adminClausesList = document.getElementById('adminClausesList');
 const controlUpstreamUrl = document.getElementById('controlUpstreamUrl');
 const saveControlUpstreamUrlBtn = document.getElementById('saveControlUpstreamUrl');
-const controlJustification = document.getElementById('controlJustification');
-const saveControlJustificationBtn = document.getElementById('saveControlJustification');
 const saveClauseLinksBtn = document.getElementById('saveClauseLinks');
 const controlsBreadcrumb = document.getElementById('controlsBreadcrumb');
 const controlRequirementsTab = document.getElementById('controlRequirementsTab');
@@ -241,15 +232,10 @@ function openEvidence(source) {
   return ensureEvidence();
 }
 
-// Evidence and Requirements include what linked controls supply, so both
-// load afresh when next shown.
-function controlLinksChanged() {
-  requirements.reset();
-  evidenceLoaded = null;
-}
 let crossFrameworks = [];
 let relatedLoaded = false;
-const relatedControls = createRelatedControlsBrowser(document, { isAdmin: !!me?.is_admin });
+// Links are managed in the framework editor; here they are only browsed.
+const relatedControls = createRelatedControlsBrowser(document);
 
 async function loadCrossFrameworkLinks() {
   try {
@@ -263,32 +249,8 @@ async function loadCrossFrameworkLinks() {
       }
     }
     relatedControls.update(data.items, crossFrameworks);
-    if (!me?.is_admin || !ctrl) return;
-    crossForm.style.display = '';
-    const previous = crossFrameworkSource.value;
-    crossFrameworkSource.innerHTML =
-      '<option value="">Choose framework</option>' +
-      crossFrameworks.map((f) => `<option value="${esc(f.slug)}">${esc(f.name)}</option>`).join('');
-    if (crossFrameworks.some((f) => f.slug === previous)) crossFrameworkSource.value = previous;
-    if (crossFrameworkSource.value) await loadCrossSourceControls();
   } catch (e) {
     relatedControls.showError(`Could not load control links: ${errorText(e)}`);
-  }
-}
-
-async function loadCrossSourceControls() {
-  const source = crossFrameworkSource.value;
-  crossFrameworkControl.innerHTML = '<option value="">Choose control</option>';
-  if (!source) return;
-  try {
-    const data = await apiGet(
-      `/api/v1/controls?framework=${encodeURIComponent(source)}&limit=5000`,
-    );
-    crossFrameworkControl.innerHTML += data.items
-      .map((c) => `<option value="${esc(c.id)}">${esc(c.ref)} · ${esc(c.title || c.type)}</option>`)
-      .join('');
-  } catch (e) {
-    toast(status, `Could not load source controls: ${errorText(e)}`, 'danger');
   }
 }
 
@@ -299,45 +261,6 @@ async function loadRelatedControls() {
   await loadCrossFrameworkLinks();
 }
 
-crossFrameworkSource?.addEventListener('change', loadCrossSourceControls);
-crossForm?.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  if (!me?.is_admin || !crossFrameworkControl.value) return;
-  try {
-    await apiPost(`/api/v1/controls/${encodeURIComponent(id)}/cross-framework`, {
-      source_control_id: crossFrameworkControl.value,
-      rationale: document.getElementById('crossFrameworkRationale').value,
-    });
-    document.getElementById('crossFrameworkRationale').value = '';
-    toast(status, 'Control link saved. Existing evidence is now visible here.', 'success');
-    controlLinksChanged();
-    await loadCrossFrameworkLinks();
-  } catch (e) {
-    toast(status, `Could not link controls: ${errorText(e)}`, 'danger');
-  }
-});
-crossList?.addEventListener('click', async (event) => {
-  const button = event.target.closest('[data-remove-cross-link]');
-  if (!button || !me?.is_admin) return;
-  if (
-    !(await confirmAction({
-      title: 'Remove inherited evidence relationship',
-      message: 'Remove the inherited evidence relationship with this control?',
-      confirmLabel: 'Remove',
-    }))
-  )
-    return;
-  try {
-    await apiDelete(
-      `/api/v1/controls/${encodeURIComponent(id)}/cross-framework/${encodeURIComponent(button.dataset.removeCrossLink)}`,
-    );
-    toast(status, 'Control link removed.', 'success');
-    controlLinksChanged();
-    await loadCrossFrameworkLinks();
-  } catch (e) {
-    toast(status, `Could not remove control link: ${errorText(e)}`, 'danger');
-  }
-});
 let clauseCatalog = { items: [], tree: [] };
 let clauseApplicabilityEditMode = false;
 // Declared before the tabs are wired: a deep-linked tab loads as the page starts.
@@ -447,11 +370,36 @@ const owners = mountOwners({
   },
 });
 
-function renderControlJustificationCard() {
-  const canEditJustification = !!me?.is_admin;
-  controlJustificationCard.style.display = canEditJustification ? '' : 'none';
-  if (!canEditJustification) return;
-  if (controlJustification) controlJustification.value = ctrl?.justification || '';
+// Where administrators edit this control: its node in the framework editor.
+function frameworkEditorHref() {
+  const params = new URLSearchParams({
+    framework: ctrl.framework,
+    node: `${ctrl.type}:${ctrl.ref}`,
+  });
+  return `/admin.html?${params}#framework-editor`;
+}
+
+// Scope, justification and the reason for an exclusion, as the framework
+// editor records them; administrators get a way there.
+function renderApplicability() {
+  const rows = [
+    ['Scope', ctrl.in_scope ? 'In scope' : 'Out of scope'],
+    ['Justification', ctrl.justification || 'Not set'],
+  ];
+  if (!ctrl.in_scope) rows.push(['Reason for exclusion', ctrl.exclusion_reason || 'Not recorded']);
+  document
+    .getElementById('applicabilityView')
+    .replaceChildren(
+      ...rows.flatMap(([term, value]) => [
+        node('dt', { class: 'col-sm-4' }, term),
+        node('dd', { class: 'col-sm-8' }, value),
+      ]),
+    );
+  for (const link of ['applicabilityEdit', 'crossFrameworkEdit']) {
+    const el = document.getElementById(link);
+    el.hidden = !me?.is_admin;
+    if (me?.is_admin) el.href = frameworkEditorHref();
+  }
 }
 
 // Records the tab showing and keeps it in the address.
@@ -813,7 +761,7 @@ async function reloadControlOnly() {
     `/api/v1/controls/${encodeURIComponent(id)}?framework=${encodeURIComponent(framework)}`,
   );
   renderControlChrome();
-  renderControlJustificationCard();
+  renderApplicability();
   renderLinkedClauses();
   risksLoaded = false;
   await loadLinkedRisks({ force: true });
@@ -962,7 +910,7 @@ async function load() {
       `/api/v1/controls/${encodeURIComponent(id)}?framework=${encodeURIComponent(framework)}`,
     );
     renderControlChrome();
-    renderControlJustificationCard();
+    renderApplicability();
     if (controlsBreadcrumb)
       controlsBreadcrumb.href = withFramework('/controls.html', ctrl.framework);
 
@@ -1093,22 +1041,6 @@ saveClauseLinksBtn?.addEventListener('click', async () => {
     toast(status, `Failed to save clauses: ${errorText(e)}`, 'danger');
   } finally {
     saveClauseLinksBtn.disabled = false;
-  }
-});
-
-saveControlJustificationBtn?.addEventListener('click', async () => {
-  saveControlJustificationBtn.disabled = true;
-  try {
-    await apiPatch(`/api/v1/admin/controls/${encodeURIComponent(id)}/justification`, {
-      justification: (controlJustification?.value || '').trim() || null,
-    });
-    toast(status, 'Control justification saved', 'success');
-    await reloadControlOnly();
-    await loadControlChangelog();
-  } catch (e) {
-    toast(status, `Failed to save justification: ${errorText(e)}`, 'danger');
-  } finally {
-    saveControlJustificationBtn.disabled = false;
   }
 });
 

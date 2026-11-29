@@ -13,11 +13,21 @@ import { frameworkRegions } from './framework-regions.js';
 
 import { frameworkComparison } from './framework-compare.js';
 
+import { createRelatedControlsBrowser } from './related-controls.js';
+
 const comparison = frameworkComparison(document.getElementById('frameworkComparison'));
+const relatedControls = createRelatedControlsBrowser(document, {
+  canRemove: true,
+  prefix: 'feCrossFramework',
+});
 const $ = (id) => document.getElementById(`fe-${id}`);
 let frameworks = [];
 let nodes = [];
 let selected = null;
+// The links shown belong to the node selected when they were requested.
+let linksRequest = 0;
+// Each source framework's controls, fetched once while the editor is open.
+const sourceControls = new Map();
 let cataloguePage = 0,
   catalogueCategory = 'All';
 const catalogueSize = 8;
@@ -83,6 +93,8 @@ const message = (value) => {
   $('message').textContent = value;
 };
 const key = (node) => `${node.kind}\0${node.ref}`;
+// Clauses are structure; everything else is a control with an applicability.
+const isControl = (kind) => kind !== 'clause';
 const url = (kind, ref) =>
   `/api/v1/admin/frameworks/${encodeURIComponent($('frameworks').value)}/nodes/${encodeURIComponent(kind)}/${encodeURIComponent(ref)}`;
 
@@ -118,11 +130,15 @@ async function selectFramework() {
 
 function newNode() {
   selected = null;
-  for (const id of ['ref', 'title', 'node-description', 'node-url']) $(id).value = '';
+  for (const id of ['ref', 'title', 'node-description', 'node-url', 'justification'])
+    $(id).value = '';
+  $('exclusion-reason').value = '';
   $('sort').value = '0';
   $('scope').checked = true;
   $('clauses').replaceChildren();
   updateChoices();
+  showApplicability();
+  loadLinks();
   markSelectedRow();
   message('');
 }
@@ -157,6 +173,69 @@ function step(offset) {
   if (item) editNode(item, { scroll: true });
 }
 
+// A control's justification shows beside its scope, and a control out of
+// scope must say why.
+function showApplicability() {
+  const control = isControl($('kind').value);
+  const excluded = control && !$('scope').checked;
+  $('applicability').hidden = !control;
+  $('exclusion').hidden = !excluded;
+  $('exclusion-reason').required = excluded;
+}
+
+// Taking a control out of scope asks for the reason straight away.
+function scopeChanged() {
+  showApplicability();
+  if ($('exclusion').hidden) return;
+  $('exclusion-reason').focus();
+  if (!$('exclusion-reason').value.trim())
+    message('Explain why this control is out of scope, then save the node.');
+}
+
+// Links belong to a saved control; a clause or an unsaved node has none.
+async function loadLinks() {
+  const request = ++linksRequest;
+  const control = selected && isControl(selected.kind) ? selected : null;
+  $('links').hidden = !control;
+  $('link-message').textContent = '';
+  if (!control) return;
+  const others = frameworks.filter((fw) => fw.slug !== $('frameworks').value);
+  const previous = $('link-framework').value;
+  $('link-framework').replaceChildren(new Option('Choose framework', ''));
+  for (const fw of others) $('link-framework').add(new Option(fw.name, fw.slug));
+  if (others.some((fw) => fw.slug === previous)) $('link-framework').value = previous;
+  else $('link-control').replaceChildren(new Option('Choose control', ''));
+  try {
+    const data = await apiGet(`/api/v1/controls/${encodeURIComponent(control.id)}/cross-framework`);
+    if (request === linksRequest) relatedControls.update(data.items, frameworks);
+  } catch (error) {
+    if (request === linksRequest)
+      relatedControls.showError(`Could not load control links: ${errorText(error)}`);
+  }
+}
+
+async function loadSourceControls() {
+  const source = $('link-framework').value;
+  $('link-control').replaceChildren(new Option('Choose control', ''));
+  if (!source) return;
+  try {
+    if (!sourceControls.has(source)) {
+      const data = await apiGet(
+        `/api/v1/controls?framework=${encodeURIComponent(source)}&limit=5000`,
+      );
+      sourceControls.set(source, data.items);
+    }
+    // The choice may have moved on while the list loaded.
+    if ($('link-framework').value !== source) return;
+    for (const control of sourceControls.get(source))
+      $('link-control').add(
+        new Option(`${control.ref} · ${control.title || control.type}`, control.id),
+      );
+  } catch (error) {
+    $('link-message').textContent = `Could not load source controls: ${errorText(error)}`;
+  }
+}
+
 function updateChoices() {
   const kind = $('kind').value;
   $('parent').replaceChildren(new Option('No parent', ''));
@@ -184,13 +263,17 @@ function editNode(item, { scroll = false } = {}) {
   $('node-url').value = item.upstream_url || '';
   $('sort').value = item.sort_order || 0;
   $('scope').checked = item.in_scope;
+  $('justification').value = item.justification || '';
+  $('exclusion-reason').value = item.exclusion_reason || '';
   updateChoices();
   $('parent').value = item.parent_ref || '';
   for (const option of $('clauses').options)
     option.selected = (item.clause_refs || []).includes(option.value);
   refreshPicker($('clauses'));
+  showApplicability();
   markSelectedRow({ scroll });
   message('');
+  loadLinks();
 }
 
 function renderTree() {
@@ -255,7 +338,49 @@ $('search').addEventListener('input', renderTree);
 $('new').addEventListener('click', newNode);
 $('prev-node').addEventListener('click', () => step(-1));
 $('next-node').addEventListener('click', () => step(1));
-$('kind').addEventListener('change', updateChoices);
+$('kind').addEventListener('change', () => {
+  updateChoices();
+  showApplicability();
+});
+$('scope').addEventListener('change', scopeChanged);
+$('link-framework').addEventListener('change', loadSourceControls);
+$('link-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const target = selected;
+  try {
+    await apiPost(`/api/v1/controls/${encodeURIComponent(target.id)}/cross-framework`, {
+      source_control_id: $('link-control').value,
+      rationale: $('link-rationale').value,
+    });
+    $('link-rationale').value = '';
+    await loadLinks();
+    $('link-message').textContent = 'Control link saved. Its evidence now counts for this control.';
+  } catch (error) {
+    $('link-message').textContent = `Could not link controls: ${errorText(error)}`;
+  }
+});
+$('links').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-remove-cross-link]');
+  if (!button) return;
+  const target = selected;
+  if (
+    !(await confirmAction({
+      title: 'Remove inherited evidence relationship',
+      message: 'Remove the inherited evidence relationship with this control?',
+      confirmLabel: 'Remove',
+    }))
+  )
+    return;
+  try {
+    await apiDelete(
+      `/api/v1/controls/${encodeURIComponent(target.id)}/cross-framework/${encodeURIComponent(button.dataset.removeCrossLink)}`,
+    );
+    await loadLinks();
+    $('link-message').textContent = 'Control link removed.';
+  } catch (error) {
+    $('link-message').textContent = `Could not remove control link: ${errorText(error)}`;
+  }
+});
 $('new-framework').addEventListener('click', () => {
   $('node-editor').hidden = true;
   for (const id of ['slug', 'name', 'version', 'description', 'url']) $(id).value = '';
@@ -292,6 +417,11 @@ $('save-node').addEventListener('click', async () => {
     if (!ref || !$('title').value.trim()) throw new Error('Reference and title are required');
     if (selected && (selected.ref !== ref || selected.kind !== kind))
       throw new Error('Create a new node to change its reference or category');
+    const control = isControl(kind);
+    if (control && !$('scope').checked && !$('exclusion-reason').value.trim()) {
+      $('exclusion-reason').focus();
+      throw new Error('Explain why this control is out of scope');
+    }
     await apiPut(url(kind, ref), {
       kind,
       ref,
@@ -302,6 +432,8 @@ $('save-node').addEventListener('click', async () => {
       clause_refs: [...$('clauses').selectedOptions].map((option) => option.value),
       in_scope: $('scope').checked,
       sort_order: Number($('sort').value),
+      justification: control ? $('justification').value || null : null,
+      exclusion_reason: control && !$('scope').checked ? $('exclusion-reason').value.trim() : null,
     });
     await selectFramework();
     const item = nodes.find((n) => n.kind === kind && n.ref === ref);
@@ -330,10 +462,30 @@ $('delete-node').addEventListener('click', async () => {
     message(errorText(error));
   }
 });
-refreshFrameworks().catch((error) => {
-  message(errorText(error));
-  $('organisation-note').textContent = errorText(error);
-});
+// A link such as the control page's "Edit in framework editor" names a node:
+// admin.html?framework=<slug>&node=<kind>:<ref>#framework-editor.
+async function openRequestedNode() {
+  const params = new URLSearchParams(location.search);
+  const requested = params.get('node');
+  const slug = params.get('framework');
+  if (!requested || !frameworks.some((fw) => fw.slug === slug)) return;
+  const split = requested.indexOf(':');
+  const kind = requested.slice(0, split);
+  const ref = requested.slice(split + 1);
+  openEditor();
+  $('frameworks').value = slug;
+  await selectFramework();
+  const item = nodes.find((n) => n.kind === kind && n.ref === ref);
+  if (item) editNode(item, { scroll: true });
+  else message(`${requested} is not in this framework`);
+}
+
+refreshFrameworks()
+  .then(openRequestedNode)
+  .catch((error) => {
+    message(errorText(error));
+    $('organisation-note').textContent = errorText(error);
+  });
 
 let selectionVersion = 0;
 function renderOrganisationFrameworks(data) {

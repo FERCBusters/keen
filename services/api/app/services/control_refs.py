@@ -17,6 +17,20 @@ from app.db.models import ControlItem, FrameworkClause
 # control by reference means a control, so reference lookups skip these rows.
 CLAUSE_ROW_TYPE = "clause"
 
+# The longest reason for excluding a control that an administrator can record.
+EXCLUSION_REASON_MAX_LENGTH = 4000
+
+
+def control_exclusion_reason(control: ControlItem) -> str | None:
+    """Why a control is out of scope, as an administrator recorded it.
+
+    Only an out-of-scope control has one; the framework editor requires it
+    when a control is taken out of scope and drops it when the control returns.
+    """
+    if control.in_scope:
+        return None
+    return (control.meta or {}).get("exclusion_reason") or None
+
 
 def control_by_ref(
     db: Session, framework: str, ref: str | None, *, ignore_case: bool = False
@@ -96,6 +110,7 @@ def control_summary(control: ControlItem | None) -> dict[str, Any]:
         "title": control.title,
         "in_scope": control.in_scope,
         "justification": control_justification(control),
+        "exclusion_reason": control_exclusion_reason(control),
         "upstream_url": control_upstream_url(control),
     }
 

@@ -117,7 +117,6 @@ def _clause(db, ref="4.1", framework="A", parent=None):
         ("POST", "/v1/admin/ingest/github/run"),
         ("POST", "/v1/admin/remap/run"),
         ("POST", "/v1/admin/diary"),
-        ("PATCH", f"/v1/admin/controls/{uuid.uuid4()}/justification"),
         ("GET", "/v1/admin/audit"),
         ("GET", "/v1/admin/entity-changelog"),
     ],
@@ -263,8 +262,8 @@ def test_entity_changelog_filters_are_validated(admin):
     control = _control(admin.db)
     admin.call(
         "PATCH",
-        f"/v1/admin/controls/{control.id}/justification",
-        {"justification": "Best Practice"},
+        f"/v1/admin/controls/{control.id}/upstream-url",
+        {"upstream_url": "https://standards.example.test/a.5.1"},
     )
     found = admin.call(
         "GET",
@@ -409,23 +408,10 @@ def test_clause_control_links_replace_and_clear_intermediate_parents(admin):
     )
 
 
-def test_control_justification_and_upstream_urls(admin):
+def test_control_and_clause_upstream_urls(admin):
     db = admin.db
-    control = _control(db, meta={"soa_justification": "old"})
+    control = _control(db)
     clause = _clause(db)
-    saved = admin.call(
-        "PATCH",
-        f"/v1/admin/controls/{control.id}/justification",
-        {"justification": "Best Practice"},
-    )
-    assert saved == {"ok": True, "justification": "Best Practice"}
-    cleared = admin.call(
-        "PATCH", f"/v1/admin/controls/{control.id}/justification", {"justification": ""}
-    )
-    assert cleared == {"ok": True, "justification": None}
-    db.expire_all()
-    assert "soa_justification" not in (db.get(ControlItem, control.id).meta or {})
-
     url = "https://standards.example.test/a.5.1"
     assert (
         admin.call(
@@ -462,7 +448,6 @@ def test_control_justification_and_upstream_urls(admin):
             status=400,
         )
     for path in [
-        "controls/{}/justification",
         "controls/{}/upstream-url",
         "clauses/{}/upstream-url",
         "clauses/{}/evidence-urls",

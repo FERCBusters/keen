@@ -1,16 +1,22 @@
 import { esc, withFramework } from '/app.js';
 
 // Local browsing changes only presentation, never evidence inheritance.
-export function createRelatedControlsBrowser(root, { isAdmin = false } = {}) {
-  const el = (id) => root.getElementById(id);
-  const browser = el('crossFrameworkBrowser');
-  const select = el('crossFrameworkView');
-  const summary = el('crossFrameworkSummary');
-  const list = el('crossFrameworkLinks');
-  const pager = el('crossFrameworkPager');
-  const previous = el('crossFrameworkPrevious');
-  const next = el('crossFrameworkNext');
-  const pageLabel = el('crossFrameworkPage');
+// The browser's elements share an id prefix: the control page uses the
+// default, the framework editor its own. With `canRemove`, explicit links
+// offer a Remove button carrying `data-remove-cross-link`.
+export function createRelatedControlsBrowser(
+  root,
+  { canRemove = false, prefix = 'crossFramework' } = {},
+) {
+  const el = (id) => root.getElementById(`${prefix}${id}`);
+  const browser = el('Browser');
+  const select = el('View');
+  const summary = el('Summary');
+  const list = el('Links');
+  const pager = el('Pager');
+  const previous = el('Previous');
+  const next = el('Next');
+  const pageLabel = el('Page');
   const pageSize = 10;
   let items = [];
   let page = 0;
@@ -43,7 +49,7 @@ export function createRelatedControlsBrowser(root, { isAdmin = false } = {}) {
       <div class="border-bottom py-2">
         <div class="d-flex gap-2 align-items-start">
           <a class="flex-grow-1" href="${esc(withFramework(`/control.html?id=${encodeURIComponent(link.source_control_id)}`, link.source_framework))}">${esc(link.source_ref)} ${esc(link.source_title)}</a>
-          ${isAdmin && !link.derived ? `<button class="btn btn-sm btn-outline-danger" type="button" data-remove-cross-link="${esc(link.id)}" aria-label="${esc(`Remove link to ${link.source_ref}`)}">Remove</button>` : ''}
+          ${canRemove && !link.derived ? `<button class="btn btn-sm btn-outline-danger" type="button" data-remove-cross-link="${esc(link.id)}" aria-label="${esc(`Remove link to ${link.source_ref}`)}">Remove</button>` : ''}
         </div>
         <details class="small-muted mt-1"><summary>Why related?</summary><div class="mt-1">${esc(link.rationale)}</div></details>
       </div>`,

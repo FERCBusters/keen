@@ -4,6 +4,7 @@ import {
   apiGet,
   apiPost,
   esc,
+  controlJustificationText,
   fmtTs,
   toast,
   qs,
@@ -127,7 +128,7 @@ function render() {
     if (onlyGaps && (c.evidence_count === null || (c.evidence_count || 0) > 0)) return false;
     if (onlyUnmet && allMet(requirementParts(c))) return false;
     if (!q) return true;
-    return `${c.ref} ${c.title || ''} ${c.justification || ''}`.toLowerCase().includes(q);
+    return `${c.ref} ${c.title || ''} ${controlJustificationText(c)}`.toLowerCase().includes(q);
   });
 
   for (const c of view) {
@@ -151,7 +152,7 @@ function render() {
     tr.innerHTML = `
       <td data-sort="${esc(c.ref)}"><a class="fw-semibold" href="${withFramework(`/control.html?id=${encodeURIComponent(c.id)}`, framework)}">${esc(c.ref)}</a></td>
       <td class="wrap">${esc(c.title)}</td>
-      <td class="small-muted" data-sort="${esc(c.justification || '')}">${esc(c.justification || '-')}</td>
+      <td class="small-muted wrap" data-sort="${esc(controlJustificationText(c))}">${esc(controlJustificationText(c))}</td>
       ${requirementsCell(c)}
       <td data-sort="${ev}">${evHtml}</td>
       <td class="small-muted" data-sort="${esc(lastIso)}">${esc(lastTxt)}</td>

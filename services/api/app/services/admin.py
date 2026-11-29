@@ -59,7 +59,6 @@ from app.schemas import (
     ClauseControlLinksPayload,
     ClauseEvidenceUrlsPayload,
     ControlClauseLinksPayload,
-    ControlJustificationPayload,
     GroupCreatePayload,
     GroupDetailOut,
     GroupMembersPayload,
@@ -88,9 +87,6 @@ from app.services.presentation import (
 )
 from app.services.presentation import normalize_diary_links as _normalize_diary_links
 from app.services.presentation import parse_iso_dt as _parse_iso_dt
-from app.services.presentation import (
-    validate_control_justification as _validate_control_justification,
-)
 from app.storage.s3 import attempt_key, put_bytes
 
 
@@ -299,45 +295,6 @@ def admin_update_control_clauses(
     db.commit()
     cache_delete_prefix()
     return {"ok": True, "count": len(selected)}
-
-
-def admin_update_control_justification(
-    *, control_id: str, payload: ControlJustificationPayload, user, db: Session
-):
-    cid = _try_uuid(control_id)
-    if not cid:
-        raise DomainError(status_code=400, detail="control_id must be a UUID")
-    control = db.query(ControlItem).filter(ControlItem.id == cid).one_or_none()
-    if not control:
-        raise DomainError(status_code=404, detail="Control not found")
-
-    before_control = control_changelog_state(db, control)
-    justification = _validate_control_justification(payload.justification)
-    meta = dict(control.meta or {})
-    if justification:
-        meta["justification"] = justification
-    else:
-        meta.pop("justification", None)
-        meta.pop("soa_justification", None)
-        meta.pop("control_justification", None)
-        meta.pop("applicability_justification", None)
-    control.meta = meta
-    db.add(control)
-    db.flush()
-    record_entity_changelog(
-        db,
-        entity_type="control",
-        entity_id=control.id,
-        action="updated",
-        before=before_control,
-        after=control_changelog_state(db, control.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/admin/controls/{control_id}/justification",
-    )
-    db.commit()
-    cache_delete_prefix()
-    return {"ok": True, "justification": justification}
 
 
 def admin_update_control_upstream_url(

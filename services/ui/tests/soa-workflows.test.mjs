@@ -743,3 +743,23 @@ test('a link to the Legal register tab opens it', async (t) => {
   });
   assert.deepEqual(shown, ['soaLegalTab']);
 });
+
+test('an excluded control shows why in the Justification column, as text', async (t) => {
+  const data = soa();
+  data.controls[1].exclusion_reason = `${HOSTILE} Run by the building's landlord`;
+  const ui = await soaPage(t, { data });
+  const c2 = ui.el('controlsRows').querySelectorAll('tr')[1];
+  assert.equal(
+    c2.querySelectorAll('td')[3].textContent,
+    `${HOSTILE} Run by the building's landlord`,
+  );
+  assert.equal(ui.el('controlsRows').querySelector('img'), null);
+  // The reason is searchable, like a justification.
+  filter(ui, 'controlsFilter', 'landlord');
+  assert.deepEqual(
+    [...ui.el('controlsRows').querySelectorAll('tr')].map(
+      (tr) => tr.querySelector('a').textContent,
+    ),
+    ['A.8.2'],
+  );
+});
