@@ -962,10 +962,9 @@ test('link failures are reported beside the links', async (t) => {
 });
 
 test('a link to a node opens the editor on it', async (t) => {
-  const { $ } = await editor(t, {
-    query: '&node=annex_control%3AA.5.1',
-    ready: ($) => $('ref').value,
-  });
+  const { $ } = await editor(t, { query: '&node=annex_control%3AA.5.1' });
+  // The tree fills from the first load before the linked node opens.
+  await settle(() => $('ref').value === 'A.5.1');
   assert.equal($('editor').hidden, false);
   assert.equal($('frameworks').value, 'A');
   assert.equal($('ref').value, 'A.5.1');
@@ -978,11 +977,10 @@ test('a link to a node opens the editor on it', async (t) => {
 });
 
 test('a link to a missing node or framework opens nothing it cannot find', async (t) => {
-  const missing = await editor(t, {
-    query: '&node=annex_control%3AZ.9',
-    ready: ($) => $('message').textContent,
-  });
-  assert.equal(missing.$('message').textContent, 'annex_control:Z.9 is not in this framework');
+  const missing = await editor(t, { query: '&node=annex_control%3AZ.9' });
+  await settle(
+    () => missing.$('message').textContent === 'annex_control:Z.9 is not in this framework',
+  );
   assert.equal(missing.$('editor').hidden, false);
 
   // The address names framework A, which this catalogue does not have.
@@ -993,7 +991,8 @@ test('a link to a missing node or framework opens nothing it cannot find', async
       default: 'B',
     }),
   });
-  await new Promise((r) => setTimeout(r, 10));
+  // Once every request has settled, nothing has opened.
+  await settle(() => unknown.ui.idle());
   assert.equal(unknown.$('editor').hidden, true);
   assert.equal(unknown.$('ref').value, '');
 });
