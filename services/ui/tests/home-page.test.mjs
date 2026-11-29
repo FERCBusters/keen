@@ -70,7 +70,7 @@ test('the activity band charts the 30-day overview and the busiest sources', asy
   // The sparkline is an SVG over the existing event volume endpoint's buckets.
   assert.ok(ui.document.querySelector('#homeSpark .home-spark-svg'));
   assert.match(
-    ui.el('homeSpark').getAttribute('aria-label'),
+    ui.document.querySelector('#homeSpark .home-spark-link').getAttribute('aria-label'),
     /peaking at 9 on 2026-10-03; 13 collected and 12 mapped/,
   );
   assert.match(
@@ -100,6 +100,27 @@ test('the activity band charts the 30-day overview and the busiest sources', asy
     ui.el('homeSourcesMore').querySelector('a').getAttribute('href'),
     '/sources.html?framework=A',
   );
+});
+test('hostile bucket labels stay text in the activity chart and its Events link', async (t) => {
+  const ui = await fixture(t, {
+    timeline: {
+      ...timeline,
+      items: [
+        { bucket: HOSTILE(), total: 5, mapped: 1, unmapped: 4 },
+        { bucket: 'javascript:alert(1)', total: 1, mapped: 0, unmapped: 1 },
+      ],
+    },
+  });
+  const link = ui.document.querySelector('#homeSpark .home-spark-link');
+  // The labels only ever reach the Events page as query values.
+  const href = new URL(link.getAttribute('href'), 'https://keen.example');
+  assert.equal(href.origin, 'https://keen.example');
+  assert.equal(href.pathname, '/events.html');
+  assert.equal(href.searchParams.get('start_date'), HOSTILE());
+  assert.equal(href.searchParams.get('end_date'), 'javascript:alert(1)');
+  assert.match(link.getAttribute('aria-label'), /peaking at 5 on <img src=x/);
+  assert.equal(ui.el('homeSpark').querySelector('img'), null);
+  assert.equal(ui.window.pwned, undefined);
 });
 test('the activity band is absent without evidence access and quiet when empty', async (t) => {
   const reader = await fixture(t, { me: { can_view_audits: true } });

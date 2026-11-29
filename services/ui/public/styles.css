@@ -1965,6 +1965,32 @@ button.keen-filter-pill-chip:focus-visible {
   stroke: var(--keen-accent);
   stroke-width: 1.75;
 }
+/* The chart opens the Events page; a horizontal drag picks its days, so only
+   vertical touch movement scrolls the page. */
+.keen-home .home-spark-link {
+  position: absolute;
+  inset: 0;
+  display: block;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: var(--bs-border-radius-sm);
+}
+.keen-home .home-spark-link:focus-visible {
+  outline: 2px solid var(--keen-accent);
+  outline-offset: 2px;
+}
+.keen-home .home-spark-link.home-spark-selecting {
+  cursor: col-resize;
+}
+.keen-home .home-spark-selection {
+  fill: rgba(var(--keen-accent-rgb), 0.18);
+  pointer-events: none;
+}
+:root[data-bs-theme='dark'] .keen-home .home-spark-selection {
+  fill: rgba(var(--keen-accent-rgb), 0.35);
+}
 :root[data-bs-theme='dark'] .keen-home .home-spark-area {
   fill: rgba(var(--keen-accent-rgb), 0.28);
 }
