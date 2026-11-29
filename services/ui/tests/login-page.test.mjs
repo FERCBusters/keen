@@ -88,16 +88,17 @@ test('an accidentally exposed password is removed before login return URLs are b
   assert.ok(!ui.document.getElementById('next').value.includes('synthetic-test-password'));
 });
 
-test('pre-authentication asset routes cover the login page and shared module dependency', async () => {
+test('pre-authentication asset routes cover the login page and its bundled scripts', async () => {
   const conf = await readFile(new URL('../nginx/default.conf', import.meta.url), 'utf8');
-  for (const asset of ['/help-launcher.js', '/demo-notice.js', '/favicon.svg']) {
-    const block = conf.match(
-      new RegExp('location\\s*=\\s*' + asset.replaceAll('.', '\\.') + '\\s*\\{([^}]+)\\}'),
-    );
-    assert.ok(block, `Missing public static asset route: ${asset}`);
-    assert.ok(!block[1].includes('auth_request'));
-    assert.match(block[1], /try_files \$uri =404/);
-  }
+  // The build bundles Keen's scripts and stylesheets into files named by their content.
+  const bundles = conf.match(
+    /location ~ "\^\/keen-\(\?:sign-in-\)\?\[0-9a-f\]\{16\}\\\.\(\?:js\|css\)\$" \{([^}]+)\}/,
+  );
+  assert.ok(bundles, 'Missing public route for the bundled scripts and stylesheet');
+  assert.ok(!bundles[1].includes('auth_request'));
+  assert.match(bundles[1], /try_files \$uri =404/);
+  const favicon = conf.match(/location\s*=\s*\/favicon\.svg\s*\{([^}]+)\}/);
+  assert.ok(favicon && !favicon[1].includes('auth_request'));
   const login = await readFile(new URL('../public/pages/login.js', import.meta.url), 'utf8');
   assert.match(login, /from '\/vendor\/mosp-design-system\/app\.js'/);
 });

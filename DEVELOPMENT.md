@@ -467,7 +467,7 @@ To add a tool:
 
 ## The UI
 
-The UI has no framework and no build step. Each screen is a static HTML file and one ES module, served by nginx, talking to the API with `fetch`. If you know HTML, the DOM and `async`/`await`, you can read all of it.
+The UI has no framework. Each screen is a static HTML file and one ES module, talking to the API with `fetch`. If you know HTML, the DOM and `async`/`await`, you can read all of it. You write and test the files in `public/` as they are; only the Docker image bundles them (see [What the image serves](#what-the-image-serves)).
 
 | Where | What |
 | --- | --- |
@@ -484,6 +484,17 @@ The UI has no framework and no build step. Each screen is a static HTML file and
 1. Change its pin in `package.json` and run `npm install --ignore-scripts` in `services/ui`, so none of the new code runs before you have read it.
 2. Review what changed between the two commits.
 3. Run `npm run vendor:record` and commit the updated `reviewed-git-packages.json` with the lockfile.
+
+### What the image serves
+
+`npm run build` (which the UI Dockerfile runs) writes `services/ui/dist/` from `public/` with `scripts/build-public.mjs`:
+
+- Keen's own modules become two minified files named by their content: `keen-sign-in-<hash>.js` for the pages used before signing in (`SIGN_IN_PAGES`: login, MFA, SSO email), and `keen-<hash>.js` for every other page. Each page's module scripts become one `<script data-keen-entries="...">` that names them, and the bundle starts only those, in the same order. The sign-in pages prefetch the app bundle.
+- `styles.css`, `planning.css` and `admin-workspace.css` become one `keen-<hash>.css`. Pages link the design system's stylesheet before it, in place of the `@import` at the top of `styles.css`.
+- The vendored packages and the Help site stay separate files; Keen's remaining files are minified one by one.
+- Every text file gets a gzip copy beside it for nginx's `gzip_static`.
+
+nginx keeps the hashed files for a year and never caches HTML, so a release reaches browsers on their next page. The build stops on anything it cannot bundle safely: a script or stylesheet of Keen's it does not know, a vendored script that is deferred, an `import()` it cannot follow, code built from strings, or a page that names a file the build does not produce. A new page needs nothing extra unless it is used before signing in; then add it to `SIGN_IN_PAGES` and to nginx's public locations.
 
 ### How a page module is built
 

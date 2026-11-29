@@ -34,7 +34,32 @@ test('cache policies preserve inherited security headers on every location and e
   const designSystem = cachePolicy.indexOf('~^/vendor/mosp-design-system/ "no-cache";');
   assert.notEqual(designSystem, -1);
   assert.ok(designSystem < cachePolicy.indexOf('~^/vendor/ $keen_vendor_cache_control;'));
-  assert.match(conf, /~\^\/pages\/ "no-store";/);
+  // Keen's bundles are named by their content: a successful response is kept.
+  assert.ok(
+    cachePolicy.includes(
+      '"~^/keen-(?:sign-in-)?[0-9a-f]{16}\\.(?:js|css)$" $keen_vendor_cache_control;',
+    ),
+  );
+});
+
+test('static files are compressed and API responses never are', async () => {
+  const conf = (await readFile(new URL('../nginx/default.conf', import.meta.url), 'utf8')).replace(
+    /#.*$/gm,
+    '',
+  );
+  const server = conf.slice(conf.indexOf('server {'));
+  const serverLevel = server.slice(0, server.indexOf('location '));
+  for (const directive of [
+    'gzip on;',
+    'gzip_static on;',
+    'gzip_vary on;',
+    'gzip_http_version 1.0;',
+  ])
+    assert.ok(serverLevel.includes(directive), directive);
+  // JSON is left out of the compressed types, and the API turns compression off.
+  assert.doesNotMatch(serverLevel, /gzip_types[^;]*json/);
+  const api = server.slice(server.indexOf('location ^~ /api/ {'));
+  assert.match(api, /^location \^~ \/api\/ \{\s*gzip off;/);
 });
 
 test('the login brand image is an exact public static resource', async () => {
