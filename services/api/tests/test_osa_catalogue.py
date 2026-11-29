@@ -137,7 +137,8 @@ def test_canonical_reset_preserves_retained_controls_and_editability(db):
             title="My edited control",
             description="Local guidance",
         ),
-        db,
+        user=None,
+        db=db,
     )
     assert db.get(ControlItem, control.id).title == "My edited control"
     assert db.query(OsaControlMapping).filter_by(control_id=control.id).count() == count
@@ -148,7 +149,8 @@ def test_canonical_reset_preserves_retained_controls_and_editability(db):
         FrameworkNodeInput(
             kind="custom", ref="LOCAL/1", title="Additional local control"
         ),
-        db,
+        user=None,
+        db=db,
     )
     assert (
         db.query(ControlItem).filter_by(framework_slug="soc2_tsc", ref="LOCAL/1").one()

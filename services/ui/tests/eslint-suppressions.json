@@ -87,7 +87,7 @@
   },
   "services/ui/public/pages/control.js": {
     "no-unsanitized/property": {
-      "count": 4
+      "count": 2
     }
   },
   "services/ui/public/pages/controls.js": {

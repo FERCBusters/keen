@@ -119,6 +119,7 @@ _CHANGE_FIELD_LABELS = {
     "mitigator_context": "Keen Mitigator context",
     "in_scope": "Scope",
     "justification": "Justification",
+    "exclusion_reason": "Reason for exclusion",
     "note": "Note",
     "owner": "Owner",
     "owners": "Owners",

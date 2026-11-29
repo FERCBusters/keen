@@ -403,3 +403,17 @@ test('an emptied clause search leaves the address, as does a framework the page 
   unframed.el('clearFilters').click();
   assert.equal(unframed.window.location.search, '');
 });
+
+test('an excluded control shows and is found by why it is excluded', async (t) => {
+  const items = structuredClone(controls);
+  items[3].exclusion_reason = '<img src=x onerror=alert(1)> Run by the landlord';
+  const { ui } = await controlsPage(t, { items, query: '&in_scope=0' });
+  const row = [...ui.el('rows').querySelectorAll('tr')].find((tr) => /A\.4/.test(tr.textContent));
+  const cell = row.querySelectorAll('td')[2];
+  assert.equal(cell.textContent, '<img src=x onerror=alert(1)> Run by the landlord');
+  assert.equal(cell.dataset.sort, '<img src=x onerror=alert(1)> Run by the landlord');
+  assert.equal(ui.el('rows').querySelector('img'), null);
+  ui.el('filterText').value = 'landlord';
+  ui.el('filterText').dispatchEvent(new ui.window.Event('input'));
+  assert.deepEqual(refs(ui), ['A.4']);
+});

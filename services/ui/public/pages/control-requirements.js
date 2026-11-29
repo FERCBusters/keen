@@ -335,9 +335,5 @@ export function createControlRequirements({ root, me, isms, sourceName, onOpenEv
       }
       return loaded;
     },
-    // The next load reads everything again, after a change elsewhere on the page.
-    reset() {
-      loaded = null;
-    },
   };
 }

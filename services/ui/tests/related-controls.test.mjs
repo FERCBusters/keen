@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadUi } from './support/load-ui.mjs';
 
-async function fixture(t, isAdmin = false) {
-  const html = await readFile(new URL('../public/control.html', import.meta.url), 'utf8');
+async function fixture(t, canRemove = false, { page = 'control', prefix } = {}) {
+  const html = await readFile(new URL(`../public/${page}.html`, import.meta.url), 'utf8');
   const ui = await loadUi('pages/related-controls.js', {
     html,
     vendor: {
@@ -14,7 +14,7 @@ async function fixture(t, isAdmin = false) {
   t.after(ui.close);
   return {
     ...ui,
-    browser: ui.api.createRelatedControlsBrowser(ui.document, { isAdmin }),
+    browser: ui.api.createRelatedControlsBrowser(ui.document, { canRemove, prefix }),
     el: (id) => ui.document.getElementById(id),
     choose(value) {
       const select = ui.document.getElementById('crossFrameworkView');
@@ -73,7 +73,7 @@ test('large frameworks paginate and preserve selection after refresh/removal', a
   assert.equal(ui.el('crossFrameworkLinks').querySelectorAll('a').length, 0);
 });
 
-test('only direct admin links can be removed and untrusted text is escaped', async (t) => {
+test('only direct links can be removed, when allowed, and untrusted text is escaped', async (t) => {
   const ui = await fixture(t, true);
   ui.browser.update([
     {
@@ -118,4 +118,19 @@ test('Previous returns to the earlier page of related controls', async (t) => {
   assert.equal(ui.el('crossFrameworkPage').textContent, 'Page 1 of 2');
   assert.equal(ui.el('crossFrameworkPrevious').disabled, true);
   assert.match(ui.el('crossFrameworkSummary').textContent, /1-10 of 12/);
+});
+
+test("the framework editor's copy finds its own elements by their prefix", async (t) => {
+  const ui = await fixture(t, true, { page: 'admin', prefix: 'feCrossFramework' });
+  ui.browser.update([link(1), link(2, 'B', true)], [{ slug: 'A', name: 'Alpha' }]);
+  assert.equal(ui.el('feCrossFrameworkBrowser').hidden, false);
+  const select = ui.el('feCrossFrameworkView');
+  select.value = 'A';
+  select.dispatchEvent(new ui.window.Event('change'));
+  assert.equal(
+    ui.el('feCrossFrameworkLinks').querySelectorAll('[data-remove-cross-link]').length,
+    1,
+  );
+  // The control page's browser elements are not on the admin page at all.
+  assert.equal(ui.el('crossFrameworkBrowser'), null);
 });

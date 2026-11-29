@@ -1671,6 +1671,13 @@ export function applicabilityBadge(v) {
   return applicabilityPill(v).outerHTML;
 }
 
+// A control's Justification column, as a Statement of Applicability reads:
+// its justification while in scope, and why it is excluded once it is not.
+export function controlJustificationText(control) {
+  if (!control.in_scope && control.exclusion_reason) return control.exclusion_reason;
+  return control.justification || '-';
+}
+
 // The entries of a comma-separated value, as filters arrive in an address.
 export function splitList(value) {
   return String(value || '')

@@ -416,9 +416,16 @@ test('control page renders details, linked records and evidence with untrusted t
     'https://keen.example',
   );
   assert.equal(facets.searchParams.get('max_controls'), '0');
-  // Administrators see the justification and cross-framework link controls.
-  assert.equal(ui.el('controlJustificationCard').style.display, '');
-  assert.equal(ui.el('controlJustification').value, 'Best Practice');
+  // Applicability is read-only here; administrators edit it in the
+  // framework editor, opened on this control's node.
+  assert.deepEqual(
+    [...ui.el('applicabilityView').querySelectorAll('dt,dd')].map((e) => e.textContent),
+    ['Scope', 'In scope', 'Justification', 'Best Practice'],
+  );
+  const editor = '/admin.html?framework=A&node=control%3AA.5.1#framework-editor';
+  assert.equal(ui.el('applicabilityEdit').hidden, false);
+  assert.equal(ui.el('applicabilityEdit').getAttribute('href'), editor);
+  assert.equal(ui.el('crossFrameworkEdit').getAttribute('href'), editor);
   // Related controls wait for their tab.
   assert.equal(
     ui.calls.some((c) => c.url.startsWith('/api/v1/controls/c1/cross-framework')),
@@ -426,11 +433,12 @@ test('control page renders details, linked records and evidence with untrusted t
   );
   await openRelated(ui);
   assert.match(ui.window.location.search, /tab=related/);
-  assert.equal(ui.el('crossFrameworkForm').style.display, '');
-  assert.deepEqual(
-    [...ui.el('crossFrameworkSource').options].map((o) => o.value),
-    ['', 'B'],
-  );
+  // Links are browsed here, never changed.
+  assert.equal(ui.el('crossFrameworkForm'), null);
+  ui.el('crossFrameworkView').value = 'B';
+  ui.el('crossFrameworkView').dispatchEvent(new ui.window.Event('change'));
+  assert.ok(ui.el('crossFrameworkLinks').textContent.trim());
+  assert.equal(ui.el('crossFrameworkLinks').querySelector('[data-remove-cross-link]'), null);
 });
 
 test('non-HTTP guidance URLs are not rendered as links', async (t) => {
@@ -455,10 +463,13 @@ test('readers without risk or ISMS permission do not request restricted links', 
   assert.equal(ui.el('risksCard').hidden, true);
   assert.ok(!ui.calls.some((c) => /\/risks\?/.test(c.url)));
   assert.equal(ui.el('editClauseApplicability').hidden, true);
-  assert.equal(ui.el('controlJustificationCard').style.display, 'none');
+  // Readers see applicability but no way to edit it.
+  assert.equal(ui.el('applicabilityEdit').hidden, true);
+  assert.equal(ui.el('applicabilityEdit').hasAttribute('href'), false);
+  assert.match(ui.el('applicabilityView').textContent, /Best Practice/);
   await openRelated(ui);
   assert.ok([...ui.el('crossFrameworkView').options].some((o) => o.value === 'B'));
-  assert.notEqual(ui.el('crossFrameworkForm').style.display, '');
+  assert.equal(ui.el('crossFrameworkEdit').hidden, true);
   ui.el('controlItemsTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
   await settle(() =>
     /do not have permission to view ISMS/.test(ui.el('controlIsmsView').textContent),
@@ -612,13 +623,12 @@ test('each tab holds its own cards: related items, governance and the changelog'
   // Governance is who answers for the control and why it applies.
   assert.deepEqual(
     [...ui.el('controlGovernancePane').children].map((card) => card.id),
-    ['ownersCard', 'controlJustificationCard'],
+    ['ownersCard', 'applicabilityCard'],
   );
   assert.deepEqual(
     [...ui.el('controlChangelogPane').children].map((card) => card.id),
     ['controlChangelog'],
   );
-  assert.equal(ui.el('controlJustificationCard').style.display, '');
 });
 
 test('an unknown or inherited tab name in the address opens Requirements', async (t) => {
@@ -797,61 +807,17 @@ test('a clause catalogue failure leaves edit mode closed with an error', async (
   assert.equal(ui.el('adminClausesCard').hidden, true);
 });
 
-test('administrators save justification and guidance URL, refreshing the guidance link', async (t) => {
+test('administrators save the guidance URL, refreshing the guidance link', async (t) => {
   const { ui, state } = await controlPage(t);
-  ui.el('controlJustification').value = '';
-  ui.el('saveControlJustification').click();
-  await settle(() => state.patched.length === 1);
-  assert.deepEqual(state.patched[0], {
-    path: '/api/v1/admin/controls/c1/justification',
-    body: { justification: null },
-  });
-  await settle(() => ui.el('ctrlMeta').textContent === 'A · control · in scope');
-
   ui.el('editClauseApplicability').click();
   await settle(() => ui.el('controlClauses').options.length);
   ui.el('controlUpstreamUrl').value = ' javascript:alert(1) ';
   ui.el('saveControlUpstreamUrl').click();
-  await settle(() => state.patched.length === 2);
-  assert.deepEqual(state.patched[1].body, { upstream_url: 'javascript:alert(1)' });
+  await settle(() => state.patched.length === 1);
+  assert.deepEqual(state.patched[0].body, { upstream_url: 'javascript:alert(1)' });
   await settle(() => ui.el('status').textContent === 'Control upstream URL saved');
   await settle(() => ui.el('saveControlUpstreamUrl').disabled === false);
   assert.equal(ui.el('ctrlLinks').querySelector('a'), null);
-});
-
-test('administrators link and unlink controls from another framework', async (t) => {
-  const prompts = [];
-  const { ui, state } = await controlPage(t, {
-    confirm: (options) => (prompts.push(options), true),
-  });
-  await openRelated(ui);
-  ui.el('crossFrameworkForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
-  assert.equal(state.posted.length, 0);
-  ui.el('crossFrameworkSource').value = 'B';
-  ui.el('crossFrameworkSource').dispatchEvent(new ui.window.Event('change'));
-  await settle(() => ui.el('crossFrameworkControl').options.length === 3);
-  assert.equal(ui.el('crossFrameworkControl').querySelector('b'), null);
-  assert.equal(ui.el('crossFrameworkControl').options[2].textContent, 'B8 · control');
-  ui.el('crossFrameworkControl').value = 'b7';
-  ui.el('crossFrameworkRationale').value = 'Same evidence';
-  ui.el('crossFrameworkForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
-  await settle(() => state.posted.length === 1);
-  assert.deepEqual(state.posted[0], {
-    path: '/api/v1/controls/c1/cross-framework',
-    body: { source_control_id: 'b7', rationale: 'Same evidence' },
-  });
-  await settle(() => /Control link saved/.test(ui.el('status').textContent));
-  assert.equal(ui.el('crossFrameworkRationale').value, '');
-  // The selected framework survives the refresh.
-  assert.equal(ui.el('crossFrameworkSource').value, 'B');
-
-  ui.el('crossFrameworkView').value = 'B';
-  ui.el('crossFrameworkView').dispatchEvent(new ui.window.Event('change'));
-  ui.el('crossFrameworkLinks').querySelector('[data-remove-cross-link]').click();
-  await settle(() => state.removed.length === 1);
-  assert.deepEqual(state.removed, ['/api/v1/controls/c1/cross-framework/x1']);
-  assert.equal(prompts[0].title, 'Remove inherited evidence relationship');
-  await settle(() => /Control link removed/.test(ui.el('status').textContent));
 });
 
 test('control load failures and evidence failures are reported', async (t) => {
@@ -911,14 +877,8 @@ test('failed or forbidden link lookups are contained in their own panels', async
   assert.match(ui.el('rows').textContent, /pushed/);
 });
 
-test('refused saves and link changes are reported and leave the controls usable', async (t) => {
-  const { ui, state } = await controlPage(t, {
-    fail: { patch: true, post: true, remove: true, sourceControls: true },
-  });
-  ui.el('saveControlJustification').click();
-  await settle(() => ui.el('status').textContent === 'Failed to save justification: Patch refused');
-  assert.equal(ui.el('saveControlJustification').disabled, false);
-
+test('refused saves are reported and leave the controls usable', async (t) => {
+  const { ui, state } = await controlPage(t, { fail: { patch: true } });
   ui.el('editClauseApplicability').click();
   await settle(() => ui.el('controlClauses').options.length);
   ui.el('saveClauseLinks').click();
@@ -928,24 +888,7 @@ test('refused saves and link changes are reported and leave the controls usable'
   ui.el('saveControlUpstreamUrl').click();
   await settle(() => ui.el('status').textContent === 'Failed to save control URL: Patch refused');
   assert.equal(ui.el('saveControlUpstreamUrl').disabled, false);
-  assert.equal(state.patched.length, 3);
-
-  await openRelated(ui);
-  ui.el('crossFrameworkSource').value = 'B';
-  ui.el('crossFrameworkSource').dispatchEvent(new ui.window.Event('change'));
-  await settle(() => /Could not load source controls/.test(ui.el('status').textContent));
-  assert.equal(ui.el('crossFrameworkControl').options.length, 1);
-  ui.el('crossFrameworkControl').add(new ui.window.Option('B7', 'b7'));
-  ui.el('crossFrameworkControl').value = 'b7';
-  ui.el('crossFrameworkForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
-  await settle(() => ui.el('status').textContent === 'Could not link controls: Post refused');
-  ui.el('crossFrameworkView').value = 'B';
-  ui.el('crossFrameworkView').dispatchEvent(new ui.window.Event('change'));
-  ui.el('crossFrameworkLinks').querySelector('[data-remove-cross-link]').click();
-  await settle(
-    () => ui.el('status').textContent === 'Could not remove control link: Delete refused',
-  );
-  assert.deepEqual(state.removed, ['/api/v1/controls/c1/cross-framework/x1']);
+  assert.equal(state.patched.length, 2);
 });
 
 test('a saved guidance URL becomes the Guidance link, and a failed saved search is reported', async (t) => {
@@ -1239,38 +1182,6 @@ test('a tab chosen while the control loads fills once the control arrives', asyn
     ui.calls.some((c) => c.url.includes('/evidence/summary')),
     false,
   );
-});
-
-test('linking or unlinking a control reloads Requirements and evidence when next shown', async (t) => {
-  const { ui } = await controlPage(t, {
-    query: '&id=c1',
-  });
-  const count = (part) => ui.calls.filter((c) => c.url.includes(part)).length;
-  ui.el('controlEvidenceTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
-  await settle(() => /pushed/.test(ui.el('rows').textContent));
-  assert.deepEqual([count('/evidence/summary'), count('/api/v1/events?')], [1, 1]);
-
-  await openRelated(ui);
-  ui.el('crossFrameworkSource').value = 'B';
-  ui.el('crossFrameworkSource').dispatchEvent(new ui.window.Event('change'));
-  await settle(() => ui.el('crossFrameworkControl').options.length === 3);
-  ui.el('crossFrameworkControl').value = 'b7';
-  ui.el('crossFrameworkForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
-  await settle(() => /Control link saved/.test(ui.el('status').textContent));
-  await settle(() => ui.idle());
-  // Nothing reloads behind the Related controls tab.
-  assert.deepEqual([count('/evidence/summary'), count('/api/v1/events?')], [1, 1]);
-  ui.el('controlRequirementsTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
-  await settle(() => count('/evidence/summary') === 2);
-  ui.el('controlEvidenceTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
-  await settle(() => count('/api/v1/events?') === 2);
-
-  ui.el('crossFrameworkView').value = 'B';
-  ui.el('crossFrameworkView').dispatchEvent(new ui.window.Event('change'));
-  ui.el('crossFrameworkLinks').querySelector('[data-remove-cross-link]').click();
-  await settle(() => /Control link removed/.test(ui.el('status').textContent));
-  ui.el('controlRequirementsTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
-  await settle(() => count('/evidence/summary') === 3);
 });
 
 test('the ISMS tab names what it lists when only policies or measures are linked', async (t) => {
@@ -1648,53 +1559,8 @@ test('related controls stay browsable by framework slug when the catalogue canno
   );
   assert.equal(ui.el('crossFrameworkBrowser').hidden, false);
   assert.match(ui.el('crossFrameworkSummary').textContent, /1 related control across 1 framework/);
-  // Without the catalogue an administrator has no framework to link from yet.
-  assert.equal(ui.el('crossFrameworkForm').style.display, '');
-  assert.deepEqual(
-    [...ui.el('crossFrameworkSource').options].map((o) => o.value),
-    [''],
-  );
   assert.equal(ui.el('status').textContent, '');
   assert.ok(requested.includes('/api/v1/frameworks'));
-});
-
-test('choosing no source framework empties the control choices without a request', async (t) => {
-  const { ui } = await controlPage(t);
-  await openRelated(ui);
-  const catalogueCalls = () =>
-    ui.calls.filter((c) => c.url.startsWith('/api/v1/controls?framework=')).length;
-  ui.el('crossFrameworkSource').value = 'B';
-  ui.el('crossFrameworkSource').dispatchEvent(new ui.window.Event('change'));
-  await settle(() => ui.el('crossFrameworkControl').options.length === 3);
-  ui.el('crossFrameworkSource').value = '';
-  ui.el('crossFrameworkSource').dispatchEvent(new ui.window.Event('change'));
-  assert.deepEqual(
-    [...ui.el('crossFrameworkControl').options].map((o) => [o.value, o.textContent]),
-    [['', 'Choose control']],
-  );
-  await new Promise((r) => setTimeout(r, 10));
-  assert.equal(catalogueCalls(), 1);
-});
-
-test('clicks beside Remove and a declined removal leave the control link in place', async (t) => {
-  const { ui, state, confirmations } = await (async () => {
-    const answers = [];
-    const loaded = await controlPage(t, { confirm: (options) => (answers.push(options), false) });
-    return { ...loaded, confirmations: answers };
-  })();
-  await openRelated(ui);
-  ui.el('crossFrameworkView').value = 'B';
-  ui.el('crossFrameworkView').dispatchEvent(new ui.window.Event('change'));
-  ui.el('crossFrameworkLinks').querySelector('summary').click();
-  ui.el('crossFrameworkLinks').firstElementChild.click();
-  await new Promise((r) => setTimeout(r, 10));
-  assert.equal(confirmations.length, 0);
-  ui.el('crossFrameworkLinks').querySelector('[data-remove-cross-link]').click();
-  await settle(() => confirmations.length === 1);
-  await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual(state.removed, []);
-  assert.equal(ui.el('status').textContent, '');
-  assert.ok(ui.el('crossFrameworkLinks').querySelector('[data-remove-cross-link="x1"]'));
 });
 
 test('an uploaded policy without a file name and an unnamed measure are still listed', async (t) => {
@@ -1731,19 +1597,6 @@ test('an uploaded policy without a file name and an unnamed measure are still li
     measure.querySelector('a').getAttribute('href'),
     '/isms-effectiveness-measure.html?id=m6&framework=A',
   );
-});
-
-test('saving the justification while the clause catalogue loads reports the save', async (t) => {
-  let release;
-  const clauseGate = new Promise((r) => (release = r));
-  const { ui, state } = await controlPage(t, { clauseGate });
-  ui.el('editClauseApplicability').click();
-  ui.el('saveControlJustification').click();
-  await settle(() => state.patched.length === 1);
-  await settle(() => ui.el('saveControlJustification').disabled === false);
-  assert.equal(ui.el('status').textContent, 'Control justification saved');
-  release();
-  await settle(() => ui.el('controlClauses').options.length);
 });
 
 const governance = (ui) =>
@@ -1933,4 +1786,40 @@ test('accounts that cannot read stories get no stories card and no request for o
   ui.el('controlItemsTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
   await settle(() => !/Loading ISMS/.test(ui.el('controlIsmsView').textContent));
   assert.ok(!ui.calls.some((c) => c.url.includes('/stories/')));
+});
+
+test('an excluded control shows why, and its editor link carries its reference safely', async (t) => {
+  const { ui } = await controlPage(t, {
+    control: baseControl({
+      ref: 'A.5 & <x>#1',
+      type: 'annex_control',
+      in_scope: false,
+      justification: null,
+      exclusion_reason: '<img src=x onerror=alert(1)> Run by the landlord',
+    }),
+  });
+  await settle(() => /Out of scope/.test(ui.el('applicabilityView').textContent));
+  assert.deepEqual(
+    [...ui.el('applicabilityView').querySelectorAll('dt,dd')].map((e) => e.textContent),
+    [
+      'Scope',
+      'Out of scope',
+      'Justification',
+      'Not set',
+      'Reason for exclusion',
+      '<img src=x onerror=alert(1)> Run by the landlord',
+    ],
+  );
+  assert.equal(ui.el('applicabilityView').querySelector('img'), null);
+  const href = new URL(ui.el('applicabilityEdit').href);
+  assert.equal(href.pathname, '/admin.html');
+  assert.equal(href.hash, '#framework-editor');
+  assert.equal(href.searchParams.get('framework'), 'A');
+  assert.equal(href.searchParams.get('node'), 'annex_control:A.5 & <x>#1');
+});
+
+test('an excluded control without a recorded reason says so', async (t) => {
+  const { ui } = await controlPage(t, { control: baseControl({ in_scope: false }) });
+  await settle(() => /Out of scope/.test(ui.el('applicabilityView').textContent));
+  assert.match(ui.el('applicabilityView').textContent, /Reason for exclusionNot recorded/);
 });

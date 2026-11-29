@@ -352,7 +352,39 @@
           <label class="form-label mt-2">Upstream URL</label><input id="fe-node-url" type="url" class="form-control">
           <label class="form-label mt-2">Sort order</label><input id="fe-sort" type="number" class="form-control" value="0">
           <label class="form-check mt-2"><input id="fe-scope" type="checkbox" class="form-check-input" checked> In scope</label>
+          <div id="fe-applicability">
+            <label class="form-label mt-2" for="fe-justification">Justification</label>
+            <select id="fe-justification" class="form-select" aria-describedby="fe-justification-help"><option value="">Not set</option><option>Best Practice</option><option>Result of Risk Assessment</option><option>Applicable but not Implemented</option><option>Limited Applicability</option></select>
+            <div id="fe-justification-help" class="form-text">The Statement of Applicability justification for this control.</div>
+            <div id="fe-exclusion" hidden>
+              <label class="form-label mt-2" for="fe-exclusion-reason">Why is this control out of scope?</label>
+              <textarea id="fe-exclusion-reason" class="form-control" rows="3" maxlength="4000" aria-describedby="fe-exclusion-help"></textarea>
+              <div id="fe-exclusion-help" class="form-text">Required while the control is out of scope. It shows on the control and in the Statement of Applicability.</div>
+            </div>
+          </div>
           <div class="d-flex gap-2 mt-3"><button id="fe-save-node" class="btn btn-primary">Save node</button><button id="fe-delete-node" class="btn btn-outline-danger">Delete node</button></div>
+          <section id="fe-links" class="border-top mt-4 pt-3" hidden aria-labelledby="fe-links-heading">
+            <h3 class="h6 mb-1" id="fe-links-heading">Related controls in other frameworks</h3>
+            <p class="small-muted">Evidence mapped to a source control appears on this control too. Links are directional, apply to existing and future evidence, and save as soon as you add or remove them.</p>
+            <div id="feCrossFrameworkBrowser" class="mb-2" hidden>
+              <label class="form-label" for="feCrossFrameworkView">View related controls from</label>
+              <select class="form-select mb-2" id="feCrossFrameworkView" aria-describedby="feCrossFrameworkSummary"></select>
+              <div id="feCrossFrameworkSummary" class="small-muted" role="status"></div>
+            </div>
+            <div id="feCrossFrameworkLinks" class="mb-2 small-muted">Loading linked controls</div>
+            <nav id="feCrossFrameworkPager" class="d-flex gap-2 align-items-center mb-2" aria-label="Related controls pages" hidden>
+              <button id="feCrossFrameworkPrevious" class="btn btn-sm btn-outline-secondary" type="button">Previous</button>
+              <span id="feCrossFrameworkPage" class="small-muted"></span>
+              <button id="feCrossFrameworkNext" class="btn btn-sm btn-outline-secondary" type="button">Next</button>
+            </nav>
+            <form id="fe-link-form" class="row g-2 align-items-end">
+              <div class="col-md-6"><label class="form-label" for="fe-link-framework">Source framework</label><select class="form-select" id="fe-link-framework" required></select></div>
+              <div class="col-md-6"><label class="form-label" for="fe-link-control">Source control</label><select class="form-select" id="fe-link-control" required></select></div>
+              <div class="col-md-9"><label class="form-label" for="fe-link-rationale">Why does evidence apply to both?</label><input class="form-control" id="fe-link-rationale" required maxlength="4000"></div>
+              <div class="col-md-3"><button id="fe-link-add" class="btn btn-outline-primary w-100" type="submit">Link</button></div>
+            </form>
+            <div id="fe-link-message" class="small mt-2" role="status"></div>
+          </section>
         </div></div></div></div></section>
       </div>
 
