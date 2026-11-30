@@ -1,10 +1,12 @@
 // Sample-export masking in the browser. Audit ZIP captures and evidence PDF
-// captures share these rules, and the cases follow the server-side contract in
-// services/api/tests/test_redaction_contracts.py so both sides hide the same
+// captures share these rules, and the cases in support/sample-masking-cases.json
+// are also the server-side contract in
+// services/api/tests/test_redaction_contracts.py, so both sides hide the same
 // addresses.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { loadUi } from './support/load-ui.mjs';
 import { firstPartyScripts } from './support/first-party-scripts.mjs';
 
@@ -16,49 +18,11 @@ async function masking(t, html = '') {
   return ui;
 }
 
-const cases = [
-  ['contact a@example.test', 'contact [MASKED_EMAIL]'],
-  ['from 192.0.2.1', 'from [MASKED_IP]'],
-  ['from 2001:db8::1', 'from [MASKED_IP]'],
-  ['at 13:40:19', 'at 13:40:19'],
-  ['version 1.2.3', 'version 1.2.3'],
-  ['bad 999.999.999.999', 'bad 999.999.999.999'],
-  // Sentence punctuation does not let an address escape masking.
-  ['Login from 192.0.2.1.', 'Login from [MASKED_IP].'],
-  ['Mail a@example.test.', 'Mail [MASKED_EMAIL].'],
-  ['Peers: 192.0.2.1, 198.51.100.7.', 'Peers: [MASKED_IP], [MASKED_IP].'],
-  ['from fe80::1.', 'from [MASKED_IP].'],
-  // A colon after an address introduces the rest of a log message.
-  [
-    'address 2001:db8::1: Name or service not known',
-    'address [MASKED_IP]: Name or service not known',
-  ],
-  ['peer 2001:db8:1:2:3:4:5:6: refused', 'peer [MASKED_IP]: refused'],
-  ['at 13:40:19: done', 'at 13:40:19: done'],
-  ['mapped 0:0:0:0:0:ffff:192.0.2.1.', 'mapped [MASKED_IP].'],
-  ['route via 2001:db8::.', 'route via [MASKED_IP].'],
-  ['(a@example.test)', '([MASKED_EMAIL])'],
-  ['a@mail.example.co.uk', '[MASKED_EMAIL]'],
-  // A display name identifies the person as much as the address does.
-  ['Alice Smith <alice@example.test>', '[MASKED_EMAIL]'],
-  [
-    'To: "Smith, Alice" <alice@example.test>, Bob <bob@example.test>',
-    'To: [MASKED_EMAIL], [MASKED_EMAIL]',
-  ],
-  ['Dr. J. R. R. Tolkien-Smith <jrr@example.test>', '[MASKED_EMAIL]'],
-  ['Ünal Yılmaz <unal@example.test>', '[MASKED_EMAIL]'],
-  ['Reply-To: <noreply@example.test>', 'Reply-To: [MASKED_EMAIL]'],
-  ['Version 1.2.3 sent by bob <b@example.test>', 'Version 1.2.3 [MASKED_EMAIL]'],
-  ['ticket #42: Bob <bob@example.test>', 'ticket #42: [MASKED_EMAIL]'],
-  ['see https://x.example/<alice@example.test>', 'see https://x.example/[MASKED_EMAIL]'],
-  // Longer dotted tokens are versions or host names.
-  ['build 1.2.3.4.5', 'build 1.2.3.4.5'],
-  ['host 192.0.2.1a', 'host 192.0.2.1a'],
-  // Colon-separated tokens that are not addresses.
-  ['ratio 1:2:3:4', 'ratio 1:2:3:4'],
-  ['id ab::cd::ef', 'id ab::cd::ef'],
-  ['node 1:2:3:4:5:6:7:8:9', 'node 1:2:3:4:5:6:7:8:9'],
-];
+// The server's test reads the same cases, so the two maskers cannot drift.
+const corpus = JSON.parse(
+  await readFile(new URL('./support/sample-masking-cases.json', import.meta.url), 'utf8'),
+);
+const cases = corpus.groups.flatMap((group) => group.cases);
 
 test('text is masked as the server masks sample exports', async (t) => {
   const { api } = await masking(t);
@@ -173,13 +137,24 @@ test('long runs of address characters are masked in bounded time', () => {
       '1:'.repeat(32768) + 'z',
       '.'.repeat(65536) + ':1',
       'a:'.repeat(32768) + '.x',
+      '%'.repeat(65536) + '40',
+      'https://x.example/?' + 'k=%25%34&'.repeat(8192),
     ];
     for (const text of hostile) {
       if (maskEventDataString(' ' + text) !== ' ' + text) throw new Error('changed');
     }
     // Long runs before a bracketed address finish, and the address is masked.
-    for (const text of ['Ab '.repeat(30000) + '<a@b.co>', '<'.repeat(30000) + 'a@b.co>']) {
-      if (!maskEventDataString(text).endsWith('[MASKED_EMAIL]')) throw new Error('address kept');
+    for (const text of [
+      'Ab '.repeat(30000) + '<a@b.co>',
+      '<'.repeat(30000) + 'a@b.co>',
+      'a%40 '.repeat(30000) + 'c%40b.co',
+      'https://x.example/?' + 'k=v&'.repeat(16384) + 'e=a%40b.co',
+    ]) {
+      // A link writes its masked value out encoded, as the server does.
+      const masked = maskEventDataString(text);
+      if (!masked.endsWith('[MASKED_EMAIL]') && !masked.endsWith('%5BMASKED_EMAIL%5D')) {
+        throw new Error('address kept');
+      }
     }
     const tail = '1:'.repeat(32768) + 'z then 2001:db8::1.';
     if (maskEventDataString(tail) !== '1:'.repeat(32768) + 'z then [MASKED_IP].') {

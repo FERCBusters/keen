@@ -1,7 +1,8 @@
 // Masks e-mail and IP addresses in text that leaves Keen in a sample export.
 // Evidence and audit exports share these rules. They follow mask_event_data_str
-// in services/api/app/security/redaction.py, so a capture made in the browser
-// hides what a server-side sample export hides.
+// in mosp's mosp/security/redaction.py, so a capture made in the browser hides
+// what a server-side sample export hides, including addresses a link's query
+// string holds percent-encoded.
 
 function isValidIpv4Literal(value) {
   return /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(
@@ -33,11 +34,22 @@ function isIpv6Address(text) {
 // may carry apostrophes, dots and hyphens, or one quoted string; every
 // repetition is bounded.
 const NAME_WORD = "\\p{L}{1,40}(?:['.-]\\p{L}{1,40}){0,3}\\.?";
+// A link's query string carries the at sign percent-encoded.
+const AT = '(?:@|%40)';
 const MAILBOX = new RegExp(
   `(?:(^|[^\\w"'.-])("[^"\\n]{1,100}"|${NAME_WORD}(?:[ \\t]+${NAME_WORD}){0,4})[ \\t]*)?` +
-    '<[ \\t]*[A-Za-z0-9._%+-]{1,128}@[A-Za-z0-9.-]+\\.[A-Za-z]{2,63}[ \\t]*>',
+    `<[ \\t]*[A-Za-z0-9._%+-]{1,128}${AT}[A-Za-z0-9.-]+\\.[A-Za-z]{2,63}[ \\t]*>`,
   'giu',
 );
+// A trailing full stop ends a sentence; ".<letter or digit>" continues the
+// address.
+const EMAIL = new RegExp(
+  `(^|[^A-Za-z0-9._%+-])([A-Za-z0-9._%+-]{1,128})${AT}([A-Za-z0-9.-]+\\.[A-Za-z]{2,63})` +
+    '(?![A-Za-z0-9_%+-]|\\.[A-Za-z0-9])',
+  'g',
+);
+// A link of any scheme with an authority, found as the server finds one.
+const LINK = /(?:https?|(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,31}):\/\/[^\s"'<>]+/gi;
 
 // Asks the API to mask what it returns for a sample export. Evidence and audit
 // exports add the flag only here, so a request that already carries a query
@@ -46,16 +58,45 @@ export function sampleExportUrl(url) {
   return `${url}${String(url).includes('?') ? '&' : '?'}sample_export=1`;
 }
 
+// A query or fragment's values masked as decoded text, written out again only
+// when masking changed one.
+function maskLinkValues(text) {
+  if (text == null || !text.includes('=')) return text;
+  const pairs = [...new URLSearchParams(text)];
+  const hidden = pairs.map(([key, value]) => [maskText(key), maskText(value)]);
+  const changed = hidden.some(([key, value], i) => key !== pairs[i][0] || value !== pairs[i][1]);
+  return changed ? new URLSearchParams(hidden).toString() : text;
+}
+
+// A link with its query and fragment values masked, as the server's
+// _mask_link does. Redaction re-encodes a link's query string, where an at
+// sign or a colon is percent-encoded and an address no longer reads as one.
+function maskLink(url) {
+  const hash = url.indexOf('#');
+  const head = hash < 0 ? url : url.slice(0, hash);
+  const fragment = hash < 0 ? null : url.slice(hash + 1);
+  const question = head.indexOf('?');
+  const base = question < 0 ? head : head.slice(0, question);
+  const query = question < 0 ? null : head.slice(question + 1);
+  const maskedQuery = maskLinkValues(query);
+  const maskedFragment = maskLinkValues(fragment);
+  if (maskedQuery === query && maskedFragment === fragment) return url;
+  return (
+    base +
+    (maskedQuery == null ? '' : `?${maskedQuery}`) +
+    (maskedFragment == null ? '' : `#${maskedFragment}`)
+  );
+}
+
 export function maskEventDataString(value) {
   if (value == null) return value;
-  let txt = String(value);
+  return maskText(String(value).replace(LINK, maskLink));
+}
+
+function maskText(value) {
+  let txt = value;
   txt = txt.replace(MAILBOX, (match, prefix) => `${prefix || ''}[MASKED_EMAIL]`);
-  // A full stop after an address ends the sentence; ".<letter or digit>"
-  // continues the address.
-  txt = txt.replace(
-    /(^|[^A-Za-z0-9._%+-])([A-Za-z0-9._%+-]{1,128})@([A-Za-z0-9.-]+\.[A-Za-z]{2,63})(?![A-Za-z0-9_%+-]|\.[A-Za-z0-9])/g,
-    '$1[MASKED_EMAIL]',
-  );
+  txt = txt.replace(EMAIL, '$1[MASKED_EMAIL]');
   // Bounded repetitions keep the scan linear on long runs of colons, dots and
   // digits. The longest IPv6 address, with its punctuation, fits within them.
   txt = txt.replace(

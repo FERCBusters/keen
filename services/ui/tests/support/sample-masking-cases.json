@@ -1,0 +1,195 @@
+{
+  "about": "Sample-export masking cases shared by the server masker (services/api/tests/test_redaction_contracts.py) and the browser masker (services/ui/tests/evidence-export-masking.test.mjs), so a capture made in the browser hides what a server-side sample export hides.",
+  "groups": [
+    {
+      "why": "Addresses are masked; times, versions and impossible addresses are not.",
+      "cases": [
+        [
+          "contact a@example.test",
+          "contact [MASKED_EMAIL]"
+        ],
+        [
+          "from 192.0.2.1",
+          "from [MASKED_IP]"
+        ],
+        [
+          "from 2001:db8::1",
+          "from [MASKED_IP]"
+        ],
+        [
+          "at 13:40:19",
+          "at 13:40:19"
+        ],
+        [
+          "version 1.2.3",
+          "version 1.2.3"
+        ],
+        [
+          "bad 999.999.999.999",
+          "bad 999.999.999.999"
+        ]
+      ]
+    },
+    {
+      "why": "Sentence punctuation does not let an address escape masking.",
+      "cases": [
+        [
+          "Login from 192.0.2.1.",
+          "Login from [MASKED_IP]."
+        ],
+        [
+          "Mail a@example.test.",
+          "Mail [MASKED_EMAIL]."
+        ],
+        [
+          "Peers: 192.0.2.1, 198.51.100.7.",
+          "Peers: [MASKED_IP], [MASKED_IP]."
+        ],
+        [
+          "from fe80::1.",
+          "from [MASKED_IP]."
+        ]
+      ]
+    },
+    {
+      "why": "A colon after an address introduces the rest of a log message.",
+      "cases": [
+        [
+          "address 2001:db8::1: Name or service not known",
+          "address [MASKED_IP]: Name or service not known"
+        ],
+        [
+          "peer 2001:db8:1:2:3:4:5:6: refused",
+          "peer [MASKED_IP]: refused"
+        ],
+        [
+          "at 13:40:19: done",
+          "at 13:40:19: done"
+        ],
+        [
+          "mapped 0:0:0:0:0:ffff:192.0.2.1.",
+          "mapped [MASKED_IP]."
+        ],
+        [
+          "route via 2001:db8::.",
+          "route via [MASKED_IP]."
+        ],
+        [
+          "(a@example.test)",
+          "([MASKED_EMAIL])"
+        ],
+        [
+          "a@mail.example.co.uk",
+          "[MASKED_EMAIL]"
+        ]
+      ]
+    },
+    {
+      "why": "A display name identifies the person as much as the address does; words that are not a name stay.",
+      "cases": [
+        [
+          "Alice Smith <alice@example.test>",
+          "[MASKED_EMAIL]"
+        ],
+        [
+          "To: \"Smith, Alice\" <alice@example.test>, Bob <bob@example.test>",
+          "To: [MASKED_EMAIL], [MASKED_EMAIL]"
+        ],
+        [
+          "Dr. J. R. R. Tolkien-Smith <jrr@example.test>",
+          "[MASKED_EMAIL]"
+        ],
+        [
+          "Ünal Yılmaz <unal@example.test>",
+          "[MASKED_EMAIL]"
+        ],
+        [
+          "Reply-To: <noreply@example.test>",
+          "Reply-To: [MASKED_EMAIL]"
+        ],
+        [
+          "Version 1.2.3 sent by bob <b@example.test>",
+          "Version 1.2.3 [MASKED_EMAIL]"
+        ],
+        [
+          "ticket #42: Bob <bob@example.test>",
+          "ticket #42: [MASKED_EMAIL]"
+        ],
+        [
+          "see https://x.example/<alice@example.test>",
+          "see https://x.example/[MASKED_EMAIL]"
+        ]
+      ]
+    },
+    {
+      "why": "Longer dotted tokens are versions or host names; colon-separated tokens that are not addresses stay.",
+      "cases": [
+        [
+          "build 1.2.3.4.5",
+          "build 1.2.3.4.5"
+        ],
+        [
+          "host 192.0.2.1a",
+          "host 192.0.2.1a"
+        ],
+        [
+          "ratio 1:2:3:4",
+          "ratio 1:2:3:4"
+        ],
+        [
+          "id ab::cd::ef",
+          "id ab::cd::ef"
+        ],
+        [
+          "node 1:2:3:4:5:6:7:8:9",
+          "node 1:2:3:4:5:6:7:8:9"
+        ]
+      ]
+    },
+    {
+      "why": "A link's query and fragment carry addresses percent-encoded, as redaction writes them out again; they are masked as decoded text, and a link masking leaves unchanged keeps its own encoding.",
+      "cases": [
+        [
+          "mail alice%40example.test",
+          "mail [MASKED_EMAIL]"
+        ],
+        [
+          "Alice <alice%40example.test>",
+          "[MASKED_EMAIL]"
+        ],
+        [
+          "https://x.example/?email=alice%40example.test",
+          "https://x.example/?email=%5BMASKED_EMAIL%5D"
+        ],
+        [
+          "https://x.example/?u=alice%2Edoe%40example.test",
+          "https://x.example/?u=%5BMASKED_EMAIL%5D"
+        ],
+        [
+          "https://x.example/?ip=2001%3Adb8%3A%3A1",
+          "https://x.example/?ip=%5BMASKED_IP%5D"
+        ],
+        [
+          "https://x.example/p?q=hello+world&who=a%40example.test#to=bob%40example.test",
+          "https://x.example/p?q=hello+world&who=%5BMASKED_EMAIL%5D#to=%5BMASKED_EMAIL%5D"
+        ],
+        [
+          "https://x.example/p#to=bob%40example.test",
+          "https://x.example/p#to=%5BMASKED_EMAIL%5D"
+        ],
+        [
+          "ssh://git@forge.example/repo?mail=dan%40example.test",
+          "ssh://[MASKED_EMAIL]/repo?mail=%5BMASKED_EMAIL%5D"
+        ],
+        [
+          "https://x.example/?at=13%3A40%3A19&next=%2Fhome",
+          "https://x.example/?at=13%3A40%3A19&next=%2Fhome"
+        ],
+        [
+          "discount 100%40 today",
+          "discount 100%40 today"
+        ]
+      ]
+    }
+  ]
+}

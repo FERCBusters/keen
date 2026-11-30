@@ -80,53 +80,23 @@ def test_custom_redaction_extends_defaults_and_replace_is_explicit(monkeypatch):
     }
 
 
-@pytest.mark.parametrize(
-    "text,expected",
-    [
-        ("contact a@example.test", "contact [MASKED_EMAIL]"),
-        ("from 192.0.2.1", "from [MASKED_IP]"),
-        ("from 2001:db8::1", "from [MASKED_IP]"),
-        ("at 13:40:19", "at 13:40:19"),
-        ("version 1.2.3", "version 1.2.3"),
-        ("bad 999.999.999.999", "bad 999.999.999.999"),
-        # Sentence punctuation must not let an address escape masking.
-        ("Login from 192.0.2.1.", "Login from [MASKED_IP]."),
-        ("Mail a@example.test.", "Mail [MASKED_EMAIL]."),
-        ("Peers: 192.0.2.1, 198.51.100.7.", "Peers: [MASKED_IP], [MASKED_IP]."),
-        ("from fe80::1.", "from [MASKED_IP]."),
-        # A colon after an address introduces the rest of a log message.
+# The browser masker's test (services/ui/tests/evidence-export-masking.test.mjs)
+# reads the same cases, so a capture made in the browser hides what a
+# server-side sample export hides.
+SAMPLE_MASKING_CASES = [
+    tuple(case)
+    for group in json.loads(
         (
-            "address 2001:db8::1: Name or service not known",
-            "address [MASKED_IP]: Name or service not known",
-        ),
-        ("peer 2001:db8:1:2:3:4:5:6: refused", "peer [MASKED_IP]: refused"),
-        ("at 13:40:19: done", "at 13:40:19: done"),
-        ("mapped 0:0:0:0:0:ffff:192.0.2.1.", "mapped [MASKED_IP]."),
-        ("route via 2001:db8::.", "route via [MASKED_IP]."),
-        ("(a@example.test)", "([MASKED_EMAIL])"),
-        ("a@mail.example.co.uk", "[MASKED_EMAIL]"),
-        # A display name identifies the person as much as the address does.
-        ("Alice Smith <alice@example.test>", "[MASKED_EMAIL]"),
-        (
-            'To: "Smith, Alice" <alice@example.test>, Bob <bob@example.test>',
-            "To: [MASKED_EMAIL], [MASKED_EMAIL]",
-        ),
-        ("Dr. J. R. R. Tolkien-Smith <jrr@example.test>", "[MASKED_EMAIL]"),
-        ("Ünal Yılmaz <unal@example.test>", "[MASKED_EMAIL]"),
-        ("Reply-To: <noreply@example.test>", "Reply-To: [MASKED_EMAIL]"),
-        # Words that are not a name stay: numbers, punctuation and URLs.
-        ("Version 1.2.3 sent by bob <b@example.test>", "Version 1.2.3 [MASKED_EMAIL]"),
-        ("ticket #42: Bob <bob@example.test>", "ticket #42: [MASKED_EMAIL]"),
-        (
-            "see https://x.example/<alice@example.test>",
-            "see https://x.example/[MASKED_EMAIL]",
-        ),
-        # Longer dotted tokens are left alone as versions or host names.
-        ("build 1.2.3.4.5", "build 1.2.3.4.5"),
-        ("host 192.0.2.1a", "host 192.0.2.1a"),
-    ],
-)
-def test_sample_masking_does_not_confuse_times_or_versions(text, expected):
+            Path(__file__).resolve().parents[2]
+            / "ui/tests/support/sample-masking-cases.json"
+        ).read_text(encoding="utf-8")
+    )["groups"]
+    for case in group["cases"]
+]
+
+
+@pytest.mark.parametrize("text,expected", SAMPLE_MASKING_CASES)
+def test_sample_masking_hides_what_the_browser_masker_hides(text, expected):
     assert r.mask_event_data_str(text) == expected
 
 

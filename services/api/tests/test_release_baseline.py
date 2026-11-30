@@ -145,6 +145,7 @@ def test_release_revision_chain_contains_no_catalogue_transformations():
     config.set_main_option("script_location", str(root / "alembic"))
     script = ScriptDirectory.from_config(config)
     assert [r.revision for r in script.walk_revisions()] == [
+        "0062_attendee_mail_account",
         "0061_mcp_refresh_grace",
         "0060_story_controls_legal",
         "0059_isms_legal_register",
@@ -2024,6 +2025,104 @@ def test_isms_business_processes_and_application_configuration_are_removed():
             assert tuple(added) == ("Low", "")
             assert samples(conn) == ["isms_asset"]
             conn.rollback()
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text(f"DROP SCHEMA {schema} CASCADE"))
+        engine.dispose()
+
+
+def test_attendee_rows_lose_copied_account_and_register_addresses():
+    url = required_database_url("KEEN_RETENTION_TEST_DATABASE_URL")
+    root = Path(__file__).resolve().parents[1]
+    engine = create_engine(url)
+    schema = "attendee_mail_" + uuid.uuid4().hex
+    with engine.begin() as conn:
+        conn.execute(text(f"CREATE SCHEMA {schema}"))
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "alembic"))
+    ada, bob, linked, unlinked, audit = (uuid.uuid4() for _ in range(5))
+    try:
+        with engine.connect() as conn:
+            conn.execute(text(f"SET search_path TO {schema},public"))
+            conn.commit()
+            config.attributes["connection"] = conn
+            command.upgrade(config, "0001_release_schema")
+            command.stamp(config, "0002_release_seed")
+            command.upgrade(config, "0061_mcp_refresh_grace")
+            run = lambda sql, **params: conn.execute(text(sql), params)  # noqa: E731
+            for user_id, name, email in (
+                (ada, "ada", "ada@example.test"),
+                # An account without an address is mailed at its username.
+                (bob, "bob@example.test", None),
+            ):
+                run(
+                    "INSERT INTO users (id, username, email, login_key,"
+                    " password_hash, created_at, updated_at,"
+                    " pref_auto_apply_filters, pref_source_colors,"
+                    " pref_landing_page, pref_date_format, authz_version) VALUES"
+                    " (:id, :name, :email, :id, 'unused', now(), now(), false, '{}',"
+                    " '/', 'dmy', 1)",
+                    id=user_id,
+                    name=name,
+                    email=email,
+                )
+            for person_id, user_id, email in (
+                (linked, ada, "ada@register.example.test"),
+                (unlinked, None, "visitor@example.test"),
+            ):
+                run(
+                    "INSERT INTO isms_people (id, name, email, user_id, created_at,"
+                    " updated_at) VALUES (:id, 'Person', :email, :user, now(), now())",
+                    id=person_id,
+                    email=email,
+                    user=user_id,
+                )
+            run(
+                "INSERT INTO audits (id, title, framework_slug, created_at,"
+                " updated_at, schedule_date_rule) VALUES"
+                " (:id, 'Audit', 'fw', now(), now(), 'exact')",
+                id=audit,
+            )
+            rows = {
+                # Copies of an account's address, in any case.
+                "account copy": (ada, None, "ADA@example.test"),
+                "username copy": (bob, None, "bob@example.test"),
+                "person's account copy": (None, linked, "ada@example.test"),
+                # A copy of the People email of a person with an account.
+                "register copy": (None, linked, "ada@register.example.test"),
+                # Typed in by an audit manager, or the only address there is.
+                "typed for an account": (ada, None, "assistant@example.test"),
+                "person without an account": (None, unlinked, "visitor@example.test"),
+                "external": (None, None, "external@example.test"),
+            }
+            for name, (user_id, person_id, email) in rows.items():
+                run(
+                    "INSERT INTO audit_attendees (id, audit_id, name, email, user_id,"
+                    " person_id, created_at) VALUES (:id, :audit, :name, :email,"
+                    " :user, :person, now())",
+                    id=uuid.uuid4(),
+                    audit=audit,
+                    name=name,
+                    email=email,
+                    user=user_id,
+                    person=person_id,
+                )
+            conn.commit()
+
+            command.upgrade(config, "0062_attendee_mail_account")
+            conn.commit()
+            assert dict(run("SELECT name, email FROM audit_attendees").all()) == {
+                "account copy": None,
+                "username copy": None,
+                "person's account copy": None,
+                "register copy": None,
+                "typed for an account": "assistant@example.test",
+                "person without an account": "visitor@example.test",
+                "external": "external@example.test",
+            }
+            command.downgrade(config, "0061_mcp_refresh_grace")
+            conn.commit()
+            assert run("SELECT count(*) FROM audit_attendees").scalar() == 7
     finally:
         with engine.begin() as conn:
             conn.execute(text(f"DROP SCHEMA {schema} CASCADE"))

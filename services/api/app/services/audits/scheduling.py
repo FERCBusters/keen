@@ -6,7 +6,6 @@ from typing import Any
 
 from mosp.core.datetime_utils import utc_now_naive as utcnow
 from mosp.services.errors import DomainError
-from mosp.services.mailer import user_email
 from mosp.services.text import clean_email, clean_text
 from sqlalchemy.orm import Session
 
@@ -88,7 +87,8 @@ def replace_template_attendees(
             audit_id=audit.id,
             user_id=linked_user.id if linked_user is not None else None,
             name=display_name,
-            email=explicit_email or user_email(linked_user),
+            # The account's address is read when mail is sent.
+            email=explicit_email,
             role=clean_text(payload.role, max_len=128, label="attendee role") or None,
             created_at=now,
         )

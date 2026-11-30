@@ -227,7 +227,7 @@ def attendee_dict(x: AuditAttendee) -> dict[str, Any]:
         "username": u.username if u else None,
         "person_username": linked.username if linked else None,
         "name": x.name,
-        "email": x.email or user_email(u),
+        "email": x.email or user_email(u or linked),
         "role": x.role,
         "created_at": iso_or_none(x.created_at),
     }

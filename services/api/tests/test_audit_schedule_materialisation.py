@@ -148,9 +148,11 @@ def test_due_templates_create_one_audit_with_scope_and_attendees(contract_db, ma
     copied = {
         a.name: a.email for a in db.query(AuditAttendee).filter_by(audit_id=audit.id)
     }
+    # Accounts' addresses are read when mail is sent; only a typed address
+    # travels with the row.
     assert copied == {
-        "Lead": "Lead@Example.test",
-        "Second": "second@example.test",
+        "Lead": None,
+        "Second": None,
         "External": "lead@example.test",
         "Former": None,
         "No address": None,
