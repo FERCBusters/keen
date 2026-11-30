@@ -10,7 +10,12 @@ import uuid
 from datetime import date
 
 import pytest
-from app.db.models import AuditScopedClause, AuditScopedControl, AuditScopedIsmsDocument
+from app.db.models import (
+    AuditAttendee,
+    AuditScopedClause,
+    AuditScopedControl,
+    AuditScopedIsmsDocument,
+)
 
 # Imported fixtures: the assembled application and an audit workspace.
 from tests.test_assembled_authority_regressions import keen, unsafe  # noqa: F401
@@ -147,15 +152,24 @@ def test_attendees_are_active_people_named_from_their_account(audits):  # noqa: 
         ("External assessor", "assessor@example.org", None),
         (audits.attendee.username, "attendee@example.com", "Lead auditor"),
     ]
-    # The template keeps the address the attendee had when it was saved.
+    # The template follows the attendee's account, so its mail reaches the
+    # address the account has now; a typed address stays as typed.
     audits.attendee.email = "moved@example.com"
     audits.db.commit()
     listed = _send(audits, "GET", ROOT).json()["items"]
     (saved,) = [item for item in listed if item["id"] == row["id"]]
     assert sorted(a["email"] for a in saved["attendees"]) == [
         "assessor@example.org",
-        "attendee@example.com",
+        "moved@example.com",
     ]
+    stored = {
+        a.name: a.email
+        for a in audits.db.query(AuditAttendee).filter_by(audit_id=uuid.UUID(row["id"]))
+    }
+    assert stored == {
+        audits.attendee.username: None,
+        "External assessor": "assessor@example.org",
+    }
 
 
 def test_the_calendar_lists_occurrences_in_the_requested_window(audits):  # noqa: F811 - fixture imported above

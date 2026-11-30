@@ -2,6 +2,7 @@
 
 import uuid
 
+from mosp.core.email_address import single_mailbox
 from mosp.security.permissions import has_permission
 from mosp.services.errors import DomainError
 from mosp.services.mailer import user_email
@@ -43,6 +44,21 @@ def require_link_authority(db: Session, actor: User, person_id: uuid.UUID, actio
         )
         if held and not has_permission(db, actor, permission):
             raise DomainError(403, f"{action} someone who {carries} needs {permission}")
+
+
+def mail_address(person: IsmsPerson) -> str | None:
+    """Where Keen mails the person a People record names.
+
+    Someone with a Keen account is mailed at the account's own address. What
+    reaches them through the account, a quiz round or an audit they attend,
+    is guarded by permissions the People register does not carry, so the
+    record's email, which ISMS and risk managers keep, never decides who
+    receives it. Only a person without an account is mailed at the record's
+    email.
+    """
+    if person.user_id is not None:
+        return user_email(person.user)
+    return single_mailbox(person.email)
 
 
 def person_for_user(db: Session, user_id) -> IsmsPerson | None:

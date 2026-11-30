@@ -49,8 +49,9 @@ REMINDER_AUDIT_STATUSES = ("open", "in_progress")
 
 
 def _attendee_notification_email(db: Session, attendee: AuditAttendee) -> str | None:
-    """The attendee's address; an attendee whose account, named directly or
-    through their People record, is deactivated gets none."""
+    """The attendee's address: one typed in for the row, or the address the
+    account has now, named directly or through their People record. An
+    attendee whose account is deactivated gets none."""
     account_id = attendee.user_id
     if account_id is None and attendee.person_id is not None:
         person = db.get(IsmsPerson, attendee.person_id)
@@ -67,8 +68,8 @@ def end_attendee_mail(db: Session, named: ColumnElement[bool]) -> None:
     """Remove the address from attendee rows that name a departing account
     or People record; the caller deletes it and commits.
 
-    A row keeps a copy of the address of the account or person it was added
-    for, and loses its link to either when that is deleted. It would then
+    A row can keep an address typed in for it, or that of a person without an
+    account, and loses its link to either when that is deleted. It would then
     read as an external attendee typed in by hand, and scheduled audits and
     reminders would be mailed to the address again. ``named`` selects the
     rows, by ``AuditAttendee.user_id`` or ``AuditAttendee.person_id``. The
@@ -157,7 +158,9 @@ def _copy_template_scope_and_attendees(
             user_id=attendee.user_id,
             person_id=attendee.person_id,
             name=attendee.name,
-            email=_attendee_notification_email(db, attendee),
+            # Only a typed address or an account-less person's travels with
+            # the row; an account's is read when mail is sent.
+            email=attendee.email,
             role=attendee.role,
             created_at=now,
         )

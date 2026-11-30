@@ -14,6 +14,10 @@ selects by a People record's account, through ``IsmsPerson.user_id`` or
 guard that covers it, or the reason it needs none. Code that only displays the
 account of a record already in hand, such as an audit's attendee list, is not a
 rule and is not listed.
+
+Mail follows the same account: a person with one is mailed at the account's own
+address (``services.people.mail_address``), so whoever edits the People record's
+email cannot choose who receives the quiz or audit mail it carries.
 """
 
 import ast
@@ -313,3 +317,79 @@ def test_quiz_managers_see_the_account_a_person_sits_quizzes_through(
     accounts = {p["id"]: p["username"] for p in listed.json()["people"]}
     assert accounts[str(linked.id)] == manager.username
     assert accounts[str(unlinked.id)] == ""
+
+
+def test_a_people_register_manager_cannot_redirect_an_attendees_audit_mail(
+    keen,  # noqa: F811 - fixture imported above
+):
+    # The record is not attending anything yet, so changing its email is an
+    # ordinary People edit. An audit later adding the person mails the
+    # account's own address, never the register's, so the change cannot pull
+    # the audit's title and dates to an address the manager chose.
+    from app.services.audit_schedules import _attendee_notification_email
+
+    audit, _ = _audit_with_external_attendee(keen)
+    account = keen.user()
+    account.email = "ada@example.test"
+    person = IsmsPerson(name="Ada", email="ada@register.example.test")
+    person.user_id = account.id
+    keen.db.add(person)
+    keen.db.commit()
+    for code in ("isms.manage", "risk.manage"):
+        register = keen.client(keen.user(code))
+        changed = _send(
+            register,
+            "PATCH",
+            f"/v1/isms/people/{person.id}",
+            {
+                "name": person.name,
+                "email": f"ada+{code}@attacker.example.test",
+                "user_id": str(account.id),
+            },
+        )
+        assert changed.status_code == 200, changed.text
+    editor = keen.client(keen.user("audits.admin"))
+    added = _send(
+        editor,
+        "POST",
+        f"/v1/audits/{audit.id}/attendees",
+        {"person_id": str(person.id), "name": person.name},
+    )
+    assert added.status_code == 200, added.text
+    keen.db.expire_all()
+    rows = {
+        row.person_id: row
+        for row in keen.db.query(AuditAttendee).filter_by(audit_id=audit.id)
+    }
+    # The row keeps no copy, so mail follows the account's address as it
+    # changes.
+    assert rows[person.id].email is None
+    assert _attendee_notification_email(keen.db, rows[person.id]) == (
+        "ada@example.test"
+    )
+    account.email = "ada.new@example.test"
+    keen.db.commit()
+    assert _attendee_notification_email(keen.db, rows[person.id]) == (
+        "ada.new@example.test"
+    )
+    shown = _send(editor, "GET", f"/v1/audits/{audit.id}").json()["attendees"]
+    assert {a["name"]: a["email"] for a in shown}["Ada"] == "ada.new@example.test"
+    # A person without an account is mailed at the register's address: the
+    # register is the only place that knows it.
+    outsider = IsmsPerson(name="Visitor", email="visitor@example.test")
+    keen.db.add(outsider)
+    keen.db.commit()
+    added = _send(
+        editor,
+        "POST",
+        f"/v1/audits/{audit.id}/attendees",
+        {"person_id": str(outsider.id), "name": outsider.name},
+    )
+    assert added.status_code == 200, added.text
+    keen.db.expire_all()
+    row = (
+        keen.db.query(AuditAttendee)
+        .filter_by(audit_id=audit.id, person_id=outsider.id)
+        .one()
+    )
+    assert _attendee_notification_email(keen.db, row) == "visitor@example.test"

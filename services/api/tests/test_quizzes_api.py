@@ -84,8 +84,13 @@ def world(keen, monkeypatch):  # noqa: F811 - fixture imported above
     students = []
     for name in ("Ada", "Ben", "Cleo", "Dev"):
         account = keen.user()
+        account.email = f"{name.lower()}@example.test"
+        # The People record's email differs, so every recipient a test checks
+        # shows quiz mail going to the account, never to the register.
         person = IsmsPerson(
-            name=name, email=f"{name.lower()}@example.test", user_id=account.id
+            name=name,
+            email=f"{name.lower()}@register.example.test",
+            user_id=account.id,
         )
         db.add(person)
         students.append(SimpleNamespace(user=account, person=person, name=name))
@@ -2449,15 +2454,55 @@ def test_two_starts_at_once_share_one_attempt(world, monkeypatch):
     assert world.db.query(QuizAttempt).count() == 1
 
 
-def test_an_address_reaches_a_person_through_their_account_while_it_is_active(world):
+def test_quiz_mail_reaches_a_person_at_their_active_accounts_own_address(world):
     ada = world.students[0]
     person = ada.person
+    assert person.email == "ada@register.example.test"
     assert audience_service.person_email(person) == "ada@example.test"
-    person.email = "not an address"
     ada.user.email = "ada.work@example.test"
     world.db.commit()
     assert audience_service.person_email(person) == "ada.work@example.test"
+    # An account without an address is not mailed at the People record's.
+    ada.user.email = None
+    world.db.commit()
+    assert audience_service.person_email(person) is None
+    ada.user.email = "ada.work@example.test"
     ada.user.is_active = False
     world.db.commit()
     assert audience_service.person_email(person) is None
-    assert audience_service.person_email(IsmsPerson(name="Nobody", email="")) is None
+    nobody = IsmsPerson(name="Nobody", email="nobody@example.test")
+    assert audience_service.person_email(nobody) is None
+
+
+@pytest.mark.parametrize("code", ["isms.manage", "risk.manage"])
+def test_a_people_register_manager_cannot_redirect_quiz_mail(world, monkeypatch, code):
+    """The People register is theirs, but who receives quiz mail is decided by
+    quiz.manage and the account itself, so changing a participant's People
+    email leaves the invitation and the reminder with the account."""
+    from app.services import schedules
+
+    ada = world.students[0]
+    register = world.keen.client(world.keen.user(code))
+    changed = world.patch(
+        register,
+        f"/v1/isms/people/{ada.person.id}",
+        {
+            "name": ada.name,
+            "email": "ada+quiz@attacker.example.test",
+            "user_id": str(ada.user.id),
+        },
+    )
+    assert changed.status_code == 200, changed.text
+    world.db.expire_all()
+    assert ada.person.email == "ada+quiz@attacker.example.test"
+
+    remind = Mock()
+    monkeypatch.setattr(schedules, "smtp_configured", lambda: True)
+    monkeypatch.setattr(rounds_service, "send_quiz_reminder_email", remind)
+    quiz = world.ready(people=[ada])
+    world.open_round(quiz, days=1)
+    assert [c.kwargs["to_email"] for c in world.sent.call_args_list] == [
+        "ada@example.test"
+    ]
+    assert rounds_service.send_quiz_reminders(world.db)["sent"] == 1
+    assert remind.call_args.kwargs["to_email"] == "ada@example.test"

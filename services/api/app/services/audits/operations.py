@@ -4,7 +4,6 @@ from mosp.core.datetime_utils import utc_now_naive as utcnow
 from mosp.core.identifiers import try_uuid
 from mosp.security.permissions import has_permission
 from mosp.services.errors import DomainError
-from mosp.services.mailer import user_email
 from mosp.services.text import clean_email, clean_text
 from sqlalchemy.orm import Session
 
@@ -70,6 +69,7 @@ from app.services.audits.validation import (
     validate_dates,
 )
 from app.services.isms.related_records import resolve_target
+from app.services.people import mail_address
 
 
 def create_audit(*, payload: AuditCreatePayload, db: Session, user: User):
@@ -429,9 +429,15 @@ def _attendee_row(
         user_id=linked_user.id if linked_user is not None else None,
         person_id=linked_person.id if linked_person is not None else None,
         name=display_name,
+        # An account's address is read when mail is sent, so mail follows the
+        # account; the row keeps an address only when one is typed in or the
+        # person has no account (see ``mail_address``).
         email=explicit_email
-        or (linked_person.email if linked_person else None)
-        or user_email(linked_user),
+        or (
+            mail_address(linked_person)
+            if linked_person is not None and linked_person.user_id is None
+            else None
+        ),
         role=clean_text(payload.role, max_len=128, label="role") or None,
         created_at=utcnow(),
     )

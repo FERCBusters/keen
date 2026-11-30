@@ -15,7 +15,6 @@ from collections.abc import Iterable
 from functools import partial
 from typing import Any
 
-from mosp.core.email_address import single_mailbox
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from mosp.services.mailer import smtp_configured, user_email
@@ -36,6 +35,7 @@ from app.db.models import (
 from app.services import inbox
 from app.services.assurance import ensure_person_for_user
 from app.services.mailer import send_quiz_open_email
+from app.services.people import mail_address
 from app.services.schedules import deliver_once
 
 from .access import require_manage
@@ -46,12 +46,14 @@ log = logging.getLogger(__name__)
 
 
 def person_email(person: IsmsPerson) -> str | None:
-    """The address that reaches a person who can sign in: their own, or their
-    account's. Someone whose account is gone or deactivated gets no email."""
+    """The address that reaches a person who can sign in: their account's own,
+    never their People record's (see ``mail_address``). Someone whose account
+    is gone, deactivated or without an address gets no email; the round still
+    reaches their inbox in Keen."""
     account = person.user
     if account is None or not account.is_active:
         return None
-    return single_mailbox(person.email) or user_email(account)
+    return mail_address(person)
 
 
 def round_invite_uid(round_id: uuid.UUID) -> str:
