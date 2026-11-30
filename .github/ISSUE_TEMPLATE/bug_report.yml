@@ -1,0 +1,103 @@
+name: Bug report
+description: Something in Keen doesn't work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+        **Is this a security vulnerability?** Please don't report it here. Use [a private security advisory](https://github.com/FERCBusters/keen/security/advisories/new) instead, as [SECURITY.md](https://github.com/FERCBusters/keen/blob/main/SECURITY.md) describes.
+
+        Issues are public. Leave out credentials, API keys, personal data and anything from your ISMS you wouldn't publish.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear, short description of the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the problem, starting from a page or an action.
+      placeholder: |
+        1. Go to Risks and open a risk
+        2. Add a control on the Related items tab
+        3. Save
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Where in Keen is the problem? Pick the closest.
+      options:
+        - Evidence, events or an ingester
+        - Mapping rules or control coverage
+        - Controls, clauses or frameworks
+        - Risks, assets or other ISMS records
+        - Audits
+        - Quizzes or staff awareness
+        - Keen Agent or workstation posture
+        - MCP or the API
+        - Sign-in, SSO, LDAP or MFA
+        - Admin, users, groups or permissions
+        - Help docs
+        - Installing, upgrading or running Keen
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Where are you running Keen?
+      options:
+        - Self-hosted with the supplied Docker Compose
+        - Self-hosted another way
+        - A keen.cloud demo
+        - A hosted instance someone runs for me
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Keen version or commit
+      description: The release, or `git rev-parse --short HEAD` from your checkout. For a keen.cloud demo, write "demo" and the date you started it.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      description: For problems you see in the UI.
+      placeholder: Firefox 145 on Debian 13
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error messages
+      description: |
+        Relevant lines from `docker compose logs keen-api keen-worker` or the browser console. Redact hostnames, credentials and personal data first.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, configuration that matters (with secrets removed), or what you've already tried.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched existing issues and didn't find this one.
+          required: true
+        - label: I removed credentials, personal data and other sensitive details from this report.
+          required: true

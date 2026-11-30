@@ -1,0 +1,65 @@
+name: Evidence source request
+description: Ask for Keen to collect evidence from a service it doesn't support yet.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before asking for a dedicated ingester, it's worth trying the **custom API ingester** (Admin → API ingester builder), which can collect from many JSON APIs without new code. If you tried it and it fell short, the details below help decide whether to improve it or build something new.
+  - type: input
+    id: service
+    attributes:
+      label: Service
+      description: The product or system you'd like evidence from.
+      placeholder: Jira Cloud, Okta, Microsoft Intune…
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: What evidence would it collect?
+      description: The records you'd want as events, such as audit log entries, sign-ins, change approvals or device compliance.
+    validations:
+      required: true
+  - type: textarea
+    id: controls
+    attributes:
+      label: Which controls would it help evidence?
+      description: Name the controls or clauses if you know them, for example ISO 27001 A.8.15 Logging.
+  - type: input
+    id: api_docs
+    attributes:
+      label: Link to the API documentation
+      placeholder: https://
+  - type: dropdown
+    id: auth
+    attributes:
+      label: How does the API authenticate?
+      options:
+        - API key or token
+        - OAuth 2.0 client credentials
+        - OAuth 2.0 with a signed-in user
+        - Username and password
+        - Signed requests (for example AWS-style signatures)
+        - I'm not sure
+  - type: dropdown
+    id: custom_api
+    attributes:
+      label: Have you tried the custom API ingester?
+      options:
+        - "Yes, and it couldn't do what I needed"
+        - "Yes, it works, but a dedicated ingester would be easier"
+        - "No"
+    validations:
+      required: true
+  - type: textarea
+    id: custom_api_gap
+    attributes:
+      label: Where did the custom API ingester fall short?
+      description: For example the authentication scheme, pagination, nested JSON, rate limits or timestamps. Leave blank if you haven't tried it.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I have access to this service and could help test an ingester.

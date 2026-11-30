@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/FERCBusters/keen/security/advisories/new
+    about: Please report vulnerabilities privately, never in a public issue. SECURITY.md explains what to include.
+  - name: Ask a question
+    url: https://github.com/FERCBusters/keen/discussions/categories/q-a
+    about: How does Keen do something, or how do I set it up? Ask in Discussions.
+  - name: Share an idea
+    url: https://github.com/FERCBusters/keen/discussions/categories/ideas
+    about: Open-ended ideas and "what would you like to see next" belong in Discussions, where others can vote on them.
+  - name: Chat on Matrix
+    url: https://matrix.to/#/#keengrc:matrix.org
+    about: Quick questions and conversation in #keengrc:matrix.org.

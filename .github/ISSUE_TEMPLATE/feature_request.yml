@@ -1,0 +1,50 @@
+name: Feature request
+description: A specific change or addition to Keen.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an improvement. For an open-ended idea, or to see whether others want the same thing, [start a Discussion](https://github.com/FERCBusters/keen/discussions/categories/ideas) first. To ask for a new evidence source, use the **Evidence source request** template instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the situation and what's hard about it today, rather than the solution you have in mind.
+      placeholder: When our auditor asks for X, I have to export Y and cross-reference it by hand because…
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like Keen to do?
+      description: How you imagine it working. Mock-ups and examples from other tools are welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Who would use this?
+      multiple: true
+      options:
+        - Administrators
+        - Internal auditors or ISMS managers
+        - External auditors
+        - Staff
+        - People installing and operating Keen
+  - type: input
+    id: framework
+    attributes:
+      label: Framework or standard, if any
+      description: For example ISO 27001, SOC 2 or Cyber Essentials, if the request comes from one.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?
+      description: Workarounds you use, or alternatives you've considered.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd be willing to help build or test this.

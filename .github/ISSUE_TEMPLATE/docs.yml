@@ -1,0 +1,32 @@
+name: Help docs problem
+description: Something in Keen's Help is wrong, out of date, missing or hard to follow.
+labels: ["documentation"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The Help page's address or title. Keen's Help is also published at keen.cloud/help.
+      placeholder: https://keen.cloud/help/administrator-api-ingesters.html
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What's the problem?
+      options:
+        - It's wrong or doesn't match what Keen does
+        - A screenshot is out of date
+        - Something is missing
+        - It's hard to follow
+        - A link is broken
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Quote the passage, and say what it should say instead if you know.
+    validations:
+      required: true
