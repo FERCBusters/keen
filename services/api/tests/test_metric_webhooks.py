@@ -631,6 +631,65 @@ def test_a_manager_issues_rotates_and_revokes_a_measure_secret(metrics):
     assert len(metrics.entries()) == 2
 
 
+def test_a_measures_history_records_the_measure_not_what_was_submitted(
+    metrics, monkeypatch
+):
+    # A measure's history keeps the measure's own fields and its latest
+    # result, never its results' submitted payloads (each result keeps its own
+    # history), so a small change does not copy every recent submission; and a
+    # history read leaves each change's whole states in the database.
+    from sqlalchemy import inspect
+
+    filler = "submitted " * 200
+    for value in (1, 2, 3):
+        response = metrics.post(payload={"value": value, "detail": filler})
+        assert response.status_code == 200, response.text
+    manager = metrics.keen.client(metrics.keen.user("isms.manage"))
+    measure = metrics.measure
+    path = f"/v1/isms/effectiveness-measures/{measure.id}"
+    edited = manager.patch(
+        f"{path}?framework={measure.framework_slug}",
+        json={"notes": "Checked"},
+        headers=unsafe(manager),
+    )
+    assert edited.status_code == 200, edited.text
+    issued = manager.post(_secret_path(measure), headers=unsafe(manager))
+    assert issued.status_code == 200, issued.text
+    # Route answers still carry the results as before.
+    assert len(issued.json()["measure"]["metric_entries"]) == 3
+    assert filler in json.dumps(issued.json()["measure"])
+    metrics.db.expunge_all()
+    rows = (
+        metrics.db.query(EntityChangelog)
+        .filter_by(entity_type="isms_effectiveness_measure", entity_id=measure.id)
+        .all()
+    )
+    assert len(rows) == 2
+    for row in rows:
+        for state in (row.before_state, row.after_state):
+            assert filler not in json.dumps(state)
+            assert "metric_entries" not in state
+            assert state["metric_entry_count"] == 3
+            assert state["latest_entry"]["metric_value"] == 3
+    # What a history read leaves unloaded, row by row.
+    from app.services import entity_changelog
+
+    unloaded = []
+    shown = entity_changelog.changelog_item_out
+
+    def item(row):
+        unloaded.append(inspect(row).unloaded)
+        return shown(row)
+
+    monkeypatch.setattr(entity_changelog, "changelog_item_out", item)
+    metrics.db.expunge_all()
+    page = entity_changelog.list_entity_changelogs(
+        metrics.db, entity_type="isms_effectiveness_measure", entity_id=measure.id
+    )
+    assert page["total"] == 2 and len(unloaded) == 2
+    assert all({"before_state", "after_state"} <= names for names in unloaded)
+
+
 def test_only_measure_managers_handle_submission_secrets(metrics):
     path = _secret_path(metrics.measure)
     reader = metrics.keen.client(metrics.keen.user("isms.read"))

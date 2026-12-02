@@ -323,6 +323,25 @@ def test_an_asset_name_is_unique_within_its_subcategory(reg):
         ("Payroll database", "Spreadsheets"),
     ]
 
+    # Names that differ only in case, from before names were compared that way,
+    # still refuse a rename onto them rather than failing.
+    db = reg.keen.db
+    db.add(
+        RiskAsset(
+            name="PAYROLL DATABASE",
+            category_id=uuid.UUID(original["category_id"]),
+            subcategory_id=uuid.UUID(original["subcategory_id"]),
+        )
+    )
+    db.commit()
+    renamed = reg.manage(
+        "PATCH",
+        f"assets/{elsewhere['id']}",
+        {"subcategory_id": original["subcategory_id"]},
+        400,
+    )
+    assert renamed["detail"] == "Asset already exists"
+
 
 @pytest.mark.parametrize(
     "change,status,detail",

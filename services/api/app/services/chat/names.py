@@ -112,14 +112,12 @@ def _risk(row: Risk, clip: Clip) -> str:
     risk lets that account, or that role's holders, read it. Risks on several
     assets often share a threat, and so a title."""
     whole = clip is _whole
-    # Bound whole, the asset by id too, and an owning role as a node named
-    # directly is: by every holder, each by id.
+    # Bound whole, the asset by id too, and an owning role by its id: checked()
+    # binds that role's every holder, each by id, once per change.
     asset = f"{row.asset.name} [{row.asset_id}]" if whole else row.asset.name
     if row.owner_role is not None:
-        owner = (
-            f"role {_node(row.owner_role, clip)} [{row.risk_owner_role_id}]"
-            if whole
-            else f"role {_quoted(row.owner_role.name, clip)}"
+        owner = f"role {_quoted(row.owner_role.name, clip)}" + (
+            f" [{row.risk_owner_role_id}]" if whole else ""
         )
     elif row.owner is not None:
         owner = f"account {_account(row.owner, clip)}"
@@ -360,6 +358,12 @@ def checked(
             )
             shown[str(row.id)] = f"{kind}: {text(row, _clipped)}{note}"
             whole[str(row.id)] = f"{kind}: {text(row, _whole)}{note}"
+            if model is Risk and row.owner_role is not None:
+                # A role's holders are bound once, however many named risks
+                # it owns, so the cost follows the ids and holders, not both.
+                holders = f"holders of role {row.risk_owner_role_id}"
+                if holders not in whole:
+                    whole[holders] = _node(row.owner_role, _whole)
             left.discard(row.id)
     for missing in left:
         shown[str(missing)] = whole[str(missing)] = UNKNOWN

@@ -376,7 +376,7 @@ def update_asset(
             RiskAsset.subcategory_id == row.subcategory_id,
             RiskAsset.id != row.id,
         )
-        .one_or_none()
+        .first()
     )
     if conflict:
         raise DomainError(status_code=400, detail="Asset already exists")

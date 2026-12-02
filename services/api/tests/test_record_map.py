@@ -974,6 +974,37 @@ def test_a_reader_spends_the_allowance_only_on_what_they_can_see(world, monkeypa
     assert other.rows_left > everything.rows_left
 
 
+def test_what_records_affect_is_read_by_each_links_owner(world, monkeypatch):
+    # An uncorrelated IN under OR makes PostgreSQL hash, or past its memory
+    # rescan, the whole risk register for every link; each link's risk and
+    # PESTLE(E) item is instead an EXISTS keyed on the link.
+    from app.services import record_map
+    from mosp.services.context import ChangeContext
+
+    graph = record_map._Graph(
+        world.db, ChangeContext(actor=world.keen.user("isms.read", "risk.read")), "A"
+    )
+    read_rows = graph._link_rows
+    statements = []
+
+    def seen(query):
+        if query.column_descriptions[0]["entity"] is AffectedLink:
+            statements.append(
+                str(query.statement.compile(compile_kwargs={"literal_binds": True}))
+            )
+        return read_rows(query)
+
+    monkeypatch.setattr(graph, "_link_rows", seen)
+    graph.load_records()
+    graph.load_links()
+    (sql,) = statements
+    assert sql.count("EXISTS") == 2
+    assert "= affected_links.risk_id" in sql
+    assert "= affected_links.pestle_item_id" in sql
+    assert "affected_links.risk_id IN" not in sql
+    assert "affected_links.pestle_item_id IN" not in sql
+
+
 def test_relationships_are_read_only_for_the_audits_and_risks_a_reader_sees(
     world, monkeypatch
 ):

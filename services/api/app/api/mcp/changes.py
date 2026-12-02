@@ -359,7 +359,7 @@ def _stray(schema: dict[str, Any], value: Any, where: str) -> str | None:
 def stray_in(schema: dict[str, Any], value: Any) -> str | None:
     """The first key in ``value``, at any depth, that ``schema`` does not take."""
     found = _stray(schema, value, "")
-    return found.lstrip(".") if found else None
+    return None if found is None else found.removeprefix(".")
 
 
 @functools.lru_cache(maxsize=None)
@@ -380,16 +380,21 @@ def stray_argument(tool: str, arguments: dict[str, Any]) -> str | None:
     kind's route would not take, if any: Keen chat refuses such a change when
     it is proposed, so nothing is shown that is not sent."""
     kind = arguments.get("kind")
-    if not isinstance(kind, str):
-        return None
     fields, rows = arguments.get("fields"), arguments.get("rows")
-    if tool in ("create_record", "update_record") and kind in KINDS:
+    known = isinstance(kind, str)
+    if tool in ("create_record", "update_record"):
+        if not (known and kind in KINDS):
+            # Without a kind there is nothing to say which fields it takes.
+            return "fields" if fields else None
         schema = _schema_of(KINDS[kind].model, _settable(KINDS[kind]))
         return _stray(schema, fields, "fields")
-    if tool == "import_records" and kind in _IMPORTS and isinstance(rows, list):
-        schema = _schema_of(KINDS[kind].model, _IMPORTS[kind][2])
-        found = (_stray(schema, row, f"rows[{n}]") for n, row in enumerate(rows))
-        return next((problem for problem in found if problem), None)
+    if tool == "import_records":
+        if not (known and kind in _IMPORTS):
+            return "rows" if rows else None
+        if isinstance(rows, list):
+            schema = _schema_of(KINDS[kind].model, _IMPORTS[kind][2])
+            found = (_stray(schema, row, f"rows[{n}]") for n, row in enumerate(rows))
+            return next((problem for problem in found if problem is not None), None)
     return None
 
 
@@ -415,7 +420,7 @@ def _payload(kind_name: str, fields: dict[str, Any], *, partial: bool) -> dict:
             f"Call describe_record('{kind_name}') for its fields."
         )
     stray = stray_argument("create_record", {"kind": kind_name, "fields": fields})
-    if stray:
+    if stray is not None:
         raise ToolError(
             f"A {kind_name} takes nothing named {stray}. "
             f"Call describe_record('{kind_name}') for its fields."
@@ -996,7 +1001,7 @@ async def import_records(
                 f"{', '.join(unknown[:10])}. Fields: {', '.join(allowed)}"
             )
     stray = stray_argument("import_records", {"kind": kind, "rows": rows})
-    if stray:
+    if stray is not None:
         raise ToolError(f"The rows hold something an import does not take: {stray}.")
     digest = _plan_digest(kind, fw, rows)
     if plan_id is None:

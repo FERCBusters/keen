@@ -21,7 +21,7 @@ from typing import Any
 from mosp.core.identifiers import try_uuid
 from mosp.services.context import ChangeContext, signed_in_user
 from mosp.services.errors import DomainError
-from sqlalchemy import false, or_, select, true
+from sqlalchemy import exists, false, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -591,12 +591,21 @@ class _Graph:
                 )
                 self._relate(rated, ("pestle_item", "pestle_item_id"), end, "relevant")
         if {"person", "vendor", "asset"} & self.allowed:
-            # Only what the reader's risks and PESTLE(E) items affect.
+            # Only what the reader's risks and PESTLE(E) items affect, each
+            # link's owner looked up by its key: PostgreSQL cannot turn an IN
+            # under OR into a join, so an uncorrelated IN would hash, or past
+            # its memory rescan, the whole risk register for every link.
             owners = [
-                AffectedLink.risk_id.in_(select(Risk.id).where(self._risks_read()))
+                exists(
+                    select(Risk.id).where(
+                        Risk.id == AffectedLink.risk_id, self._risks_read()
+                    )
+                )
             ]
             if "pestle_item" in self.allowed:
-                owners.append(AffectedLink.pestle_item_id.in_(items))
+                owners.append(
+                    exists(items.where(PestleItem.id == AffectedLink.pestle_item_id))
+                )
             affected = self._link_rows(db.query(AffectedLink).filter(or_(*owners)))
             for owner in (("risk", "risk_id"), ("pestle_item", "pestle_item_id")):
                 for target in ("person", "vendor", "asset"):

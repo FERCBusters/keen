@@ -6,7 +6,7 @@ from typing import Any, Iterable
 
 from mosp.core.datetime_utils import utc_now_naive
 from sqlalchemy import desc, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.core.references import control_upstream_url as _control_upstream_url
 from app.core.references import ref_sort_key as _ref_sort_key
@@ -665,7 +665,11 @@ def list_entity_changelogs(
 ) -> dict[str, Any]:
     limit = max(1, min(int(limit or 50), 200))
     offset = max(0, int(offset or 0))
-    qry = db.query(EntityChangelog)
+    # Only each change and its summary are returned: the whole states stay in
+    # the database rather than being read for every row of the page.
+    qry = db.query(EntityChangelog).options(
+        defer(EntityChangelog.before_state), defer(EntityChangelog.after_state)
+    )
     if entity_type:
         qry = qry.filter(EntityChangelog.entity_type == entity_type.strip().lower())
     if entity_id:

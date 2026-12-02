@@ -27,7 +27,7 @@ from mosp.services.errors import DomainError
 from mosp.services.mailer import user_email
 from mosp.services.text import clean_text
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import func, or_, select
+from sqlalchemy import exists, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -514,13 +514,15 @@ def choices(*, target_type: str, q: str, user: User, db: Session):
 
 
 def _mapped(framework: str):
-    """The condition that an item links to a control or clause of ``framework``."""
+    """The condition that an item links to a control or clause of ``framework``,
+    each item's links looked up by its key rather than every link scanned for
+    every item (an IN under OR does not become a join)."""
     return or_(
         *(
-            IsmsLegalItem.id.in_(
-                select(model.entity_id).where(
-                    model.entity_type == ENTITY, model.framework_slug == framework
-                )
+            exists().where(
+                model.entity_type == ENTITY,
+                model.entity_id == IsmsLegalItem.id,
+                model.framework_slug == framework,
             )
             for model in (IsmsEntityControlLink, IsmsEntityClauseLink)
         )

@@ -283,6 +283,59 @@ def test_a_role_owned_risk_is_bound_to_the_role_and_every_holder(chat):
     assert bound()[1] not in (digest, moved[1])
 
 
+def test_a_role_owning_many_named_risks_is_bound_once(chat, monkeypatch):
+    # The holders of a role that owns many of the risks a change names are
+    # bound once, so the digest grows with the ids and holders, not both.
+    reader = chat.user("chat.use", "risk.read")
+    db = chat.db
+    role = IsmsOrgNode(name="Everyone")
+    db.add(role)
+    db.flush()
+    holders = [chat.user() for _ in range(5)]
+    db.add_all(IsmsOrgNodeUser(org_node_id=role.id, user_id=u.id) for u in holders)
+    risks = [
+        _risk_on(
+            db,
+            f"Asset {n}",
+            f"Category {n}",
+            title=f"Risk {n}",
+            threat_summary="T",
+            risk_owner_role_id=role.id,
+        )
+        for n in range(20)
+    ]
+    db.commit()
+    sizes = []
+    real = names.hashlib.sha256
+    monkeypatch.setattr(
+        names.hashlib, "sha256", lambda data: sizes.append(len(data)) or real(data)
+    )
+
+    def bound(rows):
+        ids = {"ids": [str(r.id) for r in rows]}
+        return names.checked(
+            db, user_id=str(reader.id), arguments=ids, skip=frozenset()
+        )
+
+    held = len(names._node(role, names._whole))
+    built = []
+    node = names._node
+    monkeypatch.setattr(
+        names, "_node", lambda row, clip: built.append(clip) or node(row, clip)
+    )
+    bound(risks[:1])
+    bound(risks)
+    # Each further risk adds its own label, not another copy of the holders,
+    # and the holders are written out once.
+    assert (sizes[1] - sizes[0]) / 19 < held
+    assert built.count(names._whole) == 2
+    digest = bound(risks)[1]
+    db.delete(db.query(IsmsOrgNodeUser).filter_by(user_id=holders[0].id).one())
+    db.commit()
+    db.expire_all()
+    assert bound(risks)[1] != digest
+
+
 def test_checking_a_change_for_stray_keys_costs_no_more_than_the_change():
     fields = {"requirement": "A", "goal": {"k" * 200_000: [0] * 2_000}}
     tracemalloc.start()

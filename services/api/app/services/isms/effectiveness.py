@@ -51,6 +51,18 @@ def _refuse_quiz_measure(db: Session, measure: IsmsEffectivenessMeasure) -> None
         )
 
 
+def _history(db: Session, row: IsmsEffectivenessMeasure, fw: str) -> dict[str, Any]:
+    """A measure as its changelog records it: its own fields and its latest
+    result, without the results' submitted payloads. Each result keeps its own
+    history, so a change to the measure does not copy what was submitted."""
+    out = _effectiveness_measure_out(db, row, fw, include_entries=False)
+    if out["latest_entry"] is not None:
+        out["latest_entry"] = {
+            k: v for k, v in out["latest_entry"].items() if k != "raw_payload"
+        }
+    return out
+
+
 def add_effectiveness_measure(
     *,
     payload: EffectivenessMeasurePayload,
@@ -73,7 +85,7 @@ def add_effectiveness_measure(
     db.flush()
     _apply_effectiveness_links(db, row.id, fw, payload, user)
     db.flush()
-    after = _effectiveness_measure_out(db, row, fw)
+    after = _history(db, row, fw)
     _record(db, "effectiveness_measure", row, "created", None, after, user, context)
     return row
 
@@ -88,7 +100,7 @@ def revise_effectiveness_measure(
 ) -> None:
     """Apply the payload's fields to a measure in the caller's transaction."""
     fw = row.framework_slug
-    before = _effectiveness_measure_out(db, row, fw)
+    before = _history(db, row, fw)
     fields = set(payload.model_fields_set or set())
     _validate_effectiveness_measure_payload(
         db, payload, user, fields=fields, row_id=row.id
@@ -97,7 +109,7 @@ def revise_effectiveness_measure(
     _apply_effectiveness_links(db, row.id, fw, payload, user)
     db.add(row)
     db.flush()
-    after = _effectiveness_measure_out(db, row, fw)
+    after = _history(db, row, fw)
     _record(db, "effectiveness_measure", row, "updated", before, after, user, context)
 
 
@@ -110,7 +122,7 @@ def remove_effectiveness_measure(
 ) -> None:
     """Delete a measure, its links and its results in the caller's transaction."""
     fw = row.framework_slug
-    before = _effectiveness_measure_out(db, row, fw)
+    before = _history(db, row, fw)
     _record(db, "effectiveness_measure", row, "deleted", before, None, user, context)
     _delete_entity_links(db, "effectiveness_measure", row.id, fw)
     db.query(IsmsEffectivenessMeasureSecret).filter(
@@ -220,7 +232,7 @@ def issue_submission_secret(
     shows it again. A replaced secret stops signing submissions at once.
     """
     row = _submission_measure(db, measure_id, framework)
-    before = _effectiveness_measure_out(db, row, row.framework_slug)
+    before = _history(db, row, row.framework_slug)
     secret = new_secret()
     try:
         sealed = encrypt(secret)
@@ -237,10 +249,13 @@ def issue_submission_secret(
     stored.created_at = _utcnow()
     db.add(stored)
     db.flush()
-    after = _effectiveness_measure_out(db, row, row.framework_slug)
+    after = _history(db, row, row.framework_slug)
     _record(db, "effectiveness_measure", row, "updated", before, after, user, context)
     db.commit()
-    return {"secret": secret, "measure": after}
+    return {
+        "secret": secret,
+        "measure": _effectiveness_measure_out(db, row, row.framework_slug),
+    }
 
 
 def revoke_submission_secret(
@@ -250,10 +265,10 @@ def revoke_submission_secret(
     row = _submission_measure(db, measure_id, framework)
     stored = db.get(IsmsEffectivenessMeasureSecret, row.id)
     if stored is not None:
-        before = _effectiveness_measure_out(db, row, row.framework_slug)
+        before = _history(db, row, row.framework_slug)
         db.delete(stored)
         db.flush()
-        after = _effectiveness_measure_out(db, row, row.framework_slug)
+        after = _history(db, row, row.framework_slug)
         _record(
             db, "effectiveness_measure", row, "updated", before, after, user, context
         )

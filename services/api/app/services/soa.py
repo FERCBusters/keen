@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import or_
+from sqlalchemy import exists, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -204,15 +204,16 @@ def statement_of_applicability(
     can_view_swot = can_view_isms and state(db).enabled("swot")
     swot_rows = []
     if can_view_swot:
-        mapped = []
-        for model in (IsmsEntityControlLink, IsmsEntityClauseLink):
-            mapped.append(
-                IsmsSwot.id.in_(
-                    db.query(model.entity_id).filter(
-                        model.entity_type == "swot", model.framework_slug == fw
-                    )
-                )
+        # Each item's links looked up by its key, never a scan of all links
+        # for every item (an IN under OR does not become a join).
+        mapped = [
+            exists().where(
+                model.entity_type == "swot",
+                model.entity_id == IsmsSwot.id,
+                model.framework_slug == fw,
             )
+            for model in (IsmsEntityControlLink, IsmsEntityClauseLink)
+        ]
         rows = (
             db.query(IsmsSwot)
             .filter(or_(*mapped))

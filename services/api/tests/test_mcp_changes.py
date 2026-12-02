@@ -640,15 +640,19 @@ def test_keys_nested_in_fields_or_rows_that_no_route_takes_are_refused(api):
             {"kind": "pestle_item", "fields": {"affected": [{"new_vendor": "V"}]}},
             None,
         ),
-        ("create_record", {"kind": ["risk"], "fields": {"named": {}}}, None),
-        ("create_record", {"kind": "unknown", "fields": {"named": {}}}, None),
+        # A change whose kind is not one Keen knows has nothing to say which
+        # fields it takes, so any it carries are refused.
+        ("create_record", {"kind": ["risk"], "fields": {"named": {}}}, "fields"),
+        ("create_record", {"kind": "unknown", "fields": {"named": {}}}, "fields"),
+        ("update_record", {"fields": {"goal": "x"}}, "fields"),
+        ("update_record", {"kind": "Objective", "fields": {}}, None),
         ("import_records", {"kind": "risk", "rows": "x"}, None),
         ("import_records", {"kind": "swot_item", "rows": [{"title": "A"}, "B"]}, None),
-        ("import_records", {"kind": "unknown", "rows": [{"named": 1}]}, None),
+        ("import_records", {"kind": "unknown", "rows": [{"named": 1}]}, "rows"),
         ("add_document", {"kind": "risk", "fields": {"named": {}}}, None),
     ],
 )
-def test_only_fields_and_rows_of_known_kinds_are_walked(tool, arguments, found):
+def test_fields_and_rows_are_walked_or_refused_by_kind(tool, arguments, found):
     assert changes.stray_argument(tool, arguments) == found
 
 
@@ -668,3 +672,12 @@ def test_only_values_whose_schema_names_no_members_take_any_keys():
     for key in ("choice", "fixed"):
         assert changes.stray_in(schema, {key: {"k": 1}}) == f"{key}.k"
     assert changes.stray_in(schema, {"other": 1}) == "other"
+
+
+def test_a_stray_key_is_reported_as_spelled():
+    # Only the path's own leading dot is taken off, so "" and ".x" are
+    # reported as themselves.
+    schema = {"type": "object", "properties": {"title": {"type": "string"}}}
+    assert changes.stray_in(schema, {"": {"named": {}}}) == ""
+    assert changes.stray_in(schema, {".x": 1}) == ".x"
+    assert changes.stray_in(schema, {"title": "x"}) is None

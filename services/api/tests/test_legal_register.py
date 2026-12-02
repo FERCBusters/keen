@@ -1491,6 +1491,22 @@ def test_the_statement_of_applicability_counts_items_mapped_to_the_framework(kee
 # --- The owner's own items ------------------------------------------------------------
 
 
+def test_an_items_links_are_looked_up_by_its_key():
+    # An uncorrelated IN under OR makes PostgreSQL hash, or past its memory
+    # rescan, every link for each item; each link table is instead an EXISTS
+    # keyed on the item.
+    from sqlalchemy import select
+
+    sql = str(
+        select(IsmsLegalItem.id)
+        .where(service._mapped("A"))
+        .compile(compile_kwargs={"literal_binds": True})
+    )
+    assert sql.count("EXISTS") == 2
+    assert sql.count("= isms_legal_items.id") == 2
+    assert "isms_legal_items.id IN" not in sql
+
+
 def test_an_owner_lists_the_items_they_own_on_their_account(keen):  # noqa: F811
     owner = keen.user()
     other = keen.user()

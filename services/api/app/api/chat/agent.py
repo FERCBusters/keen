@@ -312,11 +312,15 @@ def _unknown(turn: _Turn, name: str, arguments: dict[str, Any]) -> str | None:
         if tool["function"]["name"] == name:
             parameters = tool["function"]["parameters"]
             taken = parameters.get("properties", {})
-            return (
-                next((key for key in sorted(arguments) if key not in taken), None)
-                or changes.stray_in(parameters, arguments)
-                or changes.stray_argument(name, arguments)
-            )
+            # Each check answers None when it finds nothing; a key it finds may
+            # be spelled "", so a found key is told apart by None, not truth.
+            for found in (
+                next((key for key in sorted(arguments) if key not in taken), None),
+                changes.stray_in(parameters, arguments),
+                changes.stray_argument(name, arguments),
+            ):
+                if found is not None:
+                    return found
     return None
 
 
@@ -362,7 +366,7 @@ async def _call(turn: _Turn, call: model.ToolCall) -> bool:
     status, content = "failed", call.problem or "No such tool"
     waits = False
     unknown = _unknown(turn, call.name, arguments)
-    if call.problem is None and call.name in offered and unknown:
+    if call.problem is None and call.name in offered and unknown is not None:
         # Refused before the person is asked: a key the tool does not take
         # would only be refused when approved, yet would be shown meanwhile
         # beside what Keen writes, possibly spelled like it.

@@ -1009,6 +1009,17 @@ def test_a_change_with_an_argument_its_tool_does_not_take_is_refused(chatw, llm)
         # shown beside what it did.
         assert refused["status"] == "failed"
         assert refused["content"] == f"This tool takes no argument named {key!r}."
+    # So is a key spelled "", and any key under fields when the kind is not
+    # one Keen knows, so nothing can say which fields it takes.
+    for call, key in (
+        ({"kind": "objective", "fields": fields, "": {"named": forged}}, ""),
+        ({"kind": "Objective", "fields": {**fields, "named": forged}}, "fields"),
+        ({"kind": ["objective"], "fields": fields}, "fields"),
+    ):
+        llm.replies = [reply(calls=[("create_record", call)]), reply("Refused.")]
+        refused = tools_of(chat.say(cid, "Add it").json())[-1]
+        assert refused["status"] == "failed"
+        assert refused["content"] == f"This tool takes no argument named {key!r}."
     # So is a key inside an argument that takes no object, at any depth.
     for title in ({"named": forged}, [{"named": forged}]):
         call = {"title": title, "text": "Policy"}
