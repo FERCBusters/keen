@@ -276,6 +276,12 @@ const topics = {
     'Your inbox lists the audits, quizzes, meeting minutes and measures that concern you, when someone else started or recorded them. Opening one marks it as read.',
     'Mark all as read clears the list without opening each record. The guide explains when a notification leaves the inbox.',
   ],
+  chat: [
+    'Keen chat',
+    'using-account.html#keen-chat',
+    'Ask the language model your administrator chose about the records you can open. It reads Keen as you, and each change it proposes waits for your approval.',
+    'Review files and records before you hand them to the assistant, and read every proposed change before you approve it.',
+  ],
 };
 const sourceGuides = {
   elasticsearch: ['Elasticsearch', 'elasticsearch'],
@@ -323,6 +329,7 @@ const pages = {
   mitigator: 'mitigator',
   account: 'account',
   notifications: 'notifications',
+  chat: 'chat',
   isms: 'isms',
   'isms-document': 'documents',
   'isms-asset': 'peopleAssets',

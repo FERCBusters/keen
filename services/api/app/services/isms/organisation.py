@@ -76,9 +76,16 @@ def create_org_node(
     validate_parent(db, IsmsOrgNode, payload.parent_id)
     row = IsmsOrgNode(
         parent_id=payload.parent_id,
-        name=clean_text(payload.name, max_len=256, required=True, label="name"),
+        # One line, as shown wherever the node is named.
+        name=clean_text(
+            payload.name, max_len=256, required=True, label="name", single_line=True
+        ),
         node_type=clean_text(
-            payload.node_type or "role", max_len=64, required=True, label="node_type"
+            payload.node_type or "role",
+            max_len=64,
+            required=True,
+            label="node_type",
+            single_line=True,
         ),
         description=clean_text(payload.description, max_len=20000),
         sort_order=int(payload.sort_order or 0),
@@ -127,10 +134,16 @@ def update_org_node(
         validate_parent(db, IsmsOrgNode, payload.parent_id, row.id)
         row.parent_id = payload.parent_id
     if "name" in fields:
-        row.name = clean_text(payload.name, max_len=256, required=True, label="name")
+        row.name = clean_text(
+            payload.name, max_len=256, required=True, label="name", single_line=True
+        )
     if "node_type" in fields:
         row.node_type = clean_text(
-            payload.node_type, max_len=64, required=True, label="node_type"
+            payload.node_type,
+            max_len=64,
+            required=True,
+            label="node_type",
+            single_line=True,
         )
     if "description" in fields:
         row.description = clean_text(payload.description, max_len=20000)

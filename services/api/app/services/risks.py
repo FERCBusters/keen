@@ -52,8 +52,10 @@ from app.services.entity_changelog import (
     list_entity_changelogs,
     record_entity_changelog,
     risk_changelog_state,
+    without_changes_to,
 )
 from app.services.frameworks import framework_parameter
+from app.services.isms.access import can_read_isms
 from app.services.isms.link_diary import (
     remove_entity_link_diary,
     sync_entity_link_diary,
@@ -617,6 +619,7 @@ def _risk_out(
     *,
     framework: str | None = None,
     include_controls: bool = False,
+    readable: bool,
 ) -> dict[str, Any]:
     fw = (
         framework_parameter(framework)
@@ -664,7 +667,7 @@ def _risk_out(
         "display": risk_display(risk),
         "method": risk_method(risk),
         "risk_types": list(risk.risk_types or []),
-        "affected": affected_list(list(risk.affected_links)),
+        "affected": affected_list(list(risk.affected_links), readable=readable),
         "risk_owner": risk_owner_out(risk),
         "threat_summary": risk.threat_summary or "",
         "treatment_strategy": risk.treatment_strategy or "",
@@ -930,7 +933,16 @@ def list_my_owned_risks(
         "total": total,
         "limit": limit,
         "offset": offset,
-        "items": [_risk_out(db, r, framework=fw, include_controls=False) for r in rows],
+        "items": [
+            _risk_out(
+                db,
+                r,
+                readable=can_read_isms(db, user),
+                framework=fw,
+                include_controls=False,
+            )
+            for r in rows
+        ],
     }
 
 
@@ -1022,7 +1034,16 @@ def list_risks(
         "total": total,
         "limit": limit,
         "offset": offset,
-        "items": [_risk_out(db, r, framework=fw, include_controls=False) for r in rows],
+        "items": [
+            _risk_out(
+                db,
+                r,
+                readable=can_read_isms(db, user),
+                framework=fw,
+                include_controls=False,
+            )
+            for r in rows
+        ],
     }
 
 
@@ -1130,7 +1151,9 @@ def create_risk(
     risk = insert_risk(payload=payload, user=user, db=db)
     db.commit()
     db.refresh(risk)
-    return _risk_out(db, risk, framework=fw, include_controls=True)
+    return _risk_out(
+        db, risk, readable=can_read_isms(db, user), framework=fw, include_controls=True
+    )
 
 
 def insert_risk(
@@ -1260,7 +1283,13 @@ def import_risks(*, payload: RiskImportPayload, framework: str, user, db: Sessio
             db=db,
             request_path="/v1/risks/import",
         )
-        out = _risk_out(db, risk, framework=fw, include_controls=True)
+        out = _risk_out(
+            db,
+            risk,
+            readable=can_read_isms(db, user),
+            framework=fw,
+            include_controls=True,
+        )
         return {
             key: out[key]
             for key in (
@@ -1294,7 +1323,9 @@ def get_risk(
     fw = framework_parameter(framework)
     risk = _risk_or_404(db, risk_id)
     _require_risk_read_or_owner(db, user, risk)
-    return _risk_out(db, risk, framework=fw, include_controls=True)
+    return _risk_out(
+        db, risk, readable=can_read_isms(db, user), framework=fw, include_controls=True
+    )
 
 
 def risk_changelog(
@@ -1309,9 +1340,14 @@ def risk_changelog(
     framework_parameter(framework)  # validates the parameter
     risk = _risk_or_404(db, risk_id)
     _require_risk_read_or_owner(db, user, risk)
-    return list_entity_changelogs(
+    page = list_entity_changelogs(
         db, entity_type="risk", entity_id=risk.id, limit=limit, offset=offset
     )
+    # Who and what a risk affects are ISMS register records (see affected_list),
+    # so their past values are shown only to readers of those registers.
+    if can_read_isms(db, user):
+        return page
+    return without_changes_to(page, {"affected"})
 
 
 def update_risk(*, risk_id: str, payload: RiskUpsertPayload, user, db: Session):
@@ -1346,7 +1382,9 @@ def update_risk(*, risk_id: str, payload: RiskUpsertPayload, user, db: Session):
     )
     db.commit()
     db.refresh(risk)
-    return _risk_out(db, risk, framework=fw, include_controls=True)
+    return _risk_out(
+        db, risk, readable=can_read_isms(db, user), framework=fw, include_controls=True
+    )
 
 
 def delete_risk(*, risk_id: str, user, db: Session):
@@ -1424,7 +1462,16 @@ def control_risks(
     return {
         "control": control_summary(control),
         "framework": fw,
-        "items": [_risk_out(db, r, framework=fw, include_controls=False) for r in rows],
+        "items": [
+            _risk_out(
+                db,
+                r,
+                readable=can_read_isms(db, user),
+                framework=fw,
+                include_controls=False,
+            )
+            for r in rows
+        ],
     }
 
 
@@ -1453,5 +1500,14 @@ def clause_risks(*, clause_id: str, user, db: Session):
     return {
         "clause": clause_summary(clause),
         "framework": fw,
-        "items": [_risk_out(db, r, framework=fw, include_controls=False) for r in rows],
+        "items": [
+            _risk_out(
+                db,
+                r,
+                readable=can_read_isms(db, user),
+                framework=fw,
+                include_controls=False,
+            )
+            for r in rows
+        ],
     }

@@ -145,6 +145,10 @@ def test_release_revision_chain_contains_no_catalogue_transformations():
     config.set_main_option("script_location", str(root / "alembic"))
     script = ScriptDirectory.from_config(config)
     assert [r.revision for r in script.walk_revisions()] == [
+        "0066_notification_emails",
+        "0065_mcp_token_cleanup",
+        "0064_chat_read_with",
+        "0063_keen_chat",
         "0062_attendee_mail_account",
         "0061_mcp_refresh_grace",
         "0060_story_controls_legal",
@@ -2123,6 +2127,70 @@ def test_attendee_rows_lose_copied_account_and_register_addresses():
             command.downgrade(config, "0061_mcp_refresh_grace")
             conn.commit()
             assert run("SELECT count(*) FROM audit_attendees").scalar() == 7
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text(f"DROP SCHEMA {schema} CASCADE"))
+        engine.dispose()
+
+
+def test_keen_chat_downgrade_ends_every_holders_chat_and_its_client():
+    url = required_database_url("KEEN_RETENTION_TEST_DATABASE_URL")
+    root = Path(__file__).resolve().parents[1]
+    engine = create_engine(url)
+    schema = "keen_chat_" + uuid.uuid4().hex
+    with engine.begin() as conn:
+        conn.execute(text(f"CREATE SCHEMA {schema}"))
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "alembic"))
+    holder = uuid.uuid4()
+    try:
+        with engine.connect() as conn:
+            conn.execute(text(f"SET search_path TO {schema},public"))
+            conn.commit()
+            config.attributes["connection"] = conn
+            command.upgrade(config, "0001_release_schema")
+            command.stamp(config, "0002_release_seed")
+            command.upgrade(config, "head")
+            run = lambda sql, **params: conn.execute(text(sql), params)  # noqa: E731
+            run(
+                "INSERT INTO users (id, username, email, login_key, password_hash,"
+                " created_at, updated_at, pref_auto_apply_filters,"
+                " pref_source_colors, pref_landing_page, pref_date_format,"
+                " authz_version) VALUES (:id, 'holder', NULL, :id, 'unused', now(),"
+                " now(), false, '{}', '/', 'dmy', 1)",
+                id=holder,
+            )
+            run(
+                "INSERT INTO user_permissions (user_id, permission_id) SELECT :id,"
+                " id FROM permissions WHERE code = 'chat.use'",
+                id=holder,
+            )
+            run(
+                "INSERT INTO mcp_clients (id, client_id, client_name, info,"
+                " created_at) VALUES (:id, 'keen-chat', 'Keen chat', '{}', now())",
+                id=uuid.uuid4(),
+            )
+            conn.commit()
+            indexes = {i["name"] for i in inspect(conn).get_indexes("mcp_tokens")}
+            assert {
+                "ix_mcp_tokens_salted_used_at",
+                "ix_mcp_tokens_unused_expires_at",
+            } <= indexes
+            command.downgrade(config, "0062_attendee_mail_account")
+            conn.commit()
+            assert (
+                run(
+                    "SELECT authz_version FROM users WHERE id = :id", id=holder
+                ).scalar()
+                == 2
+            )
+            assert run("SELECT count(*) FROM mcp_clients").scalar() == 0
+            assert (
+                run("SELECT count(*) FROM permissions WHERE code = 'chat.use'").scalar()
+                == 0
+            )
+            indexes = {i["name"] for i in inspect(conn).get_indexes("mcp_tokens")}
+            assert "ix_mcp_tokens_salted_used_at" not in indexes
     finally:
         with engine.begin() as conn:
             conn.execute(text(f"DROP SCHEMA {schema} CASCADE"))

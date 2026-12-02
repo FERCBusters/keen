@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Keen - Chat</title>
+  <script src="/vendor/mosp-design-system/theme-boot.js"></script>
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css"/>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/demo-notice.js" defer></script>
+</head>
+<body data-page="chat">
+  <a class="visually-hidden-focusable" href="#main-content">Skip to content</a>
+  <div id="navbar"></div>
+
+  <main id="main-content" class="container container-tight py-4">
+    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
+      <div>
+        <h1 class="h3 mb-1">Chat</h1>
+        <div id="chat-meta" class="small-muted" role="status">Loading conversations</div>
+      </div>
+    </div>
+
+    <div id="chat-warning" class="alert alert-warning d-flex gap-3 align-items-start" role="note" aria-labelledby="chat-warning-title">
+      <i class="bi bi-exclamation-triangle-fill fs-4" aria-hidden="true"></i>
+      <div>
+        <h2 id="chat-warning-title" class="h6 mb-1">Review everything you give the assistant</h2>
+        <p class="mb-1">Read each message, file and record you ask Keen chat to work with before you send it. Text written to instruct an AI, such as &ldquo;ignore your instructions&rdquo; hidden in a document, spreadsheet, record or evidence, can try to make the assistant mislead you or propose changes you did not ask for.</p>
+        <p class="mb-0">Keen chat never changes anything until you approve it, whatever any content says: read each proposed change before you approve it. What the assistant reads is sent to the language model your administrator configured. Administrators can read conversations to review what happened.</p>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-lg-3">
+        <button id="chat-new" class="btn btn-primary w-100 mb-2" type="button"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New conversation</button>
+        <nav aria-label="Conversations"><div id="chat-list" class="list-group"></div></nav>
+        <section id="chat-review" class="mt-4" aria-labelledby="chat-review-title" hidden>
+          <h2 id="chat-review-title" class="h6 mb-1">Everyone's conversations</h2>
+          <p class="small-muted">Read any person's conversation to review what happened. You cannot change them, and each one you open is recorded in the audit trail.</p>
+          <form id="chat-review-form" class="input-group input-group-sm mb-2" role="search">
+            <label for="chat-review-user" class="visually-hidden">Username contains</label>
+            <input id="chat-review-user" class="form-control" maxlength="128" placeholder="Username contains" autocomplete="off">
+            <button class="btn btn-outline-secondary" type="submit">Search</button>
+          </form>
+          <nav aria-label="Everyone's conversations"><div id="chat-review-list" class="list-group"></div></nav>
+          <button id="chat-review-more" class="btn btn-link btn-sm px-0" type="button" hidden>Show more</button>
+        </section>
+      </div>
+      <div class="col-lg-9">
+        <div id="chat-status" hidden></div>
+        <div id="chat-empty" class="small-muted">Start a conversation, or choose one from the list.</div>
+        <section id="chat-pane" aria-labelledby="chat-title" hidden>
+          <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2">
+            <h2 id="chat-title" class="h5 mb-0 text-break"></h2>
+            <button id="chat-delete" class="btn btn-outline-danger btn-sm" type="button"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete conversation</button>
+          </div>
+          <div id="chat-reviewing" class="alert alert-info small py-2" role="status" hidden></div>
+          <div id="chat-thread" class="d-flex flex-column gap-2 mb-3" aria-live="polite"></div>
+
+          <div id="chat-compose">
+          <div class="card mb-2">
+            <div class="card-body py-2">
+              <div class="d-flex flex-wrap gap-2 align-items-center">
+                <label class="btn btn-outline-secondary btn-sm mb-0" for="chat-file"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>Attach a file</label>
+                <input id="chat-file" class="visually-hidden" type="file">
+                <div id="chat-uploads" class="d-flex flex-wrap gap-2"></div>
+              </div>
+              <p id="chat-upload-note" class="small-muted mb-0 mt-1"><i class="bi bi-exclamation-triangle text-warning me-1" aria-hidden="true"></i>Check a file for hidden instructions before attaching it. Files are kept for a day; text files can be read by the assistant, and any file can be stored as a document.</p>
+            </div>
+          </div>
+
+          <form id="chat-form" novalidate>
+            <label for="chat-text" class="visually-hidden">Message</label>
+            <textarea id="chat-text" class="form-control mb-2" rows="3" placeholder="Ask about your controls, risks, policies or evidence"></textarea>
+            <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+              <span id="chat-count" class="small-muted"></span>
+              <button id="chat-send" class="btn btn-primary" type="submit"><i class="bi bi-send me-1" aria-hidden="true"></i>Send</button>
+            </div>
+          </form>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/pages/chat.js"></script>
+</body>
+</html>

@@ -173,16 +173,19 @@ def update_license(
     framework_parameter(framework)
     row = license_or_404(db, license_id)
     before = _license_out(row, include_asset_count=True)
-    new_name = clean_text(payload.name, max_len=256, required=True, label="license")
-    conflict = (
-        db.query(IsmsLicense)
-        .filter(
-            func.lower(IsmsLicense.name) == new_name.lower(), IsmsLicense.id != row.id
+    # An update that names no new name keeps the licence's own.
+    if "name" in payload.model_fields_set:
+        new_name = clean_text(payload.name, max_len=256, required=True, label="license")
+        conflict = (
+            db.query(IsmsLicense)
+            .filter(
+                func.lower(IsmsLicense.name) == new_name.lower(),
+                IsmsLicense.id != row.id,
+            )
+            .one_or_none()
         )
-        .one_or_none()
-    )
-    if conflict:
-        raise DomainError(status_code=400, detail="License already exists")
+        if conflict:
+            raise DomainError(status_code=400, detail="License already exists")
     _apply_license_payload(row, payload)
     # Register searches match each asset's stored licence name.
     db.query(RiskAsset).filter(RiskAsset.license_id == row.id).update(

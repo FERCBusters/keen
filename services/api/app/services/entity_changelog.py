@@ -698,6 +698,14 @@ def list_entity_changelogs(
     }
 
 
+def without_changes_to(page: dict[str, Any], fields: set[str]) -> dict[str, Any]:
+    """A changelog page with the changes to the named fields left out, for a
+    reader who may not see their values. The summary keeps only field labels."""
+    for item in page["items"]:
+        item["changes"] = [c for c in item["changes"] if c.get("field") not in fields]
+    return page
+
+
 def affected_clause_ids_for_control(
     db: Session, control_id: uuid.UUID, selected_clause_ids: Iterable[uuid.UUID]
 ) -> set[uuid.UUID]:

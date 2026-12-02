@@ -131,14 +131,25 @@ def affected_out(link: AffectedLink) -> dict[str, Any] | None:
     return None if row is None else record_out(row)
 
 
-def affected_list(links: list[AffectedLink]) -> list[dict[str, Any]]:
+def _described(links: list[AffectedLink]) -> list[dict[str, Any]]:
     return [item for link in links if (item := affected_out(link)) is not None]
 
 
+def affected_list(links: list[AffectedLink], *, readable: bool) -> list[dict[str, Any]]:
+    """The affected records a reader sees. People, vendors and assets are ISMS
+    registers: a reader who cannot read them (``readable`` is
+    ``can_read_isms``) is shown none, as their own routes would refuse them."""
+    return _described(links) if readable else []
+
+
 def affected_labels(links: list[AffectedLink]) -> list[str]:
-    """Each affected record as "Name (kind)", for change history."""
+    """Each affected record as "Name (kind)", for the stored change history.
+
+    Unlike affected_list this applies no reader rule: the labels are stored, so
+    whoever serves the history leaves out the "affected" changes for a reader
+    who may not read People, Vendors and Assets (without_changes_to)."""
 
     return [
         f"{item['label']} ({KIND_LABELS[item['kind']].lower()})"
-        for item in affected_list(links)
+        for item in _described(links)
     ]

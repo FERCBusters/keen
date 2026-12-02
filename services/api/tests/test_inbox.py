@@ -19,6 +19,7 @@ from app.db.models import (
     InboxItem,
     IsmsEffectivenessMeasure,
     IsmsPerson,
+    NotificationEmail,
     QuizRound,
     SecurityNotification,
     User,
@@ -29,7 +30,6 @@ from app.services.schedules import today_for_schedule
 from app.worker import tasks
 from mosp.core.datetime_utils import utc_now_naive
 from mosp.security.rich_text import rich_text_has_text
-from mosp.services import security_notifications
 from mosp.services.context import ChangeContext
 
 # Imported fixtures: the assembled application, and the quiz world built on it.
@@ -866,8 +866,8 @@ def test_read_all_neither_counts_nor_marks_what_the_person_cannot_open(people):
 
 def test_notification_mail_waiting_for_one_account_is_capped(people, monkeypatch):
     # Whatever makes notifications for an account, a measure's submission
-    # secret for one, cannot fill the outbox every account's security mail
-    # shares: past a few waiting messages a notification stays in Keen only.
+    # secret for one, cannot fill the notification outbox: past a few waiting
+    # messages a notification stays in Keen only.
     app, who = people
     db = app.db
     monkeypatch.setattr(inbox, "smtp_configured", lambda: True)
@@ -881,8 +881,10 @@ def test_notification_mail_waiting_for_one_account_is_capped(people, monkeypatch
         _audit(manager, [{"user_id": str(owner.id)}])
 
     db.expire_all()
-    queued = db.query(SecurityNotification).filter_by(user_id=owner.id).all()
+    queued = db.query(NotificationEmail).filter_by(user_id=owner.id).all()
     assert len(queued) == inbox.PENDING_EMAILS
+    # Account security mail has an outbox of its own, which none of it joins.
+    assert db.query(SecurityNotification).count() == 0
     assert {mail.recipient for mail in queued} == {"owner@example.test"}
     items = db.query(InboxItem).filter_by(user_id=owner.id).all()
     assert len(items) == told
@@ -976,8 +978,8 @@ def test_each_account_chooses_the_inbox_email_or_both(people, monkeypatch):
     )
     mail = {
         row.recipient: row
-        for row in db.query(SecurityNotification).filter(
-            SecurityNotification.subject.like("Keen: New audit%")
+        for row in db.query(NotificationEmail).filter(
+            NotificationEmail.subject.like("Keen: New audit%")
         )
     }
     # Only those with an address, and who can open the audit, are emailed; an
@@ -1008,14 +1010,8 @@ def test_each_account_chooses_the_inbox_email_or_both(people, monkeypatch):
         app.client(who["manager"]), [{"user_id": str(who["reader"].id)}], title="Second"
     )
     assert _unread(email_only) == 1
-    assert db.query(SecurityNotification).count() == 3
-
-    # The worker sends queued notification email like security email.
-    sent = []
-    monkeypatch.setattr(security_notifications, "smtp_configured", lambda: True)
-    monkeypatch.setattr(
-        security_notifications, "send_email", lambda **kw: sent.append(kw["to_email"])
-    )
+    assert db.query(NotificationEmail).count() == 3
+    assert db.query(SecurityNotification).count() == 0
 
     class Session:
         def __enter__(self):
@@ -1024,10 +1020,77 @@ def test_each_account_chooses_the_inbox_email_or_both(people, monkeypatch):
         def __exit__(self, *exc):
             return False
 
-    monkeypatch.setattr(security_notifications, "SessionLocal", Session)
-    assert security_notifications.deliver_pending() == 3
+    monkeypatch.setattr(inbox, "SessionLocal", Session)
+    # The worker sends queued notification email from its own outbox, and
+    # only once mail is set up.
+    assert inbox.deliver_pending() == 0
+    sent = []
+    monkeypatch.setattr(inbox, "smtp_configured", lambda: True)
+    monkeypatch.setattr(inbox, "send_email", lambda **kw: sent.append(kw["to_email"]))
+    assert inbox.deliver_pending() == 3
     assert sorted(sent) == [
         "attendee@example.test",
         "linked@example.test",
         "reader@example.test",
     ]
+    # Sent mail keeps no text, its subject (a record's title) included.
+    db.expire_all()
+    assert {(m.subject, m.body) for m in db.query(NotificationEmail)} == {("", "")}
+
+
+def test_the_outboxes_keep_no_text_or_old_mail_whether_or_not_mail_is_set_up(
+    people, monkeypatch
+):
+    app, who = people
+    db = app.db
+
+    class Session:
+        def __enter__(self):
+            return db
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(inbox, "SessionLocal", Session)
+    monkeypatch.setattr(inbox, "smtp_configured", lambda: False)
+    old = utc_now_naive() - timedelta(days=31)
+    retired, attendee = who["retired"], who["attendee"]
+
+    def mail(user, **row):
+        db.add(
+            NotificationEmail(
+                user_id=user.id,
+                recipient="a@example.test",
+                subject="Keen: A",
+                body="B",
+                **row,
+            )
+        )
+
+    mail(attendee, created_at=old)
+    mail(attendee, status="failed")
+    mail(attendee)
+    mail(retired)
+    db.add(
+        SecurityNotification(
+            recipient="a@example.test", subject="S", body="", status="sent"
+        )
+    )
+    db.commit()
+    assert inbox.deliver_pending() == 0
+    inbox.tidy(SecurityNotification)
+    db.expire_all()
+    rows = {
+        (m.user_id == retired.id, m.status, m.subject, m.last_error)
+        for m in db.query(NotificationEmail)
+    }
+    # Old mail is gone, sent or failed mail keeps no text, and mail for an
+    # account deactivated since it was queued is not sent.
+    assert rows == {
+        (False, "failed", "", None),
+        (False, "pending", "Keen: A", None),
+        (True, "failed", "", "Account inactive"),
+    }
+    assert db.query(SecurityNotification).one().subject == ""
+    sent = tasks.security_notifications_task.run()
+    assert sent == 0

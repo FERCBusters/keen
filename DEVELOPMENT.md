@@ -111,6 +111,7 @@ One image runs as several containers, each with a different job.
 | `keen-ui` | nginx: serves static files and proxies `/api/`. |
 | `keen-api` | Runs migrations, then uvicorn with `app.main:app`. |
 | `keen-worker` | Celery worker for internal jobs on the default queue. |
+| `keen-mail-worker` | Celery worker for security and notification mail, on the `mail` queue. |
 | `keen-http-worker` | Celery worker for all outbound collection, on the `ingest-http` queue. One task at a time. |
 | `keen-imap-worker` | Optional Celery worker for mail collection, on the `imap` queue. |
 | `keen-beat` | Celery beat: enqueues scheduled tasks. |

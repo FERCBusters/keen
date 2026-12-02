@@ -157,7 +157,7 @@ cmd_snapshot() {
 		running_services="$(compose ps --status running --services)"
 		while read -r service; do
 			case "$service" in
-				keen-api|keen-worker|keen-http-worker|keen-imap-worker|keen-beat) snapshot_services+=("$service") ;;
+				keen-api|keen-worker|keen-mail-worker|keen-http-worker|keen-imap-worker|keen-beat) snapshot_services+=("$service") ;;
 			esac
 		done <<<"$running_services"
 		trap 'if ((${#snapshot_services[@]})); then compose start "${snapshot_services[@]}" >/dev/null 2>&1 || true; fi' EXIT

@@ -51,6 +51,7 @@ PERMISSIONS = (
     "stories.admin",
     "quiz.read",
     "quiz.manage",
+    "chat.use",
 )
 
 
@@ -107,6 +108,8 @@ STORIES_MANAGE = any_of("stories.manage", "stories.admin")
 # without either permission (OBJECT_RULES).
 QUIZ_READ = any_of("quiz.read", "quiz.manage")
 QUIZ_MANAGE = any_of("quiz.manage")
+# Keen chat, while KEEN_CHAT_ENABLED is set; otherwise its routes answer 404.
+CHAT = any_of("chat.use")
 
 AFFECTED_RULE = (
     "Naming a person, vendor or asset as affected needs ISMS read access, and "
@@ -256,6 +259,22 @@ OBJECT_RULES = {
     "GET /v1/me/inbox": (
         "Each notification is shown only while the account can open its record."
     ),
+    **{
+        key: (
+            "The conversation must belong to the account; anyone else, an "
+            "administrator included, receives 404 (administrators read every "
+            "conversation through the admin review routes). A proposed change is made "
+            "through MCP as the account, within its permissions."
+        )
+        for key in (
+            "GET /v1/chat/conversations/{conversation_id}",
+            "DELETE /v1/chat/conversations/{conversation_id}",
+            "POST /v1/chat/conversations/{conversation_id}/messages",
+            "POST /v1/chat/conversations/{conversation_id}/changes/{message_id}",
+            "POST /v1/chat/conversations/{conversation_id}/uploads",
+            "DELETE /v1/chat/conversations/{conversation_id}/uploads/{upload_id}",
+        )
+    },
 }
 
 OUTSIDE_SCHEMA = {
@@ -725,6 +744,19 @@ POLICY = {
     "POST /v1/me/mcp/consent/view": SIGNED_IN,
     "POST /v1/me/mcp/consent": SIGNED_IN,
     "DELETE /v1/me/mcp/grants/{grant_id}": SIGNED_IN,
+    # --- Keen chat: the account's own conversations ---------------------------------
+    "GET /v1/chat/conversations": CHAT,
+    "POST /v1/chat/conversations": CHAT,
+    "GET /v1/chat/conversations/{conversation_id}": CHAT,
+    "DELETE /v1/chat/conversations/{conversation_id}": CHAT,
+    "POST /v1/chat/conversations/{conversation_id}/messages": CHAT,
+    "POST /v1/chat/conversations/{conversation_id}/changes/{message_id}": CHAT,
+    "POST /v1/chat/conversations/{conversation_id}/uploads": CHAT,
+    "DELETE /v1/chat/conversations/{conversation_id}/uploads/{upload_id}": CHAT,
+    "GET /v1/admin/chat-retention": ADMIN,
+    "GET /v1/admin/chat/conversations": ADMIN,
+    "GET /v1/admin/chat/conversations/{conversation_id}": ADMIN,
+    "PUT /v1/admin/chat-retention": ADMIN,
     "GET /v1/me/isms-assets": SIGNED_IN,
     "GET /v1/me/isms-legal-items": SIGNED_IN,
     "GET /v1/me/isms-meetings": SIGNED_IN,

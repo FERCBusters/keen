@@ -46,7 +46,7 @@ SLOW_MS="${SLOW_MS:-50}"
 DURATION="${DURATION:-}"
 PG_USER="${KEEN_PG_USER:-keen}"
 PG_DB="${KEEN_PG_DB:-keen}"
-TRACEABLE=(keen-api keen-worker keen-http-worker keen-imap-worker)
+TRACEABLE=(keen-api keen-worker keen-mail-worker keen-http-worker keen-imap-worker)
 OVERRIDE_NAME="keen-perf-trace-override.yml"
 PG_SETTINGS=(session_preload_libraries log_min_duration_statement log_line_prefix
   log_timezone log_lock_waits log_temp_files track_io_timing

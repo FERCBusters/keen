@@ -37,6 +37,7 @@ from app.services.audit_schedules import (
     materialize_due_scheduled_audits,
     send_audit_reminders,
 )
+from app.services.chat.store import remove_expired as remove_expired_chats
 from app.services.control_evidence_stats import refresh_framework_event_counts_cache
 from app.services.effectiveness_metrics import materialize_missing_monthly_zero_metrics
 from app.services.inbox import remove_old_items
@@ -465,6 +466,16 @@ def evidence_retention_task():
         evidence_retention_task.apply_async(countdown=1)
 
 
+@celery_app.task(name="app.worker.tasks.chat_retention_task")
+def chat_retention_task() -> dict:
+    """Delete expired Keen chat uploads, and conversations past retention."""
+    with SessionLocal() as db:
+        removed = remove_expired_chats(db)
+    if removed["more"]:
+        chat_retention_task.apply_async(countdown=1)
+    return removed
+
+
 @celery_app.task(name="app.worker.tasks.audit_log_retention_task")
 def audit_log_retention_task() -> dict:
     """Delete audit-trail records older than the configured retention."""
@@ -477,6 +488,20 @@ def audit_log_retention_task() -> dict:
 @celery_app.task
 def security_notifications_task():
     from mosp.services.security_notifications import deliver_pending
+
+    from app.db.models import SecurityNotification
+    from app.services.inbox import tidy
+
+    sent = deliver_pending()
+    tidy(SecurityNotification)
+    return sent
+
+
+@celery_app.task
+def notification_emails_task():
+    """Send waiting notification emails, from their own outbox so that account
+    security mail never waits behind them."""
+    from app.services.inbox import deliver_pending
 
     return deliver_pending()
 

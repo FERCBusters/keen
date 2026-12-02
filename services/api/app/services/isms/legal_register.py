@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date, timedelta
@@ -22,7 +23,6 @@ from uuid import UUID
 from mosp.core.datetime_utils import iso_or_none
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.security.csv import spreadsheet_cell
-from mosp.security.urls import external_url as validate_external_url
 from mosp.services.errors import DomainError
 from mosp.services.mailer import user_email
 from mosp.services.text import clean_text
@@ -41,6 +41,7 @@ from app.db.models import (
     IsmsLegalItemLink,
     User,
 )
+from app.security.links import external_url as validate_external_url
 from app.services.control_refs import control_by_id_or_ref, control_summary
 from app.services.frameworks import framework_parameter
 from app.services.mailer import send_legal_assessment_reminder_email
@@ -933,6 +934,10 @@ def delete_assessment(
 # --- Reminders --------------------------------------------------------------------
 
 
+# The most assessment reminders one owner is sent in a run.
+REMINDERS_PER_OWNER = 10
+
+
 def item_url(item_id: UUID) -> str:
     return f"{settings.public_base_url}/legal-register.html?id={item_id}"
 
@@ -965,12 +970,19 @@ def send_assessment_reminders(
         .all()
     ]
 
+    reminded: Counter = Counter()
+
     def compose(item: IsmsLegalItem):
         owner = item.owner
         email = user_email(owner) if owner and owner.is_active else None
         # The date may have been cleared since the items were listed.
         if not email or item.next_assessment_date is None:
             return False
+        # However many items one person's changes make due, an owner is sent
+        # a few reminders a run; the rest stay due for the next runs.
+        if reminded[owner.id] >= REMINDERS_PER_OWNER:
+            return False
+        reminded[owner.id] += 1
         return partial(
             send_legal_assessment_reminder_email,
             to_email=email,

@@ -17,10 +17,10 @@ from typing import Any
 
 from mosp.core.datetime_utils import utc_now_naive
 from mosp.core.identifiers import try_uuid
+from mosp.services import outbox
 from mosp.services.errors import DomainError
-from mosp.services.mailer import smtp_configured, user_email
-from mosp.services.security_notifications import pending_for, queue_email
-from sqlalchemy import or_, select
+from mosp.services.mailer import send_email, smtp_configured, user_email
+from sqlalchemy import or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -35,16 +35,19 @@ from app.db.models import (
     IsmsMeetingAttendee,
     IsmsMeetingPerson,
     IsmsPerson,
+    NotificationEmail,
     Quiz,
     QuizParticipant,
     QuizRound,
     User,
 )
+from app.db.session import SessionLocal
 from app.services.audits.access import attends, can_read_audits
 from app.services.audits.validation import MUTABLE_AUDIT_STATUSES
 from app.services.features import state
 from app.services.isms.access import can_read_isms, meeting_ids_for
 from app.services.isms.metric_values import threshold_status
+from app.services.mailer import one_line
 from app.services.schedules import today_for_schedule
 
 AUDIT_STARTED = "audit_started"
@@ -53,10 +56,72 @@ MEETING_MINUTES = "meeting_minutes"
 MEASURE_OUTSIDE = "measure_outside"
 # The inbox lists this many of a person's latest items it can show.
 LIST_LIMIT = 100
-# The most messages that may wait in the outbox for one account before a new
+# The most notification emails that may wait for one account before a new
 # notification is kept in Keen only. A measure's submission secret, for one,
 # can make notifications faster than mail is sent.
 PENDING_EMAILS = 10
+# The advisory lock space in which an account's waiting mail is counted.
+_MAIL_LOCK = 7_042_201
+
+
+def pending_for(db: Session, user_id: uuid.UUID) -> int:
+    """How many notification emails are waiting to be sent to an account."""
+    return (
+        db.query(NotificationEmail).filter_by(user_id=user_id, status="pending").count()
+    )
+
+
+def queue_email(
+    db: Session, *, user_id: uuid.UUID, recipient: str, subject: str, body: str
+) -> None:
+    """Queue a notification's email in Keen's notification outbox, apart from
+    account security mail, which therefore never waits behind it."""
+    db.add(
+        NotificationEmail(
+            user_id=user_id, recipient=recipient, subject=subject, body=body
+        )
+    )
+
+
+def deliver_pending(limit: int = 10) -> int:
+    """Send waiting notification emails (mosp.services.outbox). Mail for an
+    account deactivated since it was queued is not sent."""
+    with SessionLocal() as db:
+        db.query(NotificationEmail).filter(
+            NotificationEmail.status == "pending",
+            NotificationEmail.user_id.in_(
+                select(User.id).where(User.is_active.is_(False))
+            ),
+        ).update({"status": "failed", "last_error": "Account inactive"})
+        db.commit()
+    sent = 0
+    if smtp_configured():
+        sent = outbox.deliver(
+            NotificationEmail,
+            limit=limit,
+            sessions=SessionLocal,
+            send=send_email,
+            label="Notification email",
+        )
+    tidy(NotificationEmail)
+    return sent
+
+
+def tidy(model: Any) -> None:
+    """Keep no text of a sent or failed message, its subject included (it can
+    carry a record's title), and delete every message RETENTION after it was
+    queued, whether or not mail is still configured. Used for both outboxes."""
+    with SessionLocal() as db:
+        db.query(model).filter(
+            model.status.in_(["sent", "failed"]),
+            or_(model.subject != "", model.body != ""),
+        ).update({"subject": "", "body": ""}, synchronize_session=False)
+        db.query(model).filter(
+            model.created_at < utc_now_naive() - outbox.RETENTION
+        ).delete(synchronize_session=False)
+        db.commit()
+
+
 # Read items are removed after this long, and unread ones after a year.
 KEEP_READ_DAYS = 90
 KEEP_UNREAD_DAYS = 365
@@ -99,11 +164,17 @@ def notify(
     for account in accounts:
         delivery = account.pref_notification_delivery
         address = user_email(account) if mail and delivery != "app" else None
+        if address:
+            # Requests notifying one account at once count its waiting mail
+            # one after another, so together they cannot pass the limit.
+            db.execute(
+                text("SELECT pg_advisory_xact_lock(:space, hashtext(:account))"),
+                {"space": _MAIL_LOCK, "account": str(account.id)},
+            )
         if address and pending_for(db, account.id) >= PENDING_EMAILS:
             # The mail already waiting for this account is not added to: the
-            # notification stays in Keen, unread, and the outbox it shares
-            # with every account's security mail stays short whatever makes
-            # notifications for one account.
+            # notification stays in Keen, unread, and the outbox stays short
+            # whatever makes notifications for one account.
             address = None
         item = {
             "id": uuid.uuid4(),
@@ -135,9 +206,11 @@ def notify(
 
 def _email(db: Session, account: User, address: str, view: dict[str, Any]) -> None:
     """Queue a notification's email, showing the record as its reader opens it."""
-    line = f"{view['summary']}: {view['title']}"
+    # Record text keeps to one line, so the lines saying who acted and where
+    # to open it are always Keen's.
+    line = f"{view['summary']}: {one_line(view['title'])}"
     when = f"{view['date_label']} {view['date']} · " if view["date"] else ""
-    by = f"by {view['actor']}" if view["actor"] else "by Keen"
+    by = f"by {one_line(view['actor'])}" if view["actor"] else "by Keen"
     queue_email(
         db,
         user_id=account.id,

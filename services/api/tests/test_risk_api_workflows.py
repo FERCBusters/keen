@@ -1054,6 +1054,25 @@ def test_a_risk_names_the_people_third_parties_and_assets_it_affects(reg):
     # Risk readers see who a risk affects in the list too.
     listed = reg.read("GET", "/v1/risks", params={"framework": "A"})
     assert [a["label"] for a in listed["items"][0]["affected"]] == ["Dana"]
+    # Its owner, who may not read People, Vendors and Assets, sees none of them
+    # on the risk or in its history.
+    owner = reg.keen.user()
+    reg.manage(
+        "PATCH",
+        f"/v1/risks/{created['id']}",
+        {"framework": "A", "risk_owner_user_id": str(owner.id)},
+    )
+    as_owner = reg.keen.client(owner)
+    shown = as_owner.get(f"/v1/risks/{created['id']}", params={"framework": "A"})
+    assert shown.status_code == 200 and shown.json()["affected"] == []
+    history = as_owner.get(f"/v1/risks/{created['id']}/changelog")
+    assert history.status_code == 200 and len(history.json()["items"]) == 4
+    assert not [
+        c
+        for item in history.json()["items"]
+        for c in item["changes"]
+        if c["field"] == "affected"
+    ]
 
 
 @pytest.mark.parametrize(

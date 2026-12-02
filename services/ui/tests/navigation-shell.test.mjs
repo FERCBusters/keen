@@ -96,7 +96,7 @@ async function shell(
   return { ...ui, me: result, nav, seen, topLevel, menu, window: win };
 }
 
-test('the design system receives the Stories link for accounts that may read them, and the Map', async (t) => {
+test('the design system receives the Stories link for accounts that may read them, the Map and Chat', async (t) => {
   const ui = await shell(t);
   assert.deepEqual(JSON.parse(JSON.stringify(ui.seen.config.links)), [
     {
@@ -107,6 +107,8 @@ test('the design system receives the Stories link for accounts that may read the
     },
     // The Map names no permission: it shows each person their own records.
     { key: 'map', label: 'Map', href: '/map.html' },
+    // Chat is for accounts that may use Keen chat while it is enabled.
+    { key: 'chat', label: 'Chat', href: '/chat.html', requireAny: ['can_chat'] },
   ]);
 });
 

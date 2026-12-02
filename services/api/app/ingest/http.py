@@ -32,6 +32,9 @@ suppress_provider_logs("httpx2")
 
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 MAX_RESPONSE_SECONDS = 120
+# Request extension: seconds of wall-clock time the whole request may take,
+# when less than MAX_RESPONSE_SECONDS.
+WALL_CLOCK = "keen.wall_clock_seconds"
 # The upstream bytes a listing may keep in memory across all of its pages.
 MAX_RETAINED_BYTES = MAX_RESPONSE_BYTES
 
@@ -255,6 +258,10 @@ class IngestionTransport(httpx.BaseTransport):
         # A run past its task's deadline makes no further request.
         task_deadline.check()
         deadline = time.monotonic() + MAX_RESPONSE_SECONDS
+        # A caller may ask for a shorter wall-clock budget for its request.
+        limit = request.extensions.get(WALL_CLOCK)
+        if isinstance(limit, int | float) and not isinstance(limit, bool):
+            deadline = min(deadline, time.monotonic() + max(0.0, float(limit)))
         addresses = destination(str(request.url))
         headers = request.headers.copy()
         headers["Host"] = request.url.netloc.decode("ascii")

@@ -8,6 +8,10 @@ services:
     image: keen-api:local
     build:
       context: ./services/api
+  keen-mail-worker:
+    image: keen-api:local
+    build:
+      context: ./services/api
   keen-http-worker:
     image: keen-api:local
     build:

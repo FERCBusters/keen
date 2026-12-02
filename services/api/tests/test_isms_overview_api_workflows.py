@@ -66,8 +66,14 @@ def isms(keen):  # noqa: F811 - fixture imported above
     role = manage(
         "POST",
         "/v1/isms/org-nodes",
-        {"name": "Security officer", "node_type": "role", "user_ids": [str(member.id)]},
+        {
+            "name": "Security\t officer",
+            "node_type": " role\n",
+            "user_ids": [str(member.id)],
+        },
     )
+    # Names are kept on one line, as they are shown.
+    assert (role["name"], role["node_type"]) == ("Security officer", "role")
     analyst = manage(
         "POST",
         "/v1/isms/org-nodes",

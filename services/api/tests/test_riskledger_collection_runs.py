@@ -442,6 +442,12 @@ def test_a_full_valid_configuration_is_accepted_unchanged():
         ("ftp://payroll.example", False),
         ("http://[::1", False),
         ("", False),
+        ("https://payroll.example\\evil", False),
+        ("https://payroll.example/\u202eexe", False),
+        ("https://payroll.example/\x85x", False),
+        ("https://payroll.example/\u3000x", False),
+        ("https://payroll.example/a b", True),
+        (None, False),
     ],
 )
 def test_only_plain_web_addresses_are_kept_for_suppliers(website, kept):

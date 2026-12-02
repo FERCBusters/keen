@@ -12,7 +12,6 @@ import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
 
 import httpx2 as httpx
 from mosp.core.task_deadline import TIME_LIMITS
@@ -46,6 +45,7 @@ from app.ingest.connections import (
 )
 from app.ingest.http import client as ingestion_client
 from app.ingest.registry import HTTP_QUEUE, Source, register
+from app.security.links import external_url
 from app.services.ingestion_pause import pausable
 from app.services.isms.link_diary import sync_entity_link_diary
 
@@ -231,17 +231,10 @@ def _text(row, key, default=""):
 
 
 def _safe_website(value):
+    """A vendor's website as Keen would store it from its own form, or none."""
     try:
-        u = urlsplit(value)
-        return (
-            value[:2048]
-            if u.scheme in ("https", "http")
-            and u.hostname
-            and not u.username
-            and not u.password
-            else ""
-        )
-    except ValueError:
+        return external_url(value) or ""
+    except (ValueError, TypeError, AttributeError):
         return ""
 
 

@@ -22,6 +22,7 @@ import json
 import mimetypes
 import posixpath
 import secrets
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
@@ -35,6 +36,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.api.mcp import tools
 from app.api.mcp.shaping import compact, fit
+from app.security.request_policy import MCP_WRITE_BODY
 from app.services.assurance import PersonInput, VendorInput
 from app.services.isms.legal_register import LegalItemPayload
 from app.services.isms.schemas import (
@@ -54,7 +56,9 @@ from app.services.risks import RISK_IMPORT_FIELDS, RiskUpsertPayload
 Framework = tools.Framework
 
 # The largest file add_document stores; larger files are uploaded in Keen.
-FILE_LIMIT = 4 * 1024 * 1024
+# A file sent with a call, base64-encoded, fits in the MCP SDK's limit on a
+# call's body (MCP_WRITE_BODY) with room for the call's other arguments.
+FILE_LIMIT = (MCP_WRITE_BODY - 64 * 1024) * 3 // 4
 # How long an import preview's plan can be committed, and its key's prefix.
 PLAN_SECONDS = 15 * 60
 _PLAN_KEY = "keen:mcp-plan"
@@ -279,6 +283,74 @@ def _settable(kind: Kind) -> set[str]:
     return set(kind.model.model_fields) - kind.hidden - {"framework"}
 
 
+def _options(node: Any, defs: dict[str, Any]) -> list[dict[str, Any]]:
+    """The schemas a JSON schema node allows, with references and unions
+    opened up."""
+    found: list[dict[str, Any]] = []
+    stack = [node]
+    while stack:
+        item = stack.pop()
+        if "$ref" in item:
+            stack.append(defs[item["$ref"].rsplit("/", 1)[-1]])
+            continue
+        for union in ("anyOf", "oneOf", "allOf"):
+            stack.extend(item.get(union, ()))
+        found.append(item)
+    return found
+
+
+def _stray(schema: dict[str, Any], value: Any, where: str) -> str | None:
+    """Where ``value`` first holds a key its schema does not name, at any
+    depth: the routes would drop or refuse it, so it must not be shown as part
+    of a change. Walked without recursion."""
+    defs = schema.get("$defs", {})
+    stack: list[tuple[Any, Any, str]] = [(schema, value, where)]
+    while stack:
+        node, item, at = stack.pop()
+        options = _options(node, defs)
+        if isinstance(item, dict):
+            # Only objects with named fields are checked: a value of another
+            # shape is refused by the route, and none takes free-form keys.
+            objects = [o for o in options if "properties" in o]
+            for key, inner in item.items():
+                fits = [o["properties"][key] for o in objects if key in o["properties"]]
+                if objects and not fits:
+                    return f"{at}.{key}"
+                stack.append(({"anyOf": fits}, inner, f"{at}.{key}"))
+        elif isinstance(item, list):
+            shapes = [o["items"] for o in options if "items" in o]
+            stack.extend(
+                ({"anyOf": shapes}, inner, f"{at}[{n}]") for n, inner in enumerate(item)
+            )
+    return None
+
+
+def _schema_of(model: type[BaseModel], names: Iterable[str]) -> dict[str, Any]:
+    schema = model.model_json_schema()
+    schema["properties"] = {
+        key: value for key, value in schema["properties"].items() if key in names
+    }
+    return schema
+
+
+def stray_argument(tool: str, arguments: dict[str, Any]) -> str | None:
+    """The first key in a change's fields or rows, at any depth, that the
+    kind's route would not take, if any: Keen chat refuses such a change when
+    it is proposed, so nothing is shown that is not sent."""
+    kind = arguments.get("kind")
+    if not isinstance(kind, str):
+        return None
+    fields, rows = arguments.get("fields"), arguments.get("rows")
+    if tool in ("create_record", "update_record") and kind in KINDS:
+        schema = _schema_of(KINDS[kind].model, _settable(KINDS[kind]))
+        return _stray(schema, fields, "fields")
+    if tool == "import_records" and kind in _IMPORTS and isinstance(rows, list):
+        schema = _schema_of(KINDS[kind].model, _IMPORTS[kind][2])
+        found = (_stray(schema, row, f"rows[{n}]") for n, row in enumerate(rows))
+        return next((problem for problem in found if problem), None)
+    return None
+
+
 def _validated(kind_name: str, fields: dict[str, Any]) -> None:
     """Refuse ``fields`` the kind's route would refuse, naming each problem."""
     try:
@@ -298,6 +370,12 @@ def _payload(kind_name: str, fields: dict[str, Any], *, partial: bool) -> dict:
     if unknown:
         raise ToolError(
             f"A {kind_name} has no field {', '.join(unknown)}. "
+            f"Call describe_record('{kind_name}') for its fields."
+        )
+    stray = stray_argument("create_record", {"kind": kind_name, "fields": fields})
+    if stray:
+        raise ToolError(
+            f"A {kind_name} takes nothing named {stray}. "
             f"Call describe_record('{kind_name}') for its fields."
         )
     if not partial:
@@ -593,7 +671,7 @@ def _decoded(file_base64: str) -> bytes:
         raise ToolError("The file is empty")
     if len(data) > FILE_LIMIT:
         raise ToolError(
-            f"The file is over {FILE_LIMIT // (1024 * 1024)} MiB. Upload it in Keen's "
+            f"The file is over {FILE_LIMIT // 1024} KiB. Upload it in Keen's "
             "Policies & processes page, or link to it with url."
         )
     return data
@@ -627,12 +705,14 @@ def _content(text: str | None, html: str | None, file: bool, url: str | None) ->
 async def _upload(document_id: str, data: bytes, filename: str, fw: str) -> Any:
     name = posixpath.basename(filename.replace("\\", "/")) or "document"
     media = mimetypes.guess_type(name)[0] or "application/octet-stream"
-    return await _send(
+    answer = await _send(
         "POST",
         f"/v1/isms/documents/{document_id}/file",
         files={"file": (name, data, media)},
         framework=fw,
     )
+    # The file route answers with the document inside its own envelope.
+    return answer["document"]
 
 
 Filename = Annotated[
@@ -642,7 +722,8 @@ Filename = Annotated[
 FileData = Annotated[
     str | None,
     Field(
-        description="An uploaded file's bytes, base64-encoded, up to 4 MiB.",
+        description=f"An uploaded file's bytes, base64-encoded, up to "
+        f"{FILE_LIMIT // 1024} KiB.",
         max_length=FILE_LIMIT * 4 // 3 + 4,
     ),
 ]
@@ -868,6 +949,9 @@ async def import_records(
                 f"Row {number} has fields an import does not set: "
                 f"{', '.join(unknown[:10])}. Fields: {', '.join(allowed)}"
             )
+    stray = stray_argument("import_records", {"kind": kind, "rows": rows})
+    if stray:
+        raise ToolError(f"The rows hold something an import does not take: {stray}.")
     digest = _plan_digest(kind, fw, rows)
     if plan_id is None:
         answer = await _send(

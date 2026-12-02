@@ -404,6 +404,21 @@ test('the Map link follows Stories, or Audits, and is offered once', () => {
   assert.deepEqual(keys([]), ['map']);
 });
 
+test('the Chat link follows the Map for accounts that may chat, once', () => {
+  const keys = (links) => [...a.withChatLink(links).map((link) => link.key)];
+  const links = [{ key: 'audits' }, { key: 'map' }, { key: 'admin' }];
+  assert.deepEqual(keys(links), ['audits', 'map', 'chat', 'admin']);
+  assert.deepEqual(JSON.parse(JSON.stringify(a.withChatLink(links)[2])), {
+    key: 'chat',
+    label: 'Chat',
+    href: '/chat.html',
+    requireAny: ['can_chat'],
+  });
+  assert.equal(links.length, 3);
+  assert.deepEqual(keys(a.withChatLink(links)), ['audits', 'map', 'chat', 'admin']);
+  assert.deepEqual(keys([{ key: 'controls' }]), ['controls', 'chat']);
+});
+
 test('changelog values show blanks, booleans and long objects as inert text', () => {
   const cyclic = { name: 'loop' };
   cyclic.self = cyclic;

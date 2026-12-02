@@ -23,6 +23,7 @@ import hashlib
 import hmac
 import secrets
 import string
+from contextvars import ContextVar
 from urllib.parse import urlsplit
 
 ACCESS_TOKEN_SECONDS = 3600
@@ -38,10 +39,22 @@ GRANT_SECONDS = 90 * 24 * 3600
 AUTHORIZATION_CODE_SECONDS = 60
 # How long a person has to approve or refuse a client's request.
 CONSENT_REQUEST_SECONDS = 600
+# Keen chat (app.api.chat) is Keen's own MCP client. Its client ID cannot be
+# registered (registrations receive generated UUIDs) and is refused by every
+# OAuth endpoint, so it is used only in process, with an access token that
+# lasts one turn of a conversation and no refresh token.
+CHAT_CLIENT_ID = "keen-chat"
+CHAT_TOKEN_SECONDS = 900
 
 # The ASGI scope key carrying an MCP tool's access token to the in-process
 # request it makes (app.api.mcp.tools). No client can set an ASGI scope key.
 INNER_TOKEN = "keen.mcp_access_token"
+# Set in the ASGI scope of requests Keen chat makes to /v1/mcp in process,
+# which a request from outside Keen cannot set. A chat token is accepted only
+# on those requests, and on the requests its tools make within them, so it
+# never acts outside the turn's approval step.
+CHAT_TRANSPORT = "keen.chat_transport"
+chat_request: ContextVar[bool] = ContextVar("keen_chat_request", default=False)
 
 ACCESS_PREFIX = "kat_"
 REFRESH_PREFIX = "krt_"

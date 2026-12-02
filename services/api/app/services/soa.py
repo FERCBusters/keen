@@ -55,7 +55,7 @@ from app.services.risks import (
 )
 
 
-def _pestle_summary(item: PestleItem) -> dict[str, Any]:
+def _pestle_summary(item: PestleItem, *, readable: bool) -> dict[str, Any]:
     clause_links = sorted(
         rated_links(item.clause_links),
         key=lambda link: (
@@ -88,7 +88,7 @@ def _pestle_summary(item: PestleItem) -> dict[str, Any]:
                 key=lambda link: (link.control.type, _ref_sort_key(link.control.ref)),
             )
         ],
-        "affected": affected_list(list(item.affected_links)),
+        "affected": affected_list(list(item.affected_links), readable=readable),
     }
 
 
@@ -197,7 +197,9 @@ def statement_of_applicability(
             )
             .all()
         )
-        pestle_rows = [_pestle_summary(item) for item in pestle_items]
+        pestle_rows = [
+            _pestle_summary(item, readable=can_view_isms) for item in pestle_items
+        ]
 
     can_view_swot = can_view_isms and state(db).enabled("swot")
     swot_rows = []

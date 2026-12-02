@@ -15,7 +15,7 @@ from app.security.request_policy import MAX_FILE_UPLOAD
 from app.services.audits.access import editable_audit_or_404
 from app.services.audits.serializers import report_dict
 from app.services.audits.validation import require_mutable_audit
-from app.storage.filenames import safe_download_ext
+from app.storage.filenames import kept_filename, safe_download_ext
 from app.storage.s3 import put_file
 
 MAX_REPORT_BYTES = MAX_FILE_UPLOAD
@@ -34,7 +34,7 @@ def save_final_report(
     # report in turn.
     a = editable_audit_or_404(db, user, audit_id)
     require_mutable_audit(a)
-    filename = os.path.basename(filename or "audit-report")[:255]
+    filename = kept_filename(filename, "audit-report")
     content_type = content_type or "application/octet-stream"
     size = upload_size(content)
     if not size:

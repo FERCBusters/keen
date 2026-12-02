@@ -319,14 +319,18 @@ def test_a_document_holds_one_kind_of_content(api):
 
 def test_a_file_too_large_is_refused(monkeypatch):
     monkeypatch.setattr(changes, "FILE_LIMIT", 2)
-    with pytest.raises(ToolError, match="over 0 MiB"):
+    with pytest.raises(ToolError, match="over 0 KiB"):
         changes._decoded(base64.b64encode(b"abc").decode())
 
 
 def test_a_document_is_added_with_its_file(api):
     api.answers[("POST", "/v1/isms/documents")] = _document
     path = f"/v1/isms/documents/{ID}/file"
-    api.answers[("POST", path)] = {"id": ID, "filename": "policy.pdf"}
+    # The file route answers with the document inside its own envelope.
+    api.answers[("POST", path)] = {
+        "ok": True,
+        "document": {"id": ID, "filename": "policy.pdf"},
+    }
     data = base64.b64encode(b"%PDF-1.7").decode()
     added = run(
         changes.add_document(
@@ -337,7 +341,7 @@ def test_a_document_is_added_with_its_file(api):
     assert files == {"file": ("policy.pdf", b"%PDF-1.7", "application/pdf")}
     assert body is None and params == {"framework": "fw"}
     assert "content_html" not in _sent(api, "POST")[0][2]
-    assert added["record"]["filename"] == "policy.pdf"
+    assert added["record"]["filename"] == "policy.pdf" and added["id"] == ID
 
     run(changes.add_document("Policy", file_base64=data, filename="/"))
     assert _sent(api, "POST")[-1][3]["file"][0] == "document"
@@ -370,7 +374,10 @@ def test_a_document_update_changes_only_what_is_given(api):
     assert api.calls[-1][2] == {"external_url": "https://x.example", "folder_id": "f3"}
 
     upload = f"/v1/isms/documents/{ID}/file"
-    api.answers[("POST", upload)] = {"id": ID, "filename": "b.txt"}
+    api.answers[("POST", upload)] = {
+        "ok": True,
+        "document": {"id": ID, "filename": "b.txt"},
+    }
     api.calls.clear()
     data = base64.b64encode(b"text").decode()
     replaced = run(changes.update_document(ID, file_base64=data, filename="b.txt"))
@@ -588,3 +595,48 @@ def test_change_tools_are_offered_only_while_writes_are_enabled(monkeypatch):
             name in {tool.__name__ for tool in changes.UPDATING}
         )
     assert not any("delete" in name for name in listed)
+
+
+def test_keys_nested_in_fields_or_rows_that_no_route_takes_are_refused(api):
+    # A route would drop them silently, so a change showing them would show
+    # what is never sent.
+    link = {"url": "https://example.org/a", "named": {ID: "Keen account: x"}}
+    with pytest.raises(ToolError, match=r"nothing named fields\.links\[0\]\.named"):
+        run(changes.create_record("meeting", {"title": "Board", "links": [link]}))
+    affected = [{"person_id": ID, "file": {"filename": "x"}}]
+    with pytest.raises(ToolError, match=r"fields\.affected\[0\]\.file"):
+        run(changes.update_record("risk", ID, {"affected": affected}))
+    rows = [{"threat_summary": "Lost laptop"}, {"affected": affected}]
+    with pytest.raises(ToolError, match=r"rows\[1\]\.affected\[0\]\.file"):
+        run(changes.import_records("risk", rows))
+    assert _sent(api, "POST") == _sent(api, "PATCH") == []
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments", "found"),
+    [
+        (
+            "create_record",
+            {"kind": "objective", "fields": {"goal": ["x"], "requirement": {"a": 1}}},
+            None,
+        ),
+        (
+            "create_record",
+            {"kind": "objective", "fields": {"named": {}}},
+            "fields.named",
+        ),
+        (
+            "update_record",
+            {"kind": "pestle_item", "fields": {"affected": [{"new_vendor": "V"}]}},
+            None,
+        ),
+        ("create_record", {"kind": ["risk"], "fields": {"named": {}}}, None),
+        ("create_record", {"kind": "unknown", "fields": {"named": {}}}, None),
+        ("import_records", {"kind": "risk", "rows": "x"}, None),
+        ("import_records", {"kind": "swot_item", "rows": [{"title": "A"}, "B"]}, None),
+        ("import_records", {"kind": "unknown", "rows": [{"named": 1}]}, None),
+        ("add_document", {"kind": "risk", "fields": {"named": {}}}, None),
+    ],
+)
+def test_only_fields_and_rows_of_known_kinds_are_walked(tool, arguments, found):
+    assert changes.stray_argument(tool, arguments) == found

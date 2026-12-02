@@ -16,7 +16,11 @@ ROOT = Path(__file__).resolve().parents[3]
 HELP = ROOT / "services/ui/public/help/administrator-identity.html"
 VERSIONS = ROOT / "services/api/alembic/versions"
 MIGRATION = VERSIONS / "0049_default_groups.py"
-LATER = VERSIONS / "0050_external_auditor_questions.py"
+# Later migrations that add permissions to one starting group each.
+LATER = (
+    VERSIONS / "0050_external_auditor_questions.py",
+    VERSIONS / "0063_keen_chat.py",
+)
 
 
 def _section(start, end):
@@ -38,10 +42,11 @@ def _migration(path):
 
 def _starting_groups():
     """Each starting group with the permissions it holds once every migration
-    has run: 0049 adds the groups and 0050 adds to one of them."""
+    has run: 0049 adds the groups and later migrations add to them."""
     groups = {name: list(codes) for name, _, codes in _migration(MIGRATION).GROUPS}
-    later = _migration(LATER)
-    groups[later.GROUP] += later.ADDED
+    for path in LATER:
+        later = _migration(path)
+        groups[later.GROUP] += later.ADDED
     return groups
 
 

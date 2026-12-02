@@ -28,7 +28,7 @@ from app.db.session import track_unpublished_object
 from app.security.request_policy import MAX_FILE_UPLOAD
 from app.services.frameworks import framework_parameter
 from app.services.hierarchy import validate_parent
-from app.storage.filenames import safe_download_ext
+from app.storage.filenames import kept_filename, safe_download_ext
 from app.storage.s3 import put_file
 
 from .common import _by_id_or_404, _list_response, _record
@@ -388,7 +388,7 @@ def upload_document_file(
     # Locked so a concurrent replacement or deletion retires this file in turn.
     row = _by_id_or_404(db, IsmsDocument, document_id, "Document", lock=True)
     before = _document_out(db, row, fw)
-    filename = os.path.basename(filename or "isms-document")[:255]
+    filename = kept_filename(filename, "isms-document")
     size = upload_size(content)
     if not size:
         raise DomainError(400, "Uploaded file is empty")

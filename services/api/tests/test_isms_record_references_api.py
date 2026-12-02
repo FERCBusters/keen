@@ -59,11 +59,30 @@ def test_meeting_people_are_listed_once_and_replaced_only_when_sent(isms):  # no
     assert retitled["attendee_person_ids"] == [person["id"]]
     assert len(retitled["links"]) == 2
 
+    # A list that is not sent is kept: emptying the attendees keeps the
+    # apologies, and the access to the meeting they give.
     emptied = isms.manage(
         "PATCH", path, {"attendee_user_ids": [], "apology_person_ids": [], "links": []}
     )
-    assert (emptied["attendee_user_ids"], emptied["apology_user_ids"]) == ([], [])
-    assert (emptied["attendee_person_ids"], emptied["links"]) == ([], [])
+    assert (emptied["attendee_user_ids"], emptied["apology_user_ids"]) == (
+        [],
+        [manager],
+    )
+    assert (emptied["attendee_person_ids"], emptied["links"]) == ([person["id"]], [])
+    swapped = isms.manage(
+        "PATCH",
+        path,
+        {
+            "apology_user_ids": [member],
+            "attendee_person_ids": [],
+            "apology_person_ids": [person["id"]],
+        },
+    )
+    assert (swapped["attendee_user_ids"], swapped["apology_user_ids"]) == ([], [member])
+    assert (swapped["attendee_person_ids"], swapped["apology_person_ids"]) == (
+        [],
+        [person["id"]],
+    )
 
 
 @pytest.mark.parametrize(

@@ -624,20 +624,34 @@ def test_a_factor_names_who_and_what_it_affects(pestle):
         ("vendor", "Customers"),
     ]
     path = f"/v1/pestle/items/{created['id']}"
-    # PESTLE(E) readers see who a factor affects, in the list and on the item.
-    listed = pestle.read("GET", "/v1/pestle/items", framework="A")
+    # Readers of People, Vendors and Assets see who a factor affects, in the
+    # list, on the item and in its history.
+    isms_reader = as_user("pestle.read", "isms.read")
+    listed = isms_reader("GET", "/v1/pestle/items", framework="A")
     assert [a["label"] for a in listed["items"][0]["affected"]] == [
         "Privacy Commissioner",
         "Customer database",
         "Customers",
     ]
-    assert len(pestle.read("GET", path)["affected"]) == 3
-    history = pestle.read("GET", f"{path}/changelog")
+    assert len(isms_reader("GET", path)["affected"]) == 3
+    history = isms_reader("GET", f"{path}/changelog")
     change = next(c for c in history["items"][0]["changes"] if c["field"] == "affected")
     assert change["after"] == [
         "Privacy Commissioner (vendor / 3rd party)",
         "Customer database (asset)",
         "Customers (vendor / 3rd party)",
+    ]
+    # A PESTLE(E) reader who may not read those registers sees none of them,
+    # history included.
+    listed = pestle.read("GET", "/v1/pestle/items", framework="A")
+    assert listed["items"][0]["affected"] == []
+    assert pestle.read("GET", path)["affected"] == []
+    history = pestle.read("GET", f"{path}/changelog")
+    assert history["items"] and not [
+        c
+        for item in history["items"]
+        for c in item["changes"]
+        if c["field"] == "affected"
     ]
 
     # Without ISMS read access a PESTLE(E) manager keeps or removes the
@@ -653,7 +667,10 @@ def test_a_factor_names_who_and_what_it_affects(pestle):
             "affected": [{"vendor_id": str(vendor.id)}],
         },
     )
-    assert [a["label"] for a in kept["affected"]] == ["Privacy Commissioner"]
+    assert kept["affected"] == []
+    assert [a["label"] for a in isms_reader("GET", path)["affected"]] == [
+        "Privacy Commissioner"
+    ]
     body = {
         "framework": "A",
         "type": "Legal",

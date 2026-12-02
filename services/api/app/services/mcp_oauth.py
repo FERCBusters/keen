@@ -27,6 +27,7 @@ from mosp.services.errors import DomainError
 from mosp.services.security_notifications import enqueue as notify
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -41,7 +42,10 @@ from app.db.models import (
 from app.security.mcp_tokens import (
     ACCESS_PREFIX,
     ACCESS_TOKEN_SECONDS,
+    ADMIN_SCOPES,
     AUTHORIZATION_CODE_SECONDS,
+    CHAT_CLIENT_ID,
+    CHAT_TOKEN_SECONDS,
     CODE_PREFIX,
     CONSENT_PREFIX,
     CONSENT_REQUEST_SECONDS,
@@ -51,6 +55,7 @@ from app.security.mcp_tokens import (
     REFRESH_TOKEN_SECONDS,
     SCOPES,
     WRITE_SCOPES,
+    chat_request,
     grantable_scopes,
     granted_scopes,
     new_secret,
@@ -59,6 +64,8 @@ from app.security.mcp_tokens import (
     well_formed,
     with_read_scopes,
 )
+from app.security.permissions import can_chat
+from app.services import client_names
 
 # A registration nobody approved within a day is removed.
 UNUSED_CLIENT_SECONDS = 24 * 3600
@@ -145,6 +152,7 @@ def remove_expired(db: Session) -> None:
         (
             McpClient,
             (McpClient.created_at <= now - timedelta(seconds=UNUSED_CLIENT_SECONDS))
+            & _registered
             & ~McpClient.id.in_(db.query(McpGrant.client_pk))
             & ~McpClient.id.in_(db.query(McpConsentRequest.client_pk)),
         ),
@@ -157,6 +165,9 @@ def remove_expired(db: Session) -> None:
 
 
 # --- Clients ------------------------------------------------------------------
+
+# Clients that registered themselves, which Keen chat's own client is not.
+_registered = McpClient.client_id != CHAT_CLIENT_ID
 
 
 def register_client(db: Session, *, client_id: str, name: str, info: dict) -> None:
@@ -171,7 +182,7 @@ def register_client(db: Session, *, client_id: str, name: str, info: dict) -> No
     remove_expired(db)
     waiting = (
         db.query(McpClient.id)
-        .filter(~McpClient.id.in_(db.query(McpGrant.client_pk)))
+        .filter(_registered, ~McpClient.id.in_(db.query(McpGrant.client_pk)))
         .limit(UNAPPROVED_CLIENT_LIMIT)
         .count()
     )
@@ -192,7 +203,7 @@ def _evict_waiting_client(db: Session) -> None:
     page; pushing it out takes a thousand registrations within its ten
     minutes.
     """
-    waiting = ~McpClient.id.in_(db.query(McpGrant.client_pk))
+    waiting = _registered & ~McpClient.id.in_(db.query(McpGrant.client_pk))
     stale = (
         McpClient.created_at
         <= utc_now_naive() - timedelta(seconds=CONSENT_REQUEST_SECONDS)
@@ -217,8 +228,21 @@ def _evict_waiting_client(db: Session) -> None:
 
 
 def client_info(db: Session, client_id: str) -> dict | None:
+    """A registered client's metadata. Keen chat's client is no OAuth client:
+    every OAuth endpoint finds no such client."""
+    if client_id == CHAT_CLIENT_ID:
+        return None
     client = db.query(McpClient).filter_by(client_id=client_id).one_or_none()
-    return client.info if client else None
+    if client is None:
+        return None
+    # A callback the administrator has removed since registration is no longer
+    # the client's, so no answer, not even an error, is sent there.
+    kept = [
+        uri
+        for uri in client.info.get("redirect_uris") or ()
+        if redirect_allowed(uri, settings.mcp_redirect_uris)
+    ]
+    return {**client.info, "redirect_uris": kept or None}
 
 
 def _client(db: Session, client_id: str) -> McpClient:
@@ -284,10 +308,14 @@ def _held(db: Session, user: User) -> set[str]:
 def consent_view(db: Session, *, secret: str, user: User) -> dict:
     """What the consent page shows the signed-in person."""
     request = _consent_request(db, secret)
+    if not redirect_allowed(request.redirect_uri, settings.mcp_redirect_uris):
+        # Removed since the request was made: it cannot be approved, so the
+        # person is not asked.
+        raise DomainError(400, "This redirect URI is no longer accepted")
     requested = request.scopes if request.scopes is not None else list(SCOPES)
     offered = grantable_scopes(_held(db, user), write=settings.mcp_write_enabled)
     return {
-        "client_name": request.client.client_name,
+        "client_name": client_names.shown(request.client.client_name),
         "redirect_uri": request.redirect_uri,
         "redirect_host": urlsplit(request.redirect_uri).netloc,
         "registered_at": request.client.created_at.isoformat(),
@@ -334,6 +362,11 @@ def answer_consent(
     request = _consent_request(db, secret, lock=True)
     redirect = {"state": request.state, "iss": issuer_url()}
     db.delete(request)
+    if not redirect_allowed(request.redirect_uri, settings.mcp_redirect_uris):
+        # An administrator removed it from KEEN_MCP_REDIRECT_URIS since the
+        # request was made: no code, nor an answer, goes to it.
+        db.commit()
+        raise DomainError(400, "This redirect URI is no longer accepted")
     if not approve:
         db.commit()
         return {
@@ -594,16 +627,26 @@ def exchange_refresh(
     )
 
 
-def access_token(db: Session, token: str) -> TokenRecord | None:
-    """A current access token's record, or None. Records the grant's use."""
+def access_token(db: Session, token: str, *, chat: bool = False) -> TokenRecord | None:
+    """A current access token's record, or None. Records the grant's use.
+
+    A Keen chat token is current only on Keen chat's own requests (``chat``),
+    and only while its person may use Keen chat; a connection's token is
+    never accepted on them.
+    """
     row = _token_row(db, token, ACCESS_PREFIX, "access")
     now = utc_now_naive()
     if row is None or row.expires_at <= now:
         return None
     grant = row.grant
-    if not _live(grant, db.get(User, grant.user_id), now):
+    user = db.get(User, grant.user_id)
+    if not _live(grant, user, now):
         return None
     record = _record(row)
+    if (record.client_id == CHAT_CLIENT_ID) is not chat:
+        return None
+    if chat and not can_chat(db, user):
+        return None
     if grant.last_used_at is None or grant.last_used_at < now - LAST_USED_RESOLUTION:
         grant.last_used_at = now
         db.commit()
@@ -627,7 +670,7 @@ def scoped_user(db: Session, token: str) -> tuple[User, TokenRecord] | None:
     while KEEN_MCP_WRITE_ENABLED is set. Returns the account and the token's
     record.
     """
-    record = access_token(db, token)
+    record = access_token(db, token, chat=chat_request.get())
     if record is None:
         return None
     user = db.get(User, uuid.UUID(record.user_id))
@@ -649,7 +692,9 @@ def grants_for(db: Session, *, user: User) -> dict:
     now = utc_now_naive()
     rows = (
         db.query(McpGrant)
+        .join(McpClient, McpGrant.client_pk == McpClient.id)
         .filter(
+            _registered,
             McpGrant.user_id == user.id,
             McpGrant.revoked_at.is_(None),
             McpGrant.expires_at > now,
@@ -666,7 +711,7 @@ def grants_for(db: Session, *, user: User) -> dict:
         "grants": [
             {
                 "id": str(grant.id),
-                "client_name": grant.client.client_name,
+                "client_name": client_names.shown(grant.client.client_name),
                 "redirect_host": urlsplit(grant.client.info["redirect_uris"][0]).netloc,
                 "scopes": list(grant.scopes),
                 # The scopes that add and update records.
@@ -688,7 +733,105 @@ def revoke_own_grant(db: Session, *, user: User, grant_id: str) -> dict:
     except ValueError:
         ident = None
     grant = db.get(McpGrant, ident) if ident else None
-    if grant is None or grant.user_id != user.id:
+    if (
+        grant is None
+        or grant.user_id != user.id
+        or grant.client.client_id == CHAT_CLIENT_ID
+    ):
         raise DomainError(404, "Connection not found")
     _revoke(db, grant.id)
     return {"ok": True}
+
+
+# --- Keen chat ------------------------------------------------------------------
+
+
+def chat_scopes(db: Session, user: User) -> list[str]:
+    """The scopes Keen chat acts with for ``user``: every scope the account may
+    grant, read scopes and, while KEEN_MCP_WRITE_ENABLED is set, change scopes,
+    except the administrators' mapping-rules scope."""
+    held = _held(db, user)
+    return [
+        code
+        for code in grantable_scopes(held, write=settings.mcp_write_enabled)
+        if code not in ADMIN_SCOPES
+    ]
+
+
+def issue_chat_token(db: Session, *, user: User) -> str:
+    """An access token for one turn of Keen chat, acting as ``user``.
+
+    The person is signed in and asked Keen itself, so no consent page is
+    involved: the grant holds the scopes chat_scopes names, renewed on every
+    turn, and every request is narrowed to them and to the account's current
+    permissions as for any connection. The token lasts CHAT_TOKEN_SECONDS;
+    end_chat_token removes it when the turn ends. No refresh token is issued.
+    """
+    db.execute(
+        insert(McpClient)
+        .values(
+            id=uuid.uuid4(),
+            client_id=CHAT_CLIENT_ID,
+            client_name="Keen chat",
+            info={},
+            created_at=utc_now_naive(),
+        )
+        .on_conflict_do_nothing(index_elements=["client_id"])
+    )
+    client = _client(db, CHAT_CLIENT_ID)
+    now = utc_now_naive()
+    expires_at = now + timedelta(seconds=CHAT_TOKEN_SECONDS)
+    scopes = chat_scopes(db, user)
+    grant = (
+        db.query(McpGrant)
+        .filter(
+            McpGrant.user_id == user.id,
+            McpGrant.client_pk == client.id,
+            McpGrant.revoked_at.is_(None),
+            McpGrant.expires_at > expires_at,
+            McpGrant.session_version == user.session_version,
+            McpGrant.mfa_version == user.mfa_version,
+        )
+        .order_by(McpGrant.created_at.desc())
+        .first()
+    )
+    if grant is None:
+        grant = McpGrant(
+            user_id=user.id,
+            client_pk=client.id,
+            scopes=scopes,
+            session_version=user.session_version,
+            mfa_version=user.mfa_version,
+            expires_at=now + timedelta(seconds=GRANT_SECONDS),
+        )
+        db.add(grant)
+        db.flush()
+    grant.scopes = scopes
+    grant.last_used_at = now
+    token = new_secret(ACCESS_PREFIX)
+    db.add(
+        McpToken(
+            token_hash=digest(token),
+            grant_id=grant.id,
+            kind="access",
+            scopes=scopes,
+            expires_at=expires_at,
+        )
+    )
+    db.commit()
+    return token
+
+
+def chat_read_scopes(db: Session, *, token: str) -> list[str]:
+    """The read scopes a turn's token holds: whatever the turn reads, it reads
+    with one of these, so its results record them all."""
+    row = _token_row(db, token, ACCESS_PREFIX, "access")
+    return [] if row is None else [c for c in row.scopes if c not in WRITE_SCOPES]
+
+
+def end_chat_token(db: Session, *, token: str) -> None:
+    """Remove a turn's access token, leaving its grant for the next turn."""
+    db.query(McpToken).filter(
+        McpToken.token_hash == digest(token), McpToken.kind == "access"
+    ).delete(synchronize_session=False)
+    db.commit()

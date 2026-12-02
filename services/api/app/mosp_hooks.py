@@ -101,6 +101,14 @@ def json_value_limit(path):
     return request_policy.json_value_limit(path)
 
 
+def is_inner_request(request):
+    from app.security.mcp_tokens import INNER_TOKEN
+
+    # The same test inner_request_user makes, so mosp and Keen agree on which
+    # requests are in-process.
+    return request.scope.get(INNER_TOKEN) is not None
+
+
 def inner_request_user(db, request):
     from app.security import mcp_requests
 

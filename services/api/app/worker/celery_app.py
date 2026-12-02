@@ -24,11 +24,19 @@ celery_app = Celery(
 # Each task's deadline, and its statement labels with KEEN_SQL_TRACE on.
 mosp_worker.connect(celery_app, sql_trace=settings.sql_trace)
 
+# Account security mail (verification links, sign-in and connection alerts)
+# and notification mail are sent from a queue and worker of their own, so no
+# long internal job, such as a run of reminder emails a person's records can
+# lengthen, holds them back.
+MAIL_QUEUE = "mail"
+
 # Internal work runs on the default queue. HTTP polling is routed to its own
 # queue for scheduled, per-connection and manual runs. Each source type
 # declares itself in its own module (app.ingest.registry).
 POLLED = polled()
 celery_app.conf.task_routes = {
+    "app.worker.tasks.security_notifications_task": {"queue": MAIL_QUEUE},
+    "app.worker.tasks.notification_emails_task": {"queue": MAIL_QUEUE},
     **{source.task_name: {"queue": source.queue} for source in POLLED},
     "keen.ingest_source_connection": {"queue": HTTP_QUEUE},
     "app.worker.tasks.cloud_posture_refresh_task": {"queue": HTTP_QUEUE},
@@ -111,6 +119,11 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.tasks.inbox_housekeeping_task",
         "schedule": crontab(hour=1, minute=40),
     },
+    # Remove Keen chat uploads after a day and conversations past retention.
+    "chat-retention-hourly": {
+        "task": "app.worker.tasks.chat_retention_task",
+        "schedule": crontab(minute=23),
+    },
     # Remove audit-trail records older than KEEN_AUDIT_LOG_RETENTION_DAYS.
     "audit-log-retention-daily": {
         "task": "app.worker.tasks.audit_log_retention_task",
@@ -157,6 +170,11 @@ celery_app.conf.beat_schedule["evidence-retention"] = {
 
 celery_app.conf.beat_schedule["security-notifications"] = {
     "task": "app.worker.tasks.security_notifications_task",
+    "schedule": 60.0,
+}
+
+celery_app.conf.beat_schedule["notification-emails"] = {
+    "task": "app.worker.tasks.notification_emails_task",
     "schedule": 60.0,
 }
 

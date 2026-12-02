@@ -682,11 +682,26 @@ def test_audit_log_retention_deletes_expired_records_in_short_batches(
 
 
 def test_security_notifications_task():
-    with patch(
-        "mosp.services.security_notifications.deliver_pending", return_value=[1]
-    ) as deliver:
+    with (
+        patch(
+            "mosp.services.security_notifications.deliver_pending", return_value=[1]
+        ) as deliver,
+        patch("app.services.inbox.tidy") as tidy,
+    ):
         assert wt.security_notifications_task() == [1]
     deliver.assert_called_once()
+    # What the outbox keeps of sent mail is tidied after every run.
+    (model,), _ = tidy.call_args
+    assert model.__name__ == "SecurityNotification"
+
+
+def test_notification_emails_task():
+    # Notification mail is sent from its own outbox, on its own schedule.
+    with patch("app.services.inbox.deliver_pending", return_value=2) as deliver:
+        assert wt.notification_emails_task() == 2
+    deliver.assert_called_once()
+    entry = celery_app.conf.beat_schedule["notification-emails"]
+    assert entry["task"] == wt.notification_emails_task.name
 
 
 def test_ingest_source_connection_task_routes_and_validates():

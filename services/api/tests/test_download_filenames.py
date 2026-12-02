@@ -75,3 +75,17 @@ def test_jpeg_and_svg_downloads_keep_their_usual_extension_on_any_host(monkeypat
     assert guess_extension("image/jpeg", None) == ".jpg"
     assert guess_extension("image/svg+xml", None) == ".svg"
     assert guess_extension("text/csv", None) == ".csv"
+
+
+def test_uploaded_names_keep_no_control_or_format_characters():
+    from app.storage.filenames import kept_filename
+
+    # A right-to-left override would show a program's name as a document's.
+    assert kept_filename("policy\u202efdp.exe", "x") == "policyfdp.exe"
+    assert kept_filename("C:\\Users\\me\\..\\a\tb\u2028c.pdf", "x") == "a b c.pdf"
+    assert kept_filename("../../", "fallback") == "fallback"
+    assert kept_filename(None, "fallback") == "fallback"
+    assert len(kept_filename("a" * 300, "x")) == 255
+    # Blank letters are spaces, and selectors cannot pad a name out of sight.
+    assert kept_filename("Q3\u2800\u2800\u3164.txt", "x") == "Q3 .txt"
+    assert kept_filename("Q3\u034f\ufe00\ufe01\U000e0100.txt", "x") == "Q3.txt"

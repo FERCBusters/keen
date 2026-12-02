@@ -277,7 +277,7 @@ def record_metric(
         and not db.query(Event.id).filter(Event.id == source_event_id).first()
     ):
         raise DomainError(status_code=400, detail="Unknown source_event_id")
-    from mosp.security.urls import external_url
+    from app.security.links import external_url
 
     try:
         source_url = external_url(payload.get("source_url") or payload.get("url"))
