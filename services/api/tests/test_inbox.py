@@ -864,6 +864,65 @@ def test_read_all_neither_counts_nor_marks_what_the_person_cannot_open(people):
     assert app.db.get(InboxItem, stored.id).read_at is not None
 
 
+def test_notifications_a_person_cannot_open_take_no_place_in_a_full_inbox(people):
+    # However many notifications a person holds, one they cannot open neither
+    # counts nor pushes one they can out of the list, and cannot be marked.
+    import datetime
+
+    from app.db.models import IsmsMeeting, IsmsMeetingAttendee
+
+    app, who = people
+    owner_user = app.user()
+    owner = app.client(owner_user)
+    now = utc_now_naive()
+    meetings = [
+        IsmsMeeting(title=f"M{n}", date=datetime.date(2026, 11, 1)) for n in range(205)
+    ]
+    app.db.add_all(meetings)
+    app.db.flush()
+    for n, meeting in enumerate(meetings):
+        if n < 201:
+            app.db.add(
+                IsmsMeetingAttendee(
+                    meeting_id=meeting.id,
+                    user_id=owner_user.id,
+                    attendance_type="attendee",
+                )
+            )
+        app.db.add(
+            InboxItem(
+                user_id=owner_user.id,
+                kind=inbox.MEETING_MINUTES,
+                subject_id=meeting.id,
+                created_at=now - timedelta(minutes=300 - n),
+            )
+        )
+    # Newer still, measure results the owner may not read.
+    hidden = []
+    for n in range(3):
+        row = InboxItem(
+            user_id=owner_user.id,
+            kind=inbox.MEASURE_OUTSIDE,
+            subject_id=uuid.uuid4(),
+            created_at=now - timedelta(minutes=n),
+        )
+        hidden.append(row)
+    app.db.add_all(hidden)
+    app.db.commit()
+    assert _unread(owner) == 201
+    listed = _items(owner)
+    assert len(listed["items"]) == inbox.LIST_LIMIT
+    assert {item["kind"] for item in listed["items"]} == {inbox.MEETING_MINUTES}
+    refused = _post(owner, f"/v1/me/inbox/{hidden[0].id}/read")
+    assert refused.status_code == 404
+    assert _post(owner, "/v1/me/inbox/read-all").json() == {
+        "marked": 201,
+        "unread_count": 0,
+    }
+    app.db.expire_all()
+    assert all(app.db.get(InboxItem, row.id).read_at is None for row in hidden)
+
+
 def test_notification_mail_waiting_for_one_account_is_capped(people, monkeypatch):
     # Whatever makes notifications for an account, a measure's submission
     # secret for one, cannot fill the notification outbox: past a few waiting
@@ -1060,22 +1119,32 @@ def test_the_outboxes_keep_no_text_or_old_mail_whether_or_not_mail_is_set_up(
         db.add(
             NotificationEmail(
                 user_id=user.id,
-                recipient="a@example.test",
+                recipient=row.pop("recipient", "a@example.test"),
                 subject="Keen: A",
                 body="B",
                 **row,
             )
         )
 
+    attendee.email = "a@example.test"
     mail(attendee, created_at=old)
     mail(attendee, status="failed")
     mail(attendee)
+    mail(attendee, recipient="old@example.test")
     mail(retired)
     db.add(
         SecurityNotification(
             recipient="a@example.test", subject="S", body="", status="sent"
         )
     )
+    # Security notices for an account deactivated or deleted since they were
+    # queued are not sent either.
+    for user_id in (retired.id, None):
+        db.add(
+            SecurityNotification(
+                user_id=user_id, recipient="r@example.test", subject="S", body="B"
+            )
+        )
     db.commit()
     assert inbox.deliver_pending() == 0
     inbox.tidy(SecurityNotification)
@@ -1085,12 +1154,14 @@ def test_the_outboxes_keep_no_text_or_old_mail_whether_or_not_mail_is_set_up(
         for m in db.query(NotificationEmail)
     }
     # Old mail is gone, sent or failed mail keeps no text, and mail for an
-    # account deactivated since it was queued is not sent.
+    # account deactivated since it was queued, or meant for an address the
+    # account no longer has, is not sent.
     assert rows == {
         (False, "failed", "", None),
         (False, "pending", "Keen: A", None),
+        (False, "failed", "", "Address changed"),
         (True, "failed", "", "Account inactive"),
     }
-    assert db.query(SecurityNotification).one().subject == ""
+    assert {row.subject for row in db.query(SecurityNotification)} == {"", "S"}
     sent = tasks.security_notifications_task.run()
     assert sent == 0

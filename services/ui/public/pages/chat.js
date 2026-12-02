@@ -61,22 +61,47 @@ function visible(text) {
 }
 // What Keen keeps of text it shows as written (messages, answers, titles and
 // upload names), as the server keeps it (app/security/invisible.py): no
-// character that draws as nothing, bar one variation selector right after a
-// character and one joiner between two, as emoji need. Conversations stored
-// before the server did the same are shown the same way.
-const IGNORABLE =
-  /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]+/gu;
-const SELECTOR = /^[\ufe00-\ufe0f]/u;
+// character that draws as nothing, bar a presentation selector right after a
+// symbol, a zero width joiner between symbols (as emoji need), and a joiner
+// or non-joiner between two letters of a script whose letters join.
+// Conversations stored before the server did the same are shown the same way.
+const IGNORABLE = /[\p{Default_Ignorable_Code_Point}\p{Cf}]+/gu;
+const SYMBOL = /^(?:\p{So}|\p{Sm}|[\u203c\u2049])$/u;
+const JOINING = [
+  [0x0600, 0x0900],
+  [0x0900, 0x0e00],
+  [0x0f00, 0x1000],
+  [0x1800, 0x18b0],
+  [0xa840, 0xa880],
+  [0xfb50, 0xfe00],
+  [0xfe70, 0xff00],
+];
+function joins(code) {
+  return JOINING.some(([from, to]) => code >= from && code < to);
+}
+function symbol(code) {
+  return code !== undefined && SYMBOL.test(String.fromCodePoint(code));
+}
 function drawn(text) {
   return text.replace(IGNORABLE, (run, start, whole) => {
     if (start === 0) return '';
+    const low = whole.charCodeAt(start - 1);
+    const before = whole.codePointAt(low >= 0xdc00 && low < 0xe000 ? start - 2 : start - 1);
+    const after = whole.codePointAt(start + run.length);
     let rest = run;
     let shown = '';
-    if (SELECTOR.test(rest)) {
+    if (/^[\ufe0e\ufe0f]/u.test(rest) && symbol(before)) {
       shown = rest[0];
       rest = rest.slice(1);
     }
-    if (/^[\u200c\u200d]/u.test(rest) && start + run.length < whole.length) shown += rest[0];
+    const joiner = [...rest].find((c) => c === '\u200c' || c === '\u200d');
+    if (joiner && after !== undefined) {
+      const emoji =
+        joiner === '\u200d' &&
+        symbol(after) &&
+        (shown !== '' || symbol(before) || (before >= 0x1f3fb && before < 0x1f400));
+      if (emoji || (joins(before) && joins(after))) shown += joiner;
+    }
     return shown;
   });
 }

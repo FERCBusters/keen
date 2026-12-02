@@ -56,7 +56,7 @@ REVIEWED_READERS = {
     ("services/quizzes/audience.py", "_holders"): "sits quizzes",
     ("services/quizzes/audience.py", "audience_members"): "sits quizzes",
     ("services/quizzes/audience.py", "_role_holder_counts"): "sits quizzes",
-    ("services/inbox.py", "_quiz_views"): "sits quizzes",
+    ("services/inbox.py", "_quiz_subjects"): "sits quizzes",
     # Meetings: whoever edits People records holds ISMS read access, which
     # reads every meeting, and can edit meeting attendees directly.
     ("services/isms/access.py", "meeting_ids_for"): "isms managers read meetings",

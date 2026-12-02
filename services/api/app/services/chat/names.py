@@ -43,6 +43,7 @@ from app.db.models import (
     RiskLibraryEntry,
     User,
 )
+from app.services.client_names import fold
 from app.services.isms.access import can_read_isms
 from app.services.pestle import can_read_pestle
 from app.services.risks import can_read_risks, risk_display
@@ -117,10 +118,10 @@ def _risk(row: Risk, clip: Clip) -> str:
         owner = f"account {_account(row.owner, clip)}"
     else:
         owner = "no one"
-    return (
-        f"{_quoted(risk_display(row), clip)} on asset {_quoted(asset, clip)}; "
-        f"owned by {owner}"
+    name = (
+        risk_display(row) if clip is _clipped else f"{row.title}\n{row.threat_summary}"
     )
+    return f"{_quoted(name, clip)} on asset {_quoted(asset, clip)}; owned by {owner}"
 
 
 def _asset(row: RiskAsset, clip: Clip) -> str:
@@ -153,7 +154,9 @@ def _node(row: IsmsOrgNode, clip: Clip) -> str:
 
 
 def _ref(row: Any, clip: Clip) -> str:
-    return _plain(f"{row.ref} {row.title}", clip)
+    """A control or clause by its reference and title, and its framework: the
+    same reference is used by several frameworks."""
+    return f"{_plain(f'{row.ref} {row.title}', clip)} ({row.framework_slug})"
 
 
 def _field(name: str) -> Callable[[Any, Clip], str]:
@@ -276,49 +279,39 @@ _LOADED: dict[Any, tuple[Any, ...]] = {
     IsmsEffectivenessMeasure: (selectinload(IsmsEffectivenessMeasure.owner),),
 }
 
-# The fields a kind's label is read from. Two records can still share them (a
-# risk's title, asset and owner; a recurring meeting's title and date), so a
-# label another record of its kind also has says so: the person is never shown
-# two records as one. The first field is never empty.
-_SHARED: dict[Any, tuple[str, ...]] = {
-    Risk: (
-        "threat_summary",
-        "title",
-        "asset_id",
-        "risk_owner_user_id",
-        "risk_owner_role_id",
-    ),
-    RiskAsset: ("name", "category_id", "subcategory_id"),
-    IsmsPerson: ("name", "user_id"),
-    IsmsVendor: ("name",),
-    IsmsOrgNode: ("name", "node_type"),
-    IsmsMeeting: ("title", "date"),
-    IsmsDocument: ("title",),
-    IsmsDocumentFolder: ("name",),
-    IsmsObjective: ("goal", "owner_user_id"),
-    IsmsSwot: ("title",),
-    IsmsLegalItem: ("title", "owner_user_id"),
-    IsmsEffectivenessMeasure: ("summary", "owner_user_id"),
-    IsmsAccessControlMatrixEntry: ("task_action",),
-    PestleItem: ("item",),
-    RiskLibraryEntry: ("name",),
-}
+# Rows of a kind labelled at once when comparing labels.
+_PAGE = 500
 
 
-def _shared(db: Session, model: Any, rows: list[Any]) -> set[Any]:
-    """The ids of ``rows`` whose label fields another row of the kind shares."""
-    fields = _SHARED.get(model)
-    if not fields or not rows:
+def _alike(
+    db: Session, model: Any, text: Callable[[Any, Clip], str], rows: list[Any]
+) -> set[Any]:
+    """The ids of ``rows`` whose label another record of the kind reads the
+    same as: the same text once clipped, or text that may be read the same
+    (letters of other scripts drawn alike, accents, case, characters that draw
+    as nothing). Every record of the kind is labelled to compare, as a person
+    reads labels, not the fields behind them; a kind holds what an
+    organisation records, and this runs once a change is proposed and once it
+    is approved."""
+    if not rows:
         return set()
-    columns = [getattr(model, field) for field in fields]
-    keys = {row.id: tuple(getattr(row, field) for field in fields) for row in rows}
-    seen: dict[tuple[Any, ...], int] = {}
-    others = db.query(*columns).filter(
-        columns[0].in_({key[0] for key in keys.values()})
-    )
-    for found in others:
-        seen[tuple(found)] = seen.get(tuple(found), 0) + 1
-    return {id_ for id_, key in keys.items() if seen.get(key, 0) > 1}
+    wanted = {fold(text(row, _clipped)) for row in rows}
+    seen: dict[str, int] = {}
+    after = None
+    while True:
+        # In pages by id, since eager loads cannot be streamed.
+        page = db.query(model).options(*_LOADED.get(model, ())).order_by(model.id)
+        if after is not None:
+            page = page.filter(model.id > after)
+        others = page.limit(_PAGE).all()
+        for other in others:
+            key = fold(text(other, _clipped))
+            if key in wanted:
+                seen[key] = seen.get(key, 0) + 1
+        if len(others) < _PAGE:
+            break
+        after = others[-1].id
+    return {row.id for row in rows if seen.get(fold(text(row, _clipped)), 0) > 1}
 
 
 def checked(
@@ -355,7 +348,7 @@ def checked(
             .filter(model.id.in_(left))
             .all()
         )
-        alike = _shared(db, model, rows)
+        alike = _alike(db, model, text, rows)
         for row in rows:
             note = (
                 f" (another {kind.lower()} reads the same)" if row.id in alike else ""

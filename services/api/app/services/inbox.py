@@ -20,7 +20,7 @@ from mosp.core.identifiers import try_uuid
 from mosp.services import outbox
 from mosp.services.errors import DomainError
 from mosp.services.mailer import send_email, smtp_configured, user_email
-from sqlalchemy import or_, select, text
+from sqlalchemy import and_, false, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -83,17 +83,54 @@ def queue_email(
     )
 
 
-def deliver_pending(limit: int = 10) -> int:
-    """Send waiting notification emails (mosp.services.outbox). Mail for an
-    account deactivated since it was queued is not sent."""
+def withhold(model: Any) -> None:
+    """Fail waiting mail for an account deactivated or deleted since it was
+    queued, keeping none of its text, so neither outbox sends it. Notification
+    mail is also failed once the account's address has changed: it was meant
+    for the address the account then had."""
     with SessionLocal() as db:
-        db.query(NotificationEmail).filter(
-            NotificationEmail.status == "pending",
-            NotificationEmail.user_id.in_(
-                select(User.id).where(User.is_active.is_(False))
+        db.query(model).filter(
+            model.status == "pending",
+            or_(
+                model.user_id.is_(None),
+                model.user_id.in_(select(User.id).where(User.is_active.is_(False))),
             ),
-        ).update({"status": "failed", "last_error": "Account inactive"})
+        ).update(
+            {
+                "status": "failed",
+                "last_error": "Account inactive",
+                "subject": "",
+                "body": "",
+            },
+            synchronize_session=False,
+        )
+        if model is NotificationEmail:
+            moved = [
+                row.id
+                for row, account in db.query(NotificationEmail, User)
+                .join(User, User.id == NotificationEmail.user_id)
+                .filter(NotificationEmail.status == "pending")
+                if user_email(account) != row.recipient
+            ]
+            if moved:
+                db.query(NotificationEmail).filter(
+                    NotificationEmail.id.in_(moved)
+                ).update(
+                    {
+                        "status": "failed",
+                        "last_error": "Address changed",
+                        "subject": "",
+                        "body": "",
+                    },
+                    synchronize_session=False,
+                )
         db.commit()
+
+
+def deliver_pending(limit: int = 10) -> int:
+    """Send waiting notification emails (mosp.services.outbox), bar those
+    :func:`withhold` fails."""
+    withhold(NotificationEmail)
     sent = 0
     if smtp_configured():
         sent = outbox.deliver(
@@ -160,17 +197,20 @@ def notify(
         # pending changes, such as new attendees, must be visible first.
         db.flush()
     told = 0
+    locked = False
     now = utc_now_naive()
     for account in accounts:
         delivery = account.pref_notification_delivery
         address = user_email(account) if mail and delivery != "app" else None
-        if address:
-            # Requests notifying one account at once count its waiting mail
-            # one after another, so together they cannot pass the limit.
+        if address and not locked:
+            # Requests that may email count waiting mail one after another, so
+            # together they cannot pass an account's limit. One lock for every
+            # account, held to the end of the transaction, so a request that
+            # notifies several times can never wait on another in a cycle.
             db.execute(
-                text("SELECT pg_advisory_xact_lock(:space, hashtext(:account))"),
-                {"space": _MAIL_LOCK, "account": str(account.id)},
+                text("SELECT pg_advisory_xact_lock(:space)"), {"space": _MAIL_LOCK}
             )
+            locked = True
         if address and pending_for(db, account.id) >= PENDING_EMAILS:
             # The mail already waiting for this account is not added to: the
             # notification stays in Keen, unread, and the outbox stays short
@@ -352,17 +392,64 @@ def measure_result(
 # --- Reading -------------------------------------------------------------------
 
 
-def _audit_views(db: Session, user: User, ids: set, features) -> dict:
-    if not ids or not features.enabled("audits"):
-        return {}
-    rows = db.query(Audit).filter(Audit.id.in_(ids), Audit.status != "template")
-    readable = can_read_audits(db, user)
-    attended = {
-        aid
-        for (aid,) in db.query(AuditAttendee.audit_id).filter(
-            AuditAttendee.audit_id.in_(ids), attends(user)
+# Which records of each kind a person can open now, as SQL, so that a
+# notification they cannot open never takes a place in a list, a count or an
+# update: None when the kind's feature is off.
+def _audit_subjects(db: Session, user: User, features) -> Any:
+    if not features.enabled("audits"):
+        return None
+    audits = select(Audit.id).where(Audit.status != "template")
+    if not can_read_audits(db, user):
+        audits = audits.where(
+            Audit.id.in_(select(AuditAttendee.audit_id).where(attends(user)))
         )
-    }
+    return audits
+
+
+def _quiz_subjects(db: Session, user: User, features) -> Any:
+    if not features.enabled("quizzes"):
+        return None
+    today = today_for_schedule()
+    mine = select(IsmsPerson.id).where(IsmsPerson.user_id == user.id)
+    return (
+        select(QuizRound.id)
+        .join(Quiz, Quiz.id == QuizRound.quiz_id)
+        .join(QuizParticipant, QuizParticipant.round_id == QuizRound.id)
+        .where(
+            QuizRound.status == "open",
+            QuizRound.opens_on <= today,
+            QuizRound.due_on >= today,
+            Quiz.status == "active",
+            QuizParticipant.person_id.in_(mine),
+        )
+    )
+
+
+def _meeting_subjects(db: Session, user: User, features) -> Any:
+    if not features.enabled("meetings"):
+        return None
+    meetings = select(IsmsMeeting.id)
+    if not can_read_isms(db, user):
+        meetings = meetings.where(IsmsMeeting.id.in_(meeting_ids_for(user)))
+    return meetings
+
+
+def _measure_subjects(db: Session, user: User, features) -> Any:
+    if not features.enabled("effectiveness") or not can_read_isms(db, user):
+        return None
+    return select(IsmsEffectivenessMetricEntry.id)
+
+
+SUBJECTS = {
+    AUDIT_STARTED: _audit_subjects,
+    QUIZ_ROUND: _quiz_subjects,
+    MEETING_MINUTES: _meeting_subjects,
+    MEASURE_OUTSIDE: _measure_subjects,
+}
+
+
+def _audit_views(db: Session, ids: set, subjects: Any) -> dict:
+    rows = db.query(Audit).filter(Audit.id.in_(ids), Audit.id.in_(subjects))
     return {
         row.id: {
             "summary": "New audit",
@@ -372,27 +459,14 @@ def _audit_views(db: Session, user: User, ids: set, features) -> dict:
             "date": row.start_date.isoformat() if row.start_date else None,
         }
         for row in rows
-        if readable or row.id in attended
     }
 
 
-def _quiz_views(db: Session, user: User, ids: set, features) -> dict:
-    if not ids or not features.enabled("quizzes"):
-        return {}
-    today = today_for_schedule()
-    mine = select(IsmsPerson.id).where(IsmsPerson.user_id == user.id)
+def _quiz_views(db: Session, ids: set, subjects: Any) -> dict:
     rows = (
         db.query(QuizRound, Quiz)
         .join(Quiz, Quiz.id == QuizRound.quiz_id)
-        .join(QuizParticipant, QuizParticipant.round_id == QuizRound.id)
-        .filter(
-            QuizRound.id.in_(ids),
-            QuizRound.status == "open",
-            QuizRound.opens_on <= today,
-            QuizRound.due_on >= today,
-            Quiz.status == "active",
-            QuizParticipant.person_id.in_(mine),
-        )
+        .filter(QuizRound.id.in_(ids), QuizRound.id.in_(subjects))
     )
     return {
         round_.id: {
@@ -406,12 +480,10 @@ def _quiz_views(db: Session, user: User, ids: set, features) -> dict:
     }
 
 
-def _meeting_views(db: Session, user: User, ids: set, features) -> dict:
-    if not ids or not features.enabled("meetings"):
-        return {}
-    query = db.query(IsmsMeeting).filter(IsmsMeeting.id.in_(ids))
-    if not can_read_isms(db, user):
-        query = query.filter(IsmsMeeting.id.in_(meeting_ids_for(user)))
+def _meeting_views(db: Session, ids: set, subjects: Any) -> dict:
+    rows = db.query(IsmsMeeting).filter(
+        IsmsMeeting.id.in_(ids), IsmsMeeting.id.in_(subjects)
+    )
     return {
         row.id: {
             "summary": "Minutes added",
@@ -420,20 +492,21 @@ def _meeting_views(db: Session, user: User, ids: set, features) -> dict:
             "date_label": "Meeting on",
             "date": row.date.isoformat() if row.date else None,
         }
-        for row in query
+        for row in rows
     }
 
 
-def _measure_views(db: Session, user: User, ids: set, features) -> dict:
-    if not ids or not features.enabled("effectiveness") or not can_read_isms(db, user):
-        return {}
+def _measure_views(db: Session, ids: set, subjects: Any) -> dict:
     rows = (
         db.query(IsmsEffectivenessMetricEntry, IsmsEffectivenessMeasure)
         .join(
             IsmsEffectivenessMeasure,
             IsmsEffectivenessMeasure.id == IsmsEffectivenessMetricEntry.measure_id,
         )
-        .filter(IsmsEffectivenessMetricEntry.id.in_(ids))
+        .filter(
+            IsmsEffectivenessMetricEntry.id.in_(ids),
+            IsmsEffectivenessMetricEntry.id.in_(subjects),
+        )
     )
     return {
         entry.id: {
@@ -455,15 +528,22 @@ VIEWS = {
 }
 
 
+def _subjects(db: Session, user: User) -> dict[str, Any]:
+    features = state(db)
+    return {kind: find(db, user, features) for kind, find in SUBJECTS.items()}
+
+
 def _shown(db: Session, user: User, items: list[InboxItem]) -> list[dict[str, Any]]:
     """The items a person can open, with their records' current titles."""
     if not items:
         return []
-    features = state(db)
+    subjects = _subjects(db, user)
     views: dict = {}
     for kind, view in VIEWS.items():
         ids = {item.subject_id for item in items if item.kind == kind}
-        views[kind] = view(db, user, ids, features)
+        views[kind] = (
+            view(db, ids, subjects[kind]) if ids and subjects[kind] is not None else {}
+        )
     actors = {
         uid: name
         for uid, name in db.query(User.id, User.username).filter(
@@ -488,16 +568,23 @@ def _shown(db: Session, user: User, items: list[InboxItem]) -> list[dict[str, An
     return shown
 
 
-def _latest(db: Session, user: User, *, unread: bool, limit: int) -> list[InboxItem]:
-    query = db.query(InboxItem).filter(InboxItem.user_id == user.id)
-    if unread:
-        query = query.filter(InboxItem.read_at.is_(None))
-    return query.order_by(InboxItem.created_at.desc(), InboxItem.id).limit(limit).all()
+def _mine(db: Session, user: User, *, unread: bool) -> Any:
+    """A person's notifications they can open now, and no others: every list,
+    count and mark covers exactly these, so one they cannot open neither
+    counts nor takes the place of one they can."""
+    openable = [
+        and_(InboxItem.kind == kind, InboxItem.subject_id.in_(subjects))
+        for kind, subjects in _subjects(db, user).items()
+        if subjects is not None
+    ]
+    query = db.query(InboxItem).filter(
+        InboxItem.user_id == user.id, or_(*openable) if openable else false()
+    )
+    return query.filter(InboxItem.read_at.is_(None)) if unread else query
 
 
 def unread_count(db: Session, user: User) -> int:
-    # Items a person cannot open are not counted; a few spare rows allow for them.
-    return len(_shown(db, user, _latest(db, user, unread=True, limit=LIST_LIMIT * 2)))
+    return _mine(db, user, unread=True).count()
 
 
 def inbox_summary(*, db: Session, user: User) -> dict[str, int]:
@@ -505,17 +592,19 @@ def inbox_summary(*, db: Session, user: User) -> dict[str, int]:
 
 
 def list_inbox(*, unread: bool = False, db: Session, user: User) -> dict[str, Any]:
-    rows = _latest(db, user, unread=unread, limit=LIST_LIMIT * 2)
-    items = _shown(db, user, rows)[:LIST_LIMIT]
-    return {"items": items, "unread_count": unread_count(db, user)}
+    rows = (
+        _mine(db, user, unread=unread)
+        .order_by(InboxItem.created_at.desc(), InboxItem.id)
+        .limit(LIST_LIMIT)
+        .all()
+    )
+    return {"items": _shown(db, user, rows), "unread_count": unread_count(db, user)}
 
 
 def mark_read(*, item_id: str, db: Session, user: User) -> dict[str, int]:
     key = try_uuid(item_id)
     row = (
-        db.query(InboxItem)
-        .filter(InboxItem.id == key, InboxItem.user_id == user.id)
-        .one_or_none()
+        _mine(db, user, unread=False).filter(InboxItem.id == key).one_or_none()
         if key is not None
         else None
     )
@@ -534,16 +623,8 @@ def mark_all_read(*, db: Session, user: User) -> dict[str, int]:
     record the person cannot open yet stays unread and unreported until they
     can, so the answer says nothing about records they may not read.
     """
-    unread = (
-        db.query(InboxItem)
-        .filter(InboxItem.user_id == user.id, InboxItem.read_at.is_(None))
-        .all()
-    )
-    openable = [uuid.UUID(view["id"]) for view in _shown(db, user, unread)]
-    marked = (
-        db.query(InboxItem)
-        .filter(InboxItem.id.in_(openable), InboxItem.read_at.is_(None))
-        .update({InboxItem.read_at: utc_now_naive()}, synchronize_session=False)
+    marked = _mine(db, user, unread=True).update(
+        {InboxItem.read_at: utc_now_naive()}, synchronize_session=False
     )
     db.commit()
     return {"marked": marked, "unread_count": unread_count(db, user)}

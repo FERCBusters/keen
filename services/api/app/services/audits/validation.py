@@ -14,6 +14,7 @@ from sqlalchemy import func
 
 from app.core.config import settings
 from app.db.models import Audit
+from app.security.links import misleading
 
 AUDIT_SAMPLE_ENTITY_LABELS = {
     "risk": "Risk",
@@ -124,7 +125,7 @@ def clean_url(raw: str | None) -> str | None:
         raise DomainError(status_code=400, detail="evidence_url is too long")
     # Browsers read a backslash as "/" and drop tabs and newlines, so a path that
     # starts with "/" followed by one of them can leave Keen while looking local.
-    if "\\" in v or any(ord(c) < 32 or ord(c) == 127 for c in v):
+    if "\\" in v or any(ord(c) < 32 or ord(c) == 127 for c in v) or misleading(v):
         raise DomainError(
             status_code=400,
             detail="evidence_url must not contain backslashes or control characters",

@@ -1,0 +1,29 @@
+# Evidence storage, supply chain and deployment: design notes
+
+These design notes describe how Keen implements the guarantees in [SECURITY.md](../../SECURITY.md#evidence-storage-and-integrity) for evidence storage, images and deployment. They explain mechanisms, current defaults and the reasons behind them, so that reviewers can find the enforcing code. They are not promises of their own: SECURITY.md states what Keen guarantees, what it does on a best-effort basis and what it accepts. Numbers given here are current defaults or limits, which may change without a change to those guarantees.
+
+## Evidence storage and integrity
+
+Artifacts have recorded SHA-256 checksums and backend-specific storage controls. Each attempt to store an object writes under its own key, and local and hosted storage refuse to replace an existing object. Objects written by a transaction that does not commit are queued for the retention worker, which waits an hour and then deletes an object only when no record references it. An object can remain unreferenced until an operator removes it when its process is killed after storing it, or when the database is unavailable as its transaction ends.
+
+Files attached to questions stay with their question threads; event views and evidence exports present only collected evidence artifacts. Checksums support integrity verification. Immutability and retention guarantees depend on storage permissions, versioning and retention configuration. Someone controlling both records and storage can alter the evidence and its recorded checksum.
+
+## Images and build supply chain
+
+The Dockerfiles, the Compose file and the CI and release workflows pin third-party images by multi-platform index digest, including the BuildKit and emulator images that build releases. A moved or replaced upstream tag therefore changes what Keen builds, tests or deploys only when a commit changes the digest.
+
+A scheduled workflow proposes those commits as pull requests through a GitHub App after checking that each new index matches its digest and serves the release platforms; it never approves or merges them. It cannot judge whether upstream content is trustworthy: a maintainer checks the version change and upstream release notes before merging, and a branch rule requiring an approving review keeps that decision with a person. The workflow parses registry responses before the App token exists and accepts only well-formed digests, versions and dates from them. CI for an update branch runs the proposed CI images before review, with the secrets available to CI.
+
+Workflows pin third-party Actions by commit. Python and npm dependencies follow their lock files. npm skips the lockfile's integrity check for a dependency fetched from a git host (today the MOSP design system and the Wysi editor), and fetches it as a tarball nothing checks against its pinned commit. So the UI image installs without running any dependency's install scripts. It then compares each such package's fetched tree with the commit and SHA-256 tree digest recorded when it was reviewed (`services/ui/scripts/reviewed-git-packages.json`) before running its code, and does so again before copying its files. It stops on any difference, on a git dependency never reviewed, on a new pin not yet recorded, or without the lockfile. After reviewing a new pin, `npm run vendor:record` in `services/ui` records it. Distribution packages installed during image builds come from the distribution's signed repositories at build time and follow those repositories' updates. The Compose file names Keen's own images by release tag; operators can pin them by digest through `KEEN_API_IMAGE` and `KEEN_UI_IMAGE`.
+
+## Deployment responsibilities
+
+Use HTTPS for browser, agent and credential-bearing traffic; configure `KEEN_PUBLIC_BASE_URL`, Secure cookies and trusted proxies correctly. The supplied settings enable Secure cookies, which only a plain-HTTP local test should turn off. Production cookies must be Secure and scoped to the installation's host. Keep unrelated or untrusted applications off the same origin, and avoid sharing session cookies across sibling domains.
+
+The provided Compose port bindings are local to the host, and Compose refuses to start until `POSTGRES_PASSWORD` and `KEEN_REDIS_PASSWORD` are set. The example environment file ships every credential empty: an empty installation does not start without a bootstrap password that meets the rules for new passwords, and Keen refuses a placeholder as a bootstrap password or webhook secret. The supplied Compose file gives Valkey its password in a configuration file written inside the container as it starts, so the password stays out of process arguments, which every account on the Docker host can list. Keep PostgreSQL, Valkey, worker control interfaces and artifact storage inaccessible to untrusted clients. Use separate strong secrets, restrict upstream account permissions, preserve encryption keys securely, and test backup restoration.
+
+Keep Keen, locked dependencies, container images, the TLS proxy and native tools maintained. Disable unused source types and authentication methods, restrict private-network egress, and monitor authentication failures, ingestion errors, disk use and resource pressure. Validate configuration changes with the documented test workflow and operational checks appropriate to the installation.
+
+## Diagnostic tracing
+
+`KEEN_SQL_TRACE` and `tools/keen-perf-trace.sh` are diagnostics. While tracing, PostgreSQL logs every statement with its values, and statement comments and the service logs carry each request's method, path (with numeric and UUID segments replaced) and referring page path, without query strings. Trace only where that data may appear in the PostgreSQL and container logs, and delete captures once they have served their purpose.

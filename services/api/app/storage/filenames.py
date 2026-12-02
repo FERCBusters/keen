@@ -25,10 +25,9 @@ def kept_filename(raw: str | None, default: str) -> str:
     name = os.path.basename((raw or "").replace("\\", "/"))
     name = "".join(
         " " if c in BLANKS or unicodedata.category(c) in ("Cc", "Zl", "Zp") else c
-        for c in name
-        if unicodedata.category(c) != "Cf"
+        for c in drawn(name)
     )
-    return " ".join(drawn(name).split())[:255] or default
+    return " ".join(name.split())[:255] or default
 
 
 def safe_download_ext(ext: str) -> str:

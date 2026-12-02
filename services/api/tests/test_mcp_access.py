@@ -308,13 +308,14 @@ def test_registration_makes_every_client_public_and_names_it_safely(mcp):
     assert body["grant_types"] == ["authorization_code", "refresh_token"]
     assert (
         body["client_name"].startswith("Claude Code x")
+        and body["client_name"].endswith("x (not built into Keen)")
         and len(body["client_name"]) == 128
     )
     stored = mcp.db.query(McpClient).filter_by(client_id=body["client_id"]).one()
     assert stored.info["token_endpoint_auth_method"] == "none"
     assert "client_secret" not in stored.info
     unnamed = mcp.register(client_name="\u200b").json()
-    assert unnamed["client_name"] == "Unnamed client"
+    assert unnamed["client_name"] == "Unnamed client (not built into Keen)"
     padded = mcp.register(
         scope=" ".join(["risk.read", "isms.read"] * 200),
         response_types=["code"] + ["x" * 50] * 20,
@@ -457,7 +458,7 @@ def test_consent_offers_only_scopes_the_account_can_read(mcp):
     )
     assert view.status_code == 200, view.text
     body = view.json()
-    assert body["client_name"] == "Claude Code"
+    assert body["client_name"] == "Claude Code (not built into Keen)"
     assert body["redirect_host"] == "127.0.0.1:33418"
     assert body["mcp_url"] == RESOURCE
     # Risk readers may read ISMS records in Keen, but are offered only the
@@ -1107,7 +1108,7 @@ def test_people_list_and_revoke_only_their_own_connections(mcp):
     assert listed["enabled"] is True and listed["mcp_url"] == RESOURCE
     (grant,) = listed["grants"]
     assert (grant["client_name"], grant["redirect_host"], grant["scopes"]) == (
-        "Claude Code",
+        "Claude Code (not built into Keen)",
         "127.0.0.1:33418",
         ["isms.read"],
     )

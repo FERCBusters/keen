@@ -8,7 +8,7 @@ views and side doors to the same rule: source counters, facets, the
 latest-event ticker, exports, graphs, questions and artifact downloads.
 Aggregates are cached, so each reader asks after a reader with wider access
 has populated the cache. Statistics count every entry, as SECURITY.md
-describes, and a test pins that too.
+accepts, and a test pins that too.
 """
 
 import json

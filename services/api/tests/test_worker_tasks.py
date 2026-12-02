@@ -687,9 +687,13 @@ def test_security_notifications_task():
             "mosp.services.security_notifications.deliver_pending", return_value=[1]
         ) as deliver,
         patch("app.services.inbox.tidy") as tidy,
+        patch("app.services.inbox.withhold") as withhold,
     ):
         assert wt.security_notifications_task() == [1]
     deliver.assert_called_once()
+    # Mail for accounts deactivated since it was queued is failed first.
+    (model,), _ = withhold.call_args
+    assert model.__name__ == "SecurityNotification"
     # What the outbox keeps of sent mail is tidied after every run.
     (model,), _ = tidy.call_args
     assert model.__name__ == "SecurityNotification"

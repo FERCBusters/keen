@@ -283,67 +283,14 @@ def test_a_redirect_removed_since_the_request_receives_nothing(mcp, monkeypatch)
     assert mcp.db.query(McpConsentRequest).count() == 0
 
 
-def test_an_app_cannot_take_keen_chats_name(mcp, monkeypatch):
-    from app.api.routes import mcp as routes
-
-    monkeypatch.setattr(
-        routes, "_ALLOWANCES", {**routes._ALLOWANCES, "register": (100, 3600)}
-    )
-    # Spacing, case, punctuation, fillers, full-width forms and letters of
-    # other scripts drawn alike all read as Keen chat.
-    for name in (
-        "Keen chat",
-        "keen  CHAT",
-        "KeenChat",
-        "Keen-chat.",
-        "Keen\u3164chat",
-        "Ｋｅｅｎ ｃｈａｔ",
-        "\u041aeen ch\u0430t",
-        "Keen chatbot",
-        "KEE\u039d CHAT",  # Greek capital Nu
-        "KEEN C\u0397AT",  # Greek capital Eta, drawn as H
-        "\ua4d7\ua4f0\ua4f0\ua4e0 \ua4da\ua4e7\ua4ee\ua4d4",  # Lisu
-        "\u13e6\u13ac\u13acN \u13df\u13bb\u13aa\u13a2",  # Cherokee
-        "\u2c94\u2c88\u2c88\u2c9a \u2ca4\u2c8e\u2c80\u2ca6",  # Coptic
-        "Kee\u0578 chat",  # Armenian vo
-        "Keen c\u0570at",  # Armenian ho
-        "Keen ch\u0251t",  # Latin alpha
-        "\u0138een chat",  # Latin kra
-        # A lookalike on no list is still read as the letter it stands in for.
-        "Keen ch\u1d00t",
-        "K\u0207\u0207n chat",
-        # An extra letter outside ASCII between two of its letters.
-        "Ke\u02bcen chat",
-        "Keen c\u0640hat",
-        "Keen\u30fcChat",
-        "Kee\u0149 chat",
-        "Keen\u0660chat",
-        # Symbols drawn like its letters, alone or beside decoration.
-        "Keen ch\u237at",
-        "KEEN CHA\u22a4",
-        "KEEN CHA\u27d9",
-        "Kee\u2229 chat",
-        "Keen \u2605 ch\u237at",
-        # Characters that draw as nothing, between its letters.
-        "Q\u034fKeen\ufe00 c\u200bhat",
-    ):
+def test_every_registered_app_is_marked_as_not_built_into_keen(mcp):
+    # Keen chat never asks for consent, and an app names itself: every
+    # registered name is marked, however it is spelled.
+    for name in ("Keen chat", "K\u0435\u0435n ch\u0430t", "Claude Code"):
         client = mcp.register(client_name=name).json()
         stored = mcp.db.query(McpClient).filter_by(client_id=client["client_id"]).one()
-        assert stored.client_name.endswith(" (not built into Keen)"), name
-    # Names in other scripts, or merely near it, are not taken for it.
-    for name in (
-        "Claude Code",
-        "Kitchen chat",
-        "\u65e5\u672c\u8a9e\u306e\u30a2\u30d7\u30ea\u30b1\u30fc\u30b7\u30e7\u30f3",
-        "\u041a\u043b\u044e\u0447\u0435\u0432\u043e\u0439 \u0447\u0430\u0442",
-        "\u041d\u043e\u0432\u043e\u0441\u0442\u0438 \u0447\u0430\u0442\u0430",
-        "Keen notes",
-        "\u2605" * 9,
-    ):
-        other = mcp.register(client_name=name).json()
-        assert (
-            mcp.db.query(McpClient).filter_by(client_id=other["client_id"]).one()
-        ).client_name == name
+        assert stored.client_name == name + " (not built into Keen)"
+        assert client["client_name"] == stored.client_name
 
 
 def test_a_client_must_register_a_redirect(mcp):
@@ -1285,14 +1232,13 @@ def test_a_registered_name_is_kept_on_one_line_and_marked_when_shown(mcp):
     # Blank letters are spaces, so the mark cannot be pushed out of sight.
     blank = client_names.display_name("Keen chat" + "\u2800" * 100 + "x")
     assert blank == "Keen chat x" + client_names.MARK
-    assert client_names.display_name("\u200b\n") == "Unnamed client"
-    assert client_names.display_name(None) == "Unnamed client"
+    assert client_names.display_name("\u200b\n") == "Unnamed client" + client_names.MARK
+    assert client_names.display_name(None) == "Unnamed client" + client_names.MARK
     long = client_names.display_name("Keen chat " + "y" * 200)
     assert len(long) == client_names.NAME_LIMIT and long.endswith(client_names.MARK)
-    assert len(client_names.display_name("z" * 200)) == client_names.NAME_LIMIT
-    # A name stored before the check widened is marked when it is shown.
-    assert client_names.shown("Keen ch\u237at") == "Keen ch\u237at" + client_names.MARK
-    assert client_names.shown("Claude Code") == "Claude Code"
+    assert client_names.display_name("z" * 200).endswith("z" + client_names.MARK)
+    # A name stored by an earlier release is cleaned and marked when shown.
+    assert client_names.shown("Claude\u3164Code") == "ClaudeCode" + client_names.MARK
     marked = "Keen chat" + client_names.MARK
     assert client_names.shown(marked) == marked
     client = mcp.register(client_name="Claude Code").json()
@@ -1308,18 +1254,6 @@ def test_a_registered_name_is_kept_on_one_line_and_marked_when_shown(mcp):
     assert mcp.answer(key, ["isms.read"]).status_code == 200
     (connection,) = mcp.client.get("/v1/me/mcp").json()["grants"]
     assert connection["client_name"] == marked
-
-
-def test_the_keen_chat_check_is_one_pass():
-    from app.services import client_names
-
-    from tests.timing import measured
-
-    # NFKC makes each of these 18 letters long; the check runs on the event loop.
-    with measured() as timing:
-        assert not client_names.reads_as_keen_chat("\ufdfa" * 128)
-        assert client_names.display_name("\ufdfa" * 1000) == "\ufdfa" * 128
-    assert timing.seconds < 0.5
 
 
 def test_records_that_read_the_same_are_shown_as_such(chat):
@@ -1396,7 +1330,7 @@ def test_each_kind_is_shown_with_what_tells_it_apart(chat):
         'Asset: "Fleet" ("Hardware" / "Laptops")',
         f'Objective: "Train"; owned by {owner.username}',
         'Meeting: "Review" on 2026-12-01',
-        "Control: T.1 Do",
+        "Control: T.1 Do (T)",
         'Organisation node: "Desk" ("role"); held by no one',
         'Risk: "Fleet - Theft" on asset "Fleet"; owned by role "Desk"',
     ]

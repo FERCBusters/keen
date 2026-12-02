@@ -340,15 +340,25 @@ test('what is shown as written keeps no character that draws as nothing', async 
   const family = '\u{1F468}\u200d\u{1F469}';
   state.views.c1.title = `Q3${nibbles.join('')}`;
   state.views.c1.uploads = [{ id: 'u', filename: `\u200bnote${nibbles.join('')}.txt`, size: 10 }];
+  const fire = '\u2764\ufe0f\u200d\u{1F525}';
+  const toned = '\u{1F44B}\u{1F3FD}\u200d\u2642';
+  const persian = '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645';
   state.views.c1.messages = [
-    { id: 'm', role: 'user', content: `\u2764\ufe0f\ufe00 ${family}\u200d`, created_at: 't' },
+    {
+      id: 'm',
+      role: 'user',
+      content: `\u2764\ufe0f\ufe00 ${family}\u200d ${fire} ${toned} ${persian} Q\ufe05u\u200dit\ufff9\ufffa a\u200c`,
+      created_at: 't',
+    },
   ];
   listed(ui)[0].click();
   await settle(() => !ui.el('chat-pane').hidden);
-  // One selector after a character and a joiner between two are kept.
+  // A selector is kept only after a symbol, a zero width joiner only between
+  // symbols, and a joiner or non-joiner between letters that join; a
+  // selector or joiner among ordinary letters, and annotation controls, go.
   assert.equal(
     ui.document.querySelector('[data-message="m"] .whitespace-pre-wrap').textContent,
-    `\u2764\ufe0f ${family}`,
+    `\u2764\ufe0f ${family} ${fire} ${toned} ${persian} Quit a`,
   );
   assert.equal(ui.el('chat-title').textContent, 'Q3');
   assert.match(ui.document.querySelector('[data-upload="u"]').textContent, /^note\.txt \(1 KiB\)$/);

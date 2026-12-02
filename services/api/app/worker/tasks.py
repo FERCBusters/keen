@@ -490,8 +490,11 @@ def security_notifications_task():
     from mosp.services.security_notifications import deliver_pending
 
     from app.db.models import SecurityNotification
-    from app.services.inbox import tidy
+    from app.services.inbox import tidy, withhold
 
+    # As for notification mail, nothing is sent for an account deactivated or
+    # deleted since its notice was queued.
+    withhold(SecurityNotification)
     sent = deliver_pending()
     tidy(SecurityNotification)
     return sent

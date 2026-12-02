@@ -45,6 +45,7 @@ from app.security.invisible import drawn
 from app.security.mcp_tokens import WRITE_SCOPES
 from app.security.request_policy import MAX_CHAT_UPLOAD
 from app.services.mcp_oauth import chat_scopes
+from app.storage.filenames import kept_filename
 
 # --- Limits ---------------------------------------------------------------------
 
@@ -108,9 +109,18 @@ def plain(value: str, limit: int) -> str:
     control characters or characters that draw as nothing (bar one variation
     selector after a character and one joiner between two), and at most
     ``limit`` characters with a truncation mark."""
-    text = drawn(value.replace("\r\n", "\n").translate(_HIDDEN))
-    text = storable_text(text)
+    # Characters that draw as nothing are removed after lone surrogates are
+    # joined or replaced, so a pair split by one cannot join into, say, a tag
+    # character afterwards.
+    text = storable_text(value.replace("\r\n", "\n").translate(_HIDDEN))
+    text = drawn(text).replace("\u2800", " ")
     return text if len(text) <= limit else text[:limit] + TRUNCATED
+
+
+def again(stored: str) -> str:
+    """Stored text cleaned again as it is shown or sent, so text stored by an
+    earlier release meets the rule :func:`plain` applies now."""
+    return plain(stored, len(stored))
 
 
 class MessageIn(BaseModel):
@@ -158,7 +168,7 @@ def _own(
 def _summary(row: ChatConversation) -> dict[str, Any]:
     return {
         "id": str(row.id),
-        "title": row.title or "New conversation",
+        "title": again(row.title or "") or "New conversation",
         "updated_at": iso_utc(row.updated_at),
     }
 
@@ -260,7 +270,7 @@ def _message_out(row: ChatMessage, scopes: set[str] | None) -> dict[str, Any]:
     out: dict[str, Any] = {
         "id": str(row.id),
         "role": row.role,
-        "content": WITHHELD if withheld else row.content,
+        "content": WITHHELD if withheld else again(row.content),
         "created_at": iso_utc(row.created_at),
     }
     if row.role == "tool":
@@ -279,7 +289,7 @@ def _message_out(row: ChatMessage, scopes: set[str] | None) -> dict[str, Any]:
 def _upload_out(row: ChatUpload) -> dict[str, Any]:
     return {
         "id": str(row.id),
-        "filename": row.filename,
+        "filename": again(row.filename),
         "size": row.size,
         "text": row.text is not None,
         "expires_at": iso_utc(row.expires_at),
@@ -675,7 +685,7 @@ def pending(db: Session, *, conversation_id: str) -> int:
 
 def _model_message(row: ChatMessage, scopes: set[str]) -> dict[str, Any]:
     withheld = _withheld(row, scopes)
-    content = WITHHELD if withheld else row.content
+    content = WITHHELD if withheld else again(row.content)
     if row.role == "tool":
         return {"role": "tool", "tool_call_id": row.tool_call_id, "content": content}
     if row.role == "user" or not row.tool_calls:
@@ -746,8 +756,8 @@ def history(
 
 
 def _filename(raw: str | None) -> str:
-    name = " ".join(plain(os.path.basename(raw or ""), 255).split())
-    return name[:255] or "upload"
+    """An upload's name as other uploaded files' names are kept."""
+    return kept_filename(plain(raw or "", 4096), "upload")
 
 
 def upload(
@@ -833,7 +843,7 @@ def uploads_note(db: Session, *, conversation_id: str) -> str:
     if not rows:
         return "No files are uploaded to this conversation."
     lines = [
-        f"- upload_id {row.id}: {row.filename!r}, {row.size} bytes, "
+        f"- upload_id {row.id}: {again(row.filename)!r}, {row.size} bytes, "
         + ("text (read it with read_upload)" if row.text is not None else "not text")
         for row in rows
     ]

@@ -299,29 +299,45 @@ def _options(node: Any, defs: dict[str, Any]) -> list[dict[str, Any]]:
     return found
 
 
+def _spelled(where: str, path: Any) -> str:
+    """A path kept as (parent, step) links, written out, each step clipped."""
+    steps: list[str] = []
+    while path is not None:
+        path, step = path
+        steps.append(step[:80])
+    return where + "".join(reversed(steps))
+
+
 def _stray(schema: dict[str, Any], value: Any, where: str) -> str | None:
     """Where ``value`` first holds a key its schema does not name, at any
     depth: the routes would drop or refuse it, so it must not be shown as part
-    of a change. Walked without recursion."""
+    of a change. Walked without recursion, only where the schema names fields
+    or list items, and each path is written out only for the key it reports,
+    so the walk costs no more than the value it reads."""
     defs = schema.get("$defs", {})
-    stack: list[tuple[Any, Any, str]] = [(schema, value, where)]
+    stack: list[tuple[Any, Any, Any]] = [(schema, value, None)]
     while stack:
         node, item, at = stack.pop()
         options = _options(node, defs)
         if isinstance(item, dict):
             # Only objects with named fields are checked: a value of another
-            # shape is refused by the route, and none takes free-form keys.
+            # shape is refused by the route, and none takes free-form keys,
+            # so nothing below a value without named fields can be stray.
             objects = [o for o in options if "properties" in o]
+            if not objects:
+                continue
             for key, inner in item.items():
                 fits = [o["properties"][key] for o in objects if key in o["properties"]]
-                if objects and not fits:
-                    return f"{at}.{key}"
-                stack.append(({"anyOf": fits}, inner, f"{at}.{key}"))
+                if not fits:
+                    return _spelled(where, (at, f".{key}"))
+                stack.append(({"anyOf": fits}, inner, (at, f".{key}")))
         elif isinstance(item, list):
             shapes = [o["items"] for o in options if "items" in o]
-            stack.extend(
-                ({"anyOf": shapes}, inner, f"{at}[{n}]") for n, inner in enumerate(item)
-            )
+            if shapes:
+                stack.extend(
+                    ({"anyOf": shapes}, inner, (at, f"[{n}]"))
+                    for n, inner in enumerate(item)
+                )
     return None
 
 

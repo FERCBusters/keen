@@ -26,7 +26,7 @@ Nearly every screen is a view over those four things, plus the records people wr
 
 Read "Run it and test it" and "Repository map" first. Then read "A request end to end", because every feature follows that path. After that, go to the section for the area you are changing; each ends with a recipe.
 
-`AGENTS.md` is the rule book and `SECURITY.md` is the threat model. This manual explains how the pieces fit; those two say what you must not break.
+`AGENTS.md` is the rule book and `SECURITY.md` is the threat model, with the design notes behind each of its guarantees in `docs/security/`. This manual explains how the pieces fit; those say what you must not break.
 
 ## Run it and test it
 
