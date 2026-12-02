@@ -67,10 +67,12 @@ def create_meeting(
     )
     _replace_meeting_links(db, row, payload.links or [])
     _apply_links(db, "meeting", row.id, fw, payload, user)
-    if rich_text_has_text(row.agenda_minutes_notes):
-        inbox.meeting_minutes(db, row, inbox.meeting_attendees(db, row.id), user)
     after = _meeting_out(db, row, fw)
     _record(db, "meeting", row, "created", None, after, user, context)
+    # Notified last, just before the commit: notify holds the notification
+    # lock until then.
+    if rich_text_has_text(row.agenda_minutes_notes):
+        inbox.meeting_minutes(db, row, inbox.meeting_attendees(db, row.id), user)
     db.commit()
     db.refresh(row)
     return _meeting_out(db, row, fw)
@@ -153,15 +155,17 @@ def update_meeting(
     if "links" in fields:
         _replace_meeting_links(db, row, payload.links or [])
     _apply_links(db, "meeting", row.id, fw, payload, user)
+    after = _meeting_out(db, row, fw)
+    _record(db, "meeting", row, "updated", before, after, user, context)
     if rich_text_has_text(row.agenda_minutes_notes):
         # Attendees hear once that minutes are there: all of them when the
         # minutes first appear, and attendees added later when they join.
+        # Notified last, just before the commit, as notify holds the
+        # notification lock until then.
         attendees = inbox.meeting_attendees(db, row.id)
         inbox.meeting_minutes(
             db, row, attendees - attended if had_minutes else attendees, user
         )
-    after = _meeting_out(db, row, fw)
-    _record(db, "meeting", row, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
     return _meeting_out(db, row, fw)

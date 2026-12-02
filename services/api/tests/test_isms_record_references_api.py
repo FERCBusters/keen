@@ -38,7 +38,9 @@ def test_meeting_people_are_listed_once_and_replaced_only_when_sent(isms):  # no
         attendee_person_ids=[person["id"], person["id"]],
         links=[
             {"link_type": "isms_document", "document_id": isms.document["id"]},
+            {"link_type": "isms_document", "document_id": isms.document["id"]},
             {"title": "Slides", "url": "https://files.example/slides.pdf"},
+            {"title": "Again", "url": "https://files.example/slides.pdf"},
         ],
     )
 
@@ -52,6 +54,17 @@ def test_meeting_people_are_listed_once_and_replaced_only_when_sent(isms):  # no
         ("isms_document", "Security policy", None),
         ("external_url", "Slides", "https://files.example/slides.pdf"),
     ]
+
+    # A linked document is named, not copied: the meeting carries none of its
+    # content, and at most MEETING_LINKS links are taken at once.
+    assert meeting["links"][0]["document"] == {
+        "id": isms.document["id"],
+        "title": "Security policy",
+        "document_type": isms.document["document_type"],
+        "display": "Security policy",
+    }
+    many = [{"title": "x", "url": f"https://files.example/{n}"} for n in range(201)]
+    _meeting(isms, status=422, links=many)
 
     path = f"{MEETINGS}/{meeting['id']}"
     retitled = isms.manage("PATCH", path, {"title": "Quarterly risk review"})

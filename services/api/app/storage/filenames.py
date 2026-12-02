@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from mosp.security.regex import scan_pattern
 
-from app.security.invisible import BLANKS, drawn
+from app.security.invisible import drawn, spaced
 
 # ---------------------------------------------------------------------------
 # Display helpers
@@ -24,8 +24,8 @@ def kept_filename(raw: str | None, default: str) -> str:
     backslash separates path parts too."""
     name = os.path.basename((raw or "").replace("\\", "/"))
     name = "".join(
-        " " if c in BLANKS or unicodedata.category(c) in ("Cc", "Zl", "Zp") else c
-        for c in drawn(name)
+        " " if unicodedata.category(c) in ("Cc", "Zl", "Zp") else c
+        for c in drawn(spaced(name))
     )
     return " ".join(name.split())[:255] or default
 

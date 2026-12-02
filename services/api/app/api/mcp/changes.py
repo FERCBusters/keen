@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import functools
 import hashlib
 import json
 import mimetypes
@@ -308,41 +309,66 @@ def _spelled(where: str, path: Any) -> str:
     return where + "".join(reversed(steps))
 
 
+_SHAPES = ("type", "properties", "items", "anyOf", "oneOf", "allOf", "$ref", "not")
+
+
+def _free(option: dict[str, Any]) -> bool:
+    """Whether a schema option takes any keys or items: an unconstrained
+    value, or an object or array whose members are not named."""
+    if not any(key in option for key in _SHAPES):
+        return "enum" not in option and "const" not in option
+    kind = option.get("type")
+    return (kind == "object" and "properties" not in option) or (
+        kind == "array" and "items" not in option
+    )
+
+
+_NOTHING: dict[str, Any] = {"not": {}}
+
+
 def _stray(schema: dict[str, Any], value: Any, where: str) -> str | None:
-    """Where ``value`` first holds a key its schema does not name, at any
-    depth: the routes would drop or refuse it, so it must not be shown as part
-    of a change. Walked without recursion, only where the schema names fields
-    or list items, and each path is written out only for the key it reports,
-    so the walk costs no more than the value it reads."""
+    """Where ``value`` first holds a key its schema does not take, at any
+    depth, including a key inside an object or list where the schema takes
+    neither: the routes would drop or refuse it, so it must not be shown as
+    part of a change. Walked without recursion, and each path is written out
+    only for the key it reports, so the walk costs no more than the value it
+    reads."""
     defs = schema.get("$defs", {})
     stack: list[tuple[Any, Any, Any]] = [(schema, value, None)]
     while stack:
         node, item, at = stack.pop()
         options = _options(node, defs)
+        if not isinstance(item, (dict, list)) or any(_free(o) for o in options):
+            continue
         if isinstance(item, dict):
-            # Only objects with named fields are checked: a value of another
-            # shape is refused by the route, and none takes free-form keys,
-            # so nothing below a value without named fields can be stray.
             objects = [o for o in options if "properties" in o]
-            if not objects:
-                continue
             for key, inner in item.items():
                 fits = [o["properties"][key] for o in objects if key in o["properties"]]
                 if not fits:
                     return _spelled(where, (at, f".{key}"))
                 stack.append(({"anyOf": fits}, inner, (at, f".{key}")))
-        elif isinstance(item, list):
+        else:
             shapes = [o["items"] for o in options if "items" in o]
-            if shapes:
-                stack.extend(
-                    ({"anyOf": shapes}, inner, (at, f"[{n}]"))
-                    for n, inner in enumerate(item)
-                )
+            inner_node = {"anyOf": shapes} if shapes else _NOTHING
+            stack.extend(
+                (inner_node, inner, (at, f"[{n}]")) for n, inner in enumerate(item)
+            )
     return None
 
 
+def stray_in(schema: dict[str, Any], value: Any) -> str | None:
+    """The first key in ``value``, at any depth, that ``schema`` does not take."""
+    found = _stray(schema, value, "")
+    return found.lstrip(".") if found else None
+
+
+@functools.lru_cache(maxsize=None)
+def _model_schema(model: type[BaseModel]) -> str:
+    return json.dumps(model.model_json_schema())
+
+
 def _schema_of(model: type[BaseModel], names: Iterable[str]) -> dict[str, Any]:
-    schema = model.model_json_schema()
+    schema = json.loads(_model_schema(model))
     schema["properties"] = {
         key: value for key, value in schema["properties"].items() if key in names
     }
@@ -649,6 +675,10 @@ async def _folder_id(path: str, create: bool) -> str | None:
     parts = [part.strip() for part in path.split("/") if part.strip()]
     if not parts:
         return None
+    if any(not part.strip(".") for part in parts):
+        # A folder path names folders: "." and ".." would only be added as
+        # folders of that name, and read as moving up.
+        raise ToolError(f'"{path[:200]}" is not a folder path: use folder names.')
     folders = await tools._get("/v1/isms/document-folders")
     parent: str | None = None
     for depth, name in enumerate(parts):

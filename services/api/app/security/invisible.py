@@ -62,8 +62,20 @@ _JOINING = (
     range(0xFB50, 0xFE00),
     range(0xFE70, 0xFF00),
 )
-# Letters that draw as blank space; a name keeps them only as a space.
-BLANKS = frozenset("ᅟᅠㅤﾠ⠀")
+# Characters that draw as blank space without being one (Hangul fillers, the
+# blank Braille pattern, the object replacement character and a blank musical
+# symbol); text keeps them only as a space.
+BLANKS = frozenset("ᅟᅠㅤﾠ⠀\ufffc\U0001d159")
+# Those that are not default-ignorable, which drawn() would otherwise keep.
+_SPACED = {ord(c): " " for c in "⠀\ufffc\U0001d159"}
+
+
+def spaced(text: str) -> str:
+    """``text`` with each blank character that :func:`drawn` keeps as a space
+    (the fillers it removes). Applied before :func:`drawn`, so a selector or
+    joiner kept for a blank character before it became a space cannot
+    survive it."""
+    return text.translate(_SPACED)
 
 
 def _symbol(c: str) -> bool:

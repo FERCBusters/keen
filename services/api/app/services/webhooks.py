@@ -143,7 +143,7 @@ def _submission_target(
     try:
         named = IsmsEffectivenessMeasure.id == uuid.UUID(cleaned)
     except ValueError:
-        named = func.lower(IsmsEffectivenessMeasure.metric_key) == cleaned.lower()
+        named = func.lower(IsmsEffectivenessMeasure.metric_key) == func.lower(cleaned)
     # One query whether or not the measure exists or has a secret.
     found = (
         db.query(IsmsEffectivenessMeasure, IsmsEffectivenessMeasureSecret)

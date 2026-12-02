@@ -47,12 +47,15 @@ function notice(message, tone = 'danger') {
   box.setAttribute('role', tone === 'danger' ? 'alert' : 'status');
 }
 // Characters that show nothing, reorder the text around them or are controls,
-// those past U+FFFF such as tag characters included, and the blank Braille
-// pattern, which draws as space yet is no space a reader would expect. In what the person
-// approves they appear as escapes, so a value cannot read as other than what
-// Keen will send. Newline stays: it lays out the JSON, which escapes it (and
-// every other control below U+0020) inside a value.
-const INVISIBLE = /[^\P{Cc}\n]|[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Zl}\p{Zp}\u2800]/gu;
+// those past U+FFFF such as tag characters included; characters that draw as
+// blank space yet are no space a reader would expect (the blank Braille
+// pattern, the object replacement character, and every space but the ASCII
+// one); and private-use and unassigned code points, which no reader can check.
+// In what the person approves they appear as escapes, so a value cannot read
+// as other than what Keen will send. Newline stays: it lays out the JSON,
+// which escapes it (and every other control below U+0020) inside a value.
+const INVISIBLE =
+  /[^\P{Cc}\n]|[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}\u2800\ufffc\u{16fe4}\u{1d159}]|[^\P{Zs} ]/gu;
 function visible(text) {
   return text.replace(INVISIBLE, (c) => {
     const code = c.codePointAt(0).toString(16).padStart(4, '0');

@@ -111,16 +111,21 @@ def _risk(row: Risk, clip: Clip) -> str:
     """A risk as Keen names it, with its asset, and by who owns it: owning a
     risk lets that account, or that role's holders, read it. Risks on several
     assets often share a threat, and so a title."""
-    asset = row.asset.name
+    whole = clip is _whole
+    # Bound whole, the asset by id too, and an owning role as a node named
+    # directly is: by every holder, each by id.
+    asset = f"{row.asset.name} [{row.asset_id}]" if whole else row.asset.name
     if row.owner_role is not None:
-        owner = f"role {_quoted(row.owner_role.name, clip)}"
+        owner = (
+            f"role {_node(row.owner_role, clip)} [{row.risk_owner_role_id}]"
+            if whole
+            else f"role {_quoted(row.owner_role.name, clip)}"
+        )
     elif row.owner is not None:
         owner = f"account {_account(row.owner, clip)}"
     else:
         owner = "no one"
-    name = (
-        risk_display(row) if clip is _clipped else f"{row.title}\n{row.threat_summary}"
-    )
+    name = risk_display(row) if not whole else f"{row.title}\n{row.threat_summary}"
     return f"{_quoted(name, clip)} on asset {_quoted(asset, clip)}; owned by {owner}"
 
 

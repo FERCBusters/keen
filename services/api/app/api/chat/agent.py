@@ -306,14 +306,17 @@ def _arguments(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
 
 def _unknown(turn: _Turn, name: str, arguments: dict[str, Any]) -> str | None:
     """The first argument the offered tool does not take, if any, at the top
-    level or inside a change's fields or rows."""
+    level, at any depth inside its other arguments, or inside a change's
+    fields or rows."""
     for tool in turn.offered:
         if tool["function"]["name"] == name:
-            taken = tool["function"]["parameters"].get("properties", {})
-            return next(
-                (key for key in sorted(arguments) if key not in taken),
-                None,
-            ) or changes.stray_argument(name, arguments)
+            parameters = tool["function"]["parameters"]
+            taken = parameters.get("properties", {})
+            return (
+                next((key for key in sorted(arguments) if key not in taken), None)
+                or changes.stray_in(parameters, arguments)
+                or changes.stray_argument(name, arguments)
+            )
     return None
 
 

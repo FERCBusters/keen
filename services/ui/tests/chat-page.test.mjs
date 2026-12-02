@@ -304,8 +304,12 @@ test('characters past U+FFFF and every other invisible one show as escapes', asy
   const { ui, state } = await chat(t);
   // Tag characters spelling "Hi", a Hangul filler, a combining grapheme
   // joiner, variation selectors, a Mongolian free variation selector, and
-  // controls JSON leaves as they are (DEL draws as nothing in Chromium).
-  const hidden = 'Train\u{E0048}\u{E0069}\u3164\u034f\ufe0f\u{E0100}\u180b\u2029\u007f\u0085\u2800';
+  // controls JSON leaves as they are (DEL draws as nothing in Chromium), and
+  // characters that draw as blank space: the object replacement character,
+  // other spaces, a blank musical symbol, private-use and unassigned points.
+  const hidden =
+    'Train\u{E0048}\u{E0069}\u3164\u034f\ufe0f\u{E0100}\u180b\u2029\u007f\u0085\u2800' +
+    '\ufffc\u00a0\u3000\ue000\u0378\u{16fe4}\u{1d159}';
   state.views.c1.messages = [
     {
       id: 'p',
@@ -322,11 +326,11 @@ test('characters past U+FFFF and every other invisible one show as escapes', asy
   const shown = ui.document.querySelector('[data-change="p"] pre').textContent;
   assert.match(
     shown,
-    /Train\\u\{e0048\}\\u\{e0069\}\\u3164\\u034f\\ufe0f\\u\{e0100\}\\u180b\\u2029\\u007f\\u0085\\u2800/,
+    /Train\\u\{e0048\}\\u\{e0069\}\\u3164\\u034f\\ufe0f\\u\{e0100\}\\u180b\\u2029\\u007f\\u0085\\u2800\\ufffc\\u00a0\\u3000\\ue000\\u0378\\u\{16fe4\}\\u\{1d159\}/,
   );
   assert.doesNotMatch(
     shown,
-    /[\u{E0000}-\u{E0FFF}\u3164\u034f\ufe0f\u180b\u2029\u007f-\u009f\u2800]/u,
+    /[\u{E0000}-\u{E0FFF}\u3164\u034f\ufe0f\u180b\u2029\u007f-\u009f\u2800\ufffc\u00a0\u3000\ue000\u0378\u{16fe4}\u{1d159}]/u,
   );
   // The JSON's own layout is kept.
   assert.match(shown, /^\{\n  "goal": "/);

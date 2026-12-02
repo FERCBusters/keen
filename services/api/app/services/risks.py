@@ -249,8 +249,8 @@ def _category_or_create(
     if name:
         row = (
             db.query(RiskCategory)
-            .filter(func.lower(RiskCategory.name) == name.lower())
-            .one_or_none()
+            .filter(func.lower(RiskCategory.name) == func.lower(name))
+            .first()
         )
         if not row:
             row = RiskCategory(name=name, created_at=_utcnow(), updated_at=_utcnow())
@@ -294,9 +294,9 @@ def _subcategory_or_create(
             db.query(RiskAssetSubcategory)
             .filter(
                 RiskAssetSubcategory.category_id == category.id,
-                func.lower(RiskAssetSubcategory.name) == name.lower(),
+                func.lower(RiskAssetSubcategory.name) == func.lower(name),
             )
-            .one_or_none()
+            .first()
         )
         if not row:
             row = RiskAssetSubcategory(
@@ -356,11 +356,11 @@ def _asset_or_create(
     row = (
         db.query(RiskAsset)
         .filter(
-            func.lower(RiskAsset.name) == name.lower(),
+            func.lower(RiskAsset.name) == func.lower(name),
             RiskAsset.category_id == category.id,
             RiskAsset.subcategory_id == subcategory.id,
         )
-        .one_or_none()
+        .first()
     )
     if row:
         return row
@@ -399,6 +399,14 @@ def _owner_or_none(db: Session, payload: RiskUpsertPayload) -> User | None:
         )
     if not owner:
         raise DomainError(status_code=400, detail="Unknown or inactive risk owner")
+    named = (payload.risk_owner_username or "").strip()
+    if named and owner.username != named:
+        # An id and a username that name different accounts: neither is
+        # taken over the other, so what was read is what is made.
+        raise DomainError(
+            status_code=400,
+            detail="risk_owner_user_id and risk_owner_username name different accounts",
+        )
     return owner
 
 

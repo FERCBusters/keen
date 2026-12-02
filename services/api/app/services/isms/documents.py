@@ -108,7 +108,7 @@ def _folder_name(
         name, max_len=256, required=True, label="Folder name", single_line=True
     )
     sibling = db.query(IsmsDocumentFolder.id).filter(
-        func.lower(IsmsDocumentFolder.name) == name.lower(),
+        func.lower(IsmsDocumentFolder.name) == func.lower(name),
         IsmsDocumentFolder.parent_id.is_(None)
         if parent is None
         else IsmsDocumentFolder.parent_id == parent,

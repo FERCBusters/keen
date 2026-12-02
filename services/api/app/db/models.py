@@ -2302,6 +2302,15 @@ class IsmsMeetingPerson(Base):
 
 class IsmsMeetingLink(Base):
     __tablename__ = "isms_meeting_links"
+    __table_args__ = (
+        Index(
+            "uq_isms_meeting_links_document",
+            "meeting_id",
+            "document_id",
+            unique=True,
+            postgresql_where=sql_text("document_id IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4

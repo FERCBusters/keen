@@ -293,7 +293,7 @@ def _category_by_name(
     db: Session, name: str, *, shared: bool = False
 ) -> IsmsLegalCategory | None:
     query = db.query(IsmsLegalCategory).filter(
-        func.lower(IsmsLegalCategory.name) == name.lower()
+        func.lower(IsmsLegalCategory.name) == func.lower(name)
     )
     return (_held(query) if shared else query).one_or_none()
 

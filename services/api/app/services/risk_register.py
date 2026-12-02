@@ -260,7 +260,7 @@ def add_library(*, payload: LibraryInput, user, db: Session):
     name = payload.name.strip()
     if (
         db.query(RiskLibraryEntry.id)
-        .filter(func.lower(RiskLibraryEntry.name) == name.lower())
+        .filter(func.lower(RiskLibraryEntry.name) == func.lower(name))
         .first()
     ):
         raise DomainError(409, "Library item already exists")

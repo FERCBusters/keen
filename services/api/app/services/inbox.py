@@ -20,7 +20,7 @@ from mosp.core.identifiers import try_uuid
 from mosp.services import outbox
 from mosp.services.errors import DomainError
 from mosp.services.mailer import send_email, smtp_configured, user_email
-from sqlalchemy import and_, false, or_, select, text
+from sqlalchemy import and_, exists, false, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -179,6 +179,10 @@ def notify(
     whether it is also emailed; an emailed notification is listed as read
     for someone who chose email only. Without mail set up, or an address to
     send to, the notification stays in Keen. Returns how many were told.
+
+    Emailing takes the installation-wide notification lock until the commit,
+    so callers take their own row locks first and notify last before they
+    commit: waiting on another transaction while holding it could deadlock.
     """
     wanted = {uid for uid in user_ids if uid is not None}
     if actor is not None:
@@ -568,12 +572,21 @@ def _shown(db: Session, user: User, items: list[InboxItem]) -> list[dict[str, An
     return shown
 
 
+def _opens(subjects: Any) -> Any:
+    """Whether an item's subject is among ``subjects``, as a correlated EXISTS
+    on the subject's id. PostgreSQL cannot turn an IN list under OR into a
+    join, so an uncorrelated IN would hash, or past its memory rescan, the
+    whole subject table for every item; this looks up each item's subject by
+    its key, so the cost follows the person's own notifications."""
+    return exists(subjects.where(subjects.selected_columns[0] == InboxItem.subject_id))
+
+
 def _mine(db: Session, user: User, *, unread: bool) -> Any:
     """A person's notifications they can open now, and no others: every list,
     count and mark covers exactly these, so one they cannot open neither
     counts nor takes the place of one they can."""
     openable = [
-        and_(InboxItem.kind == kind, InboxItem.subject_id.in_(subjects))
+        and_(InboxItem.kind == kind, _opens(subjects))
         for kind, subjects in _subjects(db, user).items()
         if subjects is not None
     ]

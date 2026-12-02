@@ -252,7 +252,7 @@ def vendor_by_name(db: Session, name: str) -> IsmsVendor | None:
     """The vendor with this name, compared without regard to case."""
     return (
         db.query(IsmsVendor)
-        .filter(func.lower(IsmsVendor.name) == name.strip().lower())
+        .filter(func.lower(IsmsVendor.name) == func.lower(name.strip()))
         .first()
     )
 
@@ -261,7 +261,7 @@ def person_by_name(db: Session, name: str) -> IsmsPerson | None:
     """The earliest person with this name, compared without regard to case."""
     return (
         db.query(IsmsPerson)
-        .filter(func.lower(IsmsPerson.name) == name.strip().lower())
+        .filter(func.lower(IsmsPerson.name) == func.lower(name.strip()))
         .order_by(IsmsPerson.created_at, IsmsPerson.id)
         .first()
     )

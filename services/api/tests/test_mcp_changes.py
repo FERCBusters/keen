@@ -283,6 +283,10 @@ def test_a_missing_folder_is_asked_about_or_added(api):
     api.answers[("GET", "/v1/isms/document-folders")] = []
     with pytest.raises(ToolError, match="Folders: none yet"):
         run(changes.add_document("Policy", folder="X"))
+    for path in ("../Policies", "Policies/./HR", "Policies/.../x"):
+        with pytest.raises(ToolError, match="not a folder path"):
+            run(changes.add_document("Policy", folder=path, create_folders=True))
+    assert _sent(api, "POST") == []
 
     added = iter([{"id": "n1", "name": "Finance"}, {"id": "n2", "name": "Tax"}])
     api.answers[("GET", "/v1/isms/document-folders")] = FOLDERS
@@ -617,8 +621,14 @@ def test_keys_nested_in_fields_or_rows_that_no_route_takes_are_refused(api):
     [
         (
             "create_record",
-            {"kind": "objective", "fields": {"goal": ["x"], "requirement": {"a": 1}}},
+            {"kind": "objective", "fields": {"goal": ["x"], "requirement": {}}},
             None,
+        ),
+        (
+            # A key inside a value whose field takes no object is stray too.
+            "create_record",
+            {"kind": "objective", "fields": {"goal": ["x"], "requirement": {"a": 1}}},
+            "fields.requirement.a",
         ),
         (
             "create_record",
@@ -640,3 +650,21 @@ def test_keys_nested_in_fields_or_rows_that_no_route_takes_are_refused(api):
 )
 def test_only_fields_and_rows_of_known_kinds_are_walked(tool, arguments, found):
     assert changes.stray_argument(tool, arguments) == found
+
+
+def test_only_values_whose_schema_names_no_members_take_any_keys():
+    schema = {
+        "type": "object",
+        "properties": {
+            "anything": {},
+            "mapping": {"type": "object"},
+            "items": {"type": "array"},
+            "choice": {"enum": ["a"]},
+            "fixed": {"const": "a"},
+        },
+    }
+    for key in ("anything", "mapping", "items"):
+        assert changes.stray_in(schema, {key: {"k": [{"j": 1}]}}) is None
+    for key in ("choice", "fixed"):
+        assert changes.stray_in(schema, {key: {"k": 1}}) == f"{key}.k"
+    assert changes.stray_in(schema, {"other": 1}) == "other"

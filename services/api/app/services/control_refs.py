@@ -50,7 +50,7 @@ def control_by_ref(
         ControlItem.type != CLAUSE_ROW_TYPE,
     )
     if ignore_case:
-        rows = query.filter(func.lower(ControlItem.ref) == value.lower()).all()
+        rows = query.filter(func.lower(ControlItem.ref) == func.lower(value)).all()
         exact = [row for row in rows if row.ref == value]
         if len(rows) > 1 and len(exact) == 1:
             return exact[0]
@@ -95,7 +95,7 @@ def clause_by_id_or_ref(
     cid = try_uuid(text)
     if cid:
         return qry.filter(FrameworkClause.id == cid).one_or_none()
-    return qry.filter(func.lower(FrameworkClause.ref) == text.lower()).one_or_none()
+    return qry.filter(func.lower(FrameworkClause.ref) == func.lower(text)).one_or_none()
 
 
 def control_summary(control: ControlItem | None) -> dict[str, Any]:

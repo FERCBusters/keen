@@ -453,6 +453,21 @@ def test_risk_owner_is_either_a_user_or_an_organisational_role(reg):
     assert response["detail"] == "Unknown or inactive risk owner"
     assert reg.read("GET", path)["risk_owner"]["type"] == "role"
 
+    # An id and a username are taken together only when they name one account.
+    mixed = {
+        "risk_owner_user_id": str(second.id),
+        "risk_owner_username": first.username,
+    }
+    response = reg.manage("PATCH", path, mixed, status=400)
+    assert response["detail"] == (
+        "risk_owner_user_id and risk_owner_username name different accounts"
+    )
+    same = {
+        "risk_owner_user_id": str(second.id),
+        "risk_owner_username": second.username,
+    }
+    assert reg.manage("PATCH", path, same)["risk_owner"]["id"] == str(second.id)
+
     by_user = reg.manage("PATCH", path, {"risk_owner_user_id": str(second.id)})
     assert by_user["risk_owner"]["id"] == str(second.id)
     assert by_user["risk_owner"]["type"] == "user"

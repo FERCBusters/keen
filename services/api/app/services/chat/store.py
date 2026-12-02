@@ -41,7 +41,7 @@ from app.db.models import (
     ChatUpload,
     User,
 )
-from app.security.invisible import drawn
+from app.security.invisible import drawn, spaced
 from app.security.mcp_tokens import WRITE_SCOPES
 from app.security.request_policy import MAX_CHAT_UPLOAD
 from app.services.mcp_oauth import chat_scopes
@@ -113,7 +113,7 @@ def plain(value: str, limit: int) -> str:
     # joined or replaced, so a pair split by one cannot join into, say, a tag
     # character afterwards.
     text = storable_text(value.replace("\r\n", "\n").translate(_HIDDEN))
-    text = drawn(text).replace("\u2800", " ")
+    text = drawn(spaced(text))
     return text if len(text) <= limit else text[:limit] + TRUNCATED
 
 
@@ -699,7 +699,8 @@ def _model_message(row: ChatMessage, scopes: set[str]) -> dict[str, Any]:
                 "type": "function",
                 "function": {
                     "name": call["name"],
-                    "arguments": "{}" if withheld else call["arguments"],
+                    # The model's own text, cleaned as its answers are.
+                    "arguments": "{}" if withheld else again(call["arguments"]),
                 },
             }
             for call in row.tool_calls

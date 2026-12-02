@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import unicodedata
 
-from app.security.invisible import BLANKS, drawn
+from app.security.invisible import drawn, spaced
 
 # McpClient.client_name holds at most this many characters, mark included.
 NAME_LIMIT = 128
@@ -47,7 +47,7 @@ def fold(text: str) -> str:
     """``text`` as it may be read: without characters that draw as nothing or
     accents, in compatibility form, with letters of other scripts drawn like
     Latin ones folded to them, and case folded."""
-    split = unicodedata.normalize("NFKD", drawn(text))
+    split = unicodedata.normalize("NFKD", drawn(spaced(text)))
     bare = unicodedata.normalize(
         "NFKC", "".join(c for c in split if not unicodedata.category(c).startswith("M"))
     )
@@ -57,9 +57,7 @@ def fold(text: str) -> str:
 def display_name(raw: str | None) -> str:
     """A registered name as Keen keeps it: one line, without characters that
     draw as nothing, blank letters as spaces, and marked as an outside app."""
-    name = "".join(
-        " " if c in BLANKS or not c.isprintable() else c for c in drawn(raw or "")
-    )
+    name = "".join(" " if not c.isprintable() else c for c in drawn(spaced(raw or "")))
     name = " ".join(name.split()) or "Unnamed client"
     return name[: NAME_LIMIT - len(MARK)] + MARK
 

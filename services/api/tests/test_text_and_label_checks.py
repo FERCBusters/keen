@@ -14,6 +14,8 @@ from app.api.mcp import changes
 from app.db.models import (
     ChatMessage,
     ChatUpload,
+    IsmsOrgNode,
+    IsmsOrgNodeUser,
     Risk,
     RiskAsset,
     RiskAssetSubcategory,
@@ -75,9 +77,26 @@ def test_plain_text_is_cleaned_after_surrogates_are_joined_and_cleaned_again():
     # A pair split by a control joins, and what it joins into is removed too.
     assert store.plain("x\udb40\x07\udc41", 100) == "x"
     assert store.plain("a\u2800b\x00", 100) == "a b"
+    # Blank characters become spaces before anything is kept for them, so a
+    # selector after one is not kept, and cleaning again changes nothing.
+    assert store.plain("\u2800\ufe0fa\ufffc\u200db", 100) == " a b"
+    assert store.plain("Ops\ufffcTeam\U0001d159", 100) == "Ops Team "
     once = store.plain("Q\ufe05u\U000e0041\u200b", 100)
     assert store.plain(once, 100) == once == "Qu"
     assert store.again("legacy\u200b\u200c\U000e0041") == "legacy"
+
+
+def test_kept_tool_call_arguments_are_cleaned_as_they_are_replayed():
+    row = ChatMessage(
+        role="assistant",
+        content="",
+        tool_calls=[
+            {"id": "c", "name": "t", "arguments": '{"a": "x\u200b\U000e0041y"}'}
+        ],
+        read_with=[],
+    )
+    sent = store._model_message(row, set())
+    assert sent["tool_calls"][0]["function"]["arguments"] == '{"a": "xy"}'
 
 
 def test_a_chat_upload_name_is_its_last_part_on_one_line():
@@ -124,6 +143,7 @@ def test_text_stored_before_the_current_rule_is_shown_and_sent_as_it_requires(
     "url",
     [
         "https://example.test/a\u2800b",
+        "https://example.test/a\ufffcb",
         "https://example.test/a\ufe01b",
         "https://example.test/a\u0338b",
         "https://example.test/\u202ecod.exe",
@@ -217,6 +237,52 @@ def test_records_whose_labels_read_the_same_are_noted_whatever_their_fields(
     )
 
 
+def test_a_role_owned_risk_is_bound_to_the_role_and_every_holder(chat):
+    # Naming a risk binds the role that owns it as naming the role would: by
+    # id and every holder, so another role of the same name, or a new holder,
+    # makes the approval refuse.
+    reader = chat.user("chat.use", "risk.read")
+    alice, bob = chat.user(), chat.user()
+    db = chat.db
+    first, second = IsmsOrgNode(name="Ops"), IsmsOrgNode(name="Ops")
+    db.add_all([first, second])
+    db.flush()
+    db.add_all(
+        [
+            IsmsOrgNodeUser(org_node_id=first.id, user_id=alice.id),
+            IsmsOrgNodeUser(org_node_id=second.id, user_id=alice.id),
+        ]
+    )
+    risk = _risk_on(
+        db,
+        "Payroll",
+        "Finance",
+        title="Fraud",
+        threat_summary="A",
+        risk_owner_role_id=first.id,
+    )
+    db.commit()
+
+    def bound():
+        db.expire_all()
+        return names.checked(
+            db,
+            user_id=str(reader.id),
+            arguments={"id": str(risk.id)},
+            skip=frozenset(),
+        )
+
+    named, digest = bound()
+    assert named[str(risk.id)].endswith('owned by role "Ops"')
+    risk.risk_owner_role_id = second.id
+    db.commit()
+    moved = bound()
+    assert moved[0] == (named, digest)[0] and moved[1] != digest
+    db.add(IsmsOrgNodeUser(org_node_id=second.id, user_id=bob.id))
+    db.commit()
+    assert bound()[1] not in (digest, moved[1])
+
+
 def test_checking_a_change_for_stray_keys_costs_no_more_than_the_change():
     fields = {"requirement": "A", "goal": {"k" * 200_000: [0] * 2_000}}
     tracemalloc.start()
@@ -227,10 +293,38 @@ def test_checking_a_change_for_stray_keys_costs_no_more_than_the_change():
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
-    assert found is None
+    assert found == "fields.goal." + "k" * 79
     assert peak < 2_000_000
+    # Keys inside a value whose field takes no object or list are refused too.
+    for goal in ({"k": 1}, [{"k": 1}], [[{"k": 1}]]):
+        assert changes.stray_argument(
+            "create_record",
+            {"kind": "objective", "fields": {"requirement": "A", "goal": goal}},
+        )
+    for goal in ({}, [], [1, "x"], "text"):
+        assert not changes.stray_argument(
+            "create_record",
+            {"kind": "objective", "fields": {"requirement": "A", "goal": goal}},
+        )
     # A reported key is clipped.
     found = changes.stray_argument(
         "create_record", {"kind": "risk", "fields": {"affected": [{"x" * 500: 1}]}}
     )
     assert found == "fields.affected[0]." + "x" * 79
+
+
+def test_names_are_compared_in_the_database_alone(keen):
+    # Python and PostgreSQL lower-case some letters differently ("İ"), so a
+    # name is compared with the database's lower() on both sides, and names an
+    # earlier release let in twice are found rather than failing the request.
+    from app.db.models import IsmsLicense
+    from app.services.isms import mutations
+
+    db = keen.db
+    db.add_all([IsmsLicense(name="Seat"), IsmsLicense(name="SEAT")])
+    db.commit()
+    assert mutations.license_by_name(db, "seat").name in {"Seat", "SEAT"}
+    db.add(IsmsLicense(name="İ licence"))
+    db.commit()
+    found = mutations.license_by_name(db, "İ LICENCE")
+    assert found is not None and found.name == "İ licence"

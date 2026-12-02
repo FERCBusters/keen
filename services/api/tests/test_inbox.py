@@ -575,9 +575,11 @@ def test_people_on_a_meeting_read_it_without_isms_access(people):
         assert url_link["url"] == "https://example.test/notes"
         assert "Confidential" not in response.text
 
-    # An ISMS reader still sees the whole record.
-    full = manager.get(path, params={"framework": FW}).json()
-    assert full["links"][0]["document"]["content_html"] == "<p>Confidential text</p>"
+    # An ISMS reader sees the document's type too; its content is read on
+    # the document itself, not copied into each meeting that links to it.
+    full = manager.get(path, params={"framework": FW})
+    assert full.json()["links"][0]["document"]["document_type"]
+    assert "Confidential" not in full.text
 
     # Anyone else is refused alike, whether or not the meeting exists.
     stranger = app.client(who["stranger"])
@@ -1165,3 +1167,19 @@ def test_the_outboxes_keep_no_text_or_old_mail_whether_or_not_mail_is_set_up(
     assert {row.subject for row in db.query(SecurityNotification)} == {"", "S"}
     sent = tasks.security_notifications_task.run()
     assert sent == 0
+
+
+def test_each_kind_looks_up_its_subjects_by_key(people):
+    # An uncorrelated IN under OR makes PostgreSQL hash, or rescan, a whole
+    # subject table (every metric result, for an ISMS reader) on each inbox
+    # request; each kind is instead an EXISTS keyed on the item's subject.
+    app, _ = people
+    reader = app.user("isms.read", "audits.read")
+    sql = str(
+        inbox._mine(app.db, reader, unread=True).statement.compile(
+            compile_kwargs={"literal_binds": True}
+        )
+    )
+    assert sql.count("EXISTS") == len(inbox.SUBJECTS)
+    assert "= inbox_items.subject_id" in sql
+    assert "inbox_items.subject_id IN" not in sql

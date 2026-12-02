@@ -51,8 +51,8 @@ def create_asset_category(*, payload: AssetCategoryPayload, user: User, db: Sess
     name = clean_text(payload.name, max_len=128, required=True, label="name")
     existing = (
         db.query(RiskCategory)
-        .filter(func.lower(RiskCategory.name) == name.lower())
-        .one_or_none()
+        .filter(func.lower(RiskCategory.name) == func.lower(name))
+        .first()
     )
     if existing:
         raise DomainError(status_code=400, detail="Asset category already exists")
@@ -83,9 +83,9 @@ def create_asset_subcategory(
         db.query(RiskAssetSubcategory)
         .filter(
             RiskAssetSubcategory.category_id == category.id,
-            func.lower(RiskAssetSubcategory.name) == name.lower(),
+            func.lower(RiskAssetSubcategory.name) == func.lower(name),
         )
-        .one_or_none()
+        .first()
     )
     if existing:
         raise DomainError(status_code=400, detail="Asset subcategory already exists")
@@ -179,10 +179,10 @@ def update_license(
         conflict = (
             db.query(IsmsLicense)
             .filter(
-                func.lower(IsmsLicense.name) == new_name.lower(),
+                func.lower(IsmsLicense.name) == func.lower(new_name),
                 IsmsLicense.id != row.id,
             )
-            .one_or_none()
+            .first()
         )
         if conflict:
             raise DomainError(status_code=400, detail="License already exists")
@@ -250,11 +250,11 @@ def create_asset(
     conflict = (
         db.query(RiskAsset)
         .filter(
-            func.lower(RiskAsset.name) == row.name.lower(),
+            func.lower(RiskAsset.name) == func.lower(row.name),
             RiskAsset.category_id == category.id,
             RiskAsset.subcategory_id == subcategory.id,
         )
-        .one_or_none()
+        .first()
     )
     if conflict:
         raise DomainError(status_code=400, detail="Asset already exists")
@@ -371,7 +371,7 @@ def update_asset(
     conflict = (
         db.query(RiskAsset)
         .filter(
-            func.lower(RiskAsset.name) == row.name.lower(),
+            func.lower(RiskAsset.name) == func.lower(row.name),
             RiskAsset.category_id == row.category_id,
             RiskAsset.subcategory_id == row.subcategory_id,
             RiskAsset.id != row.id,

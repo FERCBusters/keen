@@ -534,9 +534,7 @@ def _meeting_out(
                 "link_type": link.link_type,
                 "document_id": str(link.document_id) if link.document_id else None,
                 "document": (
-                    _document_out(db, link.document, framework, include_links=False)
-                    if link.document
-                    else None
+                    _document_summary(link.document) if link.document else None
                 ),
                 "title": link.title or (link.document.title if link.document else ""),
                 "url": link.url,
@@ -565,6 +563,17 @@ def _meeting_out(
         "display": row.title,
     }
     return _attach_links(db, out, "meeting", row.id, framework, include_links)
+
+
+def _document_summary(row: IsmsDocument) -> dict[str, Any]:
+    """A document a meeting links to, by name: a meeting shows its own
+    fields, not a copy of each linked document's content."""
+    return {
+        "id": str(row.id),
+        "title": row.title,
+        "document_type": row.document_type,
+        "display": row.title,
+    }
 
 
 def meeting_for_attendee(out: dict[str, Any]) -> dict[str, Any]:

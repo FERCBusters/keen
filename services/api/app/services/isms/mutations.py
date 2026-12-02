@@ -63,8 +63,8 @@ def _asset_category_or_create(
     name = clean_text(category_name, max_len=128, required=True, label="category")
     row = (
         db.query(RiskCategory)
-        .filter(func.lower(RiskCategory.name) == name.lower())
-        .one_or_none()
+        .filter(func.lower(RiskCategory.name) == func.lower(name))
+        .first()
     )
     if row:
         return row
@@ -104,9 +104,9 @@ def _asset_subcategory_or_create(
         db.query(RiskAssetSubcategory)
         .filter(
             RiskAssetSubcategory.category_id == category.id,
-            func.lower(RiskAssetSubcategory.name) == name.lower(),
+            func.lower(RiskAssetSubcategory.name) == func.lower(name),
         )
-        .one_or_none()
+        .first()
     )
     if row:
         return row
@@ -139,8 +139,8 @@ def license_by_name(db: Session, name: str) -> IsmsLicense | None:
         return None
     return (
         db.query(IsmsLicense)
-        .filter(func.lower(IsmsLicense.name) == cleaned.lower())
-        .one_or_none()
+        .filter(func.lower(IsmsLicense.name) == func.lower(cleaned))
+        .first()
     )
 
 
@@ -509,6 +509,7 @@ def _replace_meeting_links(
         synchronize_session=False
     )
     now = _utcnow()
+    seen: set[tuple[str, object]] = set()
     for payload in links:
         link_type = clean_text(
             payload.link_type or "external_url",
@@ -534,6 +535,11 @@ def _replace_meeting_links(
             raise DomainError(
                 status_code=400, detail="url is required for external links"
             )
+        # A document or address is linked once, however often it is named.
+        key = (link_type, document_id if link_type == "isms_document" else url)
+        if key in seen:
+            continue
+        seen.add(key)
         db.add(
             IsmsMeetingLink(
                 meeting_id=meeting.id,
