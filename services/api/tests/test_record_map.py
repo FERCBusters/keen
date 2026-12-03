@@ -485,6 +485,31 @@ def test_a_long_name_is_shortened_and_a_large_map_keeps_its_hubs(world, monkeypa
     )
 
 
+def test_a_node_reads_only_the_start_of_its_text(world, monkeypatch):
+    # Whatever a writer or an imported feed stored, a request reads only as
+    # much of each text as a label needs.
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+
+    world.db.query(Risk).filter(Risk.threat_summary == "Outage").update(
+        {Risk.threat_summary: "Outage " + "x" * 100_000}
+    )
+    world.document.title = "Policy\n" + "y" * 240
+    world.db.commit()
+    statements = []
+    record = lambda *args: statements.append(args[2])  # noqa: E731
+    event.listen(Engine, "before_cursor_execute", record)
+    try:
+        data = read(world.admin)
+    finally:
+        event.remove(Engine, "before_cursor_execute", record)
+
+    assert "Outage " + "x" * 72 + "…" in labels(data, "risk")
+    assert "Policy " + "y" * 72 + "…" in labels(data, "document")
+    risks = [s for s in statements if "FROM risks" in s and "threat_summary" in s]
+    assert risks and all("substr(risks.threat_summary" in s for s in risks)
+
+
 def test_each_reader_sees_the_records_they_can_open(world):
     keen = world.keen  # noqa: F811
     # Without a permission a person sees what is theirs: the risk they own and

@@ -120,9 +120,7 @@ def isms_meta(*, framework: str, section: str | None, user: User, db: Session):
             db.query(IsmsLicense).order_by(func.lower(IsmsLicense.name).asc()).all()
         )
         payload["asset_categories"] = _asset_categories_out(db)
-        payload["licenses"] = [
-            _license_out(row, include_asset_count=True) for row in licenses
-        ]
+        payload["licenses"] = [_license_out(row) for row in licenses]
 
     if wants("objectives", "documents", "org", "assets", "effectiveness", "meetings"):
         controls = (

@@ -518,6 +518,42 @@ def test_a_body_that_is_not_json_records_nothing(metrics, content):
     assert metrics.entries() == []
 
 
+def test_a_submission_holds_no_more_values_than_any_other_json_body(metrics):
+    # Every stored value costs each later reader of the result; a submission
+    # meets the bound every other JSON body meets.
+    from app.security.request_policy import MAX_JSON_VALUES
+
+    refused = metrics.post(payload={"value": 1, "d": [0] * MAX_JSON_VALUES})
+
+    assert refused.status_code == 413, refused.text
+    assert metrics.entries() == []
+    accepted = metrics.post(payload={"value": 1, "d": [0] * (MAX_JSON_VALUES - 4)})
+    assert accepted.status_code == 200, accepted.text
+
+
+def test_lists_of_results_leave_out_what_was_submitted(metrics):
+    # Only a result's own page shows its submitted payload, so a measure's
+    # answer and its results list never re-encode many submitted payloads.
+    for value in (1, 2):
+        assert metrics.post(payload={"value": value, "detail": "x"}).status_code == 200
+    reader = metrics.keen.client(metrics.keen.user("isms.read"))
+    measure = metrics.measure
+    query = f"?framework={measure.framework_slug}"
+    path = f"/v1/isms/effectiveness-measures/{measure.id}"
+    answer = reader.get(path + query).json()
+    listed = reader.get(f"{path}/metrics{query}").json()["items"]
+
+    assert answer["latest_entry"] and len(answer["metric_entries"]) == 2
+    assert "raw_payload" not in json.dumps(answer)
+    assert len(listed) == 2
+    assert all("raw_payload" not in item for item in listed)
+    entry = reader.get(
+        f"/v1/isms/effectiveness-metrics/{listed[0]['id']}{query}"
+    ).json()
+    assert entry["raw_payload"]["detail"] == "x"
+    assert "raw_payload" not in json.dumps(entry["measure"])
+
+
 def test_qualitative_metrics_and_other_sources_are_accepted(metrics):
     response = metrics.post("cpu-usage", {"status": "Green", "source_type": "other"})
 
@@ -669,9 +705,10 @@ def test_a_measures_history_records_the_measure_not_what_was_submitted(
         assert edited.status_code == 200, edited.text
     issued = manager.post(_secret_path(measure), headers=unsafe(manager))
     assert issued.status_code == 200, issued.text
-    # Route answers still carry the results as before.
+    # Route answers still carry the results, without what was submitted.
     assert len(issued.json()["measure"]["metric_entries"]) == 3
-    assert filler in json.dumps(issued.json()["measure"])
+    assert filler.strip() in json.dumps(issued.json()["measure"])
+    assert "raw_payload" not in json.dumps(issued.json()["measure"])
     metrics.db.expunge_all()
     rows = (
         metrics.db.query(EntityChangelog)

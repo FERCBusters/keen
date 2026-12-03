@@ -459,11 +459,23 @@ def integration_tick_task():
 
 
 @celery_app.task(name="app.worker.tasks.evidence_retention_task")
-def evidence_retention_task():
-    from app.services.evidence_retention import run_retention
+def evidence_retention_task(chain: str | None = None):
+    from app.services.evidence_retention import end_chain, join_chain, run_retention
 
-    if run_retention():
-        evidence_retention_task.apply_async(countdown=1)
+    # A scheduled run while a chain is live leaves the work to that chain, so
+    # a long transaction meets one exclusive lease request per scheduled run.
+    token = join_chain(chain)
+    if token is None:
+        return
+    try:
+        more = run_retention()
+    except BaseException:
+        end_chain(token)
+        raise
+    if more:
+        evidence_retention_task.apply_async(kwargs={"chain": token}, countdown=1)
+    else:
+        end_chain(token)
 
 
 @celery_app.task(name="app.worker.tasks.chat_retention_task")

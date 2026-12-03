@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta
 from importlib import import_module
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 from app.worker import tasks as wt
@@ -595,16 +595,87 @@ class FakeSelfTask:
 
 
 def test_evidence_retention_task_self_schedules_only_on_progress():
-    for run_result, expected in ((True, [{"countdown": 1}]), (False, [])):
+    import fakeredis
+
+    store = fakeredis.FakeRedis()
+    for run_result in (True, False):
         with (
             running_session([]),
+            patch("app.services.evidence_retention.get_valkey", return_value=store),
             patch.object(wt.evidence_retention_task, "apply_async") as requeue,
             patch(
                 "app.services.evidence_retention.run_retention", return_value=run_result
             ),
         ):
             wt.evidence_retention_task()
-        assert [c.kwargs for c in requeue.call_args_list] == expected
+        calls = [c.kwargs for c in requeue.call_args_list]
+        if run_result:
+            assert calls == [{"kwargs": {"chain": ANY}, "countdown": 1}]
+            store.delete("keen:evidence-retention:chain")
+        else:
+            assert calls == []
+            assert store.get("keen:evidence-retention:chain") is None
+
+
+def test_one_evidence_retention_chain_works_at_a_time():
+    # Each scheduled run that found work used to start a chain of its own, so a
+    # long transaction met one exclusive lease request per accumulated chain.
+    import fakeredis
+    from app.services import evidence_retention as r
+
+    store = fakeredis.FakeRedis()
+    results = [True, True, False]
+    with (
+        patch.object(r, "get_valkey", return_value=store),
+        patch.object(r, "run_retention", side_effect=results) as run,
+        patch.object(wt.evidence_retention_task, "apply_async") as requeue,
+    ):
+        wt.evidence_retention_task()
+        (call,) = requeue.call_args_list
+        token = call.kwargs["kwargs"]["chain"]
+        # Scheduled runs while the chain is live leave the work to it.
+        wt.evidence_retention_task()
+        wt.evidence_retention_task()
+        assert run.call_count == 1
+        # A run of a chain that is no longer live stops.
+        wt.evidence_retention_task(chain="another")
+        assert run.call_count == 1
+        wt.evidence_retention_task(chain=token)
+        assert run.call_count == 2
+        assert 0 < store.ttl(r.CHAIN_KEY) <= r.CHAIN_SECONDS
+        # The chain ends when its work does, and the next scheduled run starts one.
+        wt.evidence_retention_task(chain=token)
+        assert store.get(r.CHAIN_KEY) is None
+    assert run.call_count == 3
+
+
+def test_a_failed_retention_run_lets_the_next_scheduled_run_start_a_chain():
+    import fakeredis
+    from app.services import evidence_retention as r
+
+    store = fakeredis.FakeRedis()
+    with (
+        patch.object(r, "get_valkey", return_value=store),
+        patch.object(r, "run_retention", side_effect=RuntimeError("stopped")),
+        pytest.raises(RuntimeError),
+    ):
+        wt.evidence_retention_task()
+    assert store.get(r.CHAIN_KEY) is None
+
+
+def test_without_valkey_retention_runs_as_before():
+    from app.services import evidence_retention as r
+
+    with (
+        patch.object(r, "get_valkey", side_effect=ConnectionError("down")),
+        patch.object(r, "run_retention", return_value=True) as run,
+        patch.object(wt.evidence_retention_task, "apply_async") as requeue,
+    ):
+        wt.evidence_retention_task()
+        wt.evidence_retention_task(chain="kept")
+        r.end_chain("kept")
+    assert run.call_count == 2
+    assert requeue.call_args_list[1].kwargs["kwargs"] == {"chain": "kept"}
 
 
 def test_audit_log_retention_deletes_expired_records_in_short_batches(

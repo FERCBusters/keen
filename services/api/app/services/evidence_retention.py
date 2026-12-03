@@ -11,6 +11,7 @@ from datetime import timedelta
 
 from mosp.core.datetime_utils import utc_now_naive as now
 from mosp.core.task_deadline import TIME_LIMITS
+from mosp.core.valkey import get_valkey
 from sqlalchemy import text
 
 from app.db.session import SessionLocal, queue_stored_objects
@@ -472,6 +473,50 @@ def storage_batch():
             db.commit()
             processed += 1
     return processed == BATCH_SIZE
+
+
+# One chain of retention runs works at a time. Each scheduled run that found
+# work would otherwise start a chain of its own, and the chains' batches would
+# ask for the exclusive ingestion lease back to back.
+CHAIN_KEY = "keen:evidence-retention:chain"
+# Longer than one run (a batch, its 5 s lease wait and 10 s of storage
+# cleanup); a chain lost with its worker is taken over after this.
+CHAIN_SECONDS = 300
+
+
+def _holds(value, token: str) -> bool:
+    return value in (token, token.encode())
+
+
+def join_chain(chain: str | None) -> str | None:
+    """The chain this run works in, or None when another chain is live.
+
+    A scheduled run (no chain) starts one; a chained run continues only while
+    its chain is still the live one.
+    """
+    try:
+        valkey = get_valkey()
+        if chain is None:
+            token = uuid.uuid4().hex
+            started = valkey.set(CHAIN_KEY, token, nx=True, ex=CHAIN_SECONDS)
+            return token if started else None
+        if not _holds(valkey.get(CHAIN_KEY), chain):
+            return None
+        valkey.expire(CHAIN_KEY, CHAIN_SECONDS)
+        return chain
+    except Exception:
+        # Without the cache a run proceeds as before; chains may then overlap.
+        return chain or uuid.uuid4().hex
+
+
+def end_chain(token: str) -> None:
+    """Let the next scheduled run start a chain."""
+    try:
+        valkey = get_valkey()
+        if _holds(valkey.get(CHAIN_KEY), token):
+            valkey.delete(CHAIN_KEY)
+    except Exception:
+        pass
 
 
 def run_retention():

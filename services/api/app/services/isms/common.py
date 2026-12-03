@@ -70,6 +70,24 @@ def _clause_by_ref_or_id(db: Session, raw: str, framework: str) -> FrameworkClau
     return row
 
 
+# What a history keeps of each linked control: which control it is, as risk and
+# PESTLE(E) histories name it, never the text the catalogue holds about it
+# (justification, exclusion reason, guidance link).
+_CONTROL_KEPT = ("id", "framework", "ref", "title")
+
+
+def _linked_by_name(state: dict[str, Any] | None) -> dict[str, Any] | None:
+    if state is None or not isinstance(state.get("controls"), list):
+        return state
+    return {
+        **state,
+        "controls": [
+            {key: control.get(key) for key in _CONTROL_KEPT}
+            for control in state["controls"]
+        ],
+    }
+
+
 def _record(
     db: Session,
     entity_type: str,
@@ -86,8 +104,8 @@ def _record(
         entity_type=changelog_type,
         entity_id=row.id,
         action=action,
-        before=before,
-        after=after,
+        before=_linked_by_name(before),
+        after=_linked_by_name(after),
         user=user,
         request_method=context.method if context else None,
         request_path=context.path if context else None,

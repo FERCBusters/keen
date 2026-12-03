@@ -129,7 +129,7 @@ def list_licenses(
         .all()
     )
     return _list_response(
-        [_license_out(row, include_asset_count=True) for row in rows],
+        [_license_out(row) for row in rows],
         total,
         limit,
         offset,
@@ -159,11 +159,11 @@ def create_license(
     )
     db.add(row)
     db.flush()
-    after = _license_out(row, include_asset_count=True)
+    after = _license_out(row)
     _record(db, "license", row, "created", None, after, user, context)
     db.commit()
     db.refresh(row)
-    return _license_out(row, include_asset_count=True)
+    return _license_out(row)
 
 
 def update_license(
@@ -177,7 +177,7 @@ def update_license(
 ):
     framework_parameter(framework)
     row = license_or_404(db, license_id)
-    before = _license_out(row, include_asset_count=True)
+    before = _license_out(row)
     # An update that names no new name keeps the licence's own.
     if "name" in payload.model_fields_set:
         new_name = clean_text(payload.name, max_len=256, required=True, label="license")
@@ -199,11 +199,11 @@ def update_license(
     )
     db.add(row)
     db.flush()
-    after = _license_out(row, include_asset_count=True)
+    after = _license_out(row)
     _record(db, "license", row, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
-    return _license_out(row, include_asset_count=True)
+    return _license_out(row)
 
 
 def delete_license(
@@ -217,7 +217,7 @@ def delete_license(
             status_code=400,
             detail="Cannot delete a license that is related to one or more assets",
         )
-    before = _license_out(row, include_asset_count=True)
+    before = _license_out(row)
     _record(db, "license", row, "deleted", before, None, user, context)
     db.delete(row)
     db.commit()

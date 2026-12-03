@@ -414,7 +414,7 @@ def list_effectiveness_metric_entries(
         )
         .all()
     )
-    return {"items": [_metric_entry_out(row) for row in rows]}
+    return {"items": [_metric_entry_out(row, with_payload=False) for row in rows]}
 
 
 def _metric_entry_detail_out(

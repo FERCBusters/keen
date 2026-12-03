@@ -214,3 +214,43 @@ def test_access_entries_name_existing_roles(isms):  # noqa: F811
     )
     assert refused["detail"] == "Unknown organisation chart role"
     assert isms.manage("GET", path)["role_org_node_ids"] == [role]
+
+
+def test_a_records_history_names_its_controls_without_their_catalogue_text(isms):  # noqa: F811
+    # A history names each linked control by id, framework, ref and title, as
+    # risk histories do, so adding or removing one control records the
+    # reference, never every linked control's justification or exclusion
+    # reason; the record's own answer still shows them.
+    from app.db.models import ControlItem, EntityChangelog
+
+    reason = "Excluded because " * 200
+    controls = isms.db.query(ControlItem).filter_by(framework_slug="A").all()
+    excluded = controls[1]
+    excluded.in_scope = False
+    excluded.meta = {"exclusion_reason": reason}
+    isms.db.commit()
+    path = f"/v1/isms/objectives/{isms.objective['id']}"
+    both = [str(c.id) for c in controls]
+    answer = isms.manage("PATCH", path, {"controls": both})
+    assert reason in [c["exclusion_reason"] for c in answer["controls"]]
+    isms.manage("PATCH", path, {"controls": both[:1]})
+    isms.db.expire_all()
+    history = (
+        isms.db.query(EntityChangelog)
+        .filter_by(
+            entity_type="isms_objective",
+            entity_id=uuid.UUID(isms.objective["id"]),
+            action="updated",
+        )
+        .all()
+    )
+    assert len(history) == 2
+    for item in history:
+        assert any(change["field"] == "controls" for change in item.changes)
+        assert "Excluded because" not in str(
+            [item.before_state, item.after_state, item.changes]
+        )
+        for state in (item.before_state, item.after_state):
+            assert {tuple(sorted(c)) for c in state["controls"]} == {
+                ("framework", "id", "ref", "title")
+            }

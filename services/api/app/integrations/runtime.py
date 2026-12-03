@@ -15,10 +15,16 @@ from app.db.models import IntegrationRun as Run
 from app.db.models import IsmsEffectivenessMeasure as Measure
 from app.db.models import IsmsEffectivenessMetricEntry as Metric
 from app.db.session import SessionLocal
-from app.ingest.common import RecordReader, masked_link, store_event_with_artifact
+from app.ingest.common import (
+    RecordReader,
+    kept_payload,
+    masked_link,
+    store_event_with_artifact,
+)
 from app.ingest.connections import Connection as SourceOrigin
 from app.ingest.connections import connection_scope
 from app.mapping.rules import evaluate_by_framework, load_rules
+from app.security.request_policy import MAX_JSON_VALUES
 from app.services.ingestion_pause import is_paused
 from cryptography.fernet import InvalidToken
 from mosp.core import task_deadline
@@ -241,7 +247,9 @@ def run_job(run_id):
                 # the preview keeps samples and a measurement keeps the record
                 # without passing through event storage.
                 # Masked before redaction re-encodes its links' query strings.
-                normalized_payload=storable(redact_obj(masked(item["record"]))),
+                normalized_payload=kept_payload(
+                    storable(redact_obj(masked(item["record"])))
+                ),
             )
             if preview:
                 sample = {
@@ -299,7 +307,10 @@ def run_job(run_id):
                     )[:MAX_LINK_CHARS]
                     if f.get("url")
                     else None,
-                    raw_payload=masked(event["normalized_payload"]),
+                    # No more values than a signed submission may hold.
+                    raw_payload=masked(
+                        kept_payload(event["normalized_payload"], MAX_JSON_VALUES)
+                    ),
                 )
             return index, None, stored, metric
 

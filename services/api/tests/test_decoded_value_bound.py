@@ -130,3 +130,62 @@ def test_a_webhook_delivery_at_its_size_limit_is_kept_as_text(monkeypatch):
     )
     assert stored["normalized_payload"] == {"raw": body.decode()}
     assert used < 8 * len(body)
+
+
+def _stored(raw_pointer, normalized_payload):
+    return normalise_ingested_fields(
+        system="github",
+        actor="ada",
+        action="push",
+        outcome="success",
+        summary="Pushed",
+        raw_pointer=raw_pointer,
+        normalized_payload=normalized_payload,
+        artifact_bytes=b"{}",
+        artifact_content_type="application/json",
+    )
+
+
+def test_a_stored_record_holds_no_more_values_than_keen_decodes():
+    # Every view of an event encodes its payload value by value on the API's
+    # event loop; a record of more values is left to its artifact.
+    from app.ingest.common import kept_payload
+
+    within = {"pad": [0] * (MAX_DECODED_VALUES - 2)}
+    assert _stored({}, within).normalized_payload == within
+    over = _stored({}, {"pad": [0] * MAX_DECODED_VALUES}).normalized_payload
+    assert set(over) == {"payload_omitted"}
+    assert kept_payload({"pad": [0] * 30}, 20) != {"pad": [0] * 30}
+
+
+def test_a_pointer_keeps_its_own_keys_and_drops_a_large_upstream_value():
+    # Collectors copy some upstream values into a record's pointer; only one
+    # that holds too many values is replaced, and the keys that locate the
+    # record and select a source's events are kept.
+    from app.ingest.common import POINTER_OMITTED, POINTER_VALUES
+
+    pointer = {
+        "github": {
+            "endpoint": "repo_events",
+            "owner": "acme",
+            "repo": "app",
+            "id": [0] * POINTER_VALUES,
+        },
+        "loki": {"labels": {f"l{n}": "v" for n in range(POINTER_VALUES)}},
+    }
+    kept = _stored(pointer, {}).raw_pointer
+    assert kept == {
+        "github": {
+            "endpoint": "repo_events",
+            "owner": "acme",
+            "repo": "app",
+            "id": POINTER_OMITTED,
+        },
+        "loki": {"labels": POINTER_OMITTED},
+    }
+    small = {"github": {"owner": "acme", "id": [1, 2]}}
+    assert _stored(small, {}).raw_pointer == small
+    many = {"jenkins": {"job": "build", "number": list(range(POINTER_VALUES))}}
+    assert _stored(many, {}).raw_pointer == {
+        "jenkins": {"job": "build", "number": POINTER_OMITTED}
+    }

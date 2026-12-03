@@ -21,7 +21,7 @@ from typing import Any
 from mosp.core.identifiers import try_uuid
 from mosp.services.context import ChangeContext, signed_in_user
 from mosp.services.errors import DomainError
-from sqlalchemy import exists, false, or_, select, true
+from sqlalchemy import exists, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -144,6 +144,12 @@ BY_KEY = {kind.key: kind for kind in KINDS}
 CATALOGUE = frozenset({"control", "clause"})
 
 
+def _head(column: Any) -> Any:
+    """The start of a text column, enough for a node's label, under the
+    column's own name: a row costs no more than that, whatever was stored."""
+    return func.substr(column, 1, 4 * LABEL_LIMIT).label(column.key)
+
+
 def _short(text: Any, fallback: str) -> str:
     value = " ".join(str(text or "").split()) or fallback
     return value if len(value) <= LABEL_LIMIT else value[: LABEL_LIMIT - 1] + "…"
@@ -262,7 +268,7 @@ class _Graph:
         # Only the columns a node shows are read, never a record's body.
         for row in self._rows(
             "control",
-            db.query(ControlItem.id, ControlItem.ref, ControlItem.title).filter(
+            db.query(ControlItem.id, ControlItem.ref, _head(ControlItem.title)).filter(
                 ControlItem.framework_slug == fw
             ),
         ):
@@ -270,60 +276,73 @@ class _Graph:
         for row in self._rows(
             "clause",
             db.query(
-                FrameworkClause.id, FrameworkClause.ref, FrameworkClause.title
+                FrameworkClause.id, FrameworkClause.ref, _head(FrameworkClause.title)
             ).filter(FrameworkClause.framework_slug == fw),
         ):
             self.node("clause", row.id, row.ref, row.title)
-        risks = db.query(Risk.id, Risk.threat_summary, RiskAsset.name).outerjoin(
-            RiskAsset, RiskAsset.id == Risk.asset_id
-        )
+        risks = db.query(
+            Risk.id, _head(Risk.threat_summary), _head(RiskAsset.name)
+        ).outerjoin(RiskAsset, RiskAsset.id == Risk.asset_id)
         risks = risks.filter(self._risks_read())
         for risk_id, threat, asset in self._rows("risk", risks):
             self.node("risk", risk_id, threat or asset, asset)
         for row in self._rows(
             "pestle_item",
             db.query(
-                PestleItem.id, PestleItem.item, PestleItem.type, PestleItem.lens
+                PestleItem.id, _head(PestleItem.item), PestleItem.type, PestleItem.lens
             ).filter(PestleItem.framework_slug == fw),
         ):
             self.node("pestle_item", row.id, row.item, f"{row.type} · {row.lens}")
         for row in self._rows(
             "document",
-            db.query(IsmsDocument.id, IsmsDocument.title, IsmsDocument.document_type),
+            db.query(
+                IsmsDocument.id, _head(IsmsDocument.title), IsmsDocument.document_type
+            ),
         ):
             self.node("document", row.id, row.title, row.document_type)
         for row in self._rows(
             "objective",
-            db.query(IsmsObjective.id, IsmsObjective.goal, IsmsObjective.requirement),
+            db.query(
+                IsmsObjective.id,
+                _head(IsmsObjective.goal),
+                _head(IsmsObjective.requirement),
+            ),
         ):
             self.node("objective", row.id, row.goal or row.requirement)
-        for row in self._rows("asset", db.query(RiskAsset.id, RiskAsset.name)):
+        for row in self._rows("asset", db.query(RiskAsset.id, _head(RiskAsset.name))):
             self.node("asset", row.id, row.name)
         for row in self._rows(
-            "person", db.query(IsmsPerson.id, IsmsPerson.name, IsmsPerson.position)
+            "person",
+            db.query(IsmsPerson.id, _head(IsmsPerson.name), _head(IsmsPerson.position)),
         ):
             self.node("person", row.id, row.name, row.position)
-        for row in self._rows("vendor", db.query(IsmsVendor.id, IsmsVendor.name)):
+        for row in self._rows(
+            "vendor", db.query(IsmsVendor.id, _head(IsmsVendor.name))
+        ):
             self.node("vendor", row.id, row.name)
         for row in self._rows(
-            "swot", db.query(IsmsSwot.id, IsmsSwot.title, IsmsSwot.kind)
+            "swot", db.query(IsmsSwot.id, _head(IsmsSwot.title), IsmsSwot.kind)
         ):
             self.node("swot", row.id, row.title, row.kind)
         for row in self._rows(
             "legal_item",
-            db.query(IsmsLegalItem.id, IsmsLegalItem.title, IsmsLegalItem.jurisdiction),
+            db.query(
+                IsmsLegalItem.id,
+                _head(IsmsLegalItem.title),
+                _head(IsmsLegalItem.jurisdiction),
+            ),
         ):
             self.node("legal_item", row.id, row.title, row.jurisdiction)
         for row in self._rows(
             "effectiveness_measure",
             db.query(
                 IsmsEffectivenessMeasure.id,
-                IsmsEffectivenessMeasure.summary,
-                IsmsEffectivenessMeasure.metric_key,
+                _head(IsmsEffectivenessMeasure.summary),
+                _head(IsmsEffectivenessMeasure.metric_key),
             ).filter(IsmsEffectivenessMeasure.framework_slug == fw),
         ):
             self.node("effectiveness_measure", row.id, row.summary or row.metric_key)
-        meetings = db.query(IsmsMeeting.id, IsmsMeeting.title, IsmsMeeting.date)
+        meetings = db.query(IsmsMeeting.id, _head(IsmsMeeting.title), IsmsMeeting.date)
         if not self.reads_isms:
             meetings = meetings.filter(
                 IsmsMeeting.id.in_(select(meeting_ids_for(self.user).subquery()))
@@ -332,12 +351,14 @@ class _Graph:
             self.node("meeting", row.id, row.title or "Meeting minutes", row.date)
         for row in self._rows(
             "org_node",
-            db.query(IsmsOrgNode.id, IsmsOrgNode.name, IsmsOrgNode.node_type),
+            db.query(IsmsOrgNode.id, _head(IsmsOrgNode.name), IsmsOrgNode.node_type),
         ):
             self.node("org_node", row.id, row.name, row.node_type)
-        for row in self._rows("story", db.query(Story.id, Story.title, Story.status)):
+        for row in self._rows(
+            "story", db.query(Story.id, _head(Story.title), Story.status)
+        ):
             self.node("story", row.id, row.title, row.status)
-        audits = db.query(Audit.id, Audit.title, Audit.audit_type).filter(
+        audits = db.query(Audit.id, _head(Audit.title), Audit.audit_type).filter(
             *self._audits_read()
         )
         for row in self._rows("audit", audits):

@@ -214,9 +214,9 @@ def test_reading_the_matrix_needs_isms_read_and_changes_need_isms_manage(acm):
 
 
 def test_a_rows_history_names_its_service_and_roles_without_their_descriptions(acm):
-    # A row's history names the records it refers to by id and name, so adding
-    # or removing one role records that reference, not every role's (or the
-    # service's) description; the row itself still shows them in full.
+    # A row names the records it refers to by id and name, in its answers and
+    # its history, so neither a list of rows nor adding or removing one role
+    # repeats every role's (or the service's) description.
     from app.db.models import EntityChangelog, RiskAsset
 
     described = "described " * 300
@@ -225,7 +225,19 @@ def test_a_rows_history_names_its_service_and_roles_without_their_descriptions(a
     acm.keen.db.query(RiskAsset).update({RiskAsset.description: described})
     acm.keen.db.commit()
     row = acm.entry(role_org_node_ids=roles[:2])
-    assert row["roles"][0]["description"] == described
+    assert row["roles"][0] == {
+        "id": roles[0],
+        "name": "Role 0",
+        "node_type": "role",
+    }
+    assert row["service"] == {
+        "id": acm.service["id"],
+        "name": "Payroll",
+        "asset": "Payroll",
+    }
+    listed = acm.reader.get("/v1/isms/summary?section=access")
+    assert listed.status_code == 200, listed.text
+    assert described.strip() not in listed.text
     changed = acm.manage(
         "PATCH", f"access-control-matrix/{row['id']}", {"role_org_node_ids": roles}
     )

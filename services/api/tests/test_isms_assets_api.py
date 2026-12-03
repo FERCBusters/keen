@@ -254,8 +254,9 @@ def test_an_asset_records_its_place_licence_and_owner(reg):
 def test_an_assets_history_names_its_licence_and_owner_without_their_descriptions(
     reg,
 ):
-    # An asset's history names its licence and owner by id and name, so
-    # changing either records that reference, not the other record's text.
+    # An asset names its licence and owner by id and name, in its answers and
+    # its history, so neither a list of assets nor changing either repeats the
+    # other record's text.
     from app.db.models import EntityChangelog, IsmsLicense
 
     described = "described " * 300
@@ -265,7 +266,15 @@ def test_an_assets_history_names_its_licence_and_owner_without_their_description
     reg.keen.db.query(IsmsLicense).update({IsmsLicense.description: described})
     reg.keen.db.commit()
     created = reg.asset(license_id=seat["id"], owner_org_node_id=owner)
-    assert created["owner_org_node"]["description"] == described
+    assert created["owner_org_node"] == {
+        "id": owner,
+        "name": "Database owner",
+        "node_type": "role",
+    }
+    assert created["license_entity"] == {"id": seat["id"], "name": "Enterprise seat"}
+    listed = reg.reader.get("/v1/isms/assets")
+    assert listed.status_code == 200, listed.text
+    assert described not in listed.text
     reg.manage("PATCH", f"assets/{created['id']}", {"description": "Salaries"})
     reg.manage("DELETE", f"assets/{created['id']}")
     reg.keen.db.expire_all()

@@ -109,6 +109,10 @@ class RiskMitigatorAnalysePayload(BaseModel):
     limit: int | None = Field(default=10, ge=1, le=25)
 
 
+# The longest threat summary Keen stores, whichever writer saves it.
+THREAT_SUMMARY_MAX = 12000
+
+
 class RiskUpsertPayload(BaseModel):
     asset_id: uuid.UUID | None = None
     asset_name: str | None = Field(default=None, max_length=256)
@@ -126,7 +130,7 @@ class RiskUpsertPayload(BaseModel):
     risk_owner_role_id: uuid.UUID | None = None
     risk_owner_user_id: uuid.UUID | None = None
     risk_owner_username: str | None = Field(default=None, max_length=128)
-    threat_summary: str | None = Field(default=None, max_length=12000)
+    threat_summary: str | None = Field(default=None, max_length=THREAT_SUMMARY_MAX)
     register_likelihood: int | None = Field(default=None, ge=1, le=5)
     register_impact: int | None = Field(default=None, ge=1, le=5)
     register_residual_likelihood: int | None = Field(default=None, ge=1, le=5)
@@ -543,8 +547,11 @@ def _org_node_summary(node: Any | None) -> dict[str, Any] | None:
     }
 
 
-def _asset_out(asset: RiskAsset | None) -> dict[str, Any]:
-    return {
+def _asset_out(asset: RiskAsset | None, *, described: bool = True) -> dict[str, Any]:
+    """An asset as the asset picker lists it, or (``described=False``) as a
+    risk names it: without its description, so a risk list repeats no
+    asset's text on every row."""
+    out = {
         "id": str(asset.id) if asset else None,
         "name": asset.name if asset else None,
         "asset": asset.name if asset else None,
@@ -578,6 +585,9 @@ def _asset_out(asset: RiskAsset | None) -> dict[str, Any]:
             asset.updated_at.isoformat() if asset and asset.updated_at else None
         ),
     }
+    if not described:
+        del out["description"]
+    return out
 
 
 def _risk_controls(
@@ -668,7 +678,7 @@ def _risk_out(
         # Risk lists show the asset by name.
         "asset": asset.name if asset else "",
         "asset_id": str(asset.id) if asset else None,
-        "asset_entity": _asset_out(asset),
+        "asset_entity": _asset_out(asset, described=False),
         "category": _category_out(category),
         "subcategory": _subcategory_out(subcategory),
         "title": risk.title or "",
@@ -784,7 +794,7 @@ def _apply_payload(
     if is_create or "threat_summary" in fields:
         risk.threat_summary = clean_text(
             payload.threat_summary,
-            max_len=12000,
+            max_len=THREAT_SUMMARY_MAX,
             required=False,
             label="threat_summary",
         )
