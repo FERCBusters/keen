@@ -397,8 +397,10 @@ def test_the_model_reads_through_keens_mcp_tools_as_the_person(chat, llm):
     assert (body["model"], body["stream"], body["max_tokens"]) == (
         "test-model",
         False,
-        model.MAX_OUTPUT_TOKENS,
+        4096,
     )
+    # No temperature unless one is configured: some models refuse any other.
+    assert "temperature" not in body
     names = [tool["function"]["name"] for tool in body["tools"]]
     assert "read_upload" in names and "list_risks" in names
     assert not set(names) & agent.HIDDEN_TOOLS
@@ -1459,6 +1461,34 @@ def test_chat_settings_are_checked():
         }
         with pytest.raises(ValidationError, match="KEEN_CHAT_ENABLED needs"):
             _settings(**values)
+
+
+def test_the_operator_sets_the_temperature_and_answer_length(llm, monkeypatch):
+    monkeypatch.setattr(settings, "chat_temperature", 0.2)
+    monkeypatch.setattr(settings, "chat_max_output_tokens", 16_000)
+    llm.replies.append(reply("Hello"))
+
+    answer = model.complete(
+        [{"role": "user", "content": "Hi"}], [], timeout=5, max_calls=8
+    )
+
+    assert answer.content == "Hello"
+    body = llm.requests[0]["body"]
+    assert (body["temperature"], body["max_tokens"]) == (0.2, 16_000)
+
+
+def test_the_temperature_and_answer_length_settings_are_checked():
+    defaults = _settings()
+    assert (defaults.chat_temperature, defaults.chat_max_output_tokens) == (None, 4096)
+    # An empty KEEN_CHAT_TEMPERATURE leaves the temperature to the model.
+    assert _settings(chat_temperature=" ").chat_temperature is None
+    assert _settings(chat_temperature="0.7").chat_temperature == 0.7
+    for bad in ({"chat_temperature": -0.1}, {"chat_temperature": 2.5}):
+        with pytest.raises(ValidationError, match="chat_temperature"):
+            _settings(**bad)
+    for bad in (255, 128_001):
+        with pytest.raises(ValidationError, match="chat_max_output_tokens"):
+            _settings(chat_max_output_tokens=bad)
 
 
 def test_an_answer_without_usage_or_text_counts_nothing():

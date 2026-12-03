@@ -28,8 +28,6 @@ from app.core.config import settings
 from app.ingest.http import WALL_CLOCK, no_cookies
 from app.ingest.http import client as ingestion_client
 
-# The most the model may write in one answer.
-MAX_OUTPUT_TOKENS = 4096
 # A tool call's arguments, as the model sends them: room for a document's text.
 MAX_ARGUMENTS_CHARS = 400_000
 # All the calls of one answer together, read and decoded at once. Keen keeps
@@ -163,10 +161,11 @@ def complete(
         "messages": messages,
         "tools": tools,
         "tool_choice": "auto",
-        "max_tokens": MAX_OUTPUT_TOKENS,
-        "temperature": 0.2,
+        "max_tokens": settings.chat_max_output_tokens,
         "stream": False,
     }
+    if settings.chat_temperature is not None:
+        body["temperature"] = settings.chat_temperature
     try:
         with ingestion_client(
             base_url=settings.chat_base_url,

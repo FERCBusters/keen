@@ -251,6 +251,18 @@ class Settings(MospSettings):
     # current turn, and as many earlier turns as fit. Lower it for a model with
     # a small context window; a turn reads at most half of it from tools.
     chat_context_chars: int = Field(default=100_000, ge=8_000, le=2_000_000)
+    # The sampling temperature sent with each request, or none, so the model
+    # uses its own default: some models refuse any value but their default.
+    chat_temperature: float | None = Field(default=None, ge=0, le=2)
+    # The most the model may write in one answer, in tokens, thinking included
+    # for models that think.
+    chat_max_output_tokens: int = Field(default=4096, ge=256, le=128_000)
+
+    @field_validator("chat_temperature", mode="before")
+    @classmethod
+    def validate_chat_temperature(cls, v):
+        # An empty KEEN_CHAT_TEMPERATURE leaves the temperature to the model.
+        return None if isinstance(v, str) and not v.strip() else v
 
     @field_validator("chat_base_url")
     @classmethod
