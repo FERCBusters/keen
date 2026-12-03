@@ -334,6 +334,9 @@ def test_every_router_has_an_availability_decision():
         # KEEN_MCP_ENABLED decides MCP's availability; each tool reads through
         # routes whose own feature decisions apply.
         "mcp",
+        # KEEN_CHAT_ENABLED decides Keen chat's availability; its model reads
+        # through the MCP tools, whose routes' feature decisions apply.
+        "chat",
         "me",
         "mfa",
         "source_connections",

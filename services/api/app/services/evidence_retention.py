@@ -11,6 +11,7 @@ from datetime import timedelta
 
 from mosp.core.datetime_utils import utc_now_naive as now
 from mosp.core.task_deadline import TIME_LIMITS
+from mosp.core.valkey import get_valkey
 from sqlalchemy import text
 
 from app.db.session import SessionLocal, queue_stored_objects
@@ -474,8 +475,53 @@ def storage_batch():
     return processed == BATCH_SIZE
 
 
+# One chain of retention runs works at a time. Each scheduled run that found
+# work would otherwise start a chain of its own, and the chains' batches would
+# ask for the exclusive ingestion lease back to back.
+CHAIN_KEY = "keen:evidence-retention:chain"
+# Longer than one run (a batch, its 5 s lease wait and 10 s of storage
+# cleanup); a chain lost with its worker is taken over after this.
+CHAIN_SECONDS = 300
+
+
+def _holds(value, token: str) -> bool:
+    return value in (token, token.encode())
+
+
+def join_chain(chain: str | None) -> str | None:
+    """The chain this run works in, or None when another chain is live.
+
+    A scheduled run (no chain) starts one; a chained run continues only while
+    its chain is still the live one.
+    """
+    try:
+        valkey = get_valkey()
+        if chain is None:
+            token = uuid.uuid4().hex
+            started = valkey.set(CHAIN_KEY, token, nx=True, ex=CHAIN_SECONDS)
+            return token if started else None
+        if not _holds(valkey.get(CHAIN_KEY), chain):
+            return None
+        valkey.expire(CHAIN_KEY, CHAIN_SECONDS)
+        return chain
+    except Exception:
+        # Without the cache a run proceeds as before; chains may then overlap.
+        return chain or uuid.uuid4().hex
+
+
+def end_chain(token: str) -> None:
+    """Let the next scheduled run start a chain."""
+    try:
+        valkey = get_valkey()
+        if _holds(valkey.get(CHAIN_KEY), token):
+            valkey.delete(CHAIN_KEY)
+    except Exception:
+        pass
+
+
 def run_retention():
     more = False
+    failed = False
     try:
         more = database_batch()
     except TIME_LIMITS:
@@ -483,6 +529,7 @@ def run_retention():
         # cleanup too; the next run continues both.
         raise
     except Exception as exc:
+        failed = True
         with SessionLocal() as db:
             db.execute(
                 text("""UPDATE evidence_purge_jobs SET last_error=:error,updated_at=:now
@@ -495,4 +542,7 @@ def run_retention():
             db.commit()
         # Continue storage cleanup even if the current DB batch needs attention.
     more_storage = storage_batch()
-    return more or more_storage
+    # A batch that failed, perhaps waiting for the exclusive lease while every
+    # new transaction queued behind it, waits for the next scheduled run rather
+    # than asking again at once; storage cleanup continues on that run too.
+    return more or (more_storage and not failed)

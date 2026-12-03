@@ -283,6 +283,18 @@ def test_assurance_records_are_validated_and_scoped_to_their_person(registers):
             {
                 "category": "A",
                 "name": "B",
+                "evidence_url": "https://keen.example@evil.example/",
+            },
+            "Evidence link must be an http(s) URL or an artifact path",
+        ),
+        (
+            {"category": "A", "name": "B", "evidence_url": "/api/v1/artifacts/\\x"},
+            "Evidence link must be an http(s) URL or an artifact path",
+        ),
+        (
+            {
+                "category": "A",
+                "name": "B",
                 "completed_at": "2026-02-01",
                 "expires_at": "2026-01-01",
             },
@@ -372,6 +384,11 @@ def test_vendors_own_assets_and_validate_websites(registers):
         ),
         (
             {"name": "Initech", "website": "ftp://files.example"},
+            400,
+            "Website must use http or https",
+        ),
+        (
+            {"name": "Initech", "website": "https://keen.example@evil.example/"},
             400,
             "Website must use http or https",
         ),

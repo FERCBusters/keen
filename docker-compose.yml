@@ -106,6 +106,28 @@ services:
     networks: [keen]
     restart: unless-stopped
 
+  keen-mail-worker:
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 64
+    image: ${KEEN_API_IMAGE:-ghcr.io/fercbusters/keen-api:1.0.0}
+    # Security and notification mail only, so no internal job delays it.
+    command: ["bash", "-c", "celery -A app.worker.celery_app worker -l INFO -Q mail --concurrency=1 --prefetch-multiplier=1"]
+    env_file: .env
+    depends_on:
+      keen-api:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+    volumes:
+      - ./config:/app/config:ro
+    networks: [keen]
+    restart: unless-stopped
+
   keen-http-worker:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

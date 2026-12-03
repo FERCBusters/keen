@@ -9,6 +9,7 @@ from mosp.services.errors import DomainError
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.record_reference import reference
 from app.core.references import ref_sort_key as _ref_sort_key
 from app.db.models import (
     ControlItem,
@@ -31,35 +32,26 @@ from app.db.models import (
     RiskCategory,
     User,
 )
-from app.services.control_refs import control_summary
+from app.services.control_refs import control_reference
 
 from .constants import EFFECTIVENESS_METRIC_OTHER_SOURCE_TYPE
 from .metric_values import threshold_status
 
 
 def _user_summary(u: User | None) -> dict[str, Any] | None:
-    if not u:
-        return None
-    return {"id": str(u.id), "username": u.username, "email": getattr(u, "email", None)}
+    return reference(u, "username", "email")
 
 
 def _clause_out(c: FrameworkClause | None) -> dict[str, Any]:
-    if not c:
-        return {}
-    return {
-        "id": str(c.id),
-        "framework": c.framework_slug,
-        "ref": c.ref,
-        "title": c.title,
-        "parent_id": str(c.parent_clause_id) if c.parent_clause_id else None,
-    }
+    return (
+        reference(
+            c, "ref", "title", framework="framework_slug", parent_id="parent_clause_id"
+        )
+        or {}
+    )
 
 
-def _org_node_out(
-    row: IsmsOrgNode | None, *, include_people: bool = True
-) -> dict[str, Any] | None:
-    if row is None:
-        return None
+def _org_node_out(row: IsmsOrgNode, *, include_people: bool = True) -> dict[str, Any]:
     people = []
     if include_people:
         people = [
@@ -72,11 +64,7 @@ def _org_node_out(
     return {
         "id": str(row.id),
         "parent_id": str(row.parent_id) if row.parent_id else None,
-        "parent": (
-            {"id": str(row.parent.id), "name": row.parent.name}
-            if getattr(row, "parent", None)
-            else None
-        ),
+        "parent": reference(getattr(row, "parent", None), "name"),
         "name": row.name,
         "node_type": row.node_type,
         "description": row.description or "",
@@ -105,7 +93,7 @@ def _linked_controls(
         .all()
     )
     rows.sort(key=lambda c: (c.type, _ref_sort_key(c.ref)))
-    return [control_summary(c) for c in rows]
+    return [control_reference(c) for c in rows]
 
 
 def _linked_clauses(
@@ -211,19 +199,11 @@ def _document_out(
 
 
 def _asset_category_out(row: RiskCategory | None) -> dict[str, Any] | None:
-    if row is None:
-        return None
-    return {"id": str(row.id), "name": row.name}
+    return reference(row, "name")
 
 
 def _asset_subcategory_out(row: RiskAssetSubcategory | None) -> dict[str, Any] | None:
-    if row is None:
-        return None
-    return {
-        "id": str(row.id),
-        "name": row.name,
-        "category_id": str(row.category_id),
-    }
+    return reference(row, "name", "category_id")
 
 
 def _asset_categories_out(db: Session) -> list[dict[str, Any]]:
@@ -245,17 +225,7 @@ def _asset_categories_out(db: Session) -> list[dict[str, Any]]:
     ]
 
 
-@overload
-def _license_out(
-    row: IsmsLicense, *, include_asset_count: bool = False
-) -> dict[str, Any]: ...
-@overload
-def _license_out(row: None, *, include_asset_count: bool = False) -> None: ...
-def _license_out(
-    row: IsmsLicense | None, *, include_asset_count: bool = False
-) -> dict[str, Any] | None:
-    if row is None:
-        return None
+def _license_out(row: IsmsLicense) -> dict[str, Any]:
     out: dict[str, Any] = {
         "id": str(row.id),
         "name": row.name,
@@ -263,9 +233,8 @@ def _license_out(
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
         "display": row.name,
+        "asset_count": len(row.assets or []),
     }
-    if include_asset_count:
-        out["asset_count"] = len(row.assets or [])
     return out
 
 
@@ -293,8 +262,8 @@ def _asset_out(
         "license_name": (
             row.license_entity.name if row.license_entity else (row.license or "")
         ),
-        "license_entity": _license_out(row.license_entity),
-        "owner_org_node": _org_node_out(row.owner_org_node, include_people=False),
+        "license_entity": reference(row.license_entity, "name"),
+        "owner_org_node": reference(row.owner_org_node, "name", "node_type"),
         "owner_org_node_id": (
             str(row.owner_org_node_id) if row.owner_org_node_id else None
         ),
@@ -314,13 +283,14 @@ def _access_control_matrix_out(
     *,
     include_links: bool = True,
 ) -> dict[str, Any]:
+    asset = row.service_asset
     service = (
-        _asset_out(db, row.service_asset, framework, include_links=False)
-        if row.service_asset
+        {"id": str(asset.id), "name": asset.name, "asset": asset.name}
+        if asset is not None
         else None
     )
     roles = [
-        _org_node_out(link.org_node, include_people=False)
+        reference(link.org_node, "name", "node_type")
         for link in sorted(
             list(row.role_links or []),
             key=lambda link: (
@@ -342,6 +312,34 @@ def _access_control_matrix_out(
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
         "display": f"{row.task_action or 'Access control'} × {service.get('asset') if service else 'Service'}",
     }
+    return out
+
+
+def _named(ref: dict[str, Any] | None, *extra: str) -> dict[str, Any] | None:
+    """A referenced record as a history names it: by id and name, never its
+    description, so changing a reference records the reference alone."""
+    if ref is None:
+        return None
+    return {key: ref.get(key) for key in ("id", "name", *extra)}
+
+
+def _asset_history(db: Session, row: RiskAsset, framework: str) -> dict[str, Any]:
+    """An asset as its changelog records it: its own fields, and its licence
+    and owner by name."""
+    out = _asset_out(db, row, framework)
+    out["license_entity"] = _named(out["license_entity"])
+    out["owner_org_node"] = _named(out["owner_org_node"], "node_type")
+    return out
+
+
+def _access_control_matrix_history(
+    db: Session, row: IsmsAccessControlMatrixEntry, framework: str
+) -> dict[str, Any]:
+    """An access-matrix row as its changelog records it: its own fields, and
+    its service and roles by name."""
+    out = _access_control_matrix_out(db, row, framework)
+    out["service"] = _named(out["service"])
+    out["roles"] = [_named(role, "node_type") for role in out["roles"]]
     return out
 
 
@@ -392,15 +390,24 @@ def _entry_threshold_status(
 def _metric_entry_out(
     row: IsmsEffectivenessMetricEntry,
     measure: IsmsEffectivenessMeasure | None = None,
+    *,
+    with_payload: bool = True,
 ) -> dict[str, Any]: ...
 @overload
 def _metric_entry_out(
-    row: None, measure: IsmsEffectivenessMeasure | None = None
+    row: None,
+    measure: IsmsEffectivenessMeasure | None = None,
+    *,
+    with_payload: bool = True,
 ) -> None: ...
 def _metric_entry_out(
     row: IsmsEffectivenessMetricEntry | None,
     measure: IsmsEffectivenessMeasure | None = None,
+    *,
+    with_payload: bool = True,
 ) -> dict[str, Any] | None:
+    """An entry; lists leave out its stored payload, which only the entry's
+    own page shows, so a list never re-encodes many submitted payloads."""
     if row is None:
         return None
     measure = measure if measure is not None else row.measure
@@ -411,7 +418,7 @@ def _metric_entry_out(
         period = f"from {row.period_start.isoformat()}"
     elif row.period_end:
         period = f"to {row.period_end.isoformat()}"
-    out = {
+    out: dict[str, Any] = {
         "id": str(row.id),
         "measure_id": str(row.measure_id),
         "recorded_at": row.recorded_at.isoformat() if row.recorded_at else None,
@@ -431,7 +438,6 @@ def _metric_entry_out(
             f"/event.html?id={row.source_event_id}" if row.source_event_id else None
         ),
         "notes": row.notes or "",
-        "raw_payload": row.raw_payload or {},
         "threshold_status": _entry_threshold_status(row, measure),
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
@@ -439,6 +445,8 @@ def _metric_entry_out(
         or row.source_title
         or "Metric entry",
     }
+    if with_payload:
+        out["raw_payload"] = row.raw_payload or {}
     return out
 
 
@@ -472,7 +480,7 @@ def _effectiveness_measure_out(
         "frequency": row.frequency or "",
         "notes": row.notes or "",
         "metric_entry_count": len(entries),
-        "latest_entry": _metric_entry_out(latest, row),
+        "latest_entry": _metric_entry_out(latest, row, with_payload=False),
         "latest_threshold_status": _entry_threshold_status(latest, row),
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
@@ -490,7 +498,9 @@ def _effectiveness_measure_out(
     out["submission_secret_issued_at"] = issued.isoformat() if issued else None
     if include_entries:
         out["metric_entries"] = [
-            _metric_entry_out(entry, row) for entry in entries[:25] if entry is not None
+            _metric_entry_out(entry, row, with_payload=False)
+            for entry in entries[:25]
+            if entry is not None
         ]
     if include_links:
         out["controls"] = _linked_controls(
@@ -534,9 +544,7 @@ def _meeting_out(
                 "link_type": link.link_type,
                 "document_id": str(link.document_id) if link.document_id else None,
                 "document": (
-                    _document_out(db, link.document, framework, include_links=False)
-                    if link.document
-                    else None
+                    _document_summary(link.document) if link.document else None
                 ),
                 "title": link.title or (link.document.title if link.document else ""),
                 "url": link.url,
@@ -565,6 +573,12 @@ def _meeting_out(
         "display": row.title,
     }
     return _attach_links(db, out, "meeting", row.id, framework, include_links)
+
+
+def _document_summary(row: IsmsDocument) -> dict[str, Any] | None:
+    """A document a meeting links to, by name: a meeting shows its own
+    fields, not a copy of each linked document's content."""
+    return reference(row, "title", "document_type", display="title")
 
 
 def meeting_for_attendee(out: dict[str, Any]) -> dict[str, Any]:
@@ -604,7 +618,7 @@ def _entity_out(
     if entity_type == "document":
         return _document_out(db, row, framework, include_links=include_links)
     if entity_type == "org_node":
-        out = _org_node_out(row) or {}
+        out = _org_node_out(row)
         out["display"] = row.name
         return _attach_links(db, out, "org_node", row.id, framework, include_links)
     if entity_type == "asset":

@@ -7,6 +7,7 @@ tools use, and only as far as the account's current permissions allow.
 """
 
 import base64
+import json
 import uuid
 
 import pytest
@@ -185,6 +186,10 @@ def test_a_connection_adds_records_through_its_tools(mcpw):
         },
     )
     assert upload.get("isError") is not True, upload
+    # The answer describes the document the file was stored with.
+    answered = json.loads(upload["content"][0]["text"])
+    assert answered["id"] == str(stored.id)
+    assert answered["record"]["filename"] == "policy.txt"
     mcp.db.expire_all()
     assert mcp.db.get(IsmsDocument, stored.id).filename == "policy.txt"
 

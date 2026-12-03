@@ -9,6 +9,13 @@ from mosp.services.mailer import (
 )
 
 
+def one_line(text: object, limit: int = 200) -> str:
+    """Record text as one line of an email body, so it cannot add lines that
+    read as Keen's own, such as who acted or a link to open."""
+    value = " ".join(str(text or "").split())
+    return value if len(value) <= limit else value[: limit - 1] + "\u2026"
+
+
 def _audit_type_label(audit_type: str | None) -> str:
     return "External" if str(audit_type or "").lower() == "external" else "Internal"
 
@@ -49,7 +56,7 @@ def _audit_details(
     scheduled_until: str | None,
 ) -> str:
     details = (
-        f"Audit: {audit_title}\n"
+        f"Audit: {one_line(audit_title)}\n"
         f"Type: {_audit_type_label(audit_type)}\n"
         f"Framework: {framework_slug}\n"
         f"Scheduled start date: {scheduled_for}\n"
@@ -71,7 +78,7 @@ def send_scheduled_audit_created_email(
     audit_url: str,
     uid: str | None = None,
 ) -> None:
-    who = (attendee_name or "").strip() or "there"
+    who = one_line(attendee_name) or "there"
     body = (
         f"Hello {who},\n\n"
         f"A scheduled audit has been created in Keen. An .ics calendar file is attached so you can add it to your calendar.\n\n"
@@ -114,7 +121,7 @@ def send_audit_reminder_email(
     audit_url: str,
     uid: str | None = None,
 ) -> None:
-    who = (attendee_name or "").strip() or "there"
+    who = one_line(attendee_name) or "there"
     body = (
         f"Hello {who},\n\n"
         f"An audit you are attending starts soon. An .ics calendar file is attached.\n\n"
@@ -167,11 +174,11 @@ def send_quiz_open_email(
     quiz_url: str,
     uid: str,
 ) -> None:
-    who = (person_name or "").strip() or "there"
+    who = one_line(person_name) or "there"
     body = (
         f"Hello {who},\n\n"
         f"A quiz is ready for you in Keen. An .ics calendar file is attached with its due date.\n\n"
-        f"Quiz: {quiz_title}\n"
+        f"Quiz: {one_line(quiz_title, 256)}\n"
         f"Open from: {opens_on}\n"
         f"Due: {due_on}\n\n"
         f"Start the quiz: {quiz_url}\n\n"
@@ -198,11 +205,11 @@ def send_quiz_reminder_email(
     quiz_url: str,
     uid: str,
 ) -> None:
-    who = (person_name or "").strip() or "there"
+    who = one_line(person_name) or "there"
     body = (
         f"Hello {who},\n\n"
         f"A quiz assigned to you is due soon.\n\n"
-        f"Quiz: {quiz_title}\n"
+        f"Quiz: {one_line(quiz_title, 256)}\n"
         f"Due: {due_on}\n\n"
         f"Continue the quiz: {quiz_url}\n\n"
         "You are receiving this reminder because the quiz is assigned to you and is not finished yet.\n"
@@ -229,13 +236,13 @@ def send_legal_assessment_reminder_email(
     uid: str,
 ) -> None:
     """Tell a legal register item's owner that its assessment is due."""
-    who = (owner_name or "").strip() or "there"
+    who = one_line(owner_name) or "there"
     state = "is overdue" if overdue else "is due soon"
     body = (
         f"Hello {who},\n\n"
         f"The assessment of a legal register item you own {state}. "
         "An .ics calendar file is attached.\n\n"
-        f"Item: {title}\n"
+        f"Item: {one_line(title, 256)}\n"
         f"Assessment due: {due_on}\n\n"
         f"Open the item to record the assessment: {item_url}\n\n"
         "You are receiving this reminder because you are the item's owner.\n"

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
-from urllib.parse import urlparse
 
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_email, clean_text
@@ -22,6 +21,7 @@ from app.db.models import (
     RiskAsset,
     User,
 )
+from app.security.links import external_url
 from app.services.audit_schedules import end_attendee_mail
 from app.services.isms.organisation import require_quiz_authority_for_audience_roles
 from app.services.people import ensure_person_for_user as ensure_person_for_user
@@ -252,7 +252,7 @@ def vendor_by_name(db: Session, name: str) -> IsmsVendor | None:
     """The vendor with this name, compared without regard to case."""
     return (
         db.query(IsmsVendor)
-        .filter(func.lower(IsmsVendor.name) == name.strip().lower())
+        .filter(func.lower(IsmsVendor.name) == func.lower(name.strip()))
         .first()
     )
 
@@ -261,7 +261,7 @@ def person_by_name(db: Session, name: str) -> IsmsPerson | None:
     """The earliest person with this name, compared without regard to case."""
     return (
         db.query(IsmsPerson)
-        .filter(func.lower(IsmsPerson.name) == name.strip().lower())
+        .filter(func.lower(IsmsPerson.name) == func.lower(name.strip()))
         .order_by(IsmsPerson.created_at, IsmsPerson.id)
         .first()
     )
@@ -303,9 +303,12 @@ def _save_vendor(db: Session, row: IsmsVendor, payload: VendorInput):
     other = vendor_by_name(db, name)
     if other and other.id != row.id:
         raise DomainError(409, "Vendor already exists")
-    website = payload.website.strip()
-    if website and urlparse(website).scheme not in {"https", "http"}:
-        raise DomainError(400, "Website must use http or https")
+    # Checked as every other stored link is: credentials, backslashes and
+    # control characters would make a link read as another site's.
+    try:
+        website = external_url(payload.website) or ""
+    except ValueError:
+        raise DomainError(400, "Website must use http or https") from None
     ids = _asset_ids(db, payload.asset_ids)
     row.name, row.description, row.website, row.contact = (
         name,
@@ -357,14 +360,15 @@ def _save_assurance(db: Session, row: IsmsPersonAssurance, payload: AssuranceInp
     if not payload.name.strip() or not payload.category.strip():
         raise DomainError(400, "Category and name are required")
     url = payload.evidence_url.strip()
-    if (
-        url
-        and urlparse(url).scheme not in {"http", "https"}
-        and not url.startswith("/api/v1/artifacts/")
-    ):
+    try:
+        if url.startswith("/api/v1/artifacts/"):
+            external_url(url, allow_relative=True)
+        else:
+            external_url(url)
+    except ValueError:
         raise DomainError(
             400, "Evidence link must be an http(s) URL or an artifact path"
-        )
+        ) from None
     if (
         payload.completed_at
         and payload.expires_at

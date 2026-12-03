@@ -26,7 +26,7 @@ Nearly every screen is a view over those four things, plus the records people wr
 
 Read "Run it and test it" and "Repository map" first. Then read "A request end to end", because every feature follows that path. After that, go to the section for the area you are changing; each ends with a recipe.
 
-`AGENTS.md` is the rule book and `SECURITY.md` is the threat model. This manual explains how the pieces fit; those two say what you must not break.
+`AGENTS.md` is the rule book and `SECURITY.md` is the threat model, with the design notes behind each of its guarantees in `docs/security/`. This manual explains how the pieces fit; those say what you must not break.
 
 ## Run it and test it
 
@@ -111,6 +111,7 @@ One image runs as several containers, each with a different job.
 | `keen-ui` | nginx: serves static files and proxies `/api/`. |
 | `keen-api` | Runs migrations, then uvicorn with `app.main:app`. |
 | `keen-worker` | Celery worker for internal jobs on the default queue. |
+| `keen-mail-worker` | Celery worker for security and notification mail, on the `mail` queue. |
 | `keen-http-worker` | Celery worker for all outbound collection, on the `ingest-http` queue. One task at a time. |
 | `keen-imap-worker` | Optional Celery worker for mail collection, on the `imap` queue. |
 | `keen-beat` | Celery beat: enqueues scheduled tasks. |

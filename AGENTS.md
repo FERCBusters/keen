@@ -94,7 +94,7 @@ Be as comprehensive in any security review of your completed work as you possibl
 
 ## Documentation and delivery
 
-- README describes current product capabilities and setup. SECURITY.md describes the current security model, realistic risks and reporting policy; never use it as a list of fixed vulnerabilities.
+- README describes current product capabilities and setup. SECURITY.md describes the current security model, realistic risks and reporting policy; never use it as a list of fixed vulnerabilities. Each of its areas separates guarantees, best-effort measures and accepted risks: add a guarantee only for a control the code enforces and a test checks, and keep mechanisms, limits and defaults in the design notes under `docs/security/`, which change with the code that implements them.
 - Operator and user guidance belongs in Help. Avoid deployment-specific demo assumptions in general guidance.
 - Write in present tense, without release-update narratives or developer handover instructions in user-facing documentation. Do not add cumulative Markdown change reports to the repository.
 - When delivering an incremental patch, state its base, verify application against that base, and include new files. Use a text patch compatible with `patch -p1`; handle binary changes separately.

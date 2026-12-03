@@ -21,6 +21,7 @@ from app.db.models import (
     Mapping,
 )
 from app.schemas import FrameworkUpsert
+from app.security.links import misleading
 from app.services.control_evidence_stats import clear_stats_caches
 from app.services.control_refs import (
     CLAUSE_ROW_TYPE,
@@ -191,7 +192,9 @@ _JUSTIFICATION_KEYS = (
 def _url(value: str | None) -> str | None:
     value = (value or "").strip() or None
     if value and (
-        urlsplit(value).scheme not in ("http", "https") or not urlsplit(value).netloc
+        urlsplit(value).scheme not in ("http", "https")
+        or not urlsplit(value).netloc
+        or misleading(value)
     ):
         raise DomainError(400, "Upstream URL must be an absolute HTTP(S) URL")
     return value

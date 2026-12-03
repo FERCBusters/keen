@@ -165,7 +165,9 @@ def create_scheduled_audit(*, payload: ScheduledAuditPayload, db: Session, user:
         )
     now = utcnow()
     a = Audit(
-        title=clean_text(payload.title, max_len=256, required=True, label="title"),
+        title=clean_text(
+            payload.title, max_len=256, required=True, label="title", single_line=True
+        ),
         framework_slug=framework,
         status="template",
         audit_type=clean_audit_type(payload.audit_type),
@@ -214,7 +216,9 @@ def update_scheduled_audit(
         raise DomainError(status_code=400, detail="Audit is not a scheduled template")
     fields = set(payload.model_fields_set or set())
     if "title" in fields:
-        a.title = clean_text(payload.title, max_len=256, required=True, label="title")
+        a.title = clean_text(
+            payload.title, max_len=256, required=True, label="title", single_line=True
+        )
     if "framework_slug" in fields:
         a.framework_slug = clean_framework(payload.framework_slug)
     if "audit_type" in fields:

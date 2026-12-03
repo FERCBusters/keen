@@ -487,8 +487,11 @@ function relevanceWeight(code) {
 function drawClauseNetwork(data) {
   const el = pestleClauseNetwork;
   const d3 = window.d3;
+  // A link names its item by id; the item's text is listed once, in items.
+  const itemText = new Map(data.items.map((it) => [String(it.id), it.item]));
   const linksRaw = data.clause_links
     .filter((link) => link?.item_id && link?.clause_id)
+    .map((link) => ({ ...link, item: itemText.get(String(link.item_id)) || '' }))
     .sort(
       (a, b) =>
         relevanceWeight(b.relevance_code) - relevanceWeight(a.relevance_code) ||

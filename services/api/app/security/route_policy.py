@@ -76,6 +76,13 @@ _PERMISSION_WRITES = {
         # no more than the account can read.
         "/v1/me/mcp/consent/view",
         "/v1/me/mcp/consent",
+        # Keen chat: require_chat checks chat.use, and each operation finds
+        # only the person's own conversations; a change the model proposes is
+        # made through MCP, under that change route's own checks.
+        "/v1/chat/conversations",
+        "/v1/chat/conversations/{conversation_id}/messages",
+        "/v1/chat/conversations/{conversation_id}/changes/{message_id}",
+        "/v1/chat/conversations/{conversation_id}/uploads",
     ),
     "PATCH": (
         "/v1/pestle/items/{item_id}",
@@ -96,6 +103,8 @@ _PERMISSION_WRITES = {
         "/v1/stories/{story_id}/comments/{comment_id}",
         # A person revokes only their own MCP connections.
         "/v1/me/mcp/grants/{grant_id}",
+        "/v1/chat/conversations/{conversation_id}",
+        "/v1/chat/conversations/{conversation_id}/uploads/{upload_id}",
     ),
 }
 

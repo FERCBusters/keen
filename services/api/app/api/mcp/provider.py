@@ -28,12 +28,12 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.security.mcp_tokens import SCOPES
+from app.security.mcp_tokens import SCOPES, chat_request
+from app.services import client_names
 from app.services import mcp_oauth as service
 
 MCP_PATH = "/v1/mcp"
 _GRANT_TYPES = ("authorization_code", "refresh_token")
-_NAME_LIMIT = 128
 _REDIRECT_LIMIT = 5
 # Longest PKCE challenge (RFC 7636 section 4.2) and client state Keen keeps.
 _CHALLENGE_LIMIT = 128
@@ -52,12 +52,6 @@ async def _db(operation, **values):
 
 def _timestamp(value) -> int:
     return int(value.replace(tzinfo=timezone.utc).timestamp())
-
-
-def _display_name(raw: str | None) -> str:
-    # Control and invisible characters read as spaces, so a name shows as typed.
-    name = " ".join("".join(c if c.isprintable() else " " for c in raw or "").split())
-    return name[:_NAME_LIMIT] or "Unnamed client"
 
 
 def _tokens(issued: service.IssuedTokens | None, problem: str) -> OAuthToken:
@@ -90,6 +84,10 @@ class KeenOAuthProvider(OAuthProvider):
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
         redirect_uris = [str(uri) for uri in client_info.redirect_uris or ()]
+        if not redirect_uris:
+            raise RegistrationError(
+                "invalid_redirect_uri", "Register at least one redirect URI"
+            )
         if len(redirect_uris) > _REDIRECT_LIMIT:
             raise RegistrationError(
                 "invalid_redirect_uri", f"Register at most {_REDIRECT_LIMIT} URIs"
@@ -106,7 +104,7 @@ class KeenOAuthProvider(OAuthProvider):
         # The handler checked each requested scope is known; keep each once.
         requested = set((client_info.scope or "").split())
         client_info.scope = " ".join(code for code in SCOPES if code in requested)
-        client_info.client_name = _display_name(client_info.client_name)
+        client_info.client_name = client_names.display_name(client_info.client_name)
         info = client_info.model_dump(
             mode="json",
             include={
@@ -225,7 +223,7 @@ class KeenOAuthProvider(OAuthProvider):
         return _tokens(issued, "The refresh token was already used")
 
     async def load_access_token(self, token: str) -> AccessToken | None:
-        record = await _db(service.access_token, token=token)
+        record = await _db(service.access_token, token=token, chat=chat_request.get())
         if record is None:
             return None
         return AccessToken(

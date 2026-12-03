@@ -21,7 +21,7 @@ from app.services.frameworks import framework_parameter
 from .common import _by_id_or_404, _record
 from .mutations import _replace_access_control_roles
 from .schemas import AccessControlMatrixPayload
-from .serializers import _access_control_matrix_out
+from .serializers import _access_control_matrix_history, _access_control_matrix_out
 
 
 def _validate_access_control_payload(
@@ -69,7 +69,7 @@ def create_access_control_matrix_entry(
     db.flush()
     _replace_access_control_roles(db, row, payload.role_org_node_ids or [])
     db.flush()
-    after = _access_control_matrix_out(db, row, fw)
+    after = _access_control_matrix_history(db, row, fw)
     _record(db, "access_control_matrix", row, "created", None, after, user, context)
     db.commit()
     db.refresh(row)
@@ -114,7 +114,7 @@ def update_access_control_matrix_entry(
     row = _by_id_or_404(
         db, IsmsAccessControlMatrixEntry, entry_id, "Access control matrix row"
     )
-    before = _access_control_matrix_out(db, row, fw)
+    before = _access_control_matrix_history(db, row, fw)
     fields = set(payload.model_fields_set or set())
     _validate_access_control_payload(db, payload, fields)
     if "task_action" in fields:
@@ -132,7 +132,7 @@ def update_access_control_matrix_entry(
     row.updated_at = _utcnow()
     db.add(row)
     db.flush()
-    after = _access_control_matrix_out(db, row, fw)
+    after = _access_control_matrix_history(db, row, fw)
     _record(db, "access_control_matrix", row, "updated", before, after, user, context)
     db.commit()
     return _access_control_matrix_out(db, row, fw)
@@ -145,7 +145,7 @@ def delete_access_control_matrix_entry(
     row = _by_id_or_404(
         db, IsmsAccessControlMatrixEntry, entry_id, "Access control matrix row"
     )
-    before = _access_control_matrix_out(db, row, fw)
+    before = _access_control_matrix_history(db, row, fw)
     _record(db, "access_control_matrix", row, "deleted", before, None, user, context)
     db.delete(row)
     db.commit()

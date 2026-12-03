@@ -100,6 +100,24 @@ const visualisations = {
   ],
 };
 
+// The answer as the API serves it: each item listed once, in items, and each
+// clause link naming its item by id.
+function asServed(viz) {
+  const items = [...(viz.items || [])];
+  const known = new Set(items.map((it) => it.id));
+  for (const link of viz.clause_links || []) {
+    if (link.item_id && link.item !== undefined && !known.has(link.item_id)) {
+      items.push({ id: link.item_id, item: link.item });
+      known.add(link.item_id);
+    }
+  }
+  return {
+    ...viz,
+    items,
+    clause_links: (viz.clause_links || []).map(({ item, ...link }) => link),
+  };
+}
+
 async function pestlePage(t, options = {}) {
   const state = {
     itemQueries: [],
@@ -131,7 +149,7 @@ async function pestlePage(t, options = {}) {
       }
       if (p === '/api/v1/pestle/visualisations') {
         if (options.vizFail) throw new Error('Viz offline');
-        return structuredClone(options.visualisations ?? visualisations);
+        return structuredClone(asServed(options.visualisations ?? visualisations));
       }
       if (p === '/api/v1/audits') return { items: [{ id: 'au1', title: 'Audit', status: 'open' }] };
       throw new Error('Unexpected GET ' + u);
@@ -404,7 +422,11 @@ test('visualisations explain empty data, missing D3 and load failures', async (t
 });
 
 test('visualisations load once however often the tab is shown', async (t) => {
-  const { ui } = await pestlePage(t);
+  // A link to an item the answer no longer lists draws it without a label.
+  const gone = { item_id: 'gone', clause_id: 'cl9', clause_ref: '9', relevance_code: 'low' };
+  const { ui } = await pestlePage(t, {
+    visualisations: { ...visualisations, clause_links: [...visualisations.clause_links, gone] },
+  });
   const vizCalls = () =>
     ui.calls.filter((c) => c.url.startsWith('/api/v1/pestle/visualisations')).length;
   ui.el('pestleVisualisationsTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));

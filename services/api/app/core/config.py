@@ -3,7 +3,13 @@ from __future__ import annotations
 from datetime import datetime
 
 from mosp.config import MospSettings
-from pydantic import AliasChoices, Field, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import SettingsConfigDict
 
 
@@ -222,6 +228,73 @@ class Settings(MospSettings):
         ):
             raise ValueError(
                 "KEEN_MCP_ENABLED requires an https:// KEEN_PUBLIC_BASE_URL"
+            )
+        return self
+
+    # Keen chat: a page where people with chat.use ask a language model about
+    # Keen's records. The model works through Keen's own MCP tools, as the
+    # person and within their permissions, and each change waits for the
+    # person's approval. Off unless enabled; needs KEEN_MCP_ENABLED. The model
+    # is any OpenAI-compatible chat completions API the operator chooses: the
+    # base URL is the one its documentation gives (https://api.openai.com/v1,
+    # or an Ollama or vLLM server behind HTTPS), and Keen sends the API key,
+    # when one is set, only there.
+    chat_enabled: bool = Field(default=False)
+    chat_base_url: str = Field(default="")
+    chat_api_key: str = Field(default="")
+    chat_model: str = Field(default="")
+    # Each person's daily allowance: messages and approvals they send, and the
+    # tokens the model reports using for them.
+    chat_messages_per_day: int = Field(default=200, ge=1, le=10_000)
+    chat_tokens_per_day: int = Field(default=2_000_000, ge=1, le=1_000_000_000)
+    # The most conversation text sent with each request, in characters: the
+    # current turn, and as many earlier turns as fit. Lower it for a model with
+    # a small context window; a turn reads at most half of it from tools.
+    chat_context_chars: int = Field(default=100_000, ge=8_000, le=2_000_000)
+
+    @field_validator("chat_base_url")
+    @classmethod
+    def validate_chat_base_url(cls, v: str) -> str:
+        from urllib.parse import urlsplit
+
+        value = (v or "").strip().rstrip("/")
+        if not value:
+            return ""
+        parts = urlsplit(value)
+        if (
+            parts.scheme != "https"
+            or not parts.hostname
+            or parts.username
+            or parts.password
+            or parts.query
+            or parts.fragment
+            or any(ord(c) < 33 or c == "\\" for c in value)
+        ):
+            raise ValueError(
+                "KEEN_CHAT_BASE_URL must be an https:// address without "
+                "credentials, query or fragment"
+            )
+        return value
+
+    @field_validator("chat_api_key", "chat_model")
+    @classmethod
+    def validate_chat_token(cls, v: str, info: ValidationInfo) -> str:
+        value = (v or "").strip()
+        if len(value) > 512 or any(ord(c) < 33 or ord(c) > 126 for c in value):
+            raise ValueError(
+                f"KEEN_{str(info.field_name).upper()} must be printable ASCII without "
+                "spaces, at most 512 characters"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def validate_chat(self):
+        if self.chat_enabled and not (
+            self.mcp_enabled and self.chat_base_url and self.chat_model
+        ):
+            raise ValueError(
+                "KEEN_CHAT_ENABLED needs KEEN_MCP_ENABLED, KEEN_CHAT_BASE_URL "
+                "and KEEN_CHAT_MODEL"
             )
         return self
 

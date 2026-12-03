@@ -6,8 +6,9 @@ from typing import Any, Iterable
 
 from mosp.core.datetime_utils import utc_now_naive
 from sqlalchemy import desc, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
+from app.core.record_reference import reference
 from app.core.references import control_upstream_url as _control_upstream_url
 from app.core.references import ref_sort_key as _ref_sort_key
 from app.db.models import (
@@ -470,13 +471,10 @@ def _risk_controls(
     rows = qry.all()
     out: list[dict[str, Any]] = []
     for link in rows:
-        control = link.control
         out.append(
             {
-                "id": str(control.id),
+                **reference(link.control, "ref", "title"),
                 "framework": link.framework_slug,
-                "ref": control.ref,
-                "title": control.title,
             }
         )
     out.sort(
@@ -492,12 +490,7 @@ def _risk_clauses(
     if framework:
         qry = qry.filter(RiskClauseLink.framework_slug == framework)
     out = [
-        {
-            "id": str(link.clause.id),
-            "framework": link.framework_slug,
-            "ref": link.clause.ref,
-            "title": link.clause.title,
-        }
+        {**reference(link.clause, "ref", "title"), "framework": link.framework_slug}
         for link in qry.all()
     ]
     out.sort(key=lambda x: (x["framework"], _ref_sort_key(x["ref"] or "")))
@@ -592,9 +585,7 @@ def _pestle_control_links(db: Session, item_id: uuid.UUID) -> list[dict[str, Any
     )
     out = [
         {
-            "id": str(link.control.id),
-            "ref": link.control.ref,
-            "title": link.control.title,
+            **reference(link.control, "ref", "title"),
             "relevance": _pestle_relevance_label(link),
         }
         for link in rows
@@ -665,7 +656,11 @@ def list_entity_changelogs(
 ) -> dict[str, Any]:
     limit = max(1, min(int(limit or 50), 200))
     offset = max(0, int(offset or 0))
-    qry = db.query(EntityChangelog)
+    # Only each change and its summary are returned: the whole states stay in
+    # the database rather than being read for every row of the page.
+    qry = db.query(EntityChangelog).options(
+        defer(EntityChangelog.before_state), defer(EntityChangelog.after_state)
+    )
     if entity_type:
         qry = qry.filter(EntityChangelog.entity_type == entity_type.strip().lower())
     if entity_id:
@@ -696,6 +691,14 @@ def list_entity_changelogs(
         "offset": offset,
         "items": [changelog_item_out(r) for r in rows],
     }
+
+
+def without_changes_to(page: dict[str, Any], fields: set[str]) -> dict[str, Any]:
+    """A changelog page with the changes to the named fields left out, for a
+    reader who may not see their values. The summary keeps only field labels."""
+    for item in page["items"]:
+        item["changes"] = [c for c in item["changes"] if c.get("field") not in fields]
+    return page
 
 
 def affected_clause_ids_for_control(

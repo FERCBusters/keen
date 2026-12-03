@@ -9,6 +9,7 @@ from mosp.services.errors import DomainError
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.record_reference import reference
 from app.core.references import control_justification, control_upstream_url
 from app.db.models import ControlItem, FrameworkClause
 
@@ -50,7 +51,7 @@ def control_by_ref(
         ControlItem.type != CLAUSE_ROW_TYPE,
     )
     if ignore_case:
-        rows = query.filter(func.lower(ControlItem.ref) == value.lower()).all()
+        rows = query.filter(func.lower(ControlItem.ref) == func.lower(value)).all()
         exact = [row for row in rows if row.ref == value]
         if len(rows) > 1 and len(exact) == 1:
             return exact[0]
@@ -95,7 +96,7 @@ def clause_by_id_or_ref(
     cid = try_uuid(text)
     if cid:
         return qry.filter(FrameworkClause.id == cid).one_or_none()
-    return qry.filter(func.lower(FrameworkClause.ref) == text.lower()).one_or_none()
+    return qry.filter(func.lower(FrameworkClause.ref) == func.lower(text)).one_or_none()
 
 
 def control_summary(control: ControlItem | None) -> dict[str, Any]:
@@ -115,16 +116,30 @@ def control_summary(control: ControlItem | None) -> dict[str, Any]:
     }
 
 
+def control_reference(control: ControlItem | None) -> dict[str, Any]:
+    """A control as a record that links to it names it: its catalogue text
+    (justification, exclusion reason, guidance link) stays on the control's
+    own answers, so a list of linked records repeats none of it per row."""
+    return (
+        reference(
+            control, "type", "ref", "title", "in_scope", framework="framework_slug"
+        )
+        or {}
+    )
+
+
 def clause_summary(clause: FrameworkClause | None) -> dict[str, Any]:
     """Return the clause fields shown wherever an entity lists its clauses."""
     if not clause:
         return {}
     return {
-        "id": str(clause.id),
-        "framework": clause.framework_slug,
-        "ref": clause.ref,
-        "title": clause.title,
-        "parent_id": str(clause.parent_clause_id) if clause.parent_clause_id else None,
+        **reference(
+            clause,
+            "ref",
+            "title",
+            "sort_order",
+            framework="framework_slug",
+            parent_id="parent_clause_id",
+        ),
         "parent_ref": clause.parent.ref if clause.parent else None,
-        "sort_order": clause.sort_order,
     }

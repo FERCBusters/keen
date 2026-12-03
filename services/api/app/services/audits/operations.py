@@ -78,7 +78,9 @@ def create_audit(*, payload: AuditCreatePayload, db: Session, user: User):
     framework = clean_framework(payload.framework_slug)
     validate_dates(payload.start_date, payload.end_date)
     a = Audit(
-        title=clean_text(payload.title, max_len=256, required=True, label="title"),
+        title=clean_text(
+            payload.title, max_len=256, required=True, label="title", single_line=True
+        ),
         framework_slug=framework,
         audit_type=clean_audit_type(payload.audit_type),
         start_date=payload.start_date,
@@ -162,7 +164,9 @@ def update_audit(
             usernames(db, [a.created_by_user_id] if a.created_by_user_id else []),
         )
     if "title" in fields:
-        a.title = clean_text(payload.title, max_len=256, required=True, label="title")
+        a.title = clean_text(
+            payload.title, max_len=256, required=True, label="title", single_line=True
+        )
     if "framework_slug" in fields:
         a.framework_slug = clean_framework(payload.framework_slug)
     if "status" in fields:
@@ -494,7 +498,9 @@ def add_finding(
     row = AuditFinding(
         audit_id=a.id,
         kind=kind,
-        title=clean_text(payload.title, max_len=256, required=True, label="title"),
+        title=clean_text(
+            payload.title, max_len=256, required=True, label="title", single_line=True
+        ),
         description=clean_rich_text(
             payload.description, max_len=50000, label="description"
         ),
@@ -539,7 +545,9 @@ def update_finding(
             raise DomainError(status_code=400, detail="Invalid finding kind")
         row.kind = kind
     if "title" in fields:
-        row.title = clean_text(payload.title, max_len=256, required=True, label="title")
+        row.title = clean_text(
+            payload.title, max_len=256, required=True, label="title", single_line=True
+        )
     if "description" in fields:
         row.description = clean_rich_text(
             payload.description, max_len=50000, label="description"

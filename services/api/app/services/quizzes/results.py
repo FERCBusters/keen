@@ -18,6 +18,7 @@ from mosp.services.errors import DomainError
 from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.record_reference import reference
 from app.db.models import (
     IsmsPerson,
     Quiz,
@@ -370,11 +371,7 @@ def quiz_attempt_detail(
     if attempt is None:
         raise DomainError(status_code=404, detail="Quiz attempt not found")
     out = attempt_view(quiz, attempt.round, attempt, review="shown", show_score=True)
-    out["person"] = (
-        {"id": str(attempt.person.id), "name": attempt.person.name}
-        if attempt.person
-        else None
-    )
+    out["person"] = reference(attempt.person, "name")
     ids = {answer.position: str(answer.id) for answer in attempt.answers}
     for question in out["questions"]:
         question["answer_id"] = ids.get(question["position"])

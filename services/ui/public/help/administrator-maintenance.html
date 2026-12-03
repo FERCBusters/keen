@@ -5,7 +5,7 @@
 <li>Record the current image versions, database revision and configuration. Take a database backup and protect the corresponding artefacts, encryption material and environment secrets.</li>
 <li>Restore that backup in a test environment and rehearse the upgrade there first.</li>
 <li>Quiesce ingestion and writes for the window where a consistent rollback point is required.</li>
-<li>Build or pull the reviewed release, run <code>alembic upgrade head</code> once, start the API/UI and worker, and start beat after checking the migrations.</li>
+<li>Build or pull the reviewed release, run <code>alembic upgrade head</code> once, start the API/UI and the workers (<code>keen-worker</code>, <code>keen-mail-worker</code> and <code>keen-http-worker</code>), and start beat after checking the migrations.</li>
 <li>Verify sign-in, a framework node, an existing risk, a document version, a mapped event and an artefact download.</li>
 </ol>
 <div class="callout callout-caution"><p><strong>Rolling back.</strong> A container rollback is safe only if the earlier application understands the migrated schema. Otherwise restore the pre-upgrade database and compatible object state into an isolated recovery environment. Do not run an Alembic downgrade against production without a reviewed data-loss analysis.</p></div>

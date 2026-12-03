@@ -485,6 +485,31 @@ def test_a_long_name_is_shortened_and_a_large_map_keeps_its_hubs(world, monkeypa
     )
 
 
+def test_a_node_reads_only_the_start_of_its_text(world, monkeypatch):
+    # Whatever a writer or an imported feed stored, a request reads only as
+    # much of each text as a label needs.
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+
+    world.db.query(Risk).filter(Risk.threat_summary == "Outage").update(
+        {Risk.threat_summary: "Outage " + "x" * 100_000}
+    )
+    world.document.title = "Policy\n" + "y" * 240
+    world.db.commit()
+    statements = []
+    record = lambda *args: statements.append(args[2])  # noqa: E731
+    event.listen(Engine, "before_cursor_execute", record)
+    try:
+        data = read(world.admin)
+    finally:
+        event.remove(Engine, "before_cursor_execute", record)
+
+    assert "Outage " + "x" * 72 + "…" in labels(data, "risk")
+    assert "Policy " + "y" * 72 + "…" in labels(data, "document")
+    risks = [s for s in statements if "FROM risks" in s and "threat_summary" in s]
+    assert risks and all("substr(risks.threat_summary" in s for s in risks)
+
+
 def test_each_reader_sees_the_records_they_can_open(world):
     keen = world.keen  # noqa: F811
     # Without a permission a person sees what is theirs: the risk they own and
@@ -972,6 +997,37 @@ def test_a_reader_spends_the_allowance_only_on_what_they_can_see(world, monkeypa
     other.load_records()
     other.load_links()
     assert other.rows_left > everything.rows_left
+
+
+def test_what_records_affect_is_read_by_each_links_owner(world, monkeypatch):
+    # An uncorrelated IN under OR makes PostgreSQL hash, or past its memory
+    # rescan, the whole risk register for every link; each link's risk and
+    # PESTLE(E) item is instead an EXISTS keyed on the link.
+    from app.services import record_map
+    from mosp.services.context import ChangeContext
+
+    graph = record_map._Graph(
+        world.db, ChangeContext(actor=world.keen.user("isms.read", "risk.read")), "A"
+    )
+    read_rows = graph._link_rows
+    statements = []
+
+    def seen(query):
+        if query.column_descriptions[0]["entity"] is AffectedLink:
+            statements.append(
+                str(query.statement.compile(compile_kwargs={"literal_binds": True}))
+            )
+        return read_rows(query)
+
+    monkeypatch.setattr(graph, "_link_rows", seen)
+    graph.load_records()
+    graph.load_links()
+    (sql,) = statements
+    assert sql.count("EXISTS") == 2
+    assert "= affected_links.risk_id" in sql
+    assert "= affected_links.pestle_item_id" in sql
+    assert "affected_links.risk_id IN" not in sql
+    assert "affected_links.pestle_item_id IN" not in sql
 
 
 def test_relationships_are_read_only_for_the_audits_and_risks_a_reader_sees(

@@ -27,6 +27,7 @@ from app.services.entity_changelog import (
     risk_changelog_state,
 )
 from app.services.frameworks import framework_parameter
+from app.services.isms.access import can_read_isms
 from app.services.isms.link_diary import sync_entity_link_diary
 from app.services.pestle import _clean_lens, _clean_type
 from app.services.risks import (
@@ -124,8 +125,10 @@ def _score(likelihood, impact):
     )
 
 
-def _register_out(db, row, framework):
-    item = _risk_out(db, row, framework=framework, include_controls=True)
+def _register_out(db, row, framework, *, readable: bool):
+    item = _risk_out(
+        db, row, framework=framework, include_controls=True, readable=readable
+    )
     for field in (
         "register_likelihood",
         "register_impact",
@@ -190,7 +193,7 @@ def rate_risk(*, risk_id: uuid.UUID, payload: RegisterRating, user, db: Session)
         raise DomainError(400, "Invalid treatment strategy")
     if payload.treatment_status not in TREATMENT_STATUSES:
         raise DomainError(400, "Invalid treatment status")
-    before = _register_out(db, row, "iso_27001_2022")
+    before = _register_out(db, row, "iso_27001_2022", readable=can_read_isms(db, user))
     for field, value in payload.model_dump().items():
         if field == "treatment_status":
             set_treatment_status(row, value)
@@ -208,13 +211,15 @@ def rate_risk(*, risk_id: uuid.UUID, payload: RegisterRating, user, db: Session)
         entity_id=row.id,
         action="updated",
         before=before,
-        after=_register_out(db, row, "iso_27001_2022"),
+        after=_register_out(
+            db, row, "iso_27001_2022", readable=can_read_isms(db, user)
+        ),
         user=user,
         request_method="PATCH",
         request_path=f"/v1/risks/{risk_id}/register",
     )
     db.commit()
-    return _register_out(db, row, "iso_27001_2022")
+    return _register_out(db, row, "iso_27001_2022", readable=can_read_isms(db, user))
 
 
 def _csv_safe(value: Any) -> Any:
@@ -255,7 +260,7 @@ def add_library(*, payload: LibraryInput, user, db: Session):
     name = payload.name.strip()
     if (
         db.query(RiskLibraryEntry.id)
-        .filter(func.lower(RiskLibraryEntry.name) == name.lower())
+        .filter(func.lower(RiskLibraryEntry.name) == func.lower(name))
         .first()
     ):
         raise DomainError(409, "Library item already exists")
@@ -441,7 +446,7 @@ def export_register(*, framework: str = "iso_27001_2022", user, db: Session):
         output.seek(0)
         output.truncate(0)
         for row in db.query(Risk).order_by(Risk.created_at, Risk.id).yield_per(100):
-            item = _register_out(db, row, fw)
+            item = _register_out(db, row, fw, readable=can_read_isms(db, user))
             values = {
                 "asset": item["asset"],
                 "category": item["category"]["name"],

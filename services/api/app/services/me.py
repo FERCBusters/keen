@@ -25,6 +25,7 @@ from app.schemas import (
     SavedSearchCreatePayload,
     SavedSearchOut,
 )
+from app.security.permissions import can_chat
 from app.services.features import state
 from app.services.presentation import ALLOWED_THEMES
 from app.services.presentation import (
@@ -301,6 +302,7 @@ def _capabilities(db: Session, user: User, *, is_admin: bool) -> dict[str, bool]
         "incident_webhook_enabled": incident_webhook_enabled,
         "can_create_incidents": incident_webhook_enabled and allowed("incident.create"),
         "can_delete_incidents": allowed("incident.delete"),
+        "can_chat": can_chat(db, user),
     }
 
 

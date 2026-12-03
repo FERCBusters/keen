@@ -7,6 +7,7 @@ from typing import Any, NamedTuple, Optional, TypeVar, cast
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from mosp.core import task_deadline
+from mosp.security.json_shape import MAX_DECODED_VALUES, json_depth
 from mosp.security.redaction import (
     combine_redaction_status,
     mask_event_data_bytes,
@@ -246,6 +247,50 @@ class NormalisedFields(NamedTuple):
 MAX_SUMMARY_CHARS = 32_768
 
 
+def kept_payload(payload: Any, limit: int = MAX_DECODED_VALUES) -> Any:
+    """A collected record's payload as Keen keeps it as data.
+
+    Every view of a record encodes it value by value on the API's event loop,
+    so one of more values than Keen decodes outside JSON to is left to the
+    record's artifact, as a webhook body of that many values is kept as text.
+    """
+    if json_depth(payload, limit, max_values=limit) is None:
+        return {
+            "payload_omitted": f"The record holds more than {limit} values; "
+            "its artifact keeps it whole."
+        }
+    return payload
+
+
+# A pointer locates a record: the collector's own keys hold single values,
+# and no upstream value it copies needs more than this many.
+POINTER_VALUES = 1_000
+POINTER_OMITTED = "[too many values; the artifact keeps the record]"
+
+
+def kept_pointer(
+    pointer: dict[str, Any], limit: int = POINTER_VALUES
+) -> dict[str, Any]:
+    """A record's pointer as Keen keeps it, every view encoding it value by
+    value on the API's event loop: a member copied from upstream that holds
+    more than ``limit`` values is replaced, and the collector's own keys,
+    which locate the record and select a source's events, are kept."""
+
+    def kept(value: Any) -> Any:
+        if json_depth(value, limit, max_values=limit) is None:
+            return POINTER_OMITTED
+        return value
+
+    return {
+        source: (
+            {key: kept(value) for key, value in members.items()}
+            if isinstance(members, dict)
+            else kept(members)
+        )
+        for source, members in pointer.items()
+    }
+
+
 def normalise_ingested_fields(
     *,
     system: Optional[str],
@@ -315,10 +360,8 @@ def normalise_ingested_fields(
         storable(value)
         for value in (system, actor, action, outcome, summary, external_id)
     )
-    raw_pointer, normalized_payload = (
-        storable(raw_pointer),
-        storable(normalized_payload),
-    )
+    raw_pointer = kept_pointer(storable(raw_pointer))
+    normalized_payload = kept_payload(storable(normalized_payload))
 
     # Upstream labels can exceed PostgreSQL's indexed column widths, and a value
     # the column refuses would fail its whole collection run. Apply bounds after

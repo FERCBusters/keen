@@ -51,6 +51,22 @@ def _refuse_quiz_measure(db: Session, measure: IsmsEffectivenessMeasure) -> None
         )
 
 
+# What a measure's history keeps of its latest result: which result it was and
+# how it compares with the target, never the text that was submitted with it.
+_LATEST_KEPT = ("id", "recorded_at", "metric_value", "metric_unit", "threshold_status")
+
+
+def _history(db: Session, row: IsmsEffectivenessMeasure, fw: str) -> dict[str, Any]:
+    """A measure as its changelog records it: its own fields and a reference to
+    its latest result. Each result keeps its own history, so a change to the
+    measure copies nothing that was submitted."""
+    out = _effectiveness_measure_out(db, row, fw, include_entries=False)
+    latest = out["latest_entry"]
+    if latest is not None:
+        out["latest_entry"] = {key: latest[key] for key in _LATEST_KEPT}
+    return out
+
+
 def add_effectiveness_measure(
     *,
     payload: EffectivenessMeasurePayload,
@@ -73,7 +89,7 @@ def add_effectiveness_measure(
     db.flush()
     _apply_effectiveness_links(db, row.id, fw, payload, user)
     db.flush()
-    after = _effectiveness_measure_out(db, row, fw)
+    after = _history(db, row, fw)
     _record(db, "effectiveness_measure", row, "created", None, after, user, context)
     return row
 
@@ -88,7 +104,7 @@ def revise_effectiveness_measure(
 ) -> None:
     """Apply the payload's fields to a measure in the caller's transaction."""
     fw = row.framework_slug
-    before = _effectiveness_measure_out(db, row, fw)
+    before = _history(db, row, fw)
     fields = set(payload.model_fields_set or set())
     _validate_effectiveness_measure_payload(
         db, payload, user, fields=fields, row_id=row.id
@@ -97,7 +113,7 @@ def revise_effectiveness_measure(
     _apply_effectiveness_links(db, row.id, fw, payload, user)
     db.add(row)
     db.flush()
-    after = _effectiveness_measure_out(db, row, fw)
+    after = _history(db, row, fw)
     _record(db, "effectiveness_measure", row, "updated", before, after, user, context)
 
 
@@ -110,7 +126,7 @@ def remove_effectiveness_measure(
 ) -> None:
     """Delete a measure, its links and its results in the caller's transaction."""
     fw = row.framework_slug
-    before = _effectiveness_measure_out(db, row, fw)
+    before = _history(db, row, fw)
     _record(db, "effectiveness_measure", row, "deleted", before, None, user, context)
     _delete_entity_links(db, "effectiveness_measure", row.id, fw)
     db.query(IsmsEffectivenessMeasureSecret).filter(
@@ -220,7 +236,7 @@ def issue_submission_secret(
     shows it again. A replaced secret stops signing submissions at once.
     """
     row = _submission_measure(db, measure_id, framework)
-    before = _effectiveness_measure_out(db, row, row.framework_slug)
+    before = _history(db, row, row.framework_slug)
     secret = new_secret()
     try:
         sealed = encrypt(secret)
@@ -237,10 +253,13 @@ def issue_submission_secret(
     stored.created_at = _utcnow()
     db.add(stored)
     db.flush()
-    after = _effectiveness_measure_out(db, row, row.framework_slug)
+    after = _history(db, row, row.framework_slug)
     _record(db, "effectiveness_measure", row, "updated", before, after, user, context)
     db.commit()
-    return {"secret": secret, "measure": after}
+    return {
+        "secret": secret,
+        "measure": _effectiveness_measure_out(db, row, row.framework_slug),
+    }
 
 
 def revoke_submission_secret(
@@ -250,10 +269,10 @@ def revoke_submission_secret(
     row = _submission_measure(db, measure_id, framework)
     stored = db.get(IsmsEffectivenessMeasureSecret, row.id)
     if stored is not None:
-        before = _effectiveness_measure_out(db, row, row.framework_slug)
+        before = _history(db, row, row.framework_slug)
         db.delete(stored)
         db.flush()
-        after = _effectiveness_measure_out(db, row, row.framework_slug)
+        after = _history(db, row, row.framework_slug)
         _record(
             db, "effectiveness_measure", row, "updated", before, after, user, context
         )
@@ -395,7 +414,7 @@ def list_effectiveness_metric_entries(
         )
         .all()
     )
-    return {"items": [_metric_entry_out(row) for row in rows]}
+    return {"items": [_metric_entry_out(row, with_payload=False) for row in rows]}
 
 
 def _metric_entry_detail_out(

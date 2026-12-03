@@ -130,7 +130,7 @@ def name_held_outside(db: Session, name: str, profile_id: str) -> bool:
     return (
         db.query(KeenAgent.id)
         .filter(
-            func.lower(KeenAgent.name) == name.lower(),
+            func.lower(KeenAgent.name) == func.lower(name),
             KeenAgent.enabled.is_(True),
             KeenAgent.expires_at > utc_now_naive(),
             or_(

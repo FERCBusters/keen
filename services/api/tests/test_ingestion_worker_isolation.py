@@ -36,13 +36,17 @@ def test_every_polling_entry_point_routes_to_its_worker():
     assert queue(tasks.ingest_imap_connection_task.name, ("connection",)) == "imap"
     for task in (
         tasks.refresh_event_counter_cache_task,
-        tasks.security_notifications_task,
         tasks.integration_tick_task,
         tasks.dispatch_imap_task,
         tasks.backfill_rule_task,
         tasks.evidence_retention_task,
     ):
         assert queue(task.name) == "celery"
+    # Security and notification mail wait behind no internal job, such as a
+    # run of reminders.
+    for task in (tasks.security_notifications_task, tasks.notification_emails_task):
+        assert queue(task.name) == "mail"
+    assert queue(tasks.send_reminders_task.name) == "celery"
 
 
 def test_every_ingest_http_task_ends_after_its_collection_budgets():
@@ -194,6 +198,7 @@ def test_compose_workers_and_python_capability_policy():
     for name in (
         "keen-api",
         "keen-worker",
+        "keen-mail-worker",
         "keen-http-worker",
         "keen-imap-worker",
         "keen-beat",
@@ -203,6 +208,7 @@ def test_compose_workers_and_python_capability_policy():
         assert not services[name].get("cap_add")
     for name, expected in (
         ("keen-worker", "celery"),
+        ("keen-mail-worker", "mail"),
         ("keen-http-worker", "ingest-http"),
         ("keen-imap-worker", "imap"),
     ):
@@ -214,6 +220,7 @@ def test_compose_workers_and_python_capability_policy():
     assert not http.get("ports") and not http.get("profiles")
     builds = yaml.safe_load((root / "docker-compose.build.yml").read_text())["services"]
     assert builds["keen-http-worker"]["build"] == builds["keen-api"]["build"]
+    assert builds["keen-mail-worker"]["build"] == builds["keen-api"]["build"]
 
 
 def test_compose_refuses_to_start_without_backing_service_passwords():

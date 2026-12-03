@@ -13,6 +13,7 @@ from .artifacts import router as artifacts_router
 from .assurance import router as assurance_router
 from .audits import router as audits_router
 from .bookstack_sections import router as bookstack_sections_router
+from .chat import router as chat_router
 from .clauses import router as clauses_router
 from .control_links import router as control_links_router
 from .controls import router as controls_router
@@ -115,6 +116,11 @@ OPENAPI_TAGS = [
         "description": "AI agent access over the Model Context Protocol: the MCP "
         "endpoint, its OAuth endpoints, consent and each person's connections.",
     },
+    {
+        "name": "Chat",
+        "description": "Keen chat: each person's conversations with the "
+        "configured language model, their uploads and change approvals.",
+    },
 ]
 
 router = Router()
@@ -160,3 +166,4 @@ router.include_router(source_connections_router, tags=["Admin"])
 router.include_router(features_router, tags=["Admin"])
 router.include_router(ueu_router, tags=["UEU"])
 router.include_router(mcp_router, tags=["MCP"])
+router.include_router(chat_router, tags=["Chat"])

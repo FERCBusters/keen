@@ -8,6 +8,7 @@ from typing import Any, NoReturn
 
 from cryptography.fernet import InvalidToken
 from mosp.core.datetime_utils import parse_iso_datetime, utc_now_naive
+from mosp.security.json_shape import json_depth
 from mosp.security.rate_limit import address_window_allow
 from mosp.security.redaction import (
     mask_event_data_obj,
@@ -32,7 +33,7 @@ from app.ingest.common import masked_link
 from app.integrations.errors import IntegrationError
 from app.integrations.transport import decrypt
 from app.security import signed_webhooks
-from app.security.request_policy import MAX_METRIC_SUBMISSION
+from app.security.request_policy import MAX_JSON_VALUES, MAX_METRIC_SUBMISSION
 from app.services import inbox
 from app.services.entity_changelog import record_entity_changelog
 from app.services.ingestion_pause import require_receiving
@@ -143,7 +144,7 @@ def _submission_target(
     try:
         named = IsmsEffectivenessMeasure.id == uuid.UUID(cleaned)
     except ValueError:
-        named = func.lower(IsmsEffectivenessMeasure.metric_key) == cleaned.lower()
+        named = func.lower(IsmsEffectivenessMeasure.metric_key) == func.lower(cleaned)
     # One query whether or not the measure exists or has a secret.
     found = (
         db.query(IsmsEffectivenessMeasure, IsmsEffectivenessMeasureSecret)
@@ -198,6 +199,10 @@ def submit_signed_metric(
         payload = json.loads(body.decode("utf-8")) if body else {}
     except (ValueError, RecursionError):
         raise DomainError(status_code=400, detail="Expected JSON payload") from None
+    # A stored submission holds no more values than any other JSON body: each
+    # later reader of the result pays for every one.
+    if json_depth(payload, MAX_JSON_VALUES, max_values=MAX_JSON_VALUES) is None:
+        raise DomainError(status_code=413, detail="Request body holds too many values")
     scope = f"isms-metric:{measure.id}"
     try:
         claimed = signed_webhooks.claim(redis, scope, signature)
@@ -277,7 +282,7 @@ def record_metric(
         and not db.query(Event.id).filter(Event.id == source_event_id).first()
     ):
         raise DomainError(status_code=400, detail="Unknown source_event_id")
-    from mosp.security.urls import external_url
+    from app.security.links import external_url
 
     try:
         source_url = external_url(payload.get("source_url") or payload.get("url"))

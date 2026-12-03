@@ -380,6 +380,21 @@ export function withMapLink(links) {
   return list;
 }
 
+// Chat follows the Map for accounts that may use it (KEEN_CHAT_ENABLED and
+// chat.use); the API refuses everyone else whatever the navigation shows.
+export function withChatLink(links) {
+  const list = [...links];
+  if (list.some((link) => link?.key === 'chat')) return list;
+  const after = list.findIndex((link) => link?.key === 'map');
+  list.splice(after < 0 ? list.length : after + 1, 0, {
+    key: 'chat',
+    label: 'Chat',
+    href: '/chat.html',
+    requireAny: ['can_chat'],
+  });
+  return list;
+}
+
 // The bell's notification kinds: questions for everyone who has them, and
 // suggested mapping rules for administrators. Several kinds make the bell a menu.
 export function bellItems(me) {
@@ -427,7 +442,7 @@ async function initialiseNavbar(...args) {
   const menus = Object.prototype.hasOwnProperty.call(cfg.bell || {}, 'items');
   const me = await _mospInitNavbar({
     ...cfg,
-    links: withMapLink(withStoriesLink(cfg.links)),
+    links: withChatLink(withMapLink(withStoriesLink(cfg.links))),
     auth: { ...cfg.auth, meCacheMs: 0 },
     bell: {
       ...cfg.bell,

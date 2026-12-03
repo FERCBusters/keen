@@ -33,6 +33,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Table,
     Text,
@@ -2301,6 +2302,15 @@ class IsmsMeetingPerson(Base):
 
 class IsmsMeetingLink(Base):
     __tablename__ = "isms_meeting_links"
+    __table_args__ = (
+        Index(
+            "uq_isms_meeting_links_document",
+            "meeting_id",
+            "document_id",
+            unique=True,
+            postgresql_where=sql_text("document_id IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -3355,6 +3365,42 @@ class SecurityNotification(Base, SecurityNotificationMixin):
     pass
 
 
+class NotificationEmail(Base):
+    """A notification's email, waiting to be sent or recently sent.
+
+    Notification mail has an outbox of its own, delivered by a task of its
+    own, so however many people one change notifies, account security mail
+    (verification links, sign-in and connection alerts) never waits behind
+    it. The columns are those mosp.services.outbox delivers.
+    """
+
+    __tablename__ = "notification_emails"
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    recipient: Mapped[str] = mapped_column(Text, nullable=False)
+    subject: Mapped[str] = mapped_column(Text, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False
+    )
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    __table_args__ = (
+        Index("ix_notification_emails_pending", "status", "next_attempt_at"),
+        Index("ix_notification_emails_user_status", "user_id", "status"),
+    )
+
+
 class InboxItem(Base):
     """Something a person is told about in their inbox.
 
@@ -4154,4 +4200,140 @@ class McpToken(Base):
 
     __table_args__ = (
         CheckConstraint("kind in ('access','refresh')", name="ck_mcp_tokens_kind"),
+        # Cleanup (mcp_oauth.remove_expired) runs on public OAuth requests and
+        # reads only these rows, however many used refresh tokens a grant has.
+        Index(
+            "ix_mcp_tokens_salted_used_at",
+            "used_at",
+            postgresql_where=sql_text("rotation_salt IS NOT NULL"),
+        ),
+        Index(
+            "ix_mcp_tokens_unused_expires_at",
+            "expires_at",
+            postgresql_where=sql_text("used_at IS NULL"),
+        ),
     )
+
+
+class ChatSettings(Base):
+    """Singleton: how long Keen chat keeps conversations after their last
+    message; None keeps them until their owner deletes them."""
+
+    __tablename__ = "chat_settings"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    retention_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utcnow
+    )
+    updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_chat_settings_singleton"),
+        CheckConstraint(
+            "retention_days IS NULL OR (retention_days >= 1 AND retention_days <= 3650)",
+            name="ck_chat_settings_retention_days",
+        ),
+    )
+
+
+class ChatConversation(Base):
+    """One person's conversation with Keen chat; only its owner opens it."""
+
+    __tablename__ = "chat_conversations"
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utcnow
+    )
+    # While a turn runs: the time after which another may start, should the
+    # one running never finish.
+    busy_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    __table_args__ = (
+        Index("ix_chat_conversations_user_updated", "user_id", "updated_at"),
+        Index("ix_chat_conversations_updated", "updated_at"),
+    )
+
+
+class ChatMessage(Base):
+    """A message of a conversation, in the order the model reads them.
+
+    The person's messages, the model's (with the tool calls it made) and each
+    tool call's result. A change waits as ``pending`` until the person declines
+    it or approves it; an approved change is ``made`` or ``failed`` once Keen
+    has its result, and stays ``approved`` if the turn ended before then.
+    """
+
+    __tablename__ = "chat_messages"
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("chat_conversations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    tool_calls: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    tool_call_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    tool_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    tool_arguments: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # A tool result's read scopes when it was read; once its owner no longer
+    # holds one of them, the result is withheld (app.services.chat.store).
+    read_with: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utcnow
+    )
+    __table_args__ = (
+        UniqueConstraint(
+            "conversation_id", "position", name="uq_chat_messages_position"
+        ),
+        CheckConstraint(
+            "role IN ('user','assistant','tool')", name="ck_chat_messages_role"
+        ),
+        CheckConstraint(
+            "status IS NULL OR status IN "
+            "('done','failed','pending','approved','made','declined')",
+            name="ck_chat_messages_status",
+        ),
+    )
+
+
+class ChatUpload(Base):
+    """A file uploaded to a conversation for the model to read or store in
+    Keen. Kept a day at most, and never served back."""
+
+    __tablename__ = "chat_uploads"
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("chat_conversations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    # The file's text, for a UTF-8 text file; None for any other file.
+    text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utcnow
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    __table_args__ = (Index("ix_chat_uploads_user", "user_id"),)

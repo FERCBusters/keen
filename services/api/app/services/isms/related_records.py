@@ -120,11 +120,16 @@ def _title(kind, row) -> str:
     )
 
 
+# A link names its target by a label this long at most: some titles are a
+# record's prose (an objective's goal, a risk's threat summary).
+TITLE_CHARS = 256
+
+
 def target_summary(kind, row):
     return {
         "target_type": kind,
         "target_id": str(row.id),
-        "title": _title(kind, row),
+        "title": str(_title(kind, row))[:TITLE_CHARS],
         "url": PAGES[kind].format(id=row.id),
     }
 

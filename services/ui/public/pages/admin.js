@@ -1249,6 +1249,8 @@ document.getElementById('adminTabs')?.addEventListener('shown.bs.tab', (e) => {
 
 import { initEvidenceRetention } from '/pages/evidence-retention.js';
 initEvidenceRetention(isAdmin);
+import { initChatRetention } from '/pages/chat-retention.js';
+initChatRetention(isAdmin);
 
 // Populate the collapsed source catalogue even when its tab starts active.
 loadSourceCatalogue();

@@ -9,7 +9,7 @@ attendees; people who were only attendees do not.
 import uuid
 from datetime import timedelta
 
-from app.db.models import InboxItem, QuizRound, SecurityNotification
+from app.db.models import InboxItem, NotificationEmail, QuizRound
 from app.services import inbox, me
 from app.services.schedules import today_for_schedule
 
@@ -54,7 +54,7 @@ def test_a_notification_waits_unread_until_its_reader_can_open_it(world, monkeyp
     ada = world.students[0]
     client = _choose_delivery(world.keen, ada.user, "email", "ada@example.test")
     quiz = world.ready(people=[ada])
-    emailed = world.db.query(SecurityNotification).count()
+    emailed = world.db.query(NotificationEmail).count()
     opens = today_for_schedule() + timedelta(days=3)
     started = world.post(
         world.manager,
@@ -73,7 +73,7 @@ def test_a_notification_waits_unread_until_its_reader_can_open_it(world, monkeyp
         user_id=ada.user.id, subject_id=round_id
     )
     assert (item.kind, item.read_at) == ("quiz_round", None)
-    assert world.db.query(SecurityNotification).count() == emailed
+    assert world.db.query(NotificationEmail).count() == emailed
     assert _items(client)["items"] == []
 
     row = world.db.get(QuizRound, round_id)

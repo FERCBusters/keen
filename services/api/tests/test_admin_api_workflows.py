@@ -651,6 +651,7 @@ def test_permissions_are_created_once_with_valid_codes(admin):
     codes = [row["code"] for row in admin.call("GET", "/v1/admin/permissions")]
     assert codes == [
         "audits.admin",
+        "chat.use",
         "quiz.manage",
         "quiz.read",
         "reports.export",

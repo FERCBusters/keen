@@ -12,7 +12,6 @@ import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
 
 import httpx2 as httpx
 from mosp.core.task_deadline import TIME_LIMITS
@@ -46,12 +45,16 @@ from app.ingest.connections import (
 )
 from app.ingest.http import client as ingestion_client
 from app.ingest.registry import HTTP_QUEUE, Source, register
+from app.security.links import external_url
 from app.services.ingestion_pause import pausable
 from app.services.isms.link_diary import sync_entity_link_diary
+from app.services.risks import THREAT_SUMMARY_MAX
 
 BASE = "https://api.riskledger.com/alpha"
 FRAMEWORK = "RISKLEDGER:ASSESSMENT"
 NAMESPACE = uuid.UUID("5263aecb-5782-4716-b234-47a4d266067b")
+# Upstream identifiers, scales and statuses kept on an imported risk.
+CONTEXT_VALUE_MAX = 256
 
 
 class RiskLedgerError(ValueError):
@@ -230,18 +233,20 @@ def _text(row, key, default=""):
     return value if isinstance(value, str) else default
 
 
+def _kept(value):
+    """An upstream field kept on a risk for review, as short as such fields
+    are; the snapshot event keeps the whole upstream record."""
+    if value is None or isinstance(value, bool | int | float):
+        return value
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    return text[:CONTEXT_VALUE_MAX]
+
+
 def _safe_website(value):
+    """A vendor's website as Keen would store it from its own form, or none."""
     try:
-        u = urlsplit(value)
-        return (
-            value[:2048]
-            if u.scheme in ("https", "http")
-            and u.hostname
-            and not u.username
-            and not u.password
-            else ""
-        )
-    except ValueError:
+        return external_url(value) or ""
+    except (ValueError, TypeError, AttributeError):
         return ""
 
 
@@ -404,7 +409,7 @@ def _risk(db, org, row, vendor, control):
         # Upstream scales and status enum are not defined as Keen's 5x5 ratings.
         # Preserve those values for a human review rather than inventing a conversion.
         context = {
-            k: row.get(k)
+            k: _kept(row.get(k))
             for k in (
                 "id",
                 "supplierID",
@@ -421,7 +426,11 @@ def _risk(db, org, row, vendor, control):
         risk = Risk(
             id=local,
             asset_id=asset.id,
-            threat_summary=_text(row, "name") + "\n\n" + _text(row, "description"),
+            # Held to the bound every other writer keeps; the snapshot event
+            # keeps the whole upstream record.
+            threat_summary=(_text(row, "name") + "\n\n" + _text(row, "description"))[
+                :THREAT_SUMMARY_MAX
+            ],
             note="Imported from Risk Ledger; review ownership, score and treatment in Keen. Original values: "
             + storable_text(json.dumps(context, ensure_ascii=False)),
             mitigator_context={"riskledger": {"organisation_id": org, **context}},

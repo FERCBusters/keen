@@ -609,7 +609,24 @@ def test_soa_swot_framework_scope_permissions_and_feature_gate(keen):
         401,
         {"detail": "Not authenticated"},
     )
-    assert len(reader.get(path).json()["swot_items"]) == 2
+    from sqlalchemy import event
+
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    engine = keen.db.get_bind().engine
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        assert len(reader.get(path).json()["swot_items"]) == 2
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    # Each item's links are looked up by its key: an uncorrelated IN under OR
+    # would hash, or past its memory rescan, every link for each item.
+    (chosen,) = [s for s in statements if "ORDER BY isms_swot.significance" in s]
+    assert chosen.count("EXISTS") == 2
+    assert "isms_swot.id IN" not in chosen
     assert (
         reader.get("/v1/statement-of-applicability?framework=other").json()[
             "swot_items"

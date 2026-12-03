@@ -31,7 +31,7 @@ API = pathlib.Path(__file__).resolve().parents[1]
 APP = SOURCES
 
 # Page-keeping loops outside an allowance, and why their memory stays bounded.
-CLOUD = "the provider's own API, bounded by its page limit (SECURITY.md)"
+CLOUD = "the provider's own API, bounded by its page limit (docs/security/outbound-and-collection.md)"
 UNBOUNDED_BY_DESIGN = {
     ("ingest/bookstack.py", "_list_page_items"): "runs inside _list_pages' allowance",
     ("ingest/elasticsearch.py", "_window"): "stores each page before the next",

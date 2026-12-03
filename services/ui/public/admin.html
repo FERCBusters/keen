@@ -39,7 +39,7 @@
 <li class="nav-item" role="presentation"><button class="nav-link" id="tab-evidence-config" data-bs-toggle="tab" data-bs-target="#pane-evidence-config" type="button" role="tab" aria-controls="pane-evidence-config" aria-selected="false"><i class="bi bi-diagram-3" aria-hidden="true"></i> Sources &amp; evidence mapping</button></li>
 <li class="nav-item" role="presentation"><button class="nav-link" id="tab-integrations" data-bs-toggle="tab" data-bs-target="#pane-integrations" type="button" role="tab" aria-controls="pane-integrations" aria-selected="false"><i class="bi bi-plug" aria-hidden="true"></i> API ingester builder</button></li>
 <li class="nav-item" role="presentation"><button class="nav-link" id="tab-ingest" data-bs-toggle="tab" data-bs-target="#pane-ingest" type="button" role="tab" aria-controls="pane-ingest" aria-selected="false"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i> Ingest runners</button></li>
-<li class="nav-item" role="presentation"><button class="nav-link" id="tab-retention" data-bs-toggle="tab" data-bs-target="#pane-retention" type="button" role="tab" aria-controls="pane-retention" aria-selected="false"><i class="bi bi-database" aria-hidden="true"></i> Evidence retention</button></li>
+<li class="nav-item" role="presentation"><button class="nav-link" id="tab-retention" data-bs-toggle="tab" data-bs-target="#pane-retention" type="button" role="tab" aria-controls="pane-retention" aria-selected="false"><i class="bi bi-database" aria-hidden="true"></i> Retention</button></li>
 <li class="nav-item" role="presentation"><button class="nav-link" id="tab-diary" data-bs-toggle="tab" data-bs-target="#pane-diary" type="button" role="tab" aria-controls="pane-diary" aria-selected="false"><i class="bi bi-journal-plus" aria-hidden="true"></i> Add diary evidence</button></li>
 <li class="admin-nav-label" role="presentation">Access</li>
 <li class="nav-item" role="presentation"><button class="nav-link" id="tab-users" data-bs-toggle="tab" data-bs-target="#pane-users" type="button" role="tab" aria-controls="pane-users" aria-selected="false"><i class="bi bi-people" aria-hidden="true"></i> Users</button></li>
@@ -93,6 +93,17 @@
     <div class="d-flex flex-wrap justify-content-between gap-2"><h3 class="h5">Cleanup status</h3><button type="button" id="retention-refresh" class="btn btn-outline-secondary btn-sm">Refresh</button></div>
     <div id="retention-progress" aria-live="polite"></div>
     <div class="d-flex flex-wrap gap-2 mt-3"><button id="retention-cancel" type="button" class="btn btn-outline-danger" hidden>Cancel active purge</button><button id="retention-retry" type="button" class="btn btn-outline-primary" hidden>Retry stored-file cleanup</button></div>
+  </div></div>
+  <h2 class="h4 mt-4">Chat conversations</h2>
+  <div class="card"><div class="card-body">
+    <p>Keen chat conversations hold copies of what the assistant read. Each is deleted this long after its last message; files uploaded to a conversation are deleted after a day.</p>
+    <form id="chat-retention-form" class="row g-2 align-items-end">
+      <div class="col-md-5"><label for="chat-retention-mode" class="form-label">Keep conversations</label>
+      <select id="chat-retention-mode" class="form-select"><option value="days">For a number of days after their last message</option><option value="keep">Until their owner deletes them</option></select></div>
+      <div class="col-md-3" id="chat-retention-days-wrap"><label for="chat-retention-days" class="form-label">Days</label><input id="chat-retention-days" class="form-control" type="number" min="1" max="3650" step="1"></div>
+      <div class="col-md-4"><button id="chat-retention-save" class="btn btn-primary" type="submit" disabled>Save chat retention</button></div>
+    </form>
+    <p id="chat-retention-status" class="mt-2 mb-0" role="status"></p>
   </div></div>
 </section>
 

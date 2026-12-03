@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
 from mosp.security.rich_text import rich_text_has_text
@@ -39,8 +41,13 @@ def create_meeting(
     if not payload.date:
         raise DomainError(status_code=400, detail="date is required")
     row = IsmsMeeting(
+        # One line: the title reaches notification emails.
         title=clean_text(
-            payload.title or "ISMS meeting", max_len=256, required=True, label="title"
+            payload.title or "ISMS meeting",
+            max_len=256,
+            required=True,
+            label="title",
+            single_line=True,
         ),
         date=payload.date,
         start_time=payload.start_time,
@@ -60,10 +67,12 @@ def create_meeting(
     )
     _replace_meeting_links(db, row, payload.links or [])
     _apply_links(db, "meeting", row.id, fw, payload, user)
-    if rich_text_has_text(row.agenda_minutes_notes):
-        inbox.meeting_minutes(db, row, inbox.meeting_attendees(db, row.id), user)
     after = _meeting_out(db, row, fw)
     _record(db, "meeting", row, "created", None, after, user, context)
+    # Notified last, just before the commit: notify holds the notification
+    # lock until then.
+    if rich_text_has_text(row.agenda_minutes_notes):
+        inbox.meeting_minutes(db, row, inbox.meeting_attendees(db, row.id), user)
     db.commit()
     db.refresh(row)
     return _meeting_out(db, row, fw)
@@ -109,7 +118,9 @@ def update_meeting(
     attended = inbox.meeting_attendees(db, row.id)
     fields = set(payload.model_fields_set or set())
     if "title" in fields:
-        row.title = clean_text(payload.title, max_len=256, required=True, label="title")
+        row.title = clean_text(
+            payload.title, max_len=256, required=True, label="title", single_line=True
+        )
     if "date" in fields and payload.date:
         row.date = payload.date
     if "start_time" in fields:
@@ -121,26 +132,40 @@ def update_meeting(
     row.updated_at = _utcnow()
     db.add(row)
     db.flush()
+
+    # Each list is replaced only when it is named: an update naming the
+    # attendees keeps the apologies, and the access they give, as they are.
+    def named(field: str, value: list[uuid.UUID] | None) -> list[uuid.UUID] | None:
+        return (value or []) if field in fields else None
+
     if "attendee_user_ids" in fields or "apology_user_ids" in fields:
         _replace_meeting_people(
-            db, row, payload.attendee_user_ids or [], payload.apology_user_ids or []
+            db,
+            row,
+            named("attendee_user_ids", payload.attendee_user_ids),
+            named("apology_user_ids", payload.apology_user_ids),
         )
     if "attendee_person_ids" in fields or "apology_person_ids" in fields:
         _replace_meeting_person_links(
-            db, row, payload.attendee_person_ids or [], payload.apology_person_ids or []
+            db,
+            row,
+            named("attendee_person_ids", payload.attendee_person_ids),
+            named("apology_person_ids", payload.apology_person_ids),
         )
     if "links" in fields:
         _replace_meeting_links(db, row, payload.links or [])
     _apply_links(db, "meeting", row.id, fw, payload, user)
+    after = _meeting_out(db, row, fw)
+    _record(db, "meeting", row, "updated", before, after, user, context)
     if rich_text_has_text(row.agenda_minutes_notes):
         # Attendees hear once that minutes are there: all of them when the
         # minutes first appear, and attendees added later when they join.
+        # Notified last, just before the commit, as notify holds the
+        # notification lock until then.
         attendees = inbox.meeting_attendees(db, row.id)
         inbox.meeting_minutes(
             db, row, attendees - attended if had_minutes else attendees, user
         )
-    after = _meeting_out(db, row, fw)
-    _record(db, "meeting", row, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
     return _meeting_out(db, row, fw)

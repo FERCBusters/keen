@@ -38,7 +38,9 @@ def test_meeting_people_are_listed_once_and_replaced_only_when_sent(isms):  # no
         attendee_person_ids=[person["id"], person["id"]],
         links=[
             {"link_type": "isms_document", "document_id": isms.document["id"]},
+            {"link_type": "isms_document", "document_id": isms.document["id"]},
             {"title": "Slides", "url": "https://files.example/slides.pdf"},
+            {"title": "Again", "url": "https://files.example/slides.pdf"},
         ],
     )
 
@@ -53,17 +55,47 @@ def test_meeting_people_are_listed_once_and_replaced_only_when_sent(isms):  # no
         ("external_url", "Slides", "https://files.example/slides.pdf"),
     ]
 
+    # A linked document is named, not copied: the meeting carries none of its
+    # content, and at most MEETING_LINKS links are taken at once.
+    assert meeting["links"][0]["document"] == {
+        "id": isms.document["id"],
+        "title": "Security policy",
+        "document_type": isms.document["document_type"],
+        "display": "Security policy",
+    }
+    many = [{"title": "x", "url": f"https://files.example/{n}"} for n in range(201)]
+    _meeting(isms, status=422, links=many)
+
     path = f"{MEETINGS}/{meeting['id']}"
     retitled = isms.manage("PATCH", path, {"title": "Quarterly risk review"})
     assert retitled["attendee_user_ids"] == [member]
     assert retitled["attendee_person_ids"] == [person["id"]]
     assert len(retitled["links"]) == 2
 
+    # A list that is not sent is kept: emptying the attendees keeps the
+    # apologies, and the access to the meeting they give.
     emptied = isms.manage(
         "PATCH", path, {"attendee_user_ids": [], "apology_person_ids": [], "links": []}
     )
-    assert (emptied["attendee_user_ids"], emptied["apology_user_ids"]) == ([], [])
-    assert (emptied["attendee_person_ids"], emptied["links"]) == ([], [])
+    assert (emptied["attendee_user_ids"], emptied["apology_user_ids"]) == (
+        [],
+        [manager],
+    )
+    assert (emptied["attendee_person_ids"], emptied["links"]) == ([person["id"]], [])
+    swapped = isms.manage(
+        "PATCH",
+        path,
+        {
+            "apology_user_ids": [member],
+            "attendee_person_ids": [],
+            "apology_person_ids": [person["id"]],
+        },
+    )
+    assert (swapped["attendee_user_ids"], swapped["apology_user_ids"]) == ([], [member])
+    assert (swapped["attendee_person_ids"], swapped["apology_person_ids"]) == (
+        [],
+        [person["id"]],
+    )
 
 
 @pytest.mark.parametrize(
@@ -182,3 +214,44 @@ def test_access_entries_name_existing_roles(isms):  # noqa: F811
     )
     assert refused["detail"] == "Unknown organisation chart role"
     assert isms.manage("GET", path)["role_org_node_ids"] == [role]
+
+
+def test_a_records_history_names_its_controls_without_their_catalogue_text(isms):  # noqa: F811
+    # A record names each linked control by reference, in its answers and in
+    # its history, so adding or removing one control records the reference,
+    # never every linked control's justification or exclusion reason; the
+    # control's own answer still shows them.
+    from app.db.models import ControlItem, EntityChangelog
+
+    reason = "Excluded because " * 200
+    controls = isms.db.query(ControlItem).filter_by(framework_slug="A").all()
+    excluded = controls[1]
+    excluded.in_scope = False
+    excluded.meta = {"exclusion_reason": reason}
+    isms.db.commit()
+    path = f"/v1/isms/objectives/{isms.objective['id']}"
+    both = [str(c.id) for c in controls]
+    answer = isms.manage("PATCH", path, {"controls": both})
+    assert "Excluded because" not in str(answer)
+    assert {c["in_scope"] for c in answer["controls"]} == {True, False}
+    isms.manage("PATCH", path, {"controls": both[:1]})
+    isms.db.expire_all()
+    history = (
+        isms.db.query(EntityChangelog)
+        .filter_by(
+            entity_type="isms_objective",
+            entity_id=uuid.UUID(isms.objective["id"]),
+            action="updated",
+        )
+        .all()
+    )
+    assert len(history) == 2
+    for item in history:
+        assert any(change["field"] == "controls" for change in item.changes)
+        assert "Excluded because" not in str(
+            [item.before_state, item.after_state, item.changes]
+        )
+        for state in (item.before_state, item.after_state):
+            assert {tuple(sorted(c)) for c in state["controls"]} == {
+                ("framework", "id", "in_scope", "ref", "title", "type")
+            }

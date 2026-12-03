@@ -251,6 +251,54 @@ def test_an_asset_records_its_place_licence_and_owner(reg):
     assert reg.call(reg.reader, "GET", f"assets/{created['id']}") == created
 
 
+def test_an_assets_history_names_its_licence_and_owner_without_their_descriptions(
+    reg,
+):
+    # An asset names its licence and owner by id and name, in its answers and
+    # its history, so neither a list of assets nor changing either repeats the
+    # other record's text.
+    from app.db.models import EntityChangelog, IsmsLicense
+
+    described = "described " * 300
+    owner = reg.node("Database owner")
+    seat = reg.manage("POST", "licenses", {"name": "Enterprise seat"})
+    reg.keen.db.query(IsmsOrgNode).update({IsmsOrgNode.description: described})
+    reg.keen.db.query(IsmsLicense).update({IsmsLicense.description: described})
+    reg.keen.db.commit()
+    created = reg.asset(license_id=seat["id"], owner_org_node_id=owner)
+    assert created["owner_org_node"] == {
+        "id": owner,
+        "name": "Database owner",
+        "node_type": "role",
+    }
+    assert created["license_entity"] == {"id": seat["id"], "name": "Enterprise seat"}
+    listed = reg.reader.get("/v1/isms/assets")
+    assert listed.status_code == 200, listed.text
+    assert described not in listed.text
+    reg.manage("PATCH", f"assets/{created['id']}", {"description": "Salaries"})
+    reg.manage("DELETE", f"assets/{created['id']}")
+    reg.keen.db.expire_all()
+    history = (
+        reg.keen.db.query(EntityChangelog)
+        .filter_by(entity_type="isms_asset", entity_id=uuid.UUID(created["id"]))
+        .all()
+    )
+    assert sorted(item.action for item in history) == ["created", "deleted", "updated"]
+    for item in history:
+        assert described not in str([item.before_state, item.after_state, item.changes])
+        for state in (item.before_state, item.after_state):
+            if state is not None:
+                assert state["license_entity"] == {
+                    "id": seat["id"],
+                    "name": "Enterprise seat",
+                }
+                assert state["owner_org_node"] == {
+                    "id": owner,
+                    "name": "Database owner",
+                    "node_type": "role",
+                }
+
+
 ASSET_FIELDS = (
     "asset",
     "name",
@@ -322,6 +370,25 @@ def test_an_asset_name_is_unique_within_its_subcategory(reg):
         ("Payroll database", "Databases"),
         ("Payroll database", "Spreadsheets"),
     ]
+
+    # Names that differ only in case, from before names were compared that way,
+    # still refuse a rename onto them rather than failing.
+    db = reg.keen.db
+    db.add(
+        RiskAsset(
+            name="PAYROLL DATABASE",
+            category_id=uuid.UUID(original["category_id"]),
+            subcategory_id=uuid.UUID(original["subcategory_id"]),
+        )
+    )
+    db.commit()
+    renamed = reg.manage(
+        "PATCH",
+        f"assets/{elsewhere['id']}",
+        {"subcategory_id": original["subcategory_id"]},
+        400,
+    )
+    assert renamed["detail"] == "Asset already exists"
 
 
 @pytest.mark.parametrize(

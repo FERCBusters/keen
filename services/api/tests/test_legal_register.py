@@ -1491,6 +1491,22 @@ def test_the_statement_of_applicability_counts_items_mapped_to_the_framework(kee
 # --- The owner's own items ------------------------------------------------------------
 
 
+def test_an_items_links_are_looked_up_by_its_key():
+    # An uncorrelated IN under OR makes PostgreSQL hash, or past its memory
+    # rescan, every link for each item; each link table is instead an EXISTS
+    # keyed on the item.
+    from sqlalchemy import select
+
+    sql = str(
+        select(IsmsLegalItem.id)
+        .where(service._mapped("A"))
+        .compile(compile_kwargs={"literal_binds": True})
+    )
+    assert sql.count("EXISTS") == 2
+    assert sql.count("= isms_legal_items.id") == 2
+    assert "isms_legal_items.id IN" not in sql
+
+
 def test_an_owner_lists_the_items_they_own_on_their_account(keen):  # noqa: F811
     owner = keen.user()
     other = keen.user()
@@ -1547,3 +1563,25 @@ def test_an_owner_lists_the_items_they_own_on_their_account(keen):  # noqa: F811
         404,
         {"detail": "This feature is disabled by an administrator."},
     )
+
+
+def test_an_owner_is_sent_a_few_reminders_a_run(keen, smtp, monkeypatch):  # noqa: F811
+    # However many items are made due for one owner, a run sends them a few
+    # reminders and leaves the rest due, so its mail stays short.
+    monkeypatch.setattr(settings, "reminder_days_before", 2)
+    monkeypatch.setattr(service, "REMINDERS_PER_OWNER", 2)
+    owner = keen.user()
+    owner.email = "owner@example.test"
+    keen.db.commit()
+    manager = keen.client(keen.user("isms.manage"))
+    today = date(2026, 11, 26)
+    for n in range(3):
+        create(
+            manager,
+            title=f"Item {n}",
+            owner_user_id=str(owner.id),
+            next_assessment_date="2026-11-27",
+        )
+    assert service.send_assessment_reminders(keen.db, today=today)["sent"] == 2
+    assert service.send_assessment_reminders(keen.db, today=today)["sent"] == 1
+    assert len(smtp.instances) == 3

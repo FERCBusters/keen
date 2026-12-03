@@ -308,13 +308,14 @@ def test_registration_makes_every_client_public_and_names_it_safely(mcp):
     assert body["grant_types"] == ["authorization_code", "refresh_token"]
     assert (
         body["client_name"].startswith("Claude Code x")
+        and body["client_name"].endswith("x (not built into Keen)")
         and len(body["client_name"]) == 128
     )
     stored = mcp.db.query(McpClient).filter_by(client_id=body["client_id"]).one()
     assert stored.info["token_endpoint_auth_method"] == "none"
     assert "client_secret" not in stored.info
     unnamed = mcp.register(client_name="\u200b").json()
-    assert unnamed["client_name"] == "Unnamed client"
+    assert unnamed["client_name"] == "Unnamed client (not built into Keen)"
     padded = mcp.register(
         scope=" ".join(["risk.read", "isms.read"] * 200),
         response_types=["code"] + ["x" * 50] * 20,
@@ -438,12 +439,13 @@ def test_authorisation_checks_the_target_and_request_sizes(mcp, monkeypatch):
     assert "error=invalid_request" in long_state.headers["location"]
     unknown = mcp.authorize("not-a-client")
     assert unknown.status_code == 400
-    # A callback the administrator removes after registration is refused.
+    # A callback the administrator removes after registration is refused, and
+    # the refusal is answered here rather than sent to it.
     monkeypatch.setattr(settings, "mcp_redirect_uris", "")
     monkeypatch.setattr(mcp_tokens, "is_loopback_redirect", lambda uri: False)
     removed = mcp.authorize(client_id)
-    assert "error=invalid_request" in removed.headers["location"]
-    assert "no+longer+accepted" in removed.headers["location"]
+    assert removed.status_code == 400 and "location" not in removed.headers
+    assert removed.json()["error"] == "invalid_request"
 
 
 def test_consent_offers_only_scopes_the_account_can_read(mcp):
@@ -456,7 +458,7 @@ def test_consent_offers_only_scopes_the_account_can_read(mcp):
     )
     assert view.status_code == 200, view.text
     body = view.json()
-    assert body["client_name"] == "Claude Code"
+    assert body["client_name"] == "Claude Code (not built into Keen)"
     assert body["redirect_host"] == "127.0.0.1:33418"
     assert body["mcp_url"] == RESOURCE
     # Risk readers may read ISMS records in Keen, but are offered only the
@@ -1106,7 +1108,7 @@ def test_people_list_and_revoke_only_their_own_connections(mcp):
     assert listed["enabled"] is True and listed["mcp_url"] == RESOURCE
     (grant,) = listed["grants"]
     assert (grant["client_name"], grant["redirect_host"], grant["scopes"]) == (
-        "Claude Code",
+        "Claude Code (not built into Keen)",
         "127.0.0.1:33418",
         ["isms.read"],
     )
@@ -1280,6 +1282,32 @@ def test_registration_refusals_surface_as_oauth_errors(monkeypatch):
     info = OAuthClientInformationFull(client_id="x", redirect_uris=[REDIRECT])
     with pytest.raises(RegistrationError, match="loopback"):
         asyncio.run(provider.KeenOAuthProvider().register_client(info))
+
+
+def test_a_refused_consent_request_is_an_authorisation_error(monkeypatch):
+    monkeypatch.setattr(settings, "mcp_enabled", True)
+    monkeypatch.setattr(settings, "public_base_url", BASE)
+    monkeypatch.setattr(settings, "mcp_redirect_uris", "")
+    monkeypatch.setattr(mcp_tokens, "is_loopback_redirect", lambda uri: False)
+    monkeypatch.setattr(
+        provider, "_in_session", lambda operation, **values: operation(None, **values)
+    )
+    from mcp.server.auth.provider import AuthorizationParams, AuthorizeError
+    from mcp.shared.auth import OAuthClientInformationFull
+
+    info = OAuthClientInformationFull(client_id="x", redirect_uris=[REDIRECT])
+    params = AuthorizationParams(
+        state=None,
+        scopes=None,
+        code_challenge="c" * 43,
+        redirect_uri=REDIRECT,
+        redirect_uri_provided_explicitly=True,
+        resource=None,
+    )
+    # A callback removed since the client asked is refused even when the
+    # client's metadata still names it.
+    with pytest.raises(AuthorizeError, match="no longer accepted"):
+        asyncio.run(provider.KeenOAuthProvider().authorize(info, params))
 
 
 def test_the_server_is_built_only_while_enabled(monkeypatch):

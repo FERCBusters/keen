@@ -26,6 +26,7 @@ Compliance and security should be in reach of anyone, even those without big bud
 - **Conduct training and awareness:** define quizzes of multiple-choice and written questions on your policies, assign them to people, accounts or organisation roles, and run them once or in scheduled rounds with invitations and reminders. Questions and options are shuffled for every sitting, written answers are graded blind. Each round's average is recorded on the quiz's effectiveness measure for the controls it tests.
 - **Keep people informed:** each person's notifications tell them when an audit they attend starts, when they are asked to take a quiz, when minutes are added for a meeting they attended, and when a measure they own falls outside its threshold, and link straight to the record.
 - **Connect AI apps:** when an administrator enables it, people connect AI apps such as Claude to Keen over the Model Context Protocol (MCP). Each connection reads only the records its person approves, within their own permissions, and its access renews hourly until they revoke it. With changes also enabled, a connection can help onboard an organisation: add policies and processes, objectives, assets, people, vendors / 3rd parties and other ISMS records, import risks and SWOT items from a sheet, and, for administrators, add evidence mapping rules. It never deletes anything.
+- **Chat with your ISMS:** when an administrator enables it and chooses a language model (any OpenAI-compatible API, hosted or run yourself), people with `chat.use` ask questions on the Chat page and attach files to work from. The assistant reads Keen through the same tools as AI apps, as the person, and every change it proposes waits for the person to approve it.
 - **See how everything connects:** the Map draws the records you can open as one graph, from controls and clauses to the risks, documents, people, assets, vendors, audits and stories that refer to them, and follows a thread from any record to its evidence sources.
 - **Add context to events through stories:** gather the events, risks, records and notes of one incident into a story with a timeline and a drag-and-drop flow chart, add notes, associate assets, policies and legal register items, and assign the controls and clauses the story is about. Stories, like everything else, can be sampled into audits.
 
@@ -60,11 +61,12 @@ docker compose up -d
 
 The API runs database migrations during startup. Workers and the scheduler wait for it to become healthy.
 
-- `keen-worker` consumes `celery` for internal jobs, including notifications, caches, mapping backfills and scheduling.
+- `keen-worker` consumes `celery` for internal jobs, including reminders, caches, mapping backfills and scheduling.
+- `keen-mail-worker` consumes `mail`, and sends only account security mail and notification mail, so no internal job delays a verification link or a security alert.
 - `keen-http-worker` consumes `ingest-http` for built-in HTTP polling, named-connection collection and custom API ingester runs.
 - The optional `keen-imap-worker` consumes `imap`.
 
-Both ordinary workers default to one child process. The HTTP worker has a 768 MiB memory limit, one CPU, a 128-PID limit, prefetch multiplier one and recycling after 100 tasks. Tune aggregate worker memory and concurrency to host capacity.
+The workers default to one child process. The mail worker has a 512 MiB memory limit, half a CPU and a 64-PID limit. The HTTP worker has a 768 MiB memory limit, one CPU, a 128-PID limit, prefetch multiplier one and recycling after 100 tasks. Tune aggregate worker memory and concurrency to host capacity.
 
 The Python API, workers and scheduler run as the image's non-root user with all Linux capabilities dropped and `no-new-privileges`; outbound TCP does not require added capabilities.
 
@@ -74,7 +76,7 @@ Check startup with:
 
 ```sh
 docker compose ps
-docker compose logs --tail=100 keen-api keen-worker keen-http-worker
+docker compose logs --tail=100 keen-api keen-worker keen-mail-worker keen-http-worker
 ```
 
 For a local source build:
@@ -99,6 +101,10 @@ Supported sources include GitHub, GitLab, Forgejo, Gitea, Jenkins, Loki, Elastic
 ### AI agent access (MCP)
 
 Set `KEEN_MCP_ENABLED=true` to let people connect AI apps such as Claude, Claude Code and Cursor to Keen through the Model Context Protocol. Keen must be served over HTTPS. Each person adds the server address shown under **Account → Security** (`https://<your Keen>/api/v1/mcp`) to their AI app, which opens Keen to approve the connection. Hosted assistants register only the OAuth callbacks listed in `KEEN_MCP_REDIRECT_URIS`; local apps use loopback callbacks. The tools are read-only unless you also set `KEEN_MCP_WRITE_ENABLED=true`, which lets people approve change scopes for adding and updating records within their own permissions; nothing is deleted over MCP. Help, under **Local accounts, MFA and security email**, describes the access model.
+
+### Keen chat
+
+Set `KEEN_CHAT_ENABLED=true`, with MCP enabled, to add the Chat page for people holding `chat.use`. Set `KEEN_CHAT_BASE_URL` to an OpenAI-compatible chat completions API over HTTPS, `KEEN_CHAT_MODEL` to a model that supports tool calls and, if it needs one, `KEEN_CHAT_API_KEY`. The assistant works through Keen's MCP tools as the person, makes no change until the person approves it, and proposes changes only with `KEEN_MCP_WRITE_ENABLED=true`. Everything it reads is sent to the model's provider. Administrators can read every conversation, read only, to review what happened. Help, under **Local accounts, MFA and security email**, describes the setup and limits; **Administration → Retention** sets how long conversations are kept.
 
 ### Keen Agent
 

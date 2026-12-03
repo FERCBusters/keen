@@ -580,6 +580,72 @@ def test_a_record_that_cannot_be_read_is_skipped_and_the_rest_stored(
     assert db.get(Run, run_id).result["skipped"]["count"] == 1
 
 
+@pytest.mark.parametrize("pad", [20_000, 100_000], ids=["submission", "decoded"])
+def test_a_record_of_many_values_is_kept_whole_only_in_its_artifact(
+    database,  # noqa: F811 - fixture imported above
+    monkeypatch,
+    pad,
+):
+    # Every view of an event or a measurement encodes its copy of the record
+    # value by value on the API's event loop: the event keeps no more values
+    # than Keen decodes outside JSON to, and the measurement no more than a
+    # signed submission may hold. The artifact keeps the record whole.
+    import app.ingest.common as common
+
+    db, _ = database
+    measure = Measure(framework_slug="test", summary="Uptime", target_unit="%")
+    db.add(measure)
+    db.commit()
+    fields = Definition().model_dump()["fields"]
+    db.get(Collector, "collector").draft = Definition(
+        output="measurement",
+        measure_id=str(measure.id),
+        unit="%",
+        fields={
+            **fields,
+            "value": {"value": 99.9},
+            "period_start": {"value": "2026-01-01"},
+            "period_end": {"value": "2026-01-31"},
+        },
+    ).model_dump()
+    db.commit()
+    api.action_collector("collector", "publish", api.Action(version=1), db)
+    run_id = runtime.queue_run(db, db.get(Collector, "collector")).id
+    db.commit()
+    page = [
+        {
+            "id": 1,
+            "created_at": "2026-01-01T12:00:00Z",
+            "title": "Big",
+            "pad": [0] * pad,
+        }
+    ]
+    monkeypatch.setattr(
+        runtime, "collect", partial(engine.collect, fetch=lambda *a, **k: (page, {}))
+    )
+    kept = []
+    monkeypatch.setattr(
+        common,
+        "put_bytes",
+        lambda **k: (
+            kept.append(k["data"])
+            or SimpleNamespace(uri="test://artifact", sha256="0" * 64, size_bytes=50)
+        ),
+    )
+    monkeypatch.setattr(common, "apply_rules", lambda *a: 0)
+    db.get(Collector, "collector").cursor = "2025-12-31T00:00:00+00:00"
+    db.commit()
+
+    runtime.run_job(run_id)
+
+    assert db.get(Run, run_id).status == "succeeded", db.get(Run, run_id).result
+    (event,) = db.query(Event).all()
+    entry = db.query(Metric).one()
+    assert "payload_omitted" in entry.raw_payload
+    assert ("payload_omitted" in event.normalized_payload) is (pad == 100_000)
+    assert len(json.loads(kept[0])["pad"]) == pad
+
+
 @pytest.mark.parametrize("preview", [False, True], ids=["stored", "preview"])
 def test_event_data_masking_reaches_a_measurements_copy_of_the_record(
     database,  # noqa: F811 - fixture imported above

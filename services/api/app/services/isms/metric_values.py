@@ -64,7 +64,7 @@ def _validate_effectiveness_measure_payload(
         key = _metric_key_from_payload(payload.metric_key)
         if key:
             qry = db.query(IsmsEffectivenessMeasure.id).filter(
-                func.lower(IsmsEffectivenessMeasure.metric_key) == key.lower()
+                func.lower(IsmsEffectivenessMeasure.metric_key) == func.lower(key)
             )
             if row_id:
                 qry = qry.filter(IsmsEffectivenessMeasure.id != row_id)

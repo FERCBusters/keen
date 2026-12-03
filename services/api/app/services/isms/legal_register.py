@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date, timedelta
@@ -22,12 +23,11 @@ from uuid import UUID
 from mosp.core.datetime_utils import iso_or_none
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.security.csv import spreadsheet_cell
-from mosp.security.urls import external_url as validate_external_url
 from mosp.services.errors import DomainError
 from mosp.services.mailer import user_email
 from mosp.services.text import clean_text
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import func, or_, select
+from sqlalchemy import exists, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -41,7 +41,8 @@ from app.db.models import (
     IsmsLegalItemLink,
     User,
 )
-from app.services.control_refs import control_by_id_or_ref, control_summary
+from app.security.links import external_url as validate_external_url
+from app.services.control_refs import control_by_id_or_ref, control_reference
 from app.services.frameworks import framework_parameter
 from app.services.mailer import send_legal_assessment_reminder_email
 from app.services.schedules import deliver_once, reminder_window, today_for_schedule
@@ -262,7 +263,7 @@ def _history(db: Session, row: IsmsLegalItem, framework: str) -> dict[str, Any]:
 # --- Categories -------------------------------------------------------------------
 
 
-def _category_out(row: IsmsLegalCategory, items: int) -> dict[str, Any]:
+def _legal_category_out(row: IsmsLegalCategory, items: int) -> dict[str, Any]:
     return {
         "id": str(row.id),
         "name": row.name,
@@ -285,14 +286,14 @@ def _categories(db: Session) -> list[dict[str, Any]]:
         .order_by(func.lower(IsmsLegalCategory.name), IsmsLegalCategory.id)
         .all()
     )
-    return [_category_out(row, counts.get(row.id, 0)) for row in rows]
+    return [_legal_category_out(row, counts.get(row.id, 0)) for row in rows]
 
 
 def _category_by_name(
     db: Session, name: str, *, shared: bool = False
 ) -> IsmsLegalCategory | None:
     query = db.query(IsmsLegalCategory).filter(
-        func.lower(IsmsLegalCategory.name) == name.lower()
+        func.lower(IsmsLegalCategory.name) == func.lower(name)
     )
     return (_held(query) if shared else query).one_or_none()
 
@@ -358,7 +359,7 @@ def save_category(
         raise taken from None
     db.commit()
     used = db.query(IsmsLegalItem.id).filter_by(category_id=row.id).count()
-    return _category_out(row, used)
+    return _legal_category_out(row, used)
 
 
 def delete_category(*, category_id, user: User, db: Session):
@@ -382,7 +383,7 @@ def default_controls(db: Session, framework: str) -> list[dict[str, Any]]:
         control_by_id_or_ref(db, framework, ref, ignore_case=True)
         for ref in DEFAULT_CONTROLS.get(framework, ())
     )
-    return [control_summary(control) for control in found if control]
+    return [control_reference(control) for control in found if control]
 
 
 def meta(*, framework: str, user: User, db: Session):
@@ -513,13 +514,15 @@ def choices(*, target_type: str, q: str, user: User, db: Session):
 
 
 def _mapped(framework: str):
-    """The condition that an item links to a control or clause of ``framework``."""
+    """The condition that an item links to a control or clause of ``framework``,
+    each item's links looked up by its key rather than every link scanned for
+    every item (an IN under OR does not become a join)."""
     return or_(
         *(
-            IsmsLegalItem.id.in_(
-                select(model.entity_id).where(
-                    model.entity_type == ENTITY, model.framework_slug == framework
-                )
+            exists().where(
+                model.entity_type == ENTITY,
+                model.entity_id == IsmsLegalItem.id,
+                model.framework_slug == framework,
             )
             for model in (IsmsEntityControlLink, IsmsEntityClauseLink)
         )
@@ -933,6 +936,10 @@ def delete_assessment(
 # --- Reminders --------------------------------------------------------------------
 
 
+# The most assessment reminders one owner is sent in a run.
+REMINDERS_PER_OWNER = 10
+
+
 def item_url(item_id: UUID) -> str:
     return f"{settings.public_base_url}/legal-register.html?id={item_id}"
 
@@ -965,12 +972,19 @@ def send_assessment_reminders(
         .all()
     ]
 
+    reminded: Counter = Counter()
+
     def compose(item: IsmsLegalItem):
         owner = item.owner
         email = user_email(owner) if owner and owner.is_active else None
         # The date may have been cleared since the items were listed.
         if not email or item.next_assessment_date is None:
             return False
+        # However many items one person's changes make due, an owner is sent
+        # a few reminders a run; the rest stay due for the next runs.
+        if reminded[owner.id] >= REMINDERS_PER_OWNER:
+            return False
+        reminded[owner.id] += 1
         return partial(
             send_legal_assessment_reminder_email,
             to_email=email,

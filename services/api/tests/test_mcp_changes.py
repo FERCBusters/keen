@@ -283,6 +283,10 @@ def test_a_missing_folder_is_asked_about_or_added(api):
     api.answers[("GET", "/v1/isms/document-folders")] = []
     with pytest.raises(ToolError, match="Folders: none yet"):
         run(changes.add_document("Policy", folder="X"))
+    for path in ("../Policies", "Policies/./HR", "Policies/.../x"):
+        with pytest.raises(ToolError, match="not a folder path"):
+            run(changes.add_document("Policy", folder=path, create_folders=True))
+    assert _sent(api, "POST") == []
 
     added = iter([{"id": "n1", "name": "Finance"}, {"id": "n2", "name": "Tax"}])
     api.answers[("GET", "/v1/isms/document-folders")] = FOLDERS
@@ -319,14 +323,18 @@ def test_a_document_holds_one_kind_of_content(api):
 
 def test_a_file_too_large_is_refused(monkeypatch):
     monkeypatch.setattr(changes, "FILE_LIMIT", 2)
-    with pytest.raises(ToolError, match="over 0 MiB"):
+    with pytest.raises(ToolError, match="over 0 KiB"):
         changes._decoded(base64.b64encode(b"abc").decode())
 
 
 def test_a_document_is_added_with_its_file(api):
     api.answers[("POST", "/v1/isms/documents")] = _document
     path = f"/v1/isms/documents/{ID}/file"
-    api.answers[("POST", path)] = {"id": ID, "filename": "policy.pdf"}
+    # The file route answers with the document inside its own envelope.
+    api.answers[("POST", path)] = {
+        "ok": True,
+        "document": {"id": ID, "filename": "policy.pdf"},
+    }
     data = base64.b64encode(b"%PDF-1.7").decode()
     added = run(
         changes.add_document(
@@ -337,7 +345,7 @@ def test_a_document_is_added_with_its_file(api):
     assert files == {"file": ("policy.pdf", b"%PDF-1.7", "application/pdf")}
     assert body is None and params == {"framework": "fw"}
     assert "content_html" not in _sent(api, "POST")[0][2]
-    assert added["record"]["filename"] == "policy.pdf"
+    assert added["record"]["filename"] == "policy.pdf" and added["id"] == ID
 
     run(changes.add_document("Policy", file_base64=data, filename="/"))
     assert _sent(api, "POST")[-1][3]["file"][0] == "document"
@@ -370,7 +378,10 @@ def test_a_document_update_changes_only_what_is_given(api):
     assert api.calls[-1][2] == {"external_url": "https://x.example", "folder_id": "f3"}
 
     upload = f"/v1/isms/documents/{ID}/file"
-    api.answers[("POST", upload)] = {"id": ID, "filename": "b.txt"}
+    api.answers[("POST", upload)] = {
+        "ok": True,
+        "document": {"id": ID, "filename": "b.txt"},
+    }
     api.calls.clear()
     data = base64.b64encode(b"text").decode()
     replaced = run(changes.update_document(ID, file_base64=data, filename="b.txt"))
@@ -588,3 +599,85 @@ def test_change_tools_are_offered_only_while_writes_are_enabled(monkeypatch):
             name in {tool.__name__ for tool in changes.UPDATING}
         )
     assert not any("delete" in name for name in listed)
+
+
+def test_keys_nested_in_fields_or_rows_that_no_route_takes_are_refused(api):
+    # A route would drop them silently, so a change showing them would show
+    # what is never sent.
+    link = {"url": "https://example.org/a", "named": {ID: "Keen account: x"}}
+    with pytest.raises(ToolError, match=r"nothing named fields\.links\[0\]\.named"):
+        run(changes.create_record("meeting", {"title": "Board", "links": [link]}))
+    affected = [{"person_id": ID, "file": {"filename": "x"}}]
+    with pytest.raises(ToolError, match=r"fields\.affected\[0\]\.file"):
+        run(changes.update_record("risk", ID, {"affected": affected}))
+    rows = [{"threat_summary": "Lost laptop"}, {"affected": affected}]
+    with pytest.raises(ToolError, match=r"rows\[1\]\.affected\[0\]\.file"):
+        run(changes.import_records("risk", rows))
+    assert _sent(api, "POST") == _sent(api, "PATCH") == []
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments", "found"),
+    [
+        (
+            "create_record",
+            {"kind": "objective", "fields": {"goal": ["x"], "requirement": {}}},
+            None,
+        ),
+        (
+            # A key inside a value whose field takes no object is stray too.
+            "create_record",
+            {"kind": "objective", "fields": {"goal": ["x"], "requirement": {"a": 1}}},
+            "fields.requirement.a",
+        ),
+        (
+            "create_record",
+            {"kind": "objective", "fields": {"named": {}}},
+            "fields.named",
+        ),
+        (
+            "update_record",
+            {"kind": "pestle_item", "fields": {"affected": [{"new_vendor": "V"}]}},
+            None,
+        ),
+        # A change whose kind is not one Keen knows has nothing to say which
+        # fields it takes, so any it carries are refused.
+        ("create_record", {"kind": ["risk"], "fields": {"named": {}}}, "fields"),
+        ("create_record", {"kind": "unknown", "fields": {"named": {}}}, "fields"),
+        ("update_record", {"fields": {"goal": "x"}}, "fields"),
+        ("update_record", {"kind": "Objective", "fields": {}}, None),
+        ("import_records", {"kind": "risk", "rows": "x"}, None),
+        ("import_records", {"kind": "swot_item", "rows": [{"title": "A"}, "B"]}, None),
+        ("import_records", {"kind": "unknown", "rows": [{"named": 1}]}, "rows"),
+        ("add_document", {"kind": "risk", "fields": {"named": {}}}, None),
+    ],
+)
+def test_fields_and_rows_are_walked_or_refused_by_kind(tool, arguments, found):
+    assert changes.stray_argument(tool, arguments) == found
+
+
+def test_only_values_whose_schema_names_no_members_take_any_keys():
+    schema = {
+        "type": "object",
+        "properties": {
+            "anything": {},
+            "mapping": {"type": "object"},
+            "items": {"type": "array"},
+            "choice": {"enum": ["a"]},
+            "fixed": {"const": "a"},
+        },
+    }
+    for key in ("anything", "mapping", "items"):
+        assert changes.stray_in(schema, {key: {"k": [{"j": 1}]}}) is None
+    for key in ("choice", "fixed"):
+        assert changes.stray_in(schema, {key: {"k": 1}}) == f"{key}.k"
+    assert changes.stray_in(schema, {"other": 1}) == "other"
+
+
+def test_a_stray_key_is_reported_as_spelled():
+    # Only the path's own leading dot is taken off, so "" and ".x" are
+    # reported as themselves.
+    schema = {"type": "object", "properties": {"title": {"type": "string"}}}
+    assert changes.stray_in(schema, {"": {"named": {}}}) == ""
+    assert changes.stray_in(schema, {".x": 1}) == ".x"
+    assert changes.stray_in(schema, {"title": "x"}) is None

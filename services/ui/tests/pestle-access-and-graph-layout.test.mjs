@@ -50,8 +50,26 @@ function link(
   };
 }
 
-function visualisations(clauseLinks, counts = { Internal: { Legal: 1 }, External: {} }) {
+// The answer as the API serves it: each item listed once, in items, and each
+// clause link naming its item by id.
+function asServed(viz) {
+  const items = [...(viz.items || [])];
+  const known = new Set(items.map((it) => it.id));
+  for (const link of viz.clause_links || []) {
+    if (link.item_id && link.item !== undefined && !known.has(link.item_id)) {
+      items.push({ id: link.item_id, item: link.item });
+      known.add(link.item_id);
+    }
+  }
   return {
+    ...viz,
+    items,
+    clause_links: (viz.clause_links || []).map(({ item, ...link }) => link),
+  };
+}
+
+function visualisations(clauseLinks, counts = { Internal: { Legal: 1 }, External: {} }) {
+  return asServed({
     framework: 'A',
     types: meta.types,
     lenses: meta.lenses,
@@ -63,7 +81,7 @@ function visualisations(clauseLinks, counts = { Internal: { Legal: 1 }, External
       count: 0,
     })),
     clause_links: clauseLinks,
-  };
+  });
 }
 
 function fakeTabs() {

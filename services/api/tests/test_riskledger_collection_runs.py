@@ -219,6 +219,26 @@ def test_a_run_imports_suppliers_risks_and_the_controls_they_name(ledger):
     assert (again["created_events"], ledger.db.query(Event).count()) == (0, 5)
 
 
+def test_imported_risk_text_is_held_to_the_bounds_keen_keeps(ledger):
+    # Every reader of a risk's text pays for what is stored, so an imported
+    # risk holds no more than one saved in Keen.
+    from app.services.risks import THREAT_SUMMARY_MAX
+
+    ledger.api.risks[0]["description"] = "d" * (2 * THREAT_SUMMARY_MAX)
+    ledger.api.risks[0]["impact"] = "high " * 1000
+    ledger.api.risks[0]["likelihood"] = {"level": ["medium"] * 1000}
+    ledger.run()
+
+    risk = ledger.db.query(Risk).one()
+    assert risk.threat_summary.startswith("Payroll outage\n\nddd")
+    assert len(risk.threat_summary) == THREAT_SUMMARY_MAX
+    kept = risk.mitigator_context["riskledger"]
+    assert kept["impact"] == ("high " * 1000)[: rl.CONTEXT_VALUE_MAX]
+    assert len(kept["likelihood"]) == rl.CONTEXT_VALUE_MAX
+    assert kept["associatedID"] == CTL
+    assert len(risk.note) < 20 * rl.CONTEXT_VALUE_MAX
+
+
 def test_no_transaction_is_open_while_risk_ledger_answers(ledger, monkeypatch):
     open_during = open_while_answering(monkeypatch, RiskLedger, ledger.db)
     # A second run reads the same records again.
@@ -442,6 +462,12 @@ def test_a_full_valid_configuration_is_accepted_unchanged():
         ("ftp://payroll.example", False),
         ("http://[::1", False),
         ("", False),
+        ("https://payroll.example\\evil", False),
+        ("https://payroll.example/\u202eexe", False),
+        ("https://payroll.example/\x85x", False),
+        ("https://payroll.example/\u3000x", False),
+        ("https://payroll.example/a b", True),
+        (None, False),
     ],
 )
 def test_only_plain_web_addresses_are_kept_for_suppliers(website, kept):

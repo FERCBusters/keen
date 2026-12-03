@@ -2,14 +2,32 @@ from __future__ import annotations
 
 import mimetypes
 import os
+import unicodedata
 from typing import Any
 from urllib.parse import quote
 
 from mosp.security.regex import scan_pattern
 
+from app.security.invisible import drawn, spaced
+
 # ---------------------------------------------------------------------------
 # Display helpers
 # ---------------------------------------------------------------------------
+
+
+def kept_filename(raw: str | None, default: str) -> str:
+    """An uploaded file's name as Keen keeps and shows it: its last path part,
+    without control or format characters, such as the right-to-left override
+    (U+202E) that would show a ".exe" name as ending in "exe.pdf", nor others
+    that draw as nothing, with blank letters as spaces so they cannot push the
+    end of a name out of sight, on one line and at most 255 characters. A
+    backslash separates path parts too."""
+    name = os.path.basename((raw or "").replace("\\", "/"))
+    name = "".join(
+        " " if unicodedata.category(c) in ("Cc", "Zl", "Zp") else c
+        for c in drawn(spaced(name))
+    )
+    return " ".join(name.split())[:255] or default
 
 
 def safe_download_ext(ext: str) -> str:

@@ -1,6 +1,7 @@
 """KEEN's request size classes and routes whose path parameters may hold "/";
 mosp's request limits (``mosp.security.request_limits``) apply them."""
 
+from mcp.server.transport_security import DEFAULT_MAX_REQUEST_BODY_SIZE
 from mosp.security.regex import scan_pattern
 
 from app.core.config import settings
@@ -18,14 +19,25 @@ MAX_JSON_VALUES = 20_000
 # ISMS document files and audit final reports accept a single file up to this
 # size; their operations check the file itself against the same figure.
 MAX_FILE_UPLOAD = 100 * 1024 * 1024
-# An MCP call while connections may add records (app.api.mcp.changes).
-MCP_WRITE_BODY = 6 * 1024 * 1024
+# An MCP call while connections may add records (app.api.mcp.changes): the
+# MCP SDK refuses a larger body itself.
+MCP_WRITE_BODY = DEFAULT_MAX_REQUEST_BODY_SIZE
+# The most values an MCP call may hold, counted from its text before the
+# bearer is checked (mosp.security.json_shape.decodes_within): the MCP SDK
+# decodes and checks a call on the event loop, at a cost for each value. The
+# largest call, an import of IMPORT_ROWS rows, holds far fewer.
+MCP_JSON_VALUES = 50_000
+# A file uploaded to a Keen chat conversation (app.services.chat.store); the
+# conversation routes otherwise carry a message of at most 8,000 characters.
+MAX_CHAT_UPLOAD = 4 * 1024 * 1024
+CHAT_BODY = 64 * 1024
 # A signed effectiveness-metric submission.
 MAX_METRIC_SUBMISSION = 256 * 1024
 # Room for the multipart boundary and part headers around that one file.
 _MULTIPART_ROOM = 64 * 1024
 _SEALED_OVERHEAD = 1120 + 32 + 16
 _FILE_UPLOADS = scan_pattern(r"/v1/(?:isms/documents/[^/]+/file|audits/[^/]+/report)")
+_CHAT_UPLOADS = scan_pattern(r"/v1/chat/conversations/[^/]+/uploads")
 
 
 def body_limit(path):
@@ -50,11 +62,15 @@ def body_limit(path):
     # MCP clients' OAuth requests are small forms and JSON documents, which the
     # MCP SDK parses on the event loop; MCP calls carry short tool arguments,
     # unless connections may add records: then a call can carry a document
-    # (a file of up to 4 MiB, base64-encoded) or the rows of an import.
+    # (a file, base64-encoded) or the rows of an import.
     if path.startswith("/v1/oauth/"):
         return 16 * 1024
     if path == "/v1/mcp":
         return MCP_WRITE_BODY if settings.mcp_write_enabled else 256 * 1024
+    if _CHAT_UPLOADS.fullmatch(path):
+        return MAX_CHAT_UPLOAD + _MULTIPART_ROOM
+    if path.startswith("/v1/chat/"):
+        return CHAT_BODY
     return MAX_BODY
 
 

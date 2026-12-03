@@ -251,6 +251,7 @@ def test_every_worker_task_stops_at_a_passed_deadline(worker_database, monkeypat
         "app.worker.tasks.integration_run_task",
         "app.worker.tasks.backfill_rule_task",
         "app.worker.tasks.security_notifications_task",
+        "app.worker.tasks.notification_emails_task",
         "keen.ingest_source_connection",
     ):
         assert outcomes[name] == "limit", name

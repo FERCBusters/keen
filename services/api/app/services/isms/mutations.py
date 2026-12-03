@@ -63,8 +63,8 @@ def _asset_category_or_create(
     name = clean_text(category_name, max_len=128, required=True, label="category")
     row = (
         db.query(RiskCategory)
-        .filter(func.lower(RiskCategory.name) == name.lower())
-        .one_or_none()
+        .filter(func.lower(RiskCategory.name) == func.lower(name))
+        .first()
     )
     if row:
         return row
@@ -104,9 +104,9 @@ def _asset_subcategory_or_create(
         db.query(RiskAssetSubcategory)
         .filter(
             RiskAssetSubcategory.category_id == category.id,
-            func.lower(RiskAssetSubcategory.name) == name.lower(),
+            func.lower(RiskAssetSubcategory.name) == func.lower(name),
         )
-        .one_or_none()
+        .first()
     )
     if row:
         return row
@@ -139,8 +139,8 @@ def license_by_name(db: Session, name: str) -> IsmsLicense | None:
         return None
     return (
         db.query(IsmsLicense)
-        .filter(func.lower(IsmsLicense.name) == cleaned.lower())
-        .one_or_none()
+        .filter(func.lower(IsmsLicense.name) == func.lower(cleaned))
+        .first()
     )
 
 
@@ -177,8 +177,13 @@ def _license_from_payload(
 
 
 def _apply_license_payload(row: IsmsLicense, payload: LicensePayload) -> None:
-    row.name = clean_text(payload.name, max_len=256, required=True, label="license")
-    row.description = clean_text(payload.description, max_len=12000)
+    """Set the fields the payload names; an update leaves the others as they
+    are, as PATCH does elsewhere."""
+    fields = payload.model_fields_set
+    if row.name is None or "name" in fields:
+        row.name = clean_text(payload.name, max_len=256, required=True, label="license")
+    if row.description is None or "description" in fields:
+        row.description = clean_text(payload.description, max_len=12000)
     row.updated_at = _utcnow()
 
 
@@ -415,15 +420,24 @@ def _replace_org_node_users(
 def _replace_meeting_people(
     db: Session,
     meeting: IsmsMeeting,
-    attendee_ids: list[uuid.UUID],
-    apology_ids: list[uuid.UUID],
+    attendee_ids: list[uuid.UUID] | None,
+    apology_ids: list[uuid.UUID] | None,
 ) -> None:
+    """Replace the meeting's attendee and apology accounts; a list that is
+    None is kept as it is, so a change naming one list leaves the other, and
+    the meeting access it gives, alone."""
+    replaced = {
+        kind: ids
+        for kind, ids in (("attendee", attendee_ids), ("apology", apology_ids))
+        if ids is not None
+    }
     db.query(IsmsMeetingAttendee).filter(
-        IsmsMeetingAttendee.meeting_id == meeting.id
+        IsmsMeetingAttendee.meeting_id == meeting.id,
+        IsmsMeetingAttendee.attendance_type.in_(list(replaced)),
     ).delete(synchronize_session="fetch")
     now = _utcnow()
     seen = set()
-    for kind, ids in (("attendee", attendee_ids), ("apology", apology_ids)):
+    for kind, ids in replaced.items():
         for uid in ids:
             key = (uid, kind)
             if key in seen:
@@ -450,10 +464,17 @@ def _replace_meeting_people(
 def _replace_meeting_person_links(
     db: Session,
     meeting: IsmsMeeting,
-    attendees: list[uuid.UUID],
-    apologies: list[uuid.UUID],
+    attendees: list[uuid.UUID] | None,
+    apologies: list[uuid.UUID] | None,
 ) -> None:
-    ids = set(attendees) | set(apologies)
+    """Replace the meeting's attendee and apology People; a list that is None
+    is kept as it is."""
+    replaced = {
+        kind: selected
+        for kind, selected in (("attendee", attendees), ("apology", apologies))
+        if selected is not None
+    }
+    ids = {pid for selected in replaced.values() for pid in selected}
     people = (
         {p.id: p for p in db.query(IsmsPerson).filter(IsmsPerson.id.in_(ids)).all()}
         if ids
@@ -462,9 +483,10 @@ def _replace_meeting_person_links(
     if len(people) != len(ids):
         raise DomainError(400, "Unknown Person selected for meeting")
     db.query(IsmsMeetingPerson).filter(
-        IsmsMeetingPerson.meeting_id == meeting.id
+        IsmsMeetingPerson.meeting_id == meeting.id,
+        IsmsMeetingPerson.attendance_type.in_(list(replaced)),
     ).delete(synchronize_session=False)
-    for kind, selected in (("attendee", attendees), ("apology", apologies)):
+    for kind, selected in replaced.items():
         for pid in dict.fromkeys(selected):
             person = people[pid]
             db.add(
@@ -487,6 +509,7 @@ def _replace_meeting_links(
         synchronize_session=False
     )
     now = _utcnow()
+    seen: set[tuple[str, object]] = set()
     for payload in links:
         link_type = clean_text(
             payload.link_type or "external_url",
@@ -512,6 +535,11 @@ def _replace_meeting_links(
             raise DomainError(
                 status_code=400, detail="url is required for external links"
             )
+        # A document or address is linked once, however often it is named.
+        key = (link_type, document_id if link_type == "isms_document" else url)
+        if key in seen:
+            continue
+        seen.add(key)
         db.add(
             IsmsMeetingLink(
                 meeting_id=meeting.id,

@@ -18,6 +18,7 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.record_reference import reference
 from app.core.references import ref_sort_key as _ref_sort_key
 from app.db.models import (
     ControlItem,
@@ -46,14 +47,17 @@ from app.services.control_refs import (
     clause_by_id_or_ref,
     clause_summary,
     control_by_id_or_ref,
+    control_reference,
     control_summary,
 )
 from app.services.entity_changelog import (
     list_entity_changelogs,
     record_entity_changelog,
     risk_changelog_state,
+    without_changes_to,
 )
 from app.services.frameworks import framework_parameter
+from app.services.isms.access import can_read_isms
 from app.services.isms.link_diary import (
     remove_entity_link_diary,
     sync_entity_link_diary,
@@ -107,6 +111,10 @@ class RiskMitigatorAnalysePayload(BaseModel):
     limit: int | None = Field(default=10, ge=1, le=25)
 
 
+# The longest threat summary Keen stores, whichever writer saves it.
+THREAT_SUMMARY_MAX = 12000
+
+
 class RiskUpsertPayload(BaseModel):
     asset_id: uuid.UUID | None = None
     asset_name: str | None = Field(default=None, max_length=256)
@@ -124,7 +132,7 @@ class RiskUpsertPayload(BaseModel):
     risk_owner_role_id: uuid.UUID | None = None
     risk_owner_user_id: uuid.UUID | None = None
     risk_owner_username: str | None = Field(default=None, max_length=128)
-    threat_summary: str | None = Field(default=None, max_length=12000)
+    threat_summary: str | None = Field(default=None, max_length=THREAT_SUMMARY_MAX)
     register_likelihood: int | None = Field(default=None, ge=1, le=5)
     register_impact: int | None = Field(default=None, ge=1, le=5)
     register_residual_likelihood: int | None = Field(default=None, ge=1, le=5)
@@ -247,8 +255,8 @@ def _category_or_create(
     if name:
         row = (
             db.query(RiskCategory)
-            .filter(func.lower(RiskCategory.name) == name.lower())
-            .one_or_none()
+            .filter(func.lower(RiskCategory.name) == func.lower(name))
+            .first()
         )
         if not row:
             row = RiskCategory(name=name, created_at=_utcnow(), updated_at=_utcnow())
@@ -292,9 +300,9 @@ def _subcategory_or_create(
             db.query(RiskAssetSubcategory)
             .filter(
                 RiskAssetSubcategory.category_id == category.id,
-                func.lower(RiskAssetSubcategory.name) == name.lower(),
+                func.lower(RiskAssetSubcategory.name) == func.lower(name),
             )
-            .one_or_none()
+            .first()
         )
         if not row:
             row = RiskAssetSubcategory(
@@ -354,11 +362,11 @@ def _asset_or_create(
     row = (
         db.query(RiskAsset)
         .filter(
-            func.lower(RiskAsset.name) == name.lower(),
+            func.lower(RiskAsset.name) == func.lower(name),
             RiskAsset.category_id == category.id,
             RiskAsset.subcategory_id == subcategory.id,
         )
-        .one_or_none()
+        .first()
     )
     if row:
         return row
@@ -397,6 +405,14 @@ def _owner_or_none(db: Session, payload: RiskUpsertPayload) -> User | None:
         )
     if not owner:
         raise DomainError(status_code=400, detail="Unknown or inactive risk owner")
+    named = (payload.risk_owner_username or "").strip()
+    if named and owner.username != named:
+        # An id and a username that name different accounts: neither is
+        # taken over the other, so what was read is what is made.
+        raise DomainError(
+            status_code=400,
+            detail="risk_owner_user_id and risk_owner_username name different accounts",
+        )
     return owner
 
 
@@ -509,32 +525,24 @@ def _score_class(score: int | None) -> str:
 
 
 def _category_out(category: RiskCategory | None) -> dict[str, Any]:
-    return {
-        "id": str(category.id) if category else None,
-        "name": category.name if category else None,
-    }
+    return reference(category, "name") or {"id": None, "name": None}
 
 
 def _subcategory_out(subcategory: RiskAssetSubcategory | None) -> dict[str, Any]:
-    return {
-        "id": str(subcategory.id) if subcategory else None,
-        "name": subcategory.name if subcategory else None,
-        "category_id": str(subcategory.category_id) if subcategory else None,
+    return reference(subcategory, "name", "category_id") or {
+        "id": None,
+        "name": None,
+        "category_id": None,
     }
 
 
-def _org_node_summary(node: Any | None) -> dict[str, Any] | None:
-    if not node:
-        return None
-    return {
-        "id": str(node.id),
-        "name": node.name,
-        "node_type": getattr(node, "node_type", None),
-    }
+def _org_node_summary(node: IsmsOrgNode | None) -> dict[str, Any] | None:
+    return reference(node, "name", "node_type")
 
 
 def _asset_out(asset: RiskAsset | None) -> dict[str, Any]:
-    return {
+    """An asset as the asset picker lists it."""
+    out = {
         "id": str(asset.id) if asset else None,
         "name": asset.name if asset else None,
         "asset": asset.name if asset else None,
@@ -551,11 +559,7 @@ def _asset_out(asset: RiskAsset | None) -> dict[str, Any]:
             if asset and asset.license_entity
             else (asset.license if asset else "")
         ),
-        "license_entity": (
-            {"id": str(asset.license_entity.id), "name": asset.license_entity.name}
-            if asset and asset.license_entity
-            else None
-        ),
+        "license_entity": reference(asset.license_entity, "name") if asset else None,
         "owner_org_node_id": (
             str(asset.owner_org_node_id) if asset and asset.owner_org_node_id else None
         ),
@@ -568,6 +572,7 @@ def _asset_out(asset: RiskAsset | None) -> dict[str, Any]:
             asset.updated_at.isoformat() if asset and asset.updated_at else None
         ),
     }
+    return out
 
 
 def _risk_controls(
@@ -617,6 +622,7 @@ def _risk_out(
     *,
     framework: str | None = None,
     include_controls: bool = False,
+    readable: bool,
 ) -> dict[str, Any]:
     fw = (
         framework_parameter(framework)
@@ -657,14 +663,14 @@ def _risk_out(
         # Risk lists show the asset by name.
         "asset": asset.name if asset else "",
         "asset_id": str(asset.id) if asset else None,
-        "asset_entity": _asset_out(asset),
+        "asset_entity": reference(asset, "name"),
         "category": _category_out(category),
         "subcategory": _subcategory_out(subcategory),
         "title": risk.title or "",
         "display": risk_display(risk),
         "method": risk_method(risk),
         "risk_types": list(risk.risk_types or []),
-        "affected": affected_list(list(risk.affected_links)),
+        "affected": affected_list(list(risk.affected_links), readable=readable),
         "risk_owner": risk_owner_out(risk),
         "threat_summary": risk.threat_summary or "",
         "treatment_strategy": risk.treatment_strategy or "",
@@ -688,7 +694,7 @@ def _risk_out(
         "updated_at": risk.updated_at.isoformat() if risk.updated_at else None,
         "framework": fw,
         "control_count": control_count,
-        "controls": [control_summary(c) for c in controls]
+        "controls": [control_reference(c) for c in controls]
         if include_controls
         else None,
         "clause_count": clause_count,
@@ -773,7 +779,7 @@ def _apply_payload(
     if is_create or "threat_summary" in fields:
         risk.threat_summary = clean_text(
             payload.threat_summary,
-            max_len=12000,
+            max_len=THREAT_SUMMARY_MAX,
             required=False,
             label="threat_summary",
         )
@@ -930,7 +936,16 @@ def list_my_owned_risks(
         "total": total,
         "limit": limit,
         "offset": offset,
-        "items": [_risk_out(db, r, framework=fw, include_controls=False) for r in rows],
+        "items": [
+            _risk_out(
+                db,
+                r,
+                readable=can_read_isms(db, user),
+                framework=fw,
+                include_controls=False,
+            )
+            for r in rows
+        ],
     }
 
 
@@ -1022,7 +1037,16 @@ def list_risks(
         "total": total,
         "limit": limit,
         "offset": offset,
-        "items": [_risk_out(db, r, framework=fw, include_controls=False) for r in rows],
+        "items": [
+            _risk_out(
+                db,
+                r,
+                readable=can_read_isms(db, user),
+                framework=fw,
+                include_controls=False,
+            )
+            for r in rows
+        ],
     }
 
 
@@ -1068,7 +1092,7 @@ def list_controls_without_risks(
             )
         )
 
-    items = [control_summary(c) for c in qry.all()]
+    items = [control_reference(c) for c in qry.all()]
     items.sort(
         key=lambda it: (
             it.get("type") or "",
@@ -1130,7 +1154,9 @@ def create_risk(
     risk = insert_risk(payload=payload, user=user, db=db)
     db.commit()
     db.refresh(risk)
-    return _risk_out(db, risk, framework=fw, include_controls=True)
+    return _risk_out(
+        db, risk, readable=can_read_isms(db, user), framework=fw, include_controls=True
+    )
 
 
 def insert_risk(
@@ -1260,7 +1286,13 @@ def import_risks(*, payload: RiskImportPayload, framework: str, user, db: Sessio
             db=db,
             request_path="/v1/risks/import",
         )
-        out = _risk_out(db, risk, framework=fw, include_controls=True)
+        out = _risk_out(
+            db,
+            risk,
+            readable=can_read_isms(db, user),
+            framework=fw,
+            include_controls=True,
+        )
         return {
             key: out[key]
             for key in (
@@ -1294,7 +1326,9 @@ def get_risk(
     fw = framework_parameter(framework)
     risk = _risk_or_404(db, risk_id)
     _require_risk_read_or_owner(db, user, risk)
-    return _risk_out(db, risk, framework=fw, include_controls=True)
+    return _risk_out(
+        db, risk, readable=can_read_isms(db, user), framework=fw, include_controls=True
+    )
 
 
 def risk_changelog(
@@ -1309,9 +1343,14 @@ def risk_changelog(
     framework_parameter(framework)  # validates the parameter
     risk = _risk_or_404(db, risk_id)
     _require_risk_read_or_owner(db, user, risk)
-    return list_entity_changelogs(
+    page = list_entity_changelogs(
         db, entity_type="risk", entity_id=risk.id, limit=limit, offset=offset
     )
+    # Who and what a risk affects are ISMS register records (see affected_list),
+    # so their past values are shown only to readers of those registers.
+    if can_read_isms(db, user):
+        return page
+    return without_changes_to(page, {"affected"})
 
 
 def update_risk(*, risk_id: str, payload: RiskUpsertPayload, user, db: Session):
@@ -1346,7 +1385,9 @@ def update_risk(*, risk_id: str, payload: RiskUpsertPayload, user, db: Session):
     )
     db.commit()
     db.refresh(risk)
-    return _risk_out(db, risk, framework=fw, include_controls=True)
+    return _risk_out(
+        db, risk, readable=can_read_isms(db, user), framework=fw, include_controls=True
+    )
 
 
 def delete_risk(*, risk_id: str, user, db: Session):
@@ -1386,7 +1427,7 @@ def get_risk_controls(
     return {
         "risk_id": str(risk.id),
         "framework": fw,
-        "items": [control_summary(c) for c in controls],
+        "items": [control_reference(c) for c in controls],
     }
 
 
@@ -1424,7 +1465,16 @@ def control_risks(
     return {
         "control": control_summary(control),
         "framework": fw,
-        "items": [_risk_out(db, r, framework=fw, include_controls=False) for r in rows],
+        "items": [
+            _risk_out(
+                db,
+                r,
+                readable=can_read_isms(db, user),
+                framework=fw,
+                include_controls=False,
+            )
+            for r in rows
+        ],
     }
 
 
@@ -1453,5 +1503,14 @@ def clause_risks(*, clause_id: str, user, db: Session):
     return {
         "clause": clause_summary(clause),
         "framework": fw,
-        "items": [_risk_out(db, r, framework=fw, include_controls=False) for r in rows],
+        "items": [
+            _risk_out(
+                db,
+                r,
+                readable=can_read_isms(db, user),
+                framework=fw,
+                include_controls=False,
+            )
+            for r in rows
+        ],
     }

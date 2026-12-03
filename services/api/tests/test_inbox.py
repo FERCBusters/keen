@@ -19,6 +19,7 @@ from app.db.models import (
     InboxItem,
     IsmsEffectivenessMeasure,
     IsmsPerson,
+    NotificationEmail,
     QuizRound,
     SecurityNotification,
     User,
@@ -29,7 +30,6 @@ from app.services.schedules import today_for_schedule
 from app.worker import tasks
 from mosp.core.datetime_utils import utc_now_naive
 from mosp.security.rich_text import rich_text_has_text
-from mosp.services import security_notifications
 from mosp.services.context import ChangeContext
 
 # Imported fixtures: the assembled application, and the quiz world built on it.
@@ -575,9 +575,11 @@ def test_people_on_a_meeting_read_it_without_isms_access(people):
         assert url_link["url"] == "https://example.test/notes"
         assert "Confidential" not in response.text
 
-    # An ISMS reader still sees the whole record.
-    full = manager.get(path, params={"framework": FW}).json()
-    assert full["links"][0]["document"]["content_html"] == "<p>Confidential text</p>"
+    # An ISMS reader sees the document's type too; its content is read on
+    # the document itself, not copied into each meeting that links to it.
+    full = manager.get(path, params={"framework": FW})
+    assert full.json()["links"][0]["document"]["document_type"]
+    assert "Confidential" not in full.text
 
     # Anyone else is refused alike, whether or not the meeting exists.
     stranger = app.client(who["stranger"])
@@ -864,10 +866,69 @@ def test_read_all_neither_counts_nor_marks_what_the_person_cannot_open(people):
     assert app.db.get(InboxItem, stored.id).read_at is not None
 
 
+def test_notifications_a_person_cannot_open_take_no_place_in_a_full_inbox(people):
+    # However many notifications a person holds, one they cannot open neither
+    # counts nor pushes one they can out of the list, and cannot be marked.
+    import datetime
+
+    from app.db.models import IsmsMeeting, IsmsMeetingAttendee
+
+    app, who = people
+    owner_user = app.user()
+    owner = app.client(owner_user)
+    now = utc_now_naive()
+    meetings = [
+        IsmsMeeting(title=f"M{n}", date=datetime.date(2026, 11, 1)) for n in range(205)
+    ]
+    app.db.add_all(meetings)
+    app.db.flush()
+    for n, meeting in enumerate(meetings):
+        if n < 201:
+            app.db.add(
+                IsmsMeetingAttendee(
+                    meeting_id=meeting.id,
+                    user_id=owner_user.id,
+                    attendance_type="attendee",
+                )
+            )
+        app.db.add(
+            InboxItem(
+                user_id=owner_user.id,
+                kind=inbox.MEETING_MINUTES,
+                subject_id=meeting.id,
+                created_at=now - timedelta(minutes=300 - n),
+            )
+        )
+    # Newer still, measure results the owner may not read.
+    hidden = []
+    for n in range(3):
+        row = InboxItem(
+            user_id=owner_user.id,
+            kind=inbox.MEASURE_OUTSIDE,
+            subject_id=uuid.uuid4(),
+            created_at=now - timedelta(minutes=n),
+        )
+        hidden.append(row)
+    app.db.add_all(hidden)
+    app.db.commit()
+    assert _unread(owner) == 201
+    listed = _items(owner)
+    assert len(listed["items"]) == inbox.LIST_LIMIT
+    assert {item["kind"] for item in listed["items"]} == {inbox.MEETING_MINUTES}
+    refused = _post(owner, f"/v1/me/inbox/{hidden[0].id}/read")
+    assert refused.status_code == 404
+    assert _post(owner, "/v1/me/inbox/read-all").json() == {
+        "marked": 201,
+        "unread_count": 0,
+    }
+    app.db.expire_all()
+    assert all(app.db.get(InboxItem, row.id).read_at is None for row in hidden)
+
+
 def test_notification_mail_waiting_for_one_account_is_capped(people, monkeypatch):
     # Whatever makes notifications for an account, a measure's submission
-    # secret for one, cannot fill the outbox every account's security mail
-    # shares: past a few waiting messages a notification stays in Keen only.
+    # secret for one, cannot fill the notification outbox: past a few waiting
+    # messages a notification stays in Keen only.
     app, who = people
     db = app.db
     monkeypatch.setattr(inbox, "smtp_configured", lambda: True)
@@ -881,8 +942,10 @@ def test_notification_mail_waiting_for_one_account_is_capped(people, monkeypatch
         _audit(manager, [{"user_id": str(owner.id)}])
 
     db.expire_all()
-    queued = db.query(SecurityNotification).filter_by(user_id=owner.id).all()
+    queued = db.query(NotificationEmail).filter_by(user_id=owner.id).all()
     assert len(queued) == inbox.PENDING_EMAILS
+    # Account security mail has an outbox of its own, which none of it joins.
+    assert db.query(SecurityNotification).count() == 0
     assert {mail.recipient for mail in queued} == {"owner@example.test"}
     items = db.query(InboxItem).filter_by(user_id=owner.id).all()
     assert len(items) == told
@@ -976,8 +1039,8 @@ def test_each_account_chooses_the_inbox_email_or_both(people, monkeypatch):
     )
     mail = {
         row.recipient: row
-        for row in db.query(SecurityNotification).filter(
-            SecurityNotification.subject.like("Keen: New audit%")
+        for row in db.query(NotificationEmail).filter(
+            NotificationEmail.subject.like("Keen: New audit%")
         )
     }
     # Only those with an address, and who can open the audit, are emailed; an
@@ -1008,14 +1071,8 @@ def test_each_account_chooses_the_inbox_email_or_both(people, monkeypatch):
         app.client(who["manager"]), [{"user_id": str(who["reader"].id)}], title="Second"
     )
     assert _unread(email_only) == 1
-    assert db.query(SecurityNotification).count() == 3
-
-    # The worker sends queued notification email like security email.
-    sent = []
-    monkeypatch.setattr(security_notifications, "smtp_configured", lambda: True)
-    monkeypatch.setattr(
-        security_notifications, "send_email", lambda **kw: sent.append(kw["to_email"])
-    )
+    assert db.query(NotificationEmail).count() == 3
+    assert db.query(SecurityNotification).count() == 0
 
     class Session:
         def __enter__(self):
@@ -1024,10 +1081,105 @@ def test_each_account_chooses_the_inbox_email_or_both(people, monkeypatch):
         def __exit__(self, *exc):
             return False
 
-    monkeypatch.setattr(security_notifications, "SessionLocal", Session)
-    assert security_notifications.deliver_pending() == 3
+    monkeypatch.setattr(inbox, "SessionLocal", Session)
+    # The worker sends queued notification email from its own outbox, and
+    # only once mail is set up.
+    assert inbox.deliver_pending() == 0
+    sent = []
+    monkeypatch.setattr(inbox, "smtp_configured", lambda: True)
+    monkeypatch.setattr(inbox, "send_email", lambda **kw: sent.append(kw["to_email"]))
+    assert inbox.deliver_pending() == 3
     assert sorted(sent) == [
         "attendee@example.test",
         "linked@example.test",
         "reader@example.test",
     ]
+    # Sent mail keeps no text, its subject (a record's title) included.
+    db.expire_all()
+    assert {(m.subject, m.body) for m in db.query(NotificationEmail)} == {("", "")}
+
+
+def test_the_outboxes_keep_no_text_or_old_mail_whether_or_not_mail_is_set_up(
+    people, monkeypatch
+):
+    app, who = people
+    db = app.db
+
+    class Session:
+        def __enter__(self):
+            return db
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(inbox, "SessionLocal", Session)
+    monkeypatch.setattr(inbox, "smtp_configured", lambda: False)
+    old = utc_now_naive() - timedelta(days=31)
+    retired, attendee = who["retired"], who["attendee"]
+
+    def mail(user, **row):
+        db.add(
+            NotificationEmail(
+                user_id=user.id,
+                recipient=row.pop("recipient", "a@example.test"),
+                subject="Keen: A",
+                body="B",
+                **row,
+            )
+        )
+
+    attendee.email = "a@example.test"
+    mail(attendee, created_at=old)
+    mail(attendee, status="failed")
+    mail(attendee)
+    mail(attendee, recipient="old@example.test")
+    mail(retired)
+    db.add(
+        SecurityNotification(
+            recipient="a@example.test", subject="S", body="", status="sent"
+        )
+    )
+    # Security notices for an account deactivated or deleted since they were
+    # queued are not sent either.
+    for user_id in (retired.id, None):
+        db.add(
+            SecurityNotification(
+                user_id=user_id, recipient="r@example.test", subject="S", body="B"
+            )
+        )
+    db.commit()
+    assert inbox.deliver_pending() == 0
+    inbox.tidy(SecurityNotification)
+    db.expire_all()
+    rows = {
+        (m.user_id == retired.id, m.status, m.subject, m.last_error)
+        for m in db.query(NotificationEmail)
+    }
+    # Old mail is gone, sent or failed mail keeps no text, and mail for an
+    # account deactivated since it was queued, or meant for an address the
+    # account no longer has, is not sent.
+    assert rows == {
+        (False, "failed", "", None),
+        (False, "pending", "Keen: A", None),
+        (False, "failed", "", "Address changed"),
+        (True, "failed", "", "Account inactive"),
+    }
+    assert {row.subject for row in db.query(SecurityNotification)} == {"", "S"}
+    sent = tasks.security_notifications_task.run()
+    assert sent == 0
+
+
+def test_each_kind_looks_up_its_subjects_by_key(people):
+    # An uncorrelated IN under OR makes PostgreSQL hash, or rescan, a whole
+    # subject table (every metric result, for an ISMS reader) on each inbox
+    # request; each kind is instead an EXISTS keyed on the item's subject.
+    app, _ = people
+    reader = app.user("isms.read", "audits.read")
+    sql = str(
+        inbox._mine(app.db, reader, unread=True).statement.compile(
+            compile_kwargs={"literal_binds": True}
+        )
+    )
+    assert sql.count("EXISTS") == len(inbox.SUBJECTS)
+    assert "= inbox_items.subject_id" in sql
+    assert "inbox_items.subject_id IN" not in sql

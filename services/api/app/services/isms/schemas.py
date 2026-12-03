@@ -8,8 +8,9 @@ from datetime import datetime
 from datetime import time as time_type
 from typing import Any
 
-from mosp.security.urls import external_url as validate_external_url
 from pydantic import BaseModel, Field, field_validator
+
+from app.security.links import external_url as validate_external_url
 
 
 class IsmsLinksPayload(BaseModel):
@@ -120,6 +121,9 @@ class EffectivenessMetricEntryPayload(BaseModel):
     _validate_url = field_validator("source_url")(validate_external_url)
 
 
+MEETING_LINKS = 200
+
+
 class MeetingLinkPayload(BaseModel):
     link_type: str = Field(default="external_url", max_length=32)
     document_id: uuid.UUID | None = None
@@ -138,7 +142,9 @@ class MeetingPayload(IsmsLinksPayload):
     apology_user_ids: list[uuid.UUID] | None = None
     attendee_person_ids: list[uuid.UUID] | None = None
     apology_person_ids: list[uuid.UUID] | None = None
-    links: list[MeetingLinkPayload] | None = None
+    links: list[MeetingLinkPayload] | None = Field(
+        default=None, max_length=MEETING_LINKS
+    )
     agenda_minutes_notes: str | None = Field(default=None, max_length=50000)
 
 

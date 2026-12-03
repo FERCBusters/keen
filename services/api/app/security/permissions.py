@@ -7,6 +7,7 @@ from mosp.security.permissions import has_any_permission, has_permission
 from mosp.security.roles import is_active_user, is_effective_admin
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.models import User
 
 EVENTS_READ_PERMISSION = "events.read"
@@ -45,4 +46,17 @@ def can_read_events(db: Session, user: User | None) -> bool:
         return False
     return is_effective_admin(db, user) or has_permission(
         db, user, EVENTS_READ_PERMISSION
+    )
+
+
+CHAT_PERMISSION = "chat.use"
+
+
+def can_chat(db: Session, user: User | None) -> bool:
+    """Keen chat is for people acting as their account, never an MCP
+    connection, while it is enabled."""
+    if user is None or user.scope_limited or not settings.chat_enabled:
+        return False
+    return is_active_user(user) and (
+        is_effective_admin(db, user) or has_permission(db, user, CHAT_PERMISSION)
     )

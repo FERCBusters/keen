@@ -40,7 +40,12 @@ from .schemas import (
     AssetSubcategoryPayload,
     LicensePayload,
 )
-from .serializers import _asset_categories_out, _asset_out, _license_out
+from .serializers import (
+    _asset_categories_out,
+    _asset_history,
+    _asset_out,
+    _license_out,
+)
 
 
 def list_asset_categories(*, user: User, db: Session):
@@ -51,8 +56,8 @@ def create_asset_category(*, payload: AssetCategoryPayload, user: User, db: Sess
     name = clean_text(payload.name, max_len=128, required=True, label="name")
     existing = (
         db.query(RiskCategory)
-        .filter(func.lower(RiskCategory.name) == name.lower())
-        .one_or_none()
+        .filter(func.lower(RiskCategory.name) == func.lower(name))
+        .first()
     )
     if existing:
         raise DomainError(status_code=400, detail="Asset category already exists")
@@ -83,9 +88,9 @@ def create_asset_subcategory(
         db.query(RiskAssetSubcategory)
         .filter(
             RiskAssetSubcategory.category_id == category.id,
-            func.lower(RiskAssetSubcategory.name) == name.lower(),
+            func.lower(RiskAssetSubcategory.name) == func.lower(name),
         )
-        .one_or_none()
+        .first()
     )
     if existing:
         raise DomainError(status_code=400, detail="Asset subcategory already exists")
@@ -124,7 +129,7 @@ def list_licenses(
         .all()
     )
     return _list_response(
-        [_license_out(row, include_asset_count=True) for row in rows],
+        [_license_out(row) for row in rows],
         total,
         limit,
         offset,
@@ -154,11 +159,11 @@ def create_license(
     )
     db.add(row)
     db.flush()
-    after = _license_out(row, include_asset_count=True)
+    after = _license_out(row)
     _record(db, "license", row, "created", None, after, user, context)
     db.commit()
     db.refresh(row)
-    return _license_out(row, include_asset_count=True)
+    return _license_out(row)
 
 
 def update_license(
@@ -172,17 +177,20 @@ def update_license(
 ):
     framework_parameter(framework)
     row = license_or_404(db, license_id)
-    before = _license_out(row, include_asset_count=True)
-    new_name = clean_text(payload.name, max_len=256, required=True, label="license")
-    conflict = (
-        db.query(IsmsLicense)
-        .filter(
-            func.lower(IsmsLicense.name) == new_name.lower(), IsmsLicense.id != row.id
+    before = _license_out(row)
+    # An update that names no new name keeps the licence's own.
+    if "name" in payload.model_fields_set:
+        new_name = clean_text(payload.name, max_len=256, required=True, label="license")
+        conflict = (
+            db.query(IsmsLicense)
+            .filter(
+                func.lower(IsmsLicense.name) == func.lower(new_name),
+                IsmsLicense.id != row.id,
+            )
+            .first()
         )
-        .one_or_none()
-    )
-    if conflict:
-        raise DomainError(status_code=400, detail="License already exists")
+        if conflict:
+            raise DomainError(status_code=400, detail="License already exists")
     _apply_license_payload(row, payload)
     # Register searches match each asset's stored licence name.
     db.query(RiskAsset).filter(RiskAsset.license_id == row.id).update(
@@ -191,11 +199,11 @@ def update_license(
     )
     db.add(row)
     db.flush()
-    after = _license_out(row, include_asset_count=True)
+    after = _license_out(row)
     _record(db, "license", row, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
-    return _license_out(row, include_asset_count=True)
+    return _license_out(row)
 
 
 def delete_license(
@@ -209,7 +217,7 @@ def delete_license(
             status_code=400,
             detail="Cannot delete a license that is related to one or more assets",
         )
-    before = _license_out(row, include_asset_count=True)
+    before = _license_out(row)
     _record(db, "license", row, "deleted", before, None, user, context)
     db.delete(row)
     db.commit()
@@ -247,11 +255,11 @@ def create_asset(
     conflict = (
         db.query(RiskAsset)
         .filter(
-            func.lower(RiskAsset.name) == row.name.lower(),
+            func.lower(RiskAsset.name) == func.lower(row.name),
             RiskAsset.category_id == category.id,
             RiskAsset.subcategory_id == subcategory.id,
         )
-        .one_or_none()
+        .first()
     )
     if conflict:
         raise DomainError(status_code=400, detail="Asset already exists")
@@ -261,7 +269,7 @@ def create_asset(
     db.add(row)
     db.flush()
     _apply_links(db, "asset", row.id, fw, payload, user)
-    after = _asset_out(db, row, fw)
+    after = _asset_history(db, row, fw)
     _record(db, "asset", row, "created", None, after, user, context)
     db.commit()
     db.refresh(row)
@@ -338,7 +346,7 @@ def update_asset(
 ):
     fw = framework_parameter(framework)
     row = asset_or_404(db, asset_id)
-    before = _asset_out(db, row, fw)
+    before = _asset_history(db, row, fw)
     fields = set(payload.model_fields_set or set())
     category = row.category
     if {"category_id", "category_name"} & fields:
@@ -368,12 +376,12 @@ def update_asset(
     conflict = (
         db.query(RiskAsset)
         .filter(
-            func.lower(RiskAsset.name) == row.name.lower(),
+            func.lower(RiskAsset.name) == func.lower(row.name),
             RiskAsset.category_id == row.category_id,
             RiskAsset.subcategory_id == row.subcategory_id,
             RiskAsset.id != row.id,
         )
-        .one_or_none()
+        .first()
     )
     if conflict:
         raise DomainError(status_code=400, detail="Asset already exists")
@@ -389,7 +397,7 @@ def update_asset(
     db.add(row)
     db.flush()
     _apply_links(db, "asset", row.id, fw, payload, user)
-    after = _asset_out(db, row, fw)
+    after = _asset_history(db, row, fw)
     _record(db, "asset", row, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
@@ -407,7 +415,7 @@ def delete_asset(
             status_code=400,
             detail="Cannot delete an asset referenced by risks",
         )
-    before = _asset_out(db, row, fw)
+    before = _asset_history(db, row, fw)
     _record(db, "asset", row, "deleted", before, None, user, context)
     _delete_entity_links(db, "asset", row.id, fw)
     db.delete(row)

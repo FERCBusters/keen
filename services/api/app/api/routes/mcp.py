@@ -9,12 +9,15 @@ MCP is off.
 
 from __future__ import annotations
 
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from mosp.api.routing import Router
 from mosp.core.valkey import get_valkey
 from mosp.security.auth import require_authenticated
 from mosp.security.client_ip import request_ip
+from mosp.security.json_shape import decodes_within
 from mosp.security.rate_limit import address_window_allow
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -24,6 +27,8 @@ from starlette.responses import Response
 from app.api.mcp import runtime
 from app.core.config import settings
 from app.db.session import get_db
+from app.security.mcp_tokens import CHAT_TRANSPORT, chat_request
+from app.security.request_policy import MCP_JSON_VALUES
 from app.services import mcp_oauth as service
 from app.services.mcp_oauth import ConsentAnswer, ConsentLookup
 
@@ -51,21 +56,29 @@ def _allowed(request: Request, endpoint: str) -> tuple[bool, int]:
     )
 
 
-async def _oauth(request: Request, endpoint: str) -> Response:
+async def _refused(request: Request, endpoint: str) -> Response | None:
+    """The answer to a request past its address's allowance, or None."""
+    if endpoint not in _ALLOWANCES:
+        return None
+    allowed, retry_after = await run_in_threadpool(_allowed, request, endpoint)
+    if allowed:
+        return None
+    return JSONResponse(
+        {
+            "error": "temporarily_unavailable",
+            "error_description": "Too many requests; retry later",
+        },
+        status_code=429,
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
+async def _oauth(request: Request, endpoint: str, *, counted: bool = False) -> Response:
     handler = runtime.handlers.get(endpoint)
     if handler is None:
         raise HTTPException(404, "Not Found")
-    if endpoint in _ALLOWANCES:
-        allowed, retry_after = await run_in_threadpool(_allowed, request, endpoint)
-        if not allowed:
-            return JSONResponse(
-                {
-                    "error": "temporarily_unavailable",
-                    "error_description": "Too many requests; retry later",
-                },
-                status_code=429,
-                headers={"Retry-After": str(retry_after)},
-            )
+    if not counted and (refused := await _refused(request, endpoint)):
+        return refused
     return await handler(request)
 
 
@@ -87,7 +100,24 @@ async def authorization_server_metadata(request: Request):
 
 @router.get("/v1/oauth/authorize", summary="OAuth authorization endpoint")
 async def authorize(request: Request):
-    return await _oauth(request, "authorize")
+    return _with_issuer(await _oauth(request, "authorize"))
+
+
+def _with_issuer(response: Response) -> Response:
+    """Name Keen as the issuer (RFC 9207) on the MCP SDK's error redirects too,
+    as a successful answer does, so a client can tell which server answered."""
+    location = response.headers.get("location")
+    if not location:
+        return response
+    parts = urlsplit(location)
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    names = {name for name, _ in query}
+    if "error" in names and "iss" not in names:
+        query.append(("iss", service.issuer_url()))
+        response.headers["location"] = urlunsplit(
+            parts._replace(query=urlencode(query))
+        )
+    return response
 
 
 @router.post("/v1/oauth/token", summary="OAuth token endpoint")
@@ -105,21 +135,72 @@ async def revoke(request: Request):
     # The SDK's revocation form requires a client_secret field, which a public
     # client (RFC 7009 section 2.1) leaves out; it is read here as empty.
     # parse_form keeps the parsed form on the request for every later reader.
+    # The allowance is counted before the form is read.
+    if runtime.handlers.get("revoke") is None:
+        raise HTTPException(404, "Not Found")
+    if refused := await _refused(request, "revoke"):
+        return refused
     form = await request.form()
     if "client_secret" not in form:
         request._form = FormData([*form.multi_items(), ("client_secret", "")])
-    return await _oauth(request, "revoke")
+    return await _oauth(request, "revoke", counted=True)
 
 
 class _Delegated(Response):
-    """Hand the request, body unread, to another ASGI application."""
+    """Hand the request to another ASGI application: a POST body only once it
+    has been read whole and counted, then replayed; other requests unread."""
 
     def __init__(self, app) -> None:
         self.app = app
         self.background = None
 
     async def __call__(self, scope, receive, send) -> None:
-        await self.app(scope, receive, send)
+        marked = chat_request.set(scope.get(CHAT_TRANSPORT) is True)
+        try:
+            if scope.get("method") == "POST":
+                body = await _body(receive)
+                if body is None:  # The client left before sending it all.
+                    return
+                # Counted, not decoded: this runs before the bearer is checked.
+                if not decodes_within(body, MCP_JSON_VALUES):
+                    await JSONResponse(
+                        {"detail": "Request body holds too many values"},
+                        status_code=413,
+                    )(scope, receive, send)
+                    return
+                receive = _replay(body, receive)
+            await self.app(scope, receive, send)
+        finally:
+            chat_request.reset(marked)
+
+
+async def _body(receive) -> bytes | None:
+    """The request's body, or None when the client left before sending all of
+    it, so a part is never passed on as the whole. Its size is already limited
+    (request_policy)."""
+    chunks = []
+    while True:
+        message = await receive()
+        if message["type"] != "http.request":
+            return None
+        chunks.append(message.get("body", b""))
+        if not message.get("more_body", False):
+            break
+    return b"".join(chunks)
+
+
+def _replay(body: bytes, receive):
+    """A receive channel that gives ``body`` first, then the request's own."""
+    sent = False
+
+    async def replayed():
+        nonlocal sent
+        if sent:
+            return await receive()
+        sent = True
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    return replayed
 
 
 def _mcp_endpoint() -> Response:
