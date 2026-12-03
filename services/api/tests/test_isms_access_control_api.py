@@ -211,3 +211,49 @@ def test_reading_the_matrix_needs_isms_read_and_changes_need_isms_manage(acm):
     # The hosting-account routes are gone with the records they kept.
     answer = acm.manager.get("/v1/isms/aws-accounts")
     assert (answer.status_code, answer.json()) == (404, {"detail": "Not Found"})
+
+
+def test_a_rows_history_names_its_service_and_roles_without_their_descriptions(acm):
+    # A row's history names the records it refers to by id and name, so adding
+    # or removing one role records that reference, not every role's (or the
+    # service's) description; the row itself still shows them in full.
+    from app.db.models import EntityChangelog, RiskAsset
+
+    described = "described " * 300
+    roles = [acm.role(f"Role {n}") for n in range(3)]
+    acm.keen.db.query(IsmsOrgNode).update({IsmsOrgNode.description: described})
+    acm.keen.db.query(RiskAsset).update({RiskAsset.description: described})
+    acm.keen.db.commit()
+    row = acm.entry(role_org_node_ids=roles[:2])
+    assert row["roles"][0]["description"] == described
+    changed = acm.manage(
+        "PATCH", f"access-control-matrix/{row['id']}", {"role_org_node_ids": roles}
+    )
+    assert len(changed["roles"]) == 3
+    acm.manage("DELETE", f"access-control-matrix/{row['id']}")
+    acm.keen.db.expire_all()
+    history = (
+        acm.keen.db.query(EntityChangelog)
+        .filter_by(
+            entity_type="isms_access_control_matrix", entity_id=uuid.UUID(row["id"])
+        )
+        .all()
+    )
+    assert sorted(item.action for item in history) == ["created", "deleted", "updated"]
+    for item in history:
+        assert described.strip() not in str(
+            [item.before_state, item.after_state, item.changes]
+        )
+        for state in (item.before_state, item.after_state):
+            if state is not None:
+                assert state["service"] == {
+                    "id": acm.service["id"],
+                    "name": "Payroll",
+                }
+                assert {"id", "name", "node_type"} == set(state["roles"][0])
+    updated = next(item for item in history if item.action == "updated")
+    assert [role["name"] for role in updated.after_state["roles"]] == [
+        "Role 0",
+        "Role 1",
+        "Role 2",
+    ]

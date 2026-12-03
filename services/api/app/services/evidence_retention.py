@@ -476,6 +476,7 @@ def storage_batch():
 
 def run_retention():
     more = False
+    failed = False
     try:
         more = database_batch()
     except TIME_LIMITS:
@@ -483,6 +484,7 @@ def run_retention():
         # cleanup too; the next run continues both.
         raise
     except Exception as exc:
+        failed = True
         with SessionLocal() as db:
             db.execute(
                 text("""UPDATE evidence_purge_jobs SET last_error=:error,updated_at=:now
@@ -495,4 +497,7 @@ def run_retention():
             db.commit()
         # Continue storage cleanup even if the current DB batch needs attention.
     more_storage = storage_batch()
-    return more or more_storage
+    # A batch that failed, perhaps waiting for the exclusive lease while every
+    # new transaction queued behind it, waits for the next scheduled run rather
+    # than asking again at once; storage cleanup continues on that run too.
+    return more or (more_storage and not failed)

@@ -86,6 +86,9 @@ class WorkerLoopTests(unittest.TestCase):
     """The retention entry point and its time budget, without a database."""
 
     def test_database_failure_is_recorded_and_storage_cleanup_continues(self):
+        # The failed batch (one that waited for the exclusive lease while new
+        # transactions queued behind it, say) waits for the next scheduled run,
+        # even with storage work left, rather than asking again at once.
         from unittest.mock import MagicMock
 
         session = MagicMock()
@@ -96,7 +99,7 @@ class WorkerLoopTests(unittest.TestCase):
             patch.object(r, "database_batch", side_effect=RuntimeError("lock lost")),
             patch.object(r, "storage_batch", return_value=True) as storage,
         ):
-            self.assertIs(r.run_retention(), True)
+            self.assertIs(r.run_retention(), False)
         storage.assert_called_once_with()
         session.commit.assert_called_once_with()
         (statement, params), _ = session.execute.call_args
@@ -115,6 +118,11 @@ class WorkerLoopTests(unittest.TestCase):
         with (
             patch.object(r, "database_batch", return_value=True),
             patch.object(r, "storage_batch", return_value=False),
+        ):
+            self.assertIs(r.run_retention(), True)
+        with (
+            patch.object(r, "database_batch", return_value=False),
+            patch.object(r, "storage_batch", return_value=True),
         ):
             self.assertIs(r.run_retention(), True)
 

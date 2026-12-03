@@ -40,7 +40,12 @@ from .schemas import (
     AssetSubcategoryPayload,
     LicensePayload,
 )
-from .serializers import _asset_categories_out, _asset_out, _license_out
+from .serializers import (
+    _asset_categories_out,
+    _asset_history,
+    _asset_out,
+    _license_out,
+)
 
 
 def list_asset_categories(*, user: User, db: Session):
@@ -264,7 +269,7 @@ def create_asset(
     db.add(row)
     db.flush()
     _apply_links(db, "asset", row.id, fw, payload, user)
-    after = _asset_out(db, row, fw)
+    after = _asset_history(db, row, fw)
     _record(db, "asset", row, "created", None, after, user, context)
     db.commit()
     db.refresh(row)
@@ -341,7 +346,7 @@ def update_asset(
 ):
     fw = framework_parameter(framework)
     row = asset_or_404(db, asset_id)
-    before = _asset_out(db, row, fw)
+    before = _asset_history(db, row, fw)
     fields = set(payload.model_fields_set or set())
     category = row.category
     if {"category_id", "category_name"} & fields:
@@ -392,7 +397,7 @@ def update_asset(
     db.add(row)
     db.flush()
     _apply_links(db, "asset", row.id, fw, payload, user)
-    after = _asset_out(db, row, fw)
+    after = _asset_history(db, row, fw)
     _record(db, "asset", row, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
@@ -410,7 +415,7 @@ def delete_asset(
             status_code=400,
             detail="Cannot delete an asset referenced by risks",
         )
-    before = _asset_out(db, row, fw)
+    before = _asset_history(db, row, fw)
     _record(db, "asset", row, "deleted", before, None, user, context)
     _delete_entity_links(db, "asset", row.id, fw)
     db.delete(row)

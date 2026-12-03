@@ -345,6 +345,34 @@ def _access_control_matrix_out(
     return out
 
 
+def _named(ref: dict[str, Any] | None, *extra: str) -> dict[str, Any] | None:
+    """A referenced record as a history names it: by id and name, never its
+    description, so changing a reference records the reference alone."""
+    if ref is None:
+        return None
+    return {key: ref.get(key) for key in ("id", "name", *extra)}
+
+
+def _asset_history(db: Session, row: RiskAsset, framework: str) -> dict[str, Any]:
+    """An asset as its changelog records it: its own fields, and its licence
+    and owner by name."""
+    out = _asset_out(db, row, framework)
+    out["license_entity"] = _named(out["license_entity"])
+    out["owner_org_node"] = _named(out["owner_org_node"], "node_type")
+    return out
+
+
+def _access_control_matrix_history(
+    db: Session, row: IsmsAccessControlMatrixEntry, framework: str
+) -> dict[str, Any]:
+    """An access-matrix row as its changelog records it: its own fields, and
+    its service and roles by name."""
+    out = _access_control_matrix_out(db, row, framework)
+    out["service"] = _named(out["service"])
+    out["roles"] = [_named(role, "node_type") for role in out["roles"]]
+    return out
+
+
 def _target_display(row: IsmsEffectivenessMeasure | None) -> str:
     if row is None or row.target_value is None:
         return ""

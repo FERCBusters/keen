@@ -51,15 +51,19 @@ def _refuse_quiz_measure(db: Session, measure: IsmsEffectivenessMeasure) -> None
         )
 
 
+# What a measure's history keeps of its latest result: which result it was and
+# how it compares with the target, never the text that was submitted with it.
+_LATEST_KEPT = ("id", "recorded_at", "metric_value", "metric_unit", "threshold_status")
+
+
 def _history(db: Session, row: IsmsEffectivenessMeasure, fw: str) -> dict[str, Any]:
-    """A measure as its changelog records it: its own fields and its latest
-    result, without the results' submitted payloads. Each result keeps its own
-    history, so a change to the measure does not copy what was submitted."""
+    """A measure as its changelog records it: its own fields and a reference to
+    its latest result. Each result keeps its own history, so a change to the
+    measure copies nothing that was submitted."""
     out = _effectiveness_measure_out(db, row, fw, include_entries=False)
-    if out["latest_entry"] is not None:
-        out["latest_entry"] = {
-            k: v for k, v in out["latest_entry"].items() if k != "raw_payload"
-        }
+    latest = out["latest_entry"]
+    if latest is not None:
+        out["latest_entry"] = {key: latest[key] for key in _LATEST_KEPT}
     return out
 
 

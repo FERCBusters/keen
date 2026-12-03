@@ -634,25 +634,39 @@ def test_a_manager_issues_rotates_and_revokes_a_measure_secret(metrics):
 def test_a_measures_history_records_the_measure_not_what_was_submitted(
     metrics, monkeypatch
 ):
-    # A measure's history keeps the measure's own fields and its latest
-    # result, never its results' submitted payloads (each result keeps its own
-    # history), so a small change does not copy every recent submission; and a
-    # history read leaves each change's whole states in the database.
+    # A measure's history keeps the measure's own fields and a reference to its
+    # latest result, never the text submitted with its results (each result
+    # keeps its own history), so neither a small change's states nor its
+    # changes copy every recent submission; and a history read leaves each
+    # change's whole states in the database.
     from sqlalchemy import inspect
 
     filler = "submitted " * 200
     for value in (1, 2, 3):
-        response = metrics.post(payload={"value": value, "detail": filler})
+        response = metrics.post(
+            payload={
+                "value": value,
+                "unit": "percent",
+                "qualitative_value": filler,
+                "notes": filler,
+                "detail": filler,
+            }
+        )
         assert response.status_code == 200, response.text
     manager = metrics.keen.client(metrics.keen.user("isms.manage"))
     measure = metrics.measure
     path = f"/v1/isms/effectiveness-measures/{measure.id}"
-    edited = manager.patch(
-        f"{path}?framework={measure.framework_slug}",
-        json={"notes": "Checked"},
-        headers=unsafe(manager),
-    )
-    assert edited.status_code == 200, edited.text
+    for change in (
+        {"notes": "Checked"},
+        # A new target changes how the latest result compares with it.
+        {"target_value": 5, "threshold_operator": "gte"},
+    ):
+        edited = manager.patch(
+            f"{path}?framework={measure.framework_slug}",
+            json=change,
+            headers=unsafe(manager),
+        )
+        assert edited.status_code == 200, edited.text
     issued = manager.post(_secret_path(measure), headers=unsafe(manager))
     assert issued.status_code == 200, issued.text
     # Route answers still carry the results as before.
@@ -664,13 +678,24 @@ def test_a_measures_history_records_the_measure_not_what_was_submitted(
         .filter_by(entity_type="isms_effectiveness_measure", entity_id=measure.id)
         .all()
     )
-    assert len(rows) == 2
+    assert len(rows) == 3
     for row in rows:
+        assert filler.strip() not in json.dumps(row.changes)
         for state in (row.before_state, row.after_state):
-            assert filler not in json.dumps(state)
+            assert filler.strip() not in json.dumps(state)
             assert "metric_entries" not in state
             assert state["metric_entry_count"] == 3
-            assert state["latest_entry"]["metric_value"] == 3
+            latest = state["latest_entry"]
+            assert set(latest) == {
+                "id",
+                "recorded_at",
+                "metric_value",
+                "metric_unit",
+                "threshold_status",
+            }
+            assert latest["metric_value"] == 3
+    target = next(row for row in rows if row.after_state["target_value"] == 5)
+    assert target.after_state["latest_entry"]["threshold_status"] == "outside"
     # What a history read leaves unloaded, row by row.
     from app.services import entity_changelog
 
@@ -686,7 +711,7 @@ def test_a_measures_history_records_the_measure_not_what_was_submitted(
     page = entity_changelog.list_entity_changelogs(
         metrics.db, entity_type="isms_effectiveness_measure", entity_id=measure.id
     )
-    assert page["total"] == 2 and len(unloaded) == 2
+    assert page["total"] == 3 and len(unloaded) == 3
     assert all({"before_state", "after_state"} <= names for names in unloaded)
 
 

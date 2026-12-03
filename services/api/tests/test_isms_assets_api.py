@@ -251,6 +251,45 @@ def test_an_asset_records_its_place_licence_and_owner(reg):
     assert reg.call(reg.reader, "GET", f"assets/{created['id']}") == created
 
 
+def test_an_assets_history_names_its_licence_and_owner_without_their_descriptions(
+    reg,
+):
+    # An asset's history names its licence and owner by id and name, so
+    # changing either records that reference, not the other record's text.
+    from app.db.models import EntityChangelog, IsmsLicense
+
+    described = "described " * 300
+    owner = reg.node("Database owner")
+    seat = reg.manage("POST", "licenses", {"name": "Enterprise seat"})
+    reg.keen.db.query(IsmsOrgNode).update({IsmsOrgNode.description: described})
+    reg.keen.db.query(IsmsLicense).update({IsmsLicense.description: described})
+    reg.keen.db.commit()
+    created = reg.asset(license_id=seat["id"], owner_org_node_id=owner)
+    assert created["owner_org_node"]["description"] == described
+    reg.manage("PATCH", f"assets/{created['id']}", {"description": "Salaries"})
+    reg.manage("DELETE", f"assets/{created['id']}")
+    reg.keen.db.expire_all()
+    history = (
+        reg.keen.db.query(EntityChangelog)
+        .filter_by(entity_type="isms_asset", entity_id=uuid.UUID(created["id"]))
+        .all()
+    )
+    assert sorted(item.action for item in history) == ["created", "deleted", "updated"]
+    for item in history:
+        assert described not in str([item.before_state, item.after_state, item.changes])
+        for state in (item.before_state, item.after_state):
+            if state is not None:
+                assert state["license_entity"] == {
+                    "id": seat["id"],
+                    "name": "Enterprise seat",
+                }
+                assert state["owner_org_node"] == {
+                    "id": owner,
+                    "name": "Database owner",
+                    "node_type": "role",
+                }
+
+
 ASSET_FIELDS = (
     "asset",
     "name",
