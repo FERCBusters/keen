@@ -32,7 +32,7 @@ qrcode = "^8.2"
 cryptography = ">=50"
 regex = "^2026.9.29"
 fastmcp = "^4.1.6"
-mosp = { git = "https://github.com/FERCBusters/mosp.git", rev = "c23227726fe2a7ee25e09169b02d98117eea279c" }
+mosp = { git = "https://github.com/FERCBusters/mosp.git", rev = "2d7f39f18d841b0de6076165ff802c10c0ec399f" }
 
 [build-system]
 requires = ["poetry-core>=1.0.0"]
