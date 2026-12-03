@@ -18,6 +18,7 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.record_reference import reference
 from app.core.references import ref_sort_key as _ref_sort_key
 from app.db.models import (
     ControlItem,
@@ -46,6 +47,7 @@ from app.services.control_refs import (
     clause_by_id_or_ref,
     clause_summary,
     control_by_id_or_ref,
+    control_reference,
     control_summary,
 )
 from app.services.entity_changelog import (
@@ -523,34 +525,23 @@ def _score_class(score: int | None) -> str:
 
 
 def _category_out(category: RiskCategory | None) -> dict[str, Any]:
-    return {
-        "id": str(category.id) if category else None,
-        "name": category.name if category else None,
-    }
+    return reference(category, "name") or {"id": None, "name": None}
 
 
 def _subcategory_out(subcategory: RiskAssetSubcategory | None) -> dict[str, Any]:
-    return {
-        "id": str(subcategory.id) if subcategory else None,
-        "name": subcategory.name if subcategory else None,
-        "category_id": str(subcategory.category_id) if subcategory else None,
+    return reference(subcategory, "name", "category_id") or {
+        "id": None,
+        "name": None,
+        "category_id": None,
     }
 
 
-def _org_node_summary(node: Any | None) -> dict[str, Any] | None:
-    if not node:
-        return None
-    return {
-        "id": str(node.id),
-        "name": node.name,
-        "node_type": getattr(node, "node_type", None),
-    }
+def _org_node_summary(node: IsmsOrgNode | None) -> dict[str, Any] | None:
+    return reference(node, "name", "node_type")
 
 
-def _asset_out(asset: RiskAsset | None, *, described: bool = True) -> dict[str, Any]:
-    """An asset as the asset picker lists it, or (``described=False``) as a
-    risk names it: without its description, so a risk list repeats no
-    asset's text on every row."""
+def _asset_out(asset: RiskAsset | None) -> dict[str, Any]:
+    """An asset as the asset picker lists it."""
     out = {
         "id": str(asset.id) if asset else None,
         "name": asset.name if asset else None,
@@ -568,11 +559,7 @@ def _asset_out(asset: RiskAsset | None, *, described: bool = True) -> dict[str, 
             if asset and asset.license_entity
             else (asset.license if asset else "")
         ),
-        "license_entity": (
-            {"id": str(asset.license_entity.id), "name": asset.license_entity.name}
-            if asset and asset.license_entity
-            else None
-        ),
+        "license_entity": reference(asset.license_entity, "name") if asset else None,
         "owner_org_node_id": (
             str(asset.owner_org_node_id) if asset and asset.owner_org_node_id else None
         ),
@@ -585,8 +572,6 @@ def _asset_out(asset: RiskAsset | None, *, described: bool = True) -> dict[str, 
             asset.updated_at.isoformat() if asset and asset.updated_at else None
         ),
     }
-    if not described:
-        del out["description"]
     return out
 
 
@@ -678,7 +663,7 @@ def _risk_out(
         # Risk lists show the asset by name.
         "asset": asset.name if asset else "",
         "asset_id": str(asset.id) if asset else None,
-        "asset_entity": _asset_out(asset, described=False),
+        "asset_entity": reference(asset, "name"),
         "category": _category_out(category),
         "subcategory": _subcategory_out(subcategory),
         "title": risk.title or "",
@@ -709,7 +694,7 @@ def _risk_out(
         "updated_at": risk.updated_at.isoformat() if risk.updated_at else None,
         "framework": fw,
         "control_count": control_count,
-        "controls": [control_summary(c) for c in controls]
+        "controls": [control_reference(c) for c in controls]
         if include_controls
         else None,
         "clause_count": clause_count,
@@ -1107,7 +1092,7 @@ def list_controls_without_risks(
             )
         )
 
-    items = [control_summary(c) for c in qry.all()]
+    items = [control_reference(c) for c in qry.all()]
     items.sort(
         key=lambda it: (
             it.get("type") or "",
@@ -1442,7 +1427,7 @@ def get_risk_controls(
     return {
         "risk_id": str(risk.id),
         "framework": fw,
-        "items": [control_summary(c) for c in controls],
+        "items": [control_reference(c) for c in controls],
     }
 
 

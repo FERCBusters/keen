@@ -37,6 +37,7 @@ from app.services.control_refs import (
     CLAUSE_ROW_TYPE,
     clause_summary,
     control_by_id_or_ref,
+    control_reference,
     control_summary,
 )
 from app.services.entity_changelog import (
@@ -277,7 +278,7 @@ def _item_out(
         ]
         out["controls"] = [
             {
-                "control": control_summary(link.control),
+                "control": control_reference(link.control),
                 "relevance": relevance_summary(link.relevance),
                 "relevance_id": str(link.relevance_id),
                 "updated_at": link.updated_at.isoformat() if link.updated_at else None,
@@ -643,7 +644,7 @@ def get_item_control_relevance(*, item_id: str, user, db: Session):
         controls,
         list(row.control_links),
         "control_item",
-        control_summary,
+        control_reference,
         readable=can_read_isms(db, user),
     )
 
@@ -723,8 +724,8 @@ def pestle_visualisations(
         ):
             clause_links.append(
                 {
+                    # The item's text is in ``items``, once: a link names it by id.
                     "item_id": str(link.pestle_item_id),
-                    "item": link.pestle_item.item,
                     "item_type": link.pestle_item.type,
                     "type": link.pestle_item.type,
                     "lens": link.pestle_item.lens,

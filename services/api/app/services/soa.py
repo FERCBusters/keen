@@ -30,7 +30,11 @@ from app.db.models import (
 )
 from app.services.affected import affected_list
 from app.services.clauses import clause_with_evidence
-from app.services.control_refs import clause_summary, control_summary
+from app.services.control_refs import (
+    clause_summary,
+    control_reference,
+    control_summary,
+)
 from app.services.features import state
 from app.services.isms.access import can_read_isms
 from app.services.isms.legal_register import mapped_count as legal_mapped_count
@@ -80,7 +84,7 @@ def _pestle_summary(item: PestleItem, *, readable: bool) -> dict[str, Any]:
         ],
         "controls": [
             {
-                "control": control_summary(link.control),
+                "control": control_reference(link.control),
                 "relevance": relevance_summary(link.relevance),
             }
             for link in sorted(
@@ -115,7 +119,7 @@ def _risk_summary(db: Session, risk: Risk, framework: str) -> dict[str, Any]:
         "risk_score": int(risk.risk_score or 0),
         "residual_risk_score": int(risk.residual_risk_score or 0),
         "controls": [
-            control_summary(c) for c in _risk_controls(db, risk.id, framework)
+            control_reference(c) for c in _risk_controls(db, risk.id, framework)
         ],
         "clauses": [clause_summary(c) for c in _risk_clauses(db, risk.id, framework)],
     }

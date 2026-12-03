@@ -42,7 +42,7 @@ from app.db.models import (
     User,
 )
 from app.security.links import external_url as validate_external_url
-from app.services.control_refs import control_by_id_or_ref, control_summary
+from app.services.control_refs import control_by_id_or_ref, control_reference
 from app.services.frameworks import framework_parameter
 from app.services.mailer import send_legal_assessment_reminder_email
 from app.services.schedules import deliver_once, reminder_window, today_for_schedule
@@ -263,7 +263,7 @@ def _history(db: Session, row: IsmsLegalItem, framework: str) -> dict[str, Any]:
 # --- Categories -------------------------------------------------------------------
 
 
-def _category_out(row: IsmsLegalCategory, items: int) -> dict[str, Any]:
+def _legal_category_out(row: IsmsLegalCategory, items: int) -> dict[str, Any]:
     return {
         "id": str(row.id),
         "name": row.name,
@@ -286,7 +286,7 @@ def _categories(db: Session) -> list[dict[str, Any]]:
         .order_by(func.lower(IsmsLegalCategory.name), IsmsLegalCategory.id)
         .all()
     )
-    return [_category_out(row, counts.get(row.id, 0)) for row in rows]
+    return [_legal_category_out(row, counts.get(row.id, 0)) for row in rows]
 
 
 def _category_by_name(
@@ -359,7 +359,7 @@ def save_category(
         raise taken from None
     db.commit()
     used = db.query(IsmsLegalItem.id).filter_by(category_id=row.id).count()
-    return _category_out(row, used)
+    return _legal_category_out(row, used)
 
 
 def delete_category(*, category_id, user: User, db: Session):
@@ -383,7 +383,7 @@ def default_controls(db: Session, framework: str) -> list[dict[str, Any]]:
         control_by_id_or_ref(db, framework, ref, ignore_case=True)
         for ref in DEFAULT_CONTROLS.get(framework, ())
     )
-    return [control_summary(control) for control in found if control]
+    return [control_reference(control) for control in found if control]
 
 
 def meta(*, framework: str, user: User, db: Session):

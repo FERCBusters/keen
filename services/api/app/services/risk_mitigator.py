@@ -29,7 +29,7 @@ from app.db.models import (
 )
 from app.services import features
 from app.services.affected import KIND_FEATURES, record_out
-from app.services.control_refs import clause_summary, control_summary
+from app.services.control_refs import clause_summary, control_reference
 from app.services.mitigator_catalogue import catalogue_tokens, rank_library
 from app.services.pestle import PESTLE_TYPES
 
@@ -933,7 +933,7 @@ def analyse_risk_mitigation(
             )
         suggestions.append(
             {
-                "control": control_summary(control),
+                "control": control_reference(control),
                 "score": round(score, 2),
                 "confidence": _confidence(score),
                 "matched_terms": matched_terms,

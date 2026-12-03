@@ -8,6 +8,7 @@ from mosp.core.datetime_utils import utc_now_naive
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session, defer
 
+from app.core.record_reference import reference
 from app.core.references import control_upstream_url as _control_upstream_url
 from app.core.references import ref_sort_key as _ref_sort_key
 from app.db.models import (
@@ -470,13 +471,10 @@ def _risk_controls(
     rows = qry.all()
     out: list[dict[str, Any]] = []
     for link in rows:
-        control = link.control
         out.append(
             {
-                "id": str(control.id),
+                **reference(link.control, "ref", "title"),
                 "framework": link.framework_slug,
-                "ref": control.ref,
-                "title": control.title,
             }
         )
     out.sort(
@@ -492,12 +490,7 @@ def _risk_clauses(
     if framework:
         qry = qry.filter(RiskClauseLink.framework_slug == framework)
     out = [
-        {
-            "id": str(link.clause.id),
-            "framework": link.framework_slug,
-            "ref": link.clause.ref,
-            "title": link.clause.title,
-        }
+        {**reference(link.clause, "ref", "title"), "framework": link.framework_slug}
         for link in qry.all()
     ]
     out.sort(key=lambda x: (x["framework"], _ref_sort_key(x["ref"] or "")))
@@ -592,9 +585,7 @@ def _pestle_control_links(db: Session, item_id: uuid.UUID) -> list[dict[str, Any
     )
     out = [
         {
-            "id": str(link.control.id),
-            "ref": link.control.ref,
-            "title": link.control.title,
+            **reference(link.control, "ref", "title"),
             "relevance": _pestle_relevance_label(link),
         }
         for link in rows

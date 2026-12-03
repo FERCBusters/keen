@@ -9,6 +9,7 @@ from mosp.services.errors import DomainError
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.record_reference import reference
 from app.core.references import ref_sort_key as _ref_sort_key
 from app.db.models import (
     ControlItem,
@@ -31,28 +32,23 @@ from app.db.models import (
     RiskCategory,
     User,
 )
-from app.services.control_refs import control_summary
+from app.services.control_refs import control_reference
 
 from .constants import EFFECTIVENESS_METRIC_OTHER_SOURCE_TYPE
 from .metric_values import threshold_status
 
 
 def _user_summary(u: User | None) -> dict[str, Any] | None:
-    if not u:
-        return None
-    return {"id": str(u.id), "username": u.username, "email": getattr(u, "email", None)}
+    return reference(u, "username", "email")
 
 
 def _clause_out(c: FrameworkClause | None) -> dict[str, Any]:
-    if not c:
-        return {}
-    return {
-        "id": str(c.id),
-        "framework": c.framework_slug,
-        "ref": c.ref,
-        "title": c.title,
-        "parent_id": str(c.parent_clause_id) if c.parent_clause_id else None,
-    }
+    return (
+        reference(
+            c, "ref", "title", framework="framework_slug", parent_id="parent_clause_id"
+        )
+        or {}
+    )
 
 
 def _org_node_out(row: IsmsOrgNode, *, include_people: bool = True) -> dict[str, Any]:
@@ -68,11 +64,7 @@ def _org_node_out(row: IsmsOrgNode, *, include_people: bool = True) -> dict[str,
     return {
         "id": str(row.id),
         "parent_id": str(row.parent_id) if row.parent_id else None,
-        "parent": (
-            {"id": str(row.parent.id), "name": row.parent.name}
-            if getattr(row, "parent", None)
-            else None
-        ),
+        "parent": reference(getattr(row, "parent", None), "name"),
         "name": row.name,
         "node_type": row.node_type,
         "description": row.description or "",
@@ -101,7 +93,7 @@ def _linked_controls(
         .all()
     )
     rows.sort(key=lambda c: (c.type, _ref_sort_key(c.ref)))
-    return [control_summary(c) for c in rows]
+    return [control_reference(c) for c in rows]
 
 
 def _linked_clauses(
@@ -207,19 +199,11 @@ def _document_out(
 
 
 def _asset_category_out(row: RiskCategory | None) -> dict[str, Any] | None:
-    if row is None:
-        return None
-    return {"id": str(row.id), "name": row.name}
+    return reference(row, "name")
 
 
 def _asset_subcategory_out(row: RiskAssetSubcategory | None) -> dict[str, Any] | None:
-    if row is None:
-        return None
-    return {
-        "id": str(row.id),
-        "name": row.name,
-        "category_id": str(row.category_id),
-    }
+    return reference(row, "name", "category_id")
 
 
 def _asset_categories_out(db: Session) -> list[dict[str, Any]]:
@@ -254,17 +238,6 @@ def _license_out(row: IsmsLicense) -> dict[str, Any]:
     return out
 
 
-def _reference(row: Any, *extra: str) -> dict[str, Any] | None:
-    """A record another record names, as its answers show it: by id and name
-    (and the fields given), never its description, so a list repeats no other
-    record's text on every row."""
-    if row is None:
-        return None
-    out = {"id": str(row.id), "name": row.name}
-    out.update({key: getattr(row, key) for key in extra})
-    return out
-
-
 def _asset_out(
     db: Session, row: RiskAsset, framework: str, *, include_links: bool = True
 ) -> dict[str, Any]:
@@ -289,8 +262,8 @@ def _asset_out(
         "license_name": (
             row.license_entity.name if row.license_entity else (row.license or "")
         ),
-        "license_entity": _reference(row.license_entity),
-        "owner_org_node": _reference(row.owner_org_node, "node_type"),
+        "license_entity": reference(row.license_entity, "name"),
+        "owner_org_node": reference(row.owner_org_node, "name", "node_type"),
         "owner_org_node_id": (
             str(row.owner_org_node_id) if row.owner_org_node_id else None
         ),
@@ -317,7 +290,7 @@ def _access_control_matrix_out(
         else None
     )
     roles = [
-        _reference(link.org_node, "node_type")
+        reference(link.org_node, "name", "node_type")
         for link in sorted(
             list(row.role_links or []),
             key=lambda link: (
@@ -602,15 +575,10 @@ def _meeting_out(
     return _attach_links(db, out, "meeting", row.id, framework, include_links)
 
 
-def _document_summary(row: IsmsDocument) -> dict[str, Any]:
+def _document_summary(row: IsmsDocument) -> dict[str, Any] | None:
     """A document a meeting links to, by name: a meeting shows its own
     fields, not a copy of each linked document's content."""
-    return {
-        "id": str(row.id),
-        "title": row.title,
-        "document_type": row.document_type,
-        "display": row.title,
-    }
+    return reference(row, "title", "document_type", display="title")
 
 
 def meeting_for_attendee(out: dict[str, Any]) -> dict[str, Any]:

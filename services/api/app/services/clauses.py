@@ -50,7 +50,7 @@ def clause_with_evidence(c: FrameworkClause) -> dict:
     }
 
 
-def _clause_out(c: FrameworkClause, link_count: int | None = None) -> dict:
+def _clause_answer(c: FrameworkClause, link_count: int | None = None) -> dict:
     return {
         **clause_with_evidence(c),
         "metadata": c.meta or {},
@@ -111,7 +111,7 @@ def list_clauses(
         .order_by(FrameworkClause.sort_order.asc(), FrameworkClause.ref.asc())
         .all()
     )
-    items = [_clause_out(c, link_count) for c, link_count in rows]
+    items = [_clause_answer(c, link_count) for c, link_count in rows]
     items.sort(
         key=lambda it: (int(it.get("sort_order") or 0), _ref_sort_key(it["ref"]))
     )
@@ -130,7 +130,7 @@ def list_clauses(
 def _clause_detail(db: Session, clause: FrameworkClause) -> dict:
     """A clause with its linked-control count and its owners."""
     return {
-        **_clause_out(clause, _control_link_count(db, clause.id)),
+        **_clause_answer(clause, _control_link_count(db, clause.id)),
         "owners": owners_of(db, clause_id=clause.id),
     }
 

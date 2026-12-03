@@ -9,6 +9,7 @@ from mosp.services.errors import DomainError
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.record_reference import reference
 from app.core.references import control_justification, control_upstream_url
 from app.db.models import ControlItem, FrameworkClause
 
@@ -115,16 +116,30 @@ def control_summary(control: ControlItem | None) -> dict[str, Any]:
     }
 
 
+def control_reference(control: ControlItem | None) -> dict[str, Any]:
+    """A control as a record that links to it names it: its catalogue text
+    (justification, exclusion reason, guidance link) stays on the control's
+    own answers, so a list of linked records repeats none of it per row."""
+    return (
+        reference(
+            control, "type", "ref", "title", "in_scope", framework="framework_slug"
+        )
+        or {}
+    )
+
+
 def clause_summary(clause: FrameworkClause | None) -> dict[str, Any]:
     """Return the clause fields shown wherever an entity lists its clauses."""
     if not clause:
         return {}
     return {
-        "id": str(clause.id),
-        "framework": clause.framework_slug,
-        "ref": clause.ref,
-        "title": clause.title,
-        "parent_id": str(clause.parent_clause_id) if clause.parent_clause_id else None,
+        **reference(
+            clause,
+            "ref",
+            "title",
+            "sort_order",
+            framework="framework_slug",
+            parent_id="parent_clause_id",
+        ),
         "parent_ref": clause.parent.ref if clause.parent else None,
-        "sort_order": clause.sort_order,
     }

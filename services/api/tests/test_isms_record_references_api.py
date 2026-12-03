@@ -217,10 +217,10 @@ def test_access_entries_name_existing_roles(isms):  # noqa: F811
 
 
 def test_a_records_history_names_its_controls_without_their_catalogue_text(isms):  # noqa: F811
-    # A history names each linked control by id, framework, ref and title, as
-    # risk histories do, so adding or removing one control records the
-    # reference, never every linked control's justification or exclusion
-    # reason; the record's own answer still shows them.
+    # A record names each linked control by reference, in its answers and in
+    # its history, so adding or removing one control records the reference,
+    # never every linked control's justification or exclusion reason; the
+    # control's own answer still shows them.
     from app.db.models import ControlItem, EntityChangelog
 
     reason = "Excluded because " * 200
@@ -232,7 +232,8 @@ def test_a_records_history_names_its_controls_without_their_catalogue_text(isms)
     path = f"/v1/isms/objectives/{isms.objective['id']}"
     both = [str(c.id) for c in controls]
     answer = isms.manage("PATCH", path, {"controls": both})
-    assert reason in [c["exclusion_reason"] for c in answer["controls"]]
+    assert "Excluded because" not in str(answer)
+    assert {c["in_scope"] for c in answer["controls"]} == {True, False}
     isms.manage("PATCH", path, {"controls": both[:1]})
     isms.db.expire_all()
     history = (
@@ -252,5 +253,5 @@ def test_a_records_history_names_its_controls_without_their_catalogue_text(isms)
         )
         for state in (item.before_state, item.after_state):
             assert {tuple(sorted(c)) for c in state["controls"]} == {
-                ("framework", "id", "ref", "title")
+                ("framework", "id", "in_scope", "ref", "title", "type")
             }

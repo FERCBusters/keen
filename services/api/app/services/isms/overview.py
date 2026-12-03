@@ -22,7 +22,7 @@ from app.db.models import (
     RiskAsset,
     User,
 )
-from app.services.control_refs import control_summary
+from app.services.control_refs import control_reference
 from app.services.frameworks import framework_parameter
 
 from .access import can_manage_isms, can_read_isms
@@ -130,7 +130,7 @@ def isms_meta(*, framework: str, section: str | None, user: User, db: Session):
             .all()
         )
         controls.sort(key=lambda c: (c.type, _ref_sort_key(c.ref)))
-        payload["controls"] = [control_summary(c) for c in controls]
+        payload["controls"] = [control_reference(c) for c in controls]
 
     if wants("objectives", "documents", "org", "assets", "meetings"):
         clauses = (

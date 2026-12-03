@@ -643,6 +643,9 @@ def test_one_evidence_retention_chain_works_at_a_time():
         wt.evidence_retention_task(chain=token)
         assert run.call_count == 2
         assert 0 < store.ttl(r.CHAIN_KEY) <= r.CHAIN_SECONDS
+        # Another chain's end leaves this one live.
+        r.end_chain("another")
+        assert store.get(r.CHAIN_KEY) is not None
         # The chain ends when its work does, and the next scheduled run starts one.
         wt.evidence_retention_task(chain=token)
         assert store.get(r.CHAIN_KEY) is None
