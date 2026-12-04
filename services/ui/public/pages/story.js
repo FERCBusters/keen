@@ -23,6 +23,7 @@ import {
 } from '/app.js';
 import { createFlowCanvas } from '/pages/story-flow.js';
 import { chosenIds, controlsOnly, fillCatalogueSelect } from '/pages/catalogue-options.js';
+import { mountIncidentRelated } from '/pages/incident-related.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -489,6 +490,18 @@ const storyComments = mountCommentThreads({
   onCount: (count) => ($('commentCount').textContent = count ? String(count) : ''),
 });
 
+// --- Incidents ---------------------------------------------------------------
+
+// The incidents that include the story load when their tab is first shown.
+$('incidentsTabItem').hidden = !mountIncidentRelated({
+  me,
+  kind: 'story',
+  id: storyId,
+  host: $('storyIncidents'),
+  trigger: $('incidentsTab'),
+  framework,
+});
+
 // --- Start -------------------------------------------------------------------
 
 try {
@@ -496,7 +509,7 @@ try {
   await load();
   kindFieldsVisible();
   const tab = params.get('tab');
-  if (['flow', 'framework', 'comments', 'changelog'].includes(tab)) {
+  if (['flow', 'framework', 'incidents', 'comments', 'changelog'].includes(tab)) {
     window.bootstrap?.Tab.getOrCreateInstance($(`${tab}Tab`))?.show();
   }
   if (tab === 'framework') await loadCatalogue();

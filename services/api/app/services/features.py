@@ -46,7 +46,7 @@ DEFINITIONS = (
     ("event_sampling", "Event sampling as PDF or audit evidence", "evidence"),
     ("comments", "Comments", None),
     ("stories", "Stories", None),
-    ("incidents", "Incident actions", None),
+    ("incidents", "Incidents", None),
 )
 KEYS = frozenset(key for key, _, _ in DEFINITIONS)
 ENTITY_FEATURES = {
@@ -81,6 +81,7 @@ ENTITY_FEATURES = {
     "legal_item": "legal_register",
     "org_node": "organisation",
     "story": "stories",
+    "incident": "incidents",
     "quiz": "quizzes",
 }
 SECTION_FEATURES = {

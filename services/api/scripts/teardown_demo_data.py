@@ -52,7 +52,7 @@ from app.db.models import (  # noqa: E402
     Base,
     BookStackSectionEvidence,
     Event,
-    EventIncident,
+    IncidentEvent,
     IsmsAccessControlMatrixEntry,
     IsmsAccessControlMatrixRole,
     IsmsDocument,
@@ -392,7 +392,7 @@ class DemoTeardown:
 
     def delete_event_dependents(self, event_ids: list[Any]) -> None:
         self.delete_ids(Mapping, Mapping.event_id, event_ids)
-        self.delete_ids(EventIncident, EventIncident.event_id, event_ids)
+        self.delete_ids(IncidentEvent, IncidentEvent.event_id, event_ids)
         if event_ids:
             for (uri,) in self.db.query(Artifact.storage_uri).filter(
                 Artifact.event_id.in_(event_ids)

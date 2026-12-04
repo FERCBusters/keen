@@ -345,7 +345,8 @@ def replace_links(db, user, model, owner: dict, wanted: set, *, limit: int, noun
     }
     added = wanted - current
     if len(current) - len(removed) + len(added) > limit:
-        raise DomainError(400, f"A {noun} supports up to {limit} relationships")
+        article = "An" if noun[:1] in "aeiou" else "A"
+        raise DomainError(400, f"{article} {noun} supports up to {limit} relationships")
     for kind, target_id in removed:
         remove_link(db, model, owner, kind, target_id)
     for kind, target_id in sorted(added, key=lambda pair: (pair[0], str(pair[1]))):

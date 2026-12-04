@@ -42,7 +42,8 @@ PERMISSIONS = (
     "audits.read",
     "audits.manage",
     "audits.admin",
-    "incident.create",
+    "incident.read",
+    "incident.manage",
     "incident.delete",
     "comment.create",
     "comment.delete",
@@ -104,6 +105,12 @@ AUDITS_ADMIN = any_of("audits.admin")
 # the ownership rule that limits stories.manage to its holder's own stories.
 STORIES_READ = any_of("stories.read", "stories.manage", "stories.admin")
 STORIES_MANAGE = any_of("stories.manage", "stories.admin")
+# incident.manage includes incident reads; the people named on an incident read
+# it without either permission (OBJECT_RULES), so its reads are SIGNED_IN.
+INCIDENT_MANAGE = any_of("incident.manage")
+INCIDENT_DELETE = either(
+    {"incident.delete", "incident.read"}, {"incident.delete", "incident.manage"}
+)
 # quiz.manage includes quiz reads; a person sits the quizzes assigned to them
 # without either permission (OBJECT_RULES).
 QUIZ_READ = any_of("quiz.read", "quiz.manage")
@@ -234,6 +241,21 @@ OBJECT_RULES = {
     "PATCH /v1/stories/{story_id}/items/{item_id}": "As above, for the story's own items.",
     "DELETE /v1/stories/{story_id}/items/{item_id}": "As above.",
     "PUT /v1/stories/{story_id}/layout": "As above; positions and links name the story's own items.",
+    "GET /v1/incidents": (
+        "incident.read and incident.manage list every incident; anyone else lists "
+        "the incidents that name them."
+    ),
+    "GET /v1/incidents/related/{kind}/{entity_id}": (
+        "Needs read access to the record; lists the incidents the caller can read."
+    ),
+    "GET /v1/incidents/{incident_id}": (
+        "incident.read or incident.manage, or being named on the incident."
+    ),
+    "GET /v1/incidents/{incident_id}/changelog": "As reading the incident.",
+    "PATCH /v1/incidents/{incident_id}": (
+        "Each event, story or record linked needs read access to it."
+    ),
+    "POST /v1/incidents/{incident_id}/records": "As above.",
     "GET /v1/stats/controls": "Evidence counts need events.read.",
     "GET /v1/quizzes/{quiz_id}": "quiz.read sees the questions without their answers.",
     "GET /v1/quizzes/{quiz_id}/results": (
@@ -487,10 +509,6 @@ POLICY = {
     "GET /v1/events/facets": EVENTS_READ,
     "GET /v1/events/{event_id}": EVENTS_READ,
     "GET /v1/events/{event_id}/control-suggestions": EVENTS_READ,
-    "POST /v1/events/{event_id}/incident": all_of("incident.create", "events.read"),
-    "DELETE /v1/events/{event_id}/incidents/{incident_id}": all_of(
-        "incident.delete", "events.read"
-    ),
     # --- Frameworks, controls and other reads --------------------------------------
     "GET /v1/artifacts/{artifact_id}/download": EVENTS_READ,
     "GET /v1/artifacts/{artifact_id}/preview": EVENTS_READ,
@@ -542,6 +560,16 @@ POLICY = {
     "PATCH /v1/stories/{story_id}/items/{item_id}": STORIES_MANAGE,
     "DELETE /v1/stories/{story_id}/items/{item_id}": STORIES_MANAGE,
     "PUT /v1/stories/{story_id}/layout": STORIES_MANAGE,
+    "GET /v1/incidents": SIGNED_IN,
+    "POST /v1/incidents": INCIDENT_MANAGE,
+    "GET /v1/incidents/meta": INCIDENT_MANAGE,
+    "GET /v1/incidents/choices/{kind}": INCIDENT_MANAGE,
+    "GET /v1/incidents/related/{kind}/{entity_id}": SIGNED_IN,
+    "GET /v1/incidents/{incident_id}": SIGNED_IN,
+    "PATCH /v1/incidents/{incident_id}": INCIDENT_MANAGE,
+    "DELETE /v1/incidents/{incident_id}": INCIDENT_DELETE,
+    "GET /v1/incidents/{incident_id}/changelog": SIGNED_IN,
+    "POST /v1/incidents/{incident_id}/records": INCIDENT_MANAGE,
     "GET /v1/stats/summary": SIGNED_IN,
     # --- Quizzes -------------------------------------------------------------------
     "GET /v1/quizzes": QUIZ_READ,

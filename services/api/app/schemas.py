@@ -61,11 +61,6 @@ class SavedSearchOut(BaseModel):
     updated_at: datetime
 
 
-class IncidentCreatePayload(BaseModel):
-    title: str = Field(..., min_length=1, max_length=256)
-    text: str = Field(default="", max_length=5000)
-
-
 class UserCreatePayload(BaseModel):
     username: str
     password: str

@@ -390,6 +390,34 @@ test('the Stories link follows Audits and is offered once', () => {
   assert.deepEqual([...a.withStoriesLink(undefined).map((link) => link.key)], ['stories']);
 });
 
+test("the design system's Diary link is left out of the navigation", () => {
+  const links = [{ key: 'events' }, { key: 'diary' }, { key: 'admin' }];
+  assert.deepEqual([...a.withoutDiaryLink(links).map((link) => link.key)], ['events', 'admin']);
+  assert.equal(links.length, 3);
+  assert.deepEqual([...a.withoutDiaryLink(undefined)], []);
+});
+
+test('the Incidents link follows Stories, or Audits, and is offered once', () => {
+  const keys = (links) => [...a.withIncidentsLink(links).map((link) => link.key)];
+  const links = [{ key: 'audits' }, { key: 'stories' }, { key: 'admin' }];
+  assert.deepEqual(keys(links), ['audits', 'stories', 'incidents', 'admin']);
+  assert.deepEqual(JSON.parse(JSON.stringify(a.withIncidentsLink(links)[2])), {
+    key: 'incidents',
+    label: 'Incidents',
+    href: '/incidents.html',
+    requireAny: ['is_admin', 'can_view_incidents'],
+  });
+  assert.equal(links.length, 3);
+  assert.deepEqual(keys(a.withIncidentsLink(links)), ['audits', 'stories', 'incidents', 'admin']);
+  assert.deepEqual(keys([{ key: 'audits' }, { key: 'admin' }]), ['audits', 'incidents', 'admin']);
+  assert.deepEqual(keys([{ key: 'controls' }]), ['controls', 'incidents']);
+  // The Map follows Incidents.
+  assert.deepEqual(
+    [...a.withMapLink(a.withIncidentsLink(links)).map((link) => link.key)],
+    ['audits', 'stories', 'incidents', 'map', 'admin'],
+  );
+});
+
 test('the Map link follows Stories, or Audits, and is offered once', () => {
   const keys = (links) => [...a.withMapLink(links).map((link) => link.key)];
   const links = [{ key: 'events' }, { key: 'audits' }, { key: 'stories' }, { key: 'admin' }];

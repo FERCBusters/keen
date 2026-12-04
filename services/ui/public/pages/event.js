@@ -1,6 +1,7 @@
 import { featureEnabled } from '/pages/feature-availability.js';
 import { chosenIds, fillCatalogueSelect } from '/pages/catalogue-options.js';
 import { canManageStories, mountStoryRelated } from '/pages/story-related.js';
+import { canManageIncidents, mountIncidentRelated } from '/pages/incident-related.js';
 import { createEvidenceExporter } from './evidence-export/index.js';
 import { renderJson } from '/json-highlight.js';
 import { mountCommentThreads } from '/pages/comment-threads.js';
@@ -13,8 +14,6 @@ import {
   apiGet,
   apiPatch,
   apiPost,
-  apiDelete,
-  confirmAction,
   esc,
   fmtTs,
   getUiConfig,
@@ -398,73 +397,26 @@ async function openEditDiaryModal() {
   window.bootstrap?.Modal?.getOrCreateInstance(modalEl)?.show();
 }
 
-function renderIncidents(items) {
+// The tab appears when the event is in an incident, or for those who can add it.
+function showIncidents(eventId) {
   const card = document.getElementById('incidentsCard');
-  const body = document.getElementById('incidents');
-  const arr = items;
-  setEventTab('incidents', arr.length > 0, arr.length);
-  if (!arr.length) {
-    card.style.display = 'none';
-    body.innerHTML = '-';
-    return;
-  }
-  card.style.display = '';
-  const canDelete = !!(me?.is_admin || me?.can_delete_incidents);
-  body.innerHTML = arr
-    .map((i) => {
-      const who = i.created_by ? ` by ${esc(i.created_by)}` : '';
-      const when = i.created_at ? fmtTs(i.created_at) : '-';
-      const text = String(i.text || '').trim();
-      const shortText = text.length > 350 ? `${text.slice(0, 350)}…` : text;
-      const deleteBtn = canDelete
-        ? `
-          <button class="btn btn-sm btn-outline-danger" type="button" data-incident-delete="${esc(i.id)}" title="Delete incident">
-            <i class="bi bi-trash" aria-hidden="true"></i> Delete
-          </button>`
-        : '';
-      return `
-      <div class="incident-ref border rounded-3 p-3 mb-2">
-        <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
-          <div class="fw-bold">${esc(i.title || 'Incident')}</div>
-          <div class="d-flex flex-wrap gap-2 align-items-center">
-            <div class="small-muted">${esc(when)}${who}</div>
-            ${deleteBtn}
-          </div>
-        </div>
-        ${shortText ? `<div class="small-muted mt-2 whitespace-pre-wrap">${esc(shortText)}</div>` : ''}
-      </div>
-    `;
-    })
-    .join('');
-}
-
-// Delete buttons are drawn, with incident ids, only for accounts that may delete.
-async function deleteIncident(incidentId) {
-  const ok = await confirmAction({
-    title: 'Delete incident reference',
-    message: 'Delete this incident reference from Keen?',
-    confirmLabel: 'Delete',
+  const mounted = mountIncidentRelated({
+    me,
+    kind: 'event',
+    id: eventId,
+    host: document.getElementById('incidents'),
+    framework: pageFramework || getCurrentFramework(),
+    onLoad: (incidents) => {
+      const visible = incidents.length > 0 || canManageIncidents(me);
+      card.style.display = visible ? '' : 'none';
+      setEventTab('incidents', visible, incidents.length);
+    },
   });
-  if (!ok) return;
-  try {
-    await apiDelete(
-      `/api/v1/events/${encodeURIComponent(currentEvent.id)}/incidents/${encodeURIComponent(incidentId)}`,
-    );
-    currentEvent.incidents = currentEvent.incidents.filter(
-      (item) => String(item.id) !== String(incidentId),
-    );
-    renderIncidents(currentEvent.incidents);
-    toast(status, 'Incident deleted.', 'success');
-  } catch (err) {
-    toast(status, `Failed to delete incident: ${errorText(err)}`, 'danger');
+  if (!mounted) {
+    card.style.display = 'none';
+    setEventTab('incidents', false);
   }
 }
-
-document.getElementById('incidents')?.addEventListener('click', (ev) => {
-  const btn = ev.target?.closest?.('[data-incident-delete]');
-  if (!btn) return;
-  deleteIncident(btn.getAttribute('data-incident-delete'));
-});
 
 const SUGGESTED_PRESELECT = 3;
 
@@ -726,17 +678,9 @@ async function load() {
       auditBtn.style.display = 'none';
     }
 
-    const incidentBtn = document.getElementById('btnCreateIncident');
-    if (incidentBtn && me?.can_create_incidents) {
-      incidentBtn.style.display = '';
-    } else if (incidentBtn) {
-      incidentBtn.style.display = 'none';
-    }
-
-    renderIncidents(e.incidents || []);
-
     await refreshAuditSamples(e.id);
     showStories(e.id);
+    showIncidents(e.id);
 
     // Artifacts list
     const arts = e.artifacts;
@@ -1074,99 +1018,6 @@ async function submitAuditSample() {
 
 document.getElementById('btnSampleAudit')?.addEventListener('click', openAuditSampleModal);
 auditSampleSubmit?.addEventListener('click', submitAuditSample);
-
-// ------------------------------------------------------------------
-// Incident creation webhook
-// ------------------------------------------------------------------
-const incidentModalEl = document.getElementById('incidentModal');
-const incidentTitleEl = document.getElementById('incidentTitle');
-const incidentTextEl = document.getElementById('incidentText');
-const incidentTextCountEl = document.getElementById('incidentTextCount');
-const incidentStatusEl = document.getElementById('incidentStatus');
-const incidentSubmitBtn = document.getElementById('incidentSubmit');
-
-function updateIncidentTextCount() {
-  incidentTextCountEl.textContent = String(incidentTextEl.value.length || 0);
-}
-
-function openIncidentModal() {
-  if (!me?.can_create_incidents) {
-    toast(status, 'incident.create permission required.', 'danger');
-    return;
-  }
-  if (!currentEvent) {
-    toast(status, 'Event not loaded yet.', 'warning');
-    return;
-  }
-  if (incidentStatusEl) incidentStatusEl.style.display = 'none';
-  if (incidentTitleEl) {
-    const summary = String(currentEvent.summary || 'Keen event incident').trim();
-    const prefix = summary.toLowerCase().startsWith('incident') ? '' : 'Incident: ';
-    incidentTitleEl.value = `${prefix}${summary}`.slice(0, 256);
-  }
-  if (incidentTextEl) incidentTextEl.value = '';
-  updateIncidentTextCount();
-  if (window.bootstrap?.Modal && incidentModalEl) {
-    window.bootstrap.Modal.getOrCreateInstance(incidentModalEl).show();
-  }
-}
-
-// Incident titles and text are plain text: normalise newlines, drop control
-// characters and cap the length before sending them to the API.
-function sanitizePlainText(value, maxChars) {
-  let txt = String(value || '');
-  txt = txt.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-  txt = txt.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
-  txt = txt.trim();
-  const max = Number(maxChars);
-  if (max > 0 && txt.length > max) txt = txt.slice(0, max);
-  return txt;
-}
-
-async function submitIncident() {
-  if (!currentEvent) {
-    toast(incidentStatusEl, 'Event not loaded yet.', 'warning');
-    return;
-  }
-  const title = sanitizePlainText(incidentTitleEl.value, 256);
-  const text = sanitizePlainText(incidentTextEl.value, 5000);
-  if (!title) {
-    toast(incidentStatusEl, 'Title is required.', 'warning');
-    return;
-  }
-  const btn = incidentSubmitBtn;
-  const prev = btn.textContent;
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Creating';
-  }
-  try {
-    const res = await apiPost(`/api/v1/events/${encodeURIComponent(currentEvent.id)}/incident`, {
-      title,
-      text,
-    });
-    const incident = res?.incident;
-    if (incident) {
-      currentEvent.incidents = [incident, ...currentEvent.incidents];
-      renderIncidents(currentEvent.incidents);
-    }
-    toast(status, 'Incident created from event.', 'success');
-    if (window.bootstrap?.Modal && incidentModalEl) {
-      window.bootstrap.Modal.getOrCreateInstance(incidentModalEl).hide();
-    }
-  } catch (e) {
-    toast(incidentStatusEl, `Failed to create incident: ${errorText(e)}`, 'danger');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = prev;
-    }
-  }
-}
-
-document.getElementById('btnCreateIncident')?.addEventListener('click', openIncidentModal);
-incidentTextEl?.addEventListener('input', updateIncidentTextCount);
-incidentSubmitBtn?.addEventListener('click', submitIncident);
 
 // ------------------------------------------------------------------
 // Comments

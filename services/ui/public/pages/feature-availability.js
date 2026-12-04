@@ -30,6 +30,8 @@ const pages = {
   '/audit-wizard.html': 'audits',
   '/stories.html': 'stories',
   '/story.html': 'stories',
+  '/incidents.html': 'incidents',
+  '/incident.html': 'incidents',
   '/map.html': 'map',
   '/audit.html': 'audits',
   '/isms-objective.html': 'objectives',

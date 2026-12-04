@@ -706,20 +706,6 @@ class Settings(MospSettings):
     # HTTP timeout for outbound webhook requests.
     comment_webhook_timeout_seconds: float = Field(default=6.0)
 
-    # -----------------------------------------------------------------------------
-    # Outbound incident creation webhook
-    # -----------------------------------------------------------------------------
-    # When set, event pages may show a "Create incident" button to users with
-    # incident.create permission. Keen POSTs a canonical JSON payload to this URL
-    # and records a local reference on the event after the webhook accepts it.
-    incident_webhook_url: str = Field(default="")
-    # Optional extra headers (JSON object) added to the incident webhook request.
-    # Example: {"Authorization": "Bearer ...", "X-Tenant": "acme"}
-    incident_webhook_headers_json: str = Field(default="")
-    # Optional signing secret, signing deliveries as question webhooks do.
-    incident_webhook_signing_secret: str = Field(default="")
-    incident_webhook_timeout_seconds: float = Field(default=6.0)
-
     # Current-password checks for password changes, per signed-in account.
     password_change_rate_limit_per_account: int = Field(default=15)
 

@@ -29,8 +29,6 @@ EVIDENCE_ROUTES = [
     ("GET", "/v1/events/export"),
     ("GET", f"/v1/events/{ID}/control-suggestions"),
     ("GET", f"/v1/events/{ID}"),
-    ("POST", f"/v1/events/{ID}/incident"),
-    ("DELETE", f"/v1/events/{ID}/incidents/{ID}"),
 ]
 
 COMMENT_ROUTES = [

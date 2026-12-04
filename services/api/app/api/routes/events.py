@@ -5,17 +5,12 @@ from typing import Optional
 
 from fastapi import Depends, Query, Request
 from fastapi.responses import StreamingResponse
-from mosp.api.context import change_context
 from mosp.api.routing import Router
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.events import require_events_read
 from app.core.config import settings
 from app.db.session import get_db
-from app.outbound.incidents import (
-    build_event_url,
-)
-from app.schemas import IncidentCreatePayload
 from app.services import events as service
 from app.services.event_filters import parse_event_filters
 from app.storage.filenames import attachment_media_type
@@ -160,39 +155,6 @@ def export_events(
         result.content,
         media_type=attachment_media_type(result.content_type),
         headers=result.attributes,
-    )
-
-
-@router.post("/v1/events/{event_id}/incident")
-def create_event_incident(
-    event_id: str,
-    payload: IncidentCreatePayload,
-    request: Request,
-    db: Session = Depends(get_db),
-):
-    require_events_read(db, request)
-    return service.create_event_incident(
-        event_id=event_id,
-        payload=payload,
-        context=change_context(request),
-        db=db,
-        event_url=build_event_url(event_id),
-    )
-
-
-@router.delete("/v1/events/{event_id}/incidents/{incident_id}")
-def delete_event_incident(
-    event_id: str,
-    incident_id: str,
-    request: Request,
-    db: Session = Depends(get_db),
-):
-    require_events_read(db, request)
-    return service.delete_event_incident(
-        event_id=event_id,
-        incident_id=incident_id,
-        context=change_context(request),
-        db=db,
     )
 
 

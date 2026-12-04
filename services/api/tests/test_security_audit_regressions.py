@@ -378,18 +378,9 @@ def test_custom_integration_allowlist_scopes_ports(
             transport.destination(url)
 
 
-@pytest.mark.parametrize(
-    "url,message",
-    [
-        ("http://notify.example", "Incident webhook URL must start with https://"),
-        ("https://notify.example", "Ingestion destination address is prohibited"),
-    ],
-)
-def test_outbound_notification_rejects_cleartext_and_loopback(
-    monkeypatch, url, message
-):
+def test_outbound_notification_rejects_loopback(monkeypatch):
     from app.ingest import http
-    from app.outbound.incidents import IncidentWebhookConfig, post_incident_webhook
+    from app.outbound import comment_webhooks
 
     monkeypatch.setattr(
         http.socket,
@@ -398,14 +389,15 @@ def test_outbound_notification_rejects_cleartext_and_loopback(
     )
     upstream = Mock()
     monkeypatch.setattr(http.httpx, "HTTPTransport", upstream)
-    config = IncidentWebhookConfig(
-        url=url,
-        headers={},
-        signing_secret="synthetic",
-        timeout_seconds=1,
-    )
-    with pytest.raises(ValueError, match=f"^{message}$"):
-        post_incident_webhook(config, {"fixture": True})
+    with comment_webhooks.secure_http_client(
+        timeout=1, follow_redirects=False, verify=True, trust_env=False
+    ) as client:
+        with pytest.raises(
+            ValueError, match="^Ingestion destination address is prohibited$"
+        ):
+            comment_webhooks._post_json(
+                client, "https://notify.example", {"fixture": True}
+            )
     upstream.assert_not_called()
 
 

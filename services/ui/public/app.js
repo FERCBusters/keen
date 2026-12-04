@@ -1,4 +1,4 @@
-import { applyFeatures, featureEnabled } from '/pages/feature-availability.js';
+import { applyFeatures, featureEnabled, hrefFeature } from '/pages/feature-availability.js';
 // Re-export the MOSP design-system helpers.
 export * from '/vendor/mosp-design-system/app.js';
 export { confirmAction } from './pages/confirm-modal.js';
@@ -181,6 +181,139 @@ function _patchIsmsNavDropdown() {
   navRoot.dataset.ismsDropdownPatched = '1';
 }
 
+// Activity gathers the record of what happened: evidence and its sources, and
+// the stories and incidents made from it. Each entry is the design system's own
+// link, kept only where its permission and feature let the reader open it, so
+// the menu holds what the separate links would have shown, or is left out.
+const ACTIVITY_PAGES = ['/events.html', '/sources.html', '/stories.html', '/incidents.html'];
+
+function _groupActivityNav(me) {
+  const top = [
+    ...document.querySelectorAll('#navbar ul.navbar-nav > li > a.nav-link:not(.dropdown-toggle)'),
+  ];
+  const links = ACTIVITY_PAGES.flatMap((page) =>
+    top.filter((a) => new URL(a.href, window.location.origin).pathname === page),
+  );
+  if (!links.length) return;
+  const toggle = node(
+    'a',
+    {
+      class: 'nav-link dropdown-toggle',
+      href: '#',
+      id: 'activityDropdown',
+      role: 'button',
+      'data-bs-toggle': 'dropdown',
+      'aria-expanded': 'false',
+    },
+    'Activity',
+  );
+  const menu = node('ul', { class: 'dropdown-menu', 'aria-labelledby': 'activityDropdown' });
+  links[0].closest('li').before(node('li', { class: 'nav-item dropdown' }, toggle, menu));
+  for (const link of links) {
+    link.closest('li').remove();
+    if (!featureEnabled(me, hrefFeature(link.getAttribute('href')))) continue;
+    link.classList.replace('nav-link', 'dropdown-item');
+    // The menu marks the current page as the top-level link did; the item
+    // itself carries no Bootstrap highlight, like the Risks and ISMS menus.
+    if (link.classList.contains('active')) {
+      toggle.classList.add('active');
+      link.classList.remove('active');
+      link.setAttribute('aria-current', 'page');
+    }
+    menu.append(node('li', {}, link));
+  }
+  if (!menu.children.length) toggle.closest('li').remove();
+}
+
+// Account opens a menu of the account's Settings and Logout. The design
+// system's link and button move into it, with the sign-out handlers attached
+// to the button.
+function _groupAccountNav() {
+  const settings = document.querySelector('#navbar a.btn[href="/account.html"]');
+  const logout = document.getElementById('navLogout');
+  if (!settings || !logout) return;
+  const menu = node('ul', {
+    class: 'dropdown-menu dropdown-menu-end',
+    'aria-labelledby': 'navAccount',
+  });
+  settings.before(
+    node(
+      'div',
+      { class: 'dropdown', id: 'navAccountWrap' },
+      node(
+        'button',
+        {
+          class: 'btn btn-sm btn-light dropdown-toggle',
+          id: 'navAccount',
+          type: 'button',
+          'data-bs-toggle': 'dropdown',
+          'aria-expanded': 'false',
+        },
+        'Account',
+      ),
+      menu,
+    ),
+  );
+  settings.className = 'dropdown-item';
+  settings.textContent = 'Settings';
+  logout.className = 'dropdown-item';
+  menu.append(
+    node('li', {}, settings),
+    node('li', {}, node('hr', { class: 'dropdown-divider' })),
+    node('li', {}, logout),
+  );
+}
+
+function _addHelpNavItem() {
+  const navRoot = document.getElementById('navbar');
+  if (navRoot && !navRoot.querySelector('[data-keen-documentation]')) {
+    const list = navRoot.querySelector('.navbar-nav');
+    const link = document.createElement('a');
+    link.href = '/help/';
+    link.textContent = 'Help';
+    link.dataset.helpTopic = 'page';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.className = 'nav-link';
+    link.dataset.keenDocumentation = '1';
+    if (list) {
+      const item = document.createElement('li');
+      item.className = 'nav-item';
+      item.append(link);
+      list.append(item);
+    } else navRoot.append(link);
+  }
+}
+
+// Turns the design system's navbar into Keen's. Each step changes the navbar
+// once, so shaping it again leaves it as it is.
+function _shapeNavbar(me) {
+  _addHelpNavItem();
+  _removeHomeNavItem();
+  _groupActivityNav(me);
+  _patchRiskNavDropdown();
+  _patchIsmsNavDropdown();
+  _groupAccountNav();
+  applyFeatures(me);
+}
+
+// The design system renders the navbar and then waits on the framework
+// catalogue, saved searches and the bell before initNavbar returns. Shaping
+// the navbar as soon as it is rendered, before the browser paints, keeps the
+// links the menus gather from showing on their own while it waits.
+function _shapeNavbarOnRender() {
+  const mount = document.getElementById('navbar');
+  if (!mount) return null;
+  const observer = new window.MutationObserver(() => {
+    if (!window.mospMe) return;
+    observer.disconnect();
+    _shapeNavbar(window.mospMe);
+  });
+  observer.observe(mount, { childList: true });
+  return observer;
+}
+
 function _removeHomeNavItem() {
   const navRoot = document.getElementById('navbar');
   if (!navRoot || navRoot.dataset.homeRemoved === '1') return;
@@ -232,7 +365,9 @@ export async function refreshFrameworkNavigation(savedCatalog = null, cfgOverrid
     } catch {}
     for (const link of navRoot?.querySelectorAll('a[href]') || []) {
       const target = new URL(link.href, location.origin);
+      // A menu toggle's "#" names the page itself, not a page to switch.
       if (
+        link.getAttribute('href').startsWith('#') ||
         target.origin !== location.origin ||
         (!link.hasAttribute('data-nav-fw') && !target.searchParams.has('framework'))
       )
@@ -348,6 +483,13 @@ export function initNavbar(...args) {
   return navbarInitialisation;
 }
 
+// The design system's Diary link opens Events filtered to diary entries. The
+// diary is a source like any other, under Activity → Sources, and
+// administrators add entries in Admin, so the navigation leaves it out.
+export function withoutDiaryLink(links) {
+  return (Array.isArray(links) ? links : []).filter((link) => link?.key !== 'diary');
+}
+
 // Stories sit after Audits in the navigation for accounts that can read them.
 export function withStoriesLink(links = []) {
   const list = Array.isArray(links) ? [...links] : [];
@@ -363,14 +505,31 @@ export function withStoriesLink(links = []) {
   return list;
 }
 
-// The Map follows Stories (or Audits) and is offered to everyone signed in:
+// Incidents follow Stories for accounts that can read incidents, or are named
+// on one.
+export function withIncidentsLink(links) {
+  const list = [...links];
+  if (list.some((link) => link?.key === 'incidents')) return list;
+  const after = Math.max(
+    list.findIndex((link) => link?.key === 'stories'),
+    list.findIndex((link) => link?.key === 'audits'),
+  );
+  list.splice(after < 0 ? list.length : after + 1, 0, {
+    key: 'incidents',
+    label: 'Incidents',
+    href: '/incidents.html',
+    requireAny: ['is_admin', 'can_view_incidents'],
+  });
+  return list;
+}
+
+// The Map follows Incidents, Stories or Audits and is offered to everyone signed in:
 // it shows each person only the records they can open.
 export function withMapLink(links) {
   const list = [...links];
   if (list.some((link) => link?.key === 'map')) return list;
   const after = Math.max(
-    list.findIndex((link) => link?.key === 'stories'),
-    list.findIndex((link) => link?.key === 'audits'),
+    ...['incidents', 'stories', 'audits'].map((key) => list.findIndex((link) => link?.key === key)),
   );
   list.splice(after < 0 ? list.length : after + 1, 0, {
     key: 'map',
@@ -437,9 +596,12 @@ async function initialiseNavbar(...args) {
   // A design system with bell menus lists `items` among its bell defaults; an
   // older one keeps the single comments bell that summaryEndpoint describes.
   const menus = Object.prototype.hasOwnProperty.call(cfg.bell || {}, 'items');
+  const shaping = _shapeNavbarOnRender();
   const me = await _mospInitNavbar({
     ...cfg,
-    links: withChatLink(withMapLink(withStoriesLink(cfg.links))),
+    links: withChatLink(
+      withMapLink(withIncidentsLink(withStoriesLink(withoutDiaryLink(cfg.links)))),
+    ),
     auth: { ...cfg.auth, meCacheMs: 0 },
     bell: {
       ...cfg.bell,
@@ -450,14 +612,10 @@ async function initialiseNavbar(...args) {
       ...(menus ? { title: 'Notifications', items: bellItems } : {}),
     },
     brandIcon: '/keen-mitigator-64.png',
-    nav: {
-      ...cfg.nav,
-      expandClass: 'navbar-expand-lg',
-      extraHtml: (me) =>
-        me?.can_manage_audits || me?.is_admin
-          ? '<a class="btn btn-sm btn-light me-2" data-nav-fw="1" data-base-href="/audit-wizard.html" href="/audit-wizard.html"><i class="bi bi-clipboard2-plus me-1" aria-hidden="true"></i><span class="nav-label-optional">Start audit</span></a>'
-          : '',
-    },
+    // No call to action beside the search: audits are started from the Audits
+    // page, which every account that may start one reaches. An empty value
+    // replaces the design system's default Start audit button.
+    nav: { ...cfg.nav, expandClass: 'navbar-expand-lg', extraHtml: '' },
     framework: { ...cfg.framework, selectMaxChars: 19, selectMinChars: 14 },
   });
   signedInAccount = String(me?.user_id || '');
@@ -485,34 +643,16 @@ async function initialiseNavbar(...args) {
       { capture: true },
     );
   }
-  const navRoot = document.getElementById('navbar');
-  if (navRoot && !navRoot.querySelector('[data-keen-documentation]')) {
-    const list = navRoot.querySelector('.navbar-nav');
-    const link = document.createElement('a');
-    link.href = '/help/';
-    link.textContent = 'Help';
-    link.dataset.helpTopic = 'page';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.setAttribute('aria-haspopup', 'dialog');
-    link.className = 'nav-link';
-    link.dataset.keenDocumentation = '1';
-    if (list) {
-      const item = document.createElement('li');
-      item.className = 'nav-item';
-      item.append(link);
-      list.append(item);
-    } else navRoot.append(link);
-  }
+  // A design system that renders the navbar without publishing its account
+  // first leaves the navbar to be shaped here.
+  shaping?.disconnect();
+  _shapeNavbar(me);
   try {
     await refreshFrameworkNavigation(getLoadedFrameworkCatalog(), cfg);
   } catch {
     // Optional navigation stays hidden when the catalogue cannot be checked:
     // refreshFrameworkNavigation hides the Clauses links before it reads it.
   }
-  _removeHomeNavItem();
-  _patchRiskNavDropdown();
-  _patchIsmsNavDropdown();
   _collapseFilterSectionsByDefault();
   setTimeout(_collapseFilterSectionsByDefault, 0);
   applyFeatures(me);

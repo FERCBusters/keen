@@ -20,9 +20,11 @@ MIGRATION = VERSIONS / "0049_default_groups.py"
 LATER = (
     VERSIONS / "0050_external_auditor_questions.py",
     VERSIONS / "0063_keen_chat.py",
+    VERSIONS / "0069_incidents.py",
 )
-# A later migration that renames permissions in every group that holds them.
-RENAMES = VERSIONS / "0068_comments.py"
+# Later migrations that rename permissions in every group that holds them, in
+# the order they run.
+RENAMES = (VERSIONS / "0068_comments.py", VERSIONS / "0069_incidents.py")
 
 
 def _section(start, end):
@@ -44,17 +46,19 @@ def _migration(path):
 
 def _starting_groups():
     """Each starting group with the permissions it holds once every migration
-    has run: 0049 adds the groups, later migrations add to them and 0068
-    renames the question permissions."""
+    has run: 0049 adds the groups, later migrations add to them, 0068
+    renames the question permissions and 0069 incident.create."""
     groups = {name: list(codes) for name, _, codes in _migration(MIGRATION).GROUPS}
     for path in LATER:
         later = _migration(path)
         groups[later.GROUP] += later.ADDED
-    renamed = {old: new for old, new, *_ in _migration(RENAMES).PERMISSIONS}
-    return {
-        name: [renamed.get(code, code) for code in codes]
-        for name, codes in groups.items()
-    }
+    for path in RENAMES:
+        renamed = {old: new for old, new, *_ in _migration(path).PERMISSIONS}
+        groups = {
+            name: [renamed.get(code, code) for code in codes]
+            for name, codes in groups.items()
+        }
+    return groups
 
 
 def test_help_lists_exactly_the_permissions_the_api_checks():
@@ -91,9 +95,10 @@ def test_starting_groups_hold_real_permissions_and_help_describes_them():
     # hold no permission that edits or deletes a record.
     assert writes["Staff"] == set()
     assert writes["External auditors"] == {"audits.manage", "comment.create"}
-    # Auditors read stories; staff go without them.
-    assert "stories.read" in groups["External auditors"]
-    assert "stories.read" not in groups["Staff"]
+    # Auditors read stories and incidents; staff go without them.
+    for code in ("stories.read", "incident.read"):
+        assert code in groups["External auditors"]
+        assert code not in groups["Staff"]
     # Internal auditors reach every permission, directly or through one that
     # includes it, and no group sets the administrator role (the migration
     # inserts no role).
@@ -104,6 +109,7 @@ def test_starting_groups_hold_real_permissions_and_help_describes_them():
         "pestle.manage": {"pestle.read"},
         "audits.admin": {"audits.manage", "audits.read"},
         "stories.admin": {"stories.manage", "stories.read"},
+        "incident.manage": {"incident.read"},
         "quiz.manage": {"quiz.read"},
     }
     for code in list(reach):

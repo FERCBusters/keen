@@ -337,7 +337,7 @@ deleteRisk?.addEventListener('click', async () => {
 
 async function loadRisk() {
   // Try the API even when the user lacks global risk.read: risk owners can
-  // view their own risks from Account → My Risks. The backend still
+  // view their own risks from Account → Settings → My Risks. The backend still
   // enforces risk.read/ownership.
   if (!id) {
     toast(status, 'Missing risk id.', 'danger');

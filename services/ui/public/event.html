@@ -25,7 +25,6 @@
       <div class="d-flex flex-wrap gap-2 no-print">
         <a id="btnCreateMapping" class="btn btn-outline-primary" hidden>Create mapping from this event</a>
         <button id="btnEditDiary" class="btn btn-outline-primary" style="display:none;">Edit diary entry</button>
-        <button id="btnCreateIncident" data-feature="incidents" class="btn btn-warning" style="display:none;"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Create incident</button>
         <button id="btnSampleAudit" data-feature="event_sampling" class="btn btn-success" style="display:none;"><i class="bi bi-clipboard2-plus me-1" aria-hidden="true"></i>Sample into audit</button>
         <button id="btnPdf" data-feature="event_sampling" class="btn btn-primary">Sample as PDF evidence</button>
         <button id="btnZip" class="btn btn-outline-primary" style="display:none;">Download all artifacts as evidence</button>
@@ -163,14 +162,12 @@
       </section>
 
       <section class="tab-pane fade" id="eventIncidentsPane" role="tabpanel" aria-labelledby="eventIncidentsTab" tabindex="0">
-        <div id="incidentsCard" class="card mb-3 no-print" style="display:none;">
-          <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
-            <div>
-              <div class="fw-bold">Incident references</div>
-              <div class="small-muted">External incidents that were created from this event.</div>
-            </div>
+        <div id="incidentsCard" data-feature="incidents" class="card mb-3 no-print" style="display:none;">
+          <div class="card-header">
+            <div class="fw-bold">Incidents</div>
+            <div class="small-muted">Incidents that include this event, with the people working on them and their notes.</div>
           </div>
-          <div class="card-body" id="incidents">-</div>
+          <div class="card-body" id="incidents"></div>
         </div>
       </section>
 
@@ -332,35 +329,6 @@
   </div>
 
   <!-- Create incident via configured outbound webhook -->
-  <div class="modal fade" id="incidentModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2 class="modal-title h5">Create incident</h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          <div id="incidentStatus" class="alert alert-info" style="display:none;" role="status"></div>
-          <form id="incidentForm">
-            <div class="mb-3">
-              <label class="form-label small-muted mb-1" for="incidentTitle">Title</label>
-              <input id="incidentTitle" class="form-control" maxlength="256" required />
-            </div>
-            <div class="mb-2">
-              <label class="form-label small-muted mb-1" for="incidentText">Basic text</label>
-              <textarea id="incidentText" class="form-control" rows="8" maxlength="5000" placeholder="Describe why this event should become an incident."></textarea>
-              <div class="form-text"><span id="incidentTextCount">0</span>/5000 characters. The Keen event URL will be included automatically.</div>
-            </div>
-          </form>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button id="incidentSubmit" type="button" class="btn btn-warning">Create incident</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
   <script src="/vendor/html2canvas/html2canvas.min.js"></script>
   <script type="module" src="/pages/event.js"></script>

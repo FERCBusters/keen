@@ -21,6 +21,7 @@ OWNERS = {
     "bookstack_sections": "documents",
     "soa": "soa",
     "stories": "stories",
+    "incidents": "incidents",
     "quizzes": "quizzes",
 }
 ISMS_OWNERS = {
@@ -82,8 +83,6 @@ def requirements(route, params=None, query=None):
         needed.add("evidence")
     if owner == "stats" and "charts" in parts:
         needed.add("visualisations")
-    if owner == "events" and any(p in parts for p in ("incident", "incidents")):
-        needed.add("incidents")
     if owner == "graph" and parts[-1] == "risk_control":
         needed.add("risk_cia")
     if "effectiveness-measures" in parts:

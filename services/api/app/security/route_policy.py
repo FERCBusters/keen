@@ -108,16 +108,9 @@ _PERMISSION_WRITES = {
     ),
 }
 
-# Writes the middleware gates on one permission before the adapter runs.
-_GATED_WRITES = {
-    ("POST", "/v1/events/{event_id}/incident"): "incident.create",
-    ("DELETE", "/v1/events/{event_id}/incidents/{incident_id}"): "incident.delete",
-}
-
 KEEN_POLICY = RoutePolicy(
     public=RouteSet(PUBLIC_HTTP_ROUTES),
     object_checked=RouteSet(_PERMISSION_WRITES),
-    gated=RouteCodes(_GATED_WRITES),
     # Any write to these is the account's own.
     self_service=RouteSet(
         dict.fromkeys(
@@ -130,6 +123,10 @@ KEEN_POLICY = RoutePolicy(
         PrefixRule("/v1/audits", ("audits.manage", "audits.admin")),
         PrefixRule("/v1/risks", ("risk.manage",)),
         PrefixRule("/v1/quizzes", ("quiz.manage",)),
+        # Each operation checks the incident's own rule as well: deleting
+        # needs incident.delete and read access, every other write
+        # incident.manage.
+        PrefixRule("/v1/incidents", ("incident.manage", "incident.delete")),
         PrefixRule(
             "/v1/isms",
             ("isms.manage", "risk.manage"),

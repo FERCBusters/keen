@@ -475,9 +475,6 @@ class Event(Base):
     mappings = relationship(
         "Mapping", back_populates="event", cascade="all, delete-orphan"
     )
-    incidents = relationship(
-        "EventIncident", back_populates="event", cascade="all, delete-orphan"
-    )
 
     __table_args__ = (
         UniqueConstraint("source", "external_id", name="uq_event_source_external"),
@@ -586,39 +583,6 @@ class Mapping(Base):
     __table_args__ = (
         UniqueConstraint("event_id", "control_item_id", name="uq_mapping_unique"),
     )
-
-
-class EventIncident(Base):
-    """Local marker that an external incident was created from a Keen event."""
-
-    __tablename__ = "event_incidents"
-
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    event_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("events.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    title: Mapped[str] = mapped_column(String(256), nullable=False)
-    text: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    event_url: Mapped[str] = mapped_column(String(2048), nullable=False)
-    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("users.id", ondelete="SET NULL"),
-        nullable=True,
-        index=True,
-    )
-    webhook_status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, index=True
-    )
-    meta: Mapped[dict] = mapped_column("metadata", JSONB, default=dict, nullable=False)
-
-    event = relationship("Event", back_populates="incidents")
-    created_by = relationship("User")
 
 
 class IngestionCursor(Base):
@@ -3625,6 +3589,185 @@ class StoryClauseLink(Base):
     framework_slug: Mapped[str] = mapped_column(String(64), nullable=False)
 
     clause = relationship("FrameworkClause")
+
+
+# --- Incidents ---------------------------------------------------------------------
+
+INCIDENT_STATUSES = ("new", "in_progress", "pending_review", "waiting", "resolved")
+INCIDENT_ROLES = ("coordinator", "sme", "other")
+INCIDENT_LINK_TYPES = ("document", "asset", "risk")
+
+
+def _sql_values(values: tuple[str, ...]) -> str:
+    return ",".join(f"'{value}'" for value in values)
+
+
+class Incident(Base):
+    """An incident's working record: notes, people, status and what it touches."""
+
+    __tablename__ = "incidents"
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="new", index=True
+    )
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False, index=True
+    )
+    __table_args__ = (
+        CheckConstraint(
+            f"status in ({_sql_values(INCIDENT_STATUSES)})", name="ck_incidents_status"
+        ),
+    )
+
+
+class IncidentPerson(Base):
+    """A Keen account working on an incident, in one role there."""
+
+    __tablename__ = "incident_people"
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    user = relationship("User")
+    __table_args__ = (
+        CheckConstraint(
+            f"role in ({_sql_values(INCIDENT_ROLES)})", name="ck_incident_people_role"
+        ),
+        # An incident has one coordinator at most.
+        Index(
+            "uq_incident_people_coordinator",
+            "incident_id",
+            unique=True,
+            postgresql_where=sql_text("role = 'coordinator'"),
+        ),
+    )
+
+
+class IncidentEvent(Base):
+    """An event linked to an incident; evidence retention keeps it."""
+
+    __tablename__ = "incident_events"
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    event_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("events.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+
+
+class IncidentStory(Base):
+    """A story linked to an incident."""
+
+    __tablename__ = "incident_stories"
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    story_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("stories.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+
+
+class IncidentLink(Base):
+    """A document, asset or risk an incident relates to."""
+
+    __tablename__ = "incident_links"
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    target_type: Mapped[str] = mapped_column(String(24), primary_key=True)
+    target_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    __table_args__ = (
+        Index("ix_incident_link_target", "target_type", "target_id"),
+        CheckConstraint(
+            f"target_type in ({_sql_values(INCIDENT_LINK_TYPES)})",
+            name="ck_incident_link_type",
+        ),
+    )
+
+
+class IncidentControlLink(Base):
+    """A control an incident bears on, in one framework."""
+
+    __tablename__ = "incident_control_links"
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    control_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("control_items.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    framework_slug: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class IncidentClauseLink(Base):
+    """A clause an incident bears on, in one framework."""
+
+    __tablename__ = "incident_clause_links"
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    clause_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("framework_clauses.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    framework_slug: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class IncidentUrl(Base):
+    """An outside page relevant to an incident, such as a vendor's status page."""
+
+    __tablename__ = "incident_urls"
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 # --- Quizzes -----------------------------------------------------------------------

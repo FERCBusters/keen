@@ -276,13 +276,18 @@ def test_encoded_query_separator_cannot_choose_a_different_write_policy(
 ):
     client, factory, ids = sampling_client
     grant(factory, ids.user, "events.read")
+    # A segment holding an encoded "?" stays part of the path: the write keeps
+    # the incident prefix's rule, not the self-service rule of /v1/me paths.
     for path in (
-        f"/v1/events/{ids.event}/incident",
-        "/v1/events/comments%3F/incident",
+        f"/v1/incidents/{ids.event}/records",
+        "/v1/incidents/me%3F/records",
     ):
         response = client.post(path, json={"title": "x"})
         assert response.status_code == 403, (path, response.text)
-        assert response.json()["detail"] == "incident.create permission required"
+        assert (
+            response.json()["detail"]
+            == "incident.manage or incident.delete permission required"
+        )
 
 
 @pytest.mark.parametrize(
@@ -292,7 +297,7 @@ def test_encoded_query_separator_cannot_choose_a_different_write_policy(
         ("/v1/comments/entities/event/id/extra", "POST"),
         ("/v1/comments/thread", "PATCH"),
         ("/v1/comments/entities/event/id/mark-seen/extra", "POST"),
-        ("/v1/events/event/incident", "POST"),
+        ("/v1/incidents/incident/records", "POST"),
     ],
 )
 def test_comment_write_exemptions_are_exact(path, method):
