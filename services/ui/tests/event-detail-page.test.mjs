@@ -46,14 +46,14 @@ async function fixture(t, options = {}) {
         };
       }
       if (u.pathname === '/api/v1/stories/related/event/e1') return { items: [] };
+      if (u.pathname === '/api/v1/incidents/related/event/e1') return { items: [] };
+      if (u.pathname === '/api/v1/incidents') return { items: [] };
       if (u.pathname === '/api/v1/stories') return { items: [] };
       if (u.pathname === '/api/v1/audits/by-event/e1') return { items: [] };
       if (u.pathname === '/api/v1/audits') return { items: options.audits || [] };
       throw new Error('Unexpected GET ' + u);
     },
     post: async (u, b) => {
-      if (u.pathname.endsWith('/incident'))
-        return { id: 'incident1', url: 'https://example.org/incident' };
       if (u.pathname.endsWith('/mark-seen')) return { ok: true };
       throw new Error('Unexpected POST ' + u);
     },

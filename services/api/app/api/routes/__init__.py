@@ -25,6 +25,7 @@ from .frameworks import router as frameworks_router
 from .graph import router as graph_router
 from .home import router as home_router
 from .inbox import router as inbox_router
+from .incidents import router as incidents_router
 from .integrations import router as integrations_router
 from .isms import router as isms_router
 from .managed_configurations import router as managed_configurations_router
@@ -104,6 +105,11 @@ OPENAPI_TAGS = [
         "name": "Stories",
         "description": "Curated sets of events, records and notes with a timeline and flow chart.",
     },
+    {
+        "name": "Incidents",
+        "description": "Incidents: notes, people, status, and the events, stories "
+        "and records each gathers.",
+    },
     {"name": "Stats", "description": "Aggregate statistics and counts."},
     {
         "name": "UEU",
@@ -154,6 +160,7 @@ router.include_router(artifacts_router, tags=["Artifacts"])
 router.include_router(sources_router, tags=["Sources"])
 router.include_router(soa_router, tags=["Statement of Applicability"])
 router.include_router(stories_router, tags=["Stories"])
+router.include_router(incidents_router, tags=["Incidents"])
 router.include_router(quizzes_router, tags=["Quizzes"])
 router.include_router(stats_router, tags=["Stats"])
 router.include_router(graph_router, tags=["Graph"])

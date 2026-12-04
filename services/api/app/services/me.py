@@ -26,6 +26,7 @@ from app.schemas import (
     SavedSearchOut,
 )
 from app.security.permissions import can_chat
+from app.services import incidents
 from app.services.features import state
 from app.services.presentation import ALLOWED_THEMES
 from app.services.presentation import (
@@ -277,7 +278,8 @@ def _capabilities(db: Session, user: User, *, is_admin: bool) -> dict[str, bool]
     admin_stories = allowed("stories.admin")
     manage_stories = admin_stories or allowed("stories.manage")
     manage_quizzes = allowed("quiz.manage")
-    incident_webhook_enabled = bool(settings.incident_webhook_url.strip())
+    manage_incidents = allowed("incident.manage")
+    read_incidents = manage_incidents or allowed("incident.read")
     return {
         "can_view_audits": manage_audits or allowed("audits.read"),
         "can_manage_audits": manage_audits,
@@ -297,8 +299,9 @@ def _capabilities(db: Session, user: User, *, is_admin: bool) -> dict[str, bool]
         "can_manage_quizzes": manage_quizzes,
         "can_create_comments": allowed("comment.create"),
         "can_delete_comments": allowed("comment.delete"),
-        "incident_webhook_enabled": incident_webhook_enabled,
-        "can_create_incidents": incident_webhook_enabled and allowed("incident.create"),
+        # The people named on an incident read it without incident.read.
+        "can_view_incidents": read_incidents or incidents.is_on_any(db, user),
+        "can_manage_incidents": manage_incidents,
         "can_delete_incidents": allowed("incident.delete"),
         "can_chat": can_chat(db, user),
     }
@@ -314,7 +317,11 @@ _FEATURE_CAPABILITIES = {
     "stories": ("can_view_stories", "can_manage_stories", "can_admin_stories"),
     "quizzes": ("can_view_quizzes", "can_manage_quizzes"),
     "comments": ("can_create_comments", "can_delete_comments"),
-    "incidents": ("can_create_incidents", "can_delete_incidents"),
+    "incidents": (
+        "can_view_incidents",
+        "can_manage_incidents",
+        "can_delete_incidents",
+    ),
 }
 
 

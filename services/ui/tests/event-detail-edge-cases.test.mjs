@@ -43,7 +43,6 @@ function apiEvent(overrides = {}) {
     normalized_payload: {},
     controls: [],
     artifacts: [],
-    incidents: [],
     ueu: null,
     ...overrides,
   };
@@ -60,7 +59,7 @@ async function eventPage(t, options = {}) {
   const state = { patched: [], posted: [], removed: [], gets: [] };
   const ui = await page(t, 'event', {
     query: options.query ?? '&id=e1',
-    me: options.me ?? { is_admin: true, can_create_incidents: true, can_delete_incidents: true },
+    me: options.me ?? { is_admin: true },
     vendor: options.vendor,
     confirm: options.confirm,
     setup(window) {
@@ -80,6 +79,8 @@ async function eventPage(t, options = {}) {
       if (p === '/api/v1/events/e1/control-suggestions')
         return { framework: 'A', items: options.suggestions ?? [] };
       if (p === '/api/v1/stories/related/event/e1') return { items: options.stories ?? [] };
+      if (p === '/api/v1/incidents/related/event/e1') return { items: options.incidents ?? [] };
+      if (p === '/api/v1/incidents') return { items: [] };
       if (p === '/api/v1/stories') return { items: [] };
       if (p === '/api/v1/audits/by-event/e1') return { event_id: 'e1', items: [] };
       if (p === '/api/v1/audits')
@@ -117,11 +118,38 @@ test('showing a tab writes it into the address, and the snapshot clears it', asy
   assert.equal(url.searchParams.get('id'), 'e1');
 });
 
+test('the Incidents tab counts the incidents that include the event', async (t) => {
+  const { ui } = await eventPage(t, {
+    me: { can_view_events: true, can_view_incidents: true },
+    incidents: [
+      {
+        id: 'i1',
+        title: 'Mailbox compromise',
+        status: 'new',
+        status_label: 'New',
+        coordinator: null,
+        updated_at: '2026-06-01',
+      },
+    ],
+  });
+  await settle(() => !ui.el('eventIncidentsTab').closest('li').hidden);
+  assert.equal(ui.el('eventIncidentsCount').textContent, '1');
+  assert.equal(ui.el('incidentsCard').style.display, '');
+  assert.match(ui.el('incidents').textContent, /Mailbox compromise/);
+  // Readers have no forms to add the event.
+  assert.equal(ui.el('incidentRelatedChoice'), null);
+});
+
 test('a tab named in the address stays closed while it is hidden or tabs cannot be switched', async (t) => {
   const shown = [];
   const Tab = { getOrCreateInstance: (el) => ({ show: () => shown.push(el.id) }) };
-  // An event without incidents keeps the Incidents tab hidden.
-  const { ui } = await eventPage(t, { query: '&id=e1&tab=incidents', bootstrap: { Tab } });
+  // An event without incidents keeps the Incidents tab hidden from those who
+  // cannot add it to one.
+  const { ui } = await eventPage(t, {
+    query: '&id=e1&tab=incidents',
+    bootstrap: { Tab },
+    me: { can_view_events: true, can_view_incidents: true },
+  });
   assert.equal(ui.el('eventIncidentsTab').closest('li').hidden, true);
   assert.deepEqual(shown, []);
   // Without the tab script the page still loads the snapshot.
@@ -144,9 +172,6 @@ test('an event without a summary, or with an unnamed connection, is described pl
   ui.el('auditSampleSubmit').click();
   await settle(() => state.posted.length === 1);
   assert.equal(state.posted[0].body.title, 'Keen event evidence');
-  // So does the incident form.
-  ui.el('btnCreateIncident').click();
-  assert.equal(ui.el('incidentTitle').value, 'Incident: Keen event incident');
 });
 
 test('sampling without the page address sends no evidence link', async (t) => {
@@ -277,18 +302,6 @@ test('the diary editor does not open before the entry loads, for other events or
     assert.equal(ui.el('editDiaryModal').dataset.shown, undefined);
     assert.equal(state.gets.filter((g) => g.startsWith('/api/v1/controls?')).length, 0);
   }
-});
-
-test('a click on an incident outside its Delete button deletes nothing', async (t) => {
-  const { ui, state } = await eventPage(t, {
-    event: { incidents: [{ id: 'i1', title: 'Outage', text: 'Down for an hour' }] },
-  });
-  const incident = ui.el('incidents').querySelector('.incident-ref');
-  incident.querySelector('.fw-bold').click();
-  await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual(ui.confirmations, []);
-  assert.deepEqual(state.removed, []);
-  assert.ok(ui.el('incidents').querySelector('[data-incident-delete="i1"]'));
 });
 
 test('a suggestion without a title shows its reference, and one ticked control is named singly', async (t) => {

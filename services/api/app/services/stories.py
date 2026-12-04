@@ -63,12 +63,15 @@ from app.services.entity_changelog import (
     list_entity_changelogs,
     record_entity_changelog,
 )
-from app.services.frameworks import framework_parameter
-from app.services.isms.common import (
-    _by_id_or_404,
-    _clause_by_ref_or_id,
-    _control_by_ref_or_id,
+from app.services.framework_assignments import (
+    MAX_ASSIGNED,
+    Assignments,
+    assign,
+    assigned,
+    assigned_to,
 )
+from app.services.frameworks import framework_parameter
+from app.services.isms.common import _by_id_or_404
 from app.services.isms.related_records import (
     resolve_target,
     search_targets,
@@ -90,7 +93,7 @@ RECORD_KINDS = (
 KINDS = ("event", *RECORD_KINDS, "note")
 # What a story is assigned to, as opposed to what it includes.
 LINK_KINDS = {"control": "Control", "clause": "Clause"}
-MAX_FRAMEWORK_LINKS = 200
+MAX_FRAMEWORK_LINKS = MAX_ASSIGNED
 STATUSES = ("open", "closed")
 MAX_ITEMS = 200
 MAX_LINKS = 400
@@ -269,7 +272,8 @@ def _naive(value: datetime | None) -> datetime | None:
 # --- Item resolution ----------------------------------------------------------
 
 
-def _visible_event(db: Session, user: User, entity_id) -> Event | None:
+def readable_event(db: Session, user: User, entity_id) -> Event | None:
+    """The event, when evidence is enabled and ``user`` may read it."""
     from app.services.features import state
 
     if not state(db).enabled("evidence") or not has_permission(db, user, "events.read"):
@@ -285,7 +289,7 @@ def _visible_event(db: Session, user: User, entity_id) -> Event | None:
 def _resolve(db: Session, user: User, kind: str, entity_id):
     """The readable record behind an item, or ``None`` when withheld."""
     if kind == "event":
-        return _visible_event(db, user, entity_id)
+        return readable_event(db, user, entity_id)
     return resolve_target(db, user, kind, entity_id, required=False)
 
 
@@ -305,7 +309,7 @@ def _require_record(db: Session, user: User, draft: DraftItem) -> None:
         require_entity(db, "event")
         if not has_permission(db, user, "events.read"):
             raise DomainError(403, "events.read permission required")
-        if _visible_event(db, user, draft.entity_id) is None:
+        if readable_event(db, user, draft.entity_id) is None:
             raise DomainError(404, "Event not found")
         return
     resolve_target(db, user, draft.kind, draft.entity_id)
@@ -333,58 +337,24 @@ def _event_controls(db: Session, event_ids: list, framework: str) -> dict:
     return out
 
 
+ASSIGNMENTS = Assignments(StoryControlLink, StoryClauseLink, "story_id")
+
+
 def _assigned(db: Session, story_id, framework: str) -> tuple[list[dict], list[dict]]:
     """The controls and clauses assigned to the story in ``framework``."""
-    controls = (
-        db.query(ControlItem.id, ControlItem.ref, ControlItem.title)
-        .join(StoryControlLink, StoryControlLink.control_item_id == ControlItem.id)
-        .filter(
-            StoryControlLink.story_id == story_id,
-            StoryControlLink.framework_slug == framework,
-        )
-        .order_by(ControlItem.ref, ControlItem.id)
-        .limit(MAX_FRAMEWORK_LINKS)
-    )
-    clauses = (
-        db.query(FrameworkClause.id, FrameworkClause.ref, FrameworkClause.title)
-        .join(StoryClauseLink, StoryClauseLink.clause_id == FrameworkClause.id)
-        .filter(
-            StoryClauseLink.story_id == story_id,
-            StoryClauseLink.framework_slug == framework,
-        )
-        .order_by(FrameworkClause.ref, FrameworkClause.id)
-        .limit(MAX_FRAMEWORK_LINKS)
-    )
-
-    def out(rows):
-        return [
-            {"id": str(id_), "ref": ref, "title": title} for id_, ref, title in rows
-        ]
-
-    return out(controls), out(clauses)
+    return assigned(db, ASSIGNMENTS, story_id, framework)
 
 
 def _assign(db: Session, row: Story, framework: str, payload: StoryPayload) -> None:
-    """Replace the controls and clauses a save names, in ``framework`` only.
-
-    Every reference is resolved in the framework before anything is removed,
-    so an unknown one leaves the story's assignments as they were.
-    """
-    for refs, lookup, model, column in (
-        (payload.controls, _control_by_ref_or_id, StoryControlLink, "control_item_id"),
-        (payload.clauses, _clause_by_ref_or_id, StoryClauseLink, "clause_id"),
-    ):
-        if refs is None:
-            continue
-        ids = {lookup(db, ref, framework).id for ref in refs}
-        db.query(model).filter_by(story_id=row.id, framework_slug=framework).delete(
-            synchronize_session=False
-        )
-        for record_id in sorted(ids, key=str):
-            db.add(
-                model(story_id=row.id, framework_slug=framework, **{column: record_id})
-            )
-    db.flush()
+    """Replace the controls and clauses a save names, in ``framework`` only."""
+    assign(
+        db,
+        ASSIGNMENTS,
+        row.id,
+        framework,
+        controls=payload.controls,
+        clauses=payload.clauses,
+    )
 
 
 def _history(db: Session, row: Story, framework: str, **extra) -> dict:
@@ -675,11 +645,8 @@ def related_stories(*, kind, entity_id, user, db):
 
 def _assigned_stories(db: Session, user: User, kind: str, entity_id) -> dict:
     """The stories assigned to one control or clause, for its own page."""
-    model, link, column = (
-        (ControlItem, StoryControlLink, StoryControlLink.control_item_id)
-        if kind == "control"
-        else (FrameworkClause, StoryClauseLink, StoryClauseLink.clause_id)
-    )
+    model = ControlItem if kind == "control" else FrameworkClause
+    link, column = assigned_to(ASSIGNMENTS, kind)
     record_id = try_uuid(entity_id)
     if record_id is None or db.get(model, record_id) is None:
         raise DomainError(404, f"{LINK_KINDS[kind]} not found")

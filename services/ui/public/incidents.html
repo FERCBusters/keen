@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Keen - Incidents</title>
+  <script src="/vendor/mosp-design-system/theme-boot.js"></script>
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css"/>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/demo-notice.js" defer></script>
+</head>
+<body data-page="incidents">
+  <a class="visually-hidden-focusable" href="#main-content">Skip to content</a>
+  <div id="navbar"></div>
+
+  <main id="main-content" class="container container-tight py-4">
+    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
+      <div>
+        <h1 class="h3 mb-1">Incidents</h1>
+        <div class="small-muted">Run each incident from detection to resolution: who coordinates it, notes as it unfolds, the events and stories it gathers, and the records, controls and outside pages it concerns.</div>
+      </div>
+      <div class="d-flex gap-2">
+        <button id="showCreate" class="btn btn-warning" type="button" hidden><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>New incident</button>
+      </div>
+    </div>
+
+    <div id="status" class="alert alert-info" style="display:none;" role="status"></div>
+
+    <div id="createCard" class="card mb-3" hidden>
+      <div class="card-header"><div class="fw-bold">New incident</div><div class="small-muted">Give the incident a title now; add its people, notes and records on its page, and events from the Events screen.</div></div>
+      <div class="card-body">
+        <form id="createForm" class="row g-2">
+          <div class="col-md-8"><label for="createTitle" class="form-label">Title</label><input id="createTitle" class="form-control" maxlength="256" required></div>
+          <div class="col-md-4"><label for="createStatus" class="form-label">Status</label><select id="createStatus" class="form-select"><option value="new">New</option><option value="in_progress">In progress</option><option value="pending_review">Pending review</option><option value="waiting">Waiting</option><option value="resolved">Resolved</option></select></div>
+          <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Create incident</button><button class="btn btn-outline-secondary" type="button" id="cancelCreate">Cancel</button></div>
+        </form>
+      </div>
+    </div>
+
+    <form id="filters" class="card mb-3">
+      <div class="card-body row g-2 align-items-end">
+        <div class="col-md-5"><label for="q" class="form-label">Search</label><input id="q" class="form-control" maxlength="256" placeholder="Title"></div>
+        <div class="col-md-3"><label for="statusFilter" class="form-label">Status</label><select id="statusFilter" class="form-select"><option value="">Every status</option><option value="new">New</option><option value="in_progress">In progress</option><option value="pending_review">Pending review</option><option value="waiting">Waiting</option><option value="resolved">Resolved</option></select></div>
+        <div class="col-md-2"><div class="form-check mb-2"><input id="mine" class="form-check-input" type="checkbox"><label for="mine" class="form-check-label">Only mine</label></div></div>
+        <div class="col-md-2 d-flex gap-2"><button class="btn btn-primary" type="submit">Apply</button><button class="btn btn-outline-secondary" type="button" id="reset">Reset</button></div>
+      </div>
+    </form>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center"><span id="meta" class="small-muted">Loading</span><div class="d-flex gap-2"><button id="prev" class="btn btn-sm btn-outline-primary" type="button">Prev</button><button id="next" class="btn btn-sm btn-outline-primary" type="button">Next</button></div></div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead><tr><th>Title</th><th style="width:140px;">Status</th><th style="width:170px;">Coordinator</th><th style="width:90px;">Events</th><th style="width:90px;">Stories</th><th style="width:170px;">Updated</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/pages/incidents.js"></script>
+</body>
+</html>

@@ -42,6 +42,7 @@ async function detail(
       if (swot && u.pathname === '/api/v1/isms/swot') return { items: [], total: 0 };
       if (u.pathname === '/api/v1/isms/legal-register') return { items: [], total: 0 };
       if (u.pathname.startsWith('/api/v1/stories')) return { items: [] };
+      if (u.pathname.startsWith('/api/v1/incidents')) return { items: [] };
       if (sources && u.pathname === '/api/v1/sources')
         return { items: [{ source: 'jira', label: 'Jira' }] };
       if (risks && u.pathname === '/api/v1/risks') {
@@ -267,7 +268,7 @@ test('ISMS documents link uploaded files and only safe external URLs', async (t)
     [...ui.el('relatedItemsPane').querySelectorAll('.mosp-related-card-title')].map(
       (title) => title.textContent,
     ),
-    ['SWOT analysis', 'Legal register', 'Stories'],
+    ['SWOT analysis', 'Legal register', 'Stories', 'Incidents'],
   );
   ui.el('relatedItemsTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
   await settle(() => /No SWOT items are related/.test(ui.el('relatedSwotCard').textContent));

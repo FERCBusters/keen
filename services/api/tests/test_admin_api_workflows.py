@@ -652,6 +652,7 @@ def test_permissions_are_created_once_with_valid_codes(admin):
     assert codes == [
         "audits.admin",
         "chat.use",
+        "incident.read",
         "quiz.manage",
         "quiz.read",
         "reports.export",

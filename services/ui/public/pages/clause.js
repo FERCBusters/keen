@@ -1,4 +1,5 @@
 import { mountAssignedStories } from '/pages/story-related.js';
+import { mountIncidentRelated } from '/pages/incident-related.js';
 import { catalogueLabel } from '/pages/catalogue-options.js';
 import { featureEnabled } from '/pages/feature-availability.js';
 import { mountOwners, ownerNames } from '/pages/owners.js';
@@ -100,8 +101,19 @@ const clauseStoriesCard = relatedCard({
   body: clauseStoriesHost,
   wide: false,
 });
+const clauseIncidentsHost = node('div', { id: 'clauseIncidents' });
+const clauseIncidentsCard = relatedCard({
+  id: 'clauseIncidentsCard',
+  title: 'Incidents',
+  description:
+    "Incidents that bear on this clause, chosen on the incident's Controls and clauses tab.",
+  body: clauseIncidentsHost,
+  wide: false,
+});
+clauseIncidentsCard.dataset.feature = 'incidents';
 // A card shows once its records are loaded for a reader who may see them.
-for (const card of [clauseRisksCard, clausePestleCard, clauseStoriesCard]) card.hidden = true;
+for (const card of [clauseRisksCard, clausePestleCard, clauseStoriesCard, clauseIncidentsCard])
+  card.hidden = true;
 clauseIsmsCard.hidden = !featureEnabled(me, 'isms');
 // Each card's content and count keep the names the rest of the page knows.
 for (const [card, body, count] of [
@@ -113,7 +125,7 @@ for (const [card, body, count] of [
   if (count) card.querySelector('.mosp-related-card-count').id = count;
 }
 relatedCards(
-  [clauseStoriesCard, clauseRisksCard, clauseIsmsCard, clausePestleCard],
+  [clauseStoriesCard, clauseIncidentsCard, clauseRisksCard, clauseIsmsCard, clausePestleCard],
   document.getElementById('clauseRelatedItems'),
 );
 const clauseChangelogEl = document.getElementById('clauseChangelog');
@@ -636,3 +648,12 @@ const stories = mountAssignedStories({
   trigger: clauseItemsTab,
 });
 clauseStoriesCard.hidden = !stories;
+
+// The incidents that bear on this clause, among its related items.
+clauseIncidentsCard.hidden = !mountIncidentRelated({
+  me,
+  kind: 'clause',
+  id,
+  host: clauseIncidentsHost,
+  trigger: clauseItemsTab,
+});

@@ -96,7 +96,7 @@ async function shell(
   return { ...ui, me: result, nav, seen, topLevel, menu, window: win };
 }
 
-test('the design system receives the Stories link for accounts that may read them, the Map and Chat', async (t) => {
+test('the design system receives the Stories and Incidents links for accounts that may read them, the Map and Chat', async (t) => {
   const ui = await shell(t);
   assert.deepEqual(JSON.parse(JSON.stringify(ui.seen.config.links)), [
     {
@@ -104,6 +104,13 @@ test('the design system receives the Stories link for accounts that may read the
       label: 'Stories',
       href: '/stories.html',
       requireAny: ['is_admin', 'can_view_stories'],
+    },
+    // Incidents are also for the people named on one.
+    {
+      key: 'incidents',
+      label: 'Incidents',
+      href: '/incidents.html',
+      requireAny: ['is_admin', 'can_view_incidents'],
     },
     // The Map names no permission: it shows each person their own records.
     { key: 'map', label: 'Map', href: '/map.html' },

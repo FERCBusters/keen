@@ -51,6 +51,7 @@ async function clausePage(t, options = {}) {
         return { clause: structuredClone(state.clause), items: structuredClone(state.linked) };
       }
       if (p === '/api/v1/stories/related/clause/k1') return { items: options.stories || [] };
+      if (p === '/api/v1/incidents/related/clause/k1') return { items: options.incidents || [] };
       if (p === '/api/v1/clauses/k1/changelog') {
         if (fail.changelog) throw new Error('Log offline');
         return { items: options.changelog || [] };
@@ -353,6 +354,7 @@ test('the Related items tab loads PESTLE(E) items and ISMS references on demand'
     ]),
     [
       ['clauseStoriesCard', 'Stories'],
+      ['clauseIncidentsCard', 'Incidents'],
       ['clauseRisksCard', 'Cross-referenced risks'],
       ['clauseIsmsCard', 'ISMS references'],
       ['clausePestleCard', 'PESTLE(E) relevance'],

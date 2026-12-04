@@ -122,6 +122,8 @@ async function riskPage(t, options = {}) {
         return { items: [{ id: 'l1', title: 'GDPR <b>Art. 32</b>', in_scope: true }], total: 1 };
       }
       if (p === '/api/v1/stories/related/risk/r1' || p === '/api/v1/stories') return { items: [] };
+      if (p === '/api/v1/incidents/related/risk/r1' || p === '/api/v1/incidents')
+        return { items: [] };
       if (p === '/api/v1/audits')
         return { items: [{ id: 'au1', title: 'Audit', status: 'in_progress' }] };
       throw new Error('Unexpected GET ' + u);
@@ -209,7 +211,7 @@ test('risk details render scores, types, controls and mitigator context as text'
     [...ui.el('relatedItemsPane').querySelectorAll('.mosp-related-card-title')].map(
       (title) => title.textContent,
     ),
-    ['SWOT analysis', 'Legal register', 'Stories'],
+    ['SWOT analysis', 'Legal register', 'Stories', 'Incidents'],
   );
   tab(ui, 'relatedItemsTab');
   const swot = ui.el('relatedSwotCard');

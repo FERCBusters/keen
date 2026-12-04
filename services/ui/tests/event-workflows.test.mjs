@@ -60,16 +60,6 @@ function diaryEvent(overrides = {}) {
         { url: '' },
       ],
     },
-    incidents: [
-      {
-        id: 'i1',
-        title: 'Outage <b>1</b>',
-        created_by: 'dana',
-        created_at: '2026-02-02',
-        text: 'x'.repeat(400),
-      },
-      { id: 'i2', title: '' },
-    ],
     artifacts: [
       {
         id: 'img1',
@@ -94,12 +84,7 @@ async function eventPage(t, options = {}) {
   };
   const ui = await page(t, 'event', {
     query: options.query ?? '&id=e1',
-    me: options.me || {
-      is_admin: true,
-      user: 'root',
-      can_create_incidents: true,
-      can_delete_incidents: true,
-    },
+    me: options.me || { is_admin: true, user: 'root' },
     globals: { bootstrap, ...options.globals },
     confirm: options.confirm,
     setup(window) {
@@ -149,6 +134,8 @@ async function eventPage(t, options = {}) {
         };
       }
       if (p === '/api/v1/stories/related/event/e1') return { items: options.stories || [] };
+      if (p === '/api/v1/incidents/related/event/e1') return { items: [] };
+      if (p === '/api/v1/incidents') return { items: [] };
       if (p === '/api/v1/stories') return { items: [] };
       if (p === '/api/v1/audits/by-event/e1') {
         if (options.samplesFail) throw new Error('hidden');
@@ -353,51 +340,6 @@ test('diary edits require a summary and keep invalid JSON details as text', asyn
   assert.equal(state.patched[0].body.details, '{not json');
 });
 
-test('incident references render safely and can be deleted after confirmation', async (t) => {
-  const { ui, state } = await eventPage(t);
-  const incidents = ui.el('incidents');
-  assert.equal(ui.el('incidentsCard').style.display, '');
-  assert.equal(incidents.querySelector('b'), null);
-  assert.match(incidents.textContent, /Outage <b>1<\/b>[\s\S]*by dana/);
-  assert.match(incidents.textContent, /x{350}…/);
-  assert.match(incidents.textContent, /Incident/);
-  incidents.querySelector('[data-incident-delete="i1"]').click();
-  await settle(() => ui.el('status').textContent === 'Incident deleted.');
-  assert.deepEqual(state.removed, ['/api/v1/events/e1/incidents/i1']);
-  assert.equal(incidents.querySelectorAll('.incident-ref').length, 1);
-});
-
-test('incident deletion respects permission, confirmation and failures', async (t) => {
-  const reader = await eventPage(t, { me: { can_view_events: true } });
-  assert.equal(reader.ui.document.querySelector('[data-incident-delete]'), null);
-  assert.equal(reader.ui.el('btnCreateIncident').style.display, 'none');
-  reader.ui.el('btnCreateIncident').click();
-  assert.equal(reader.ui.el('status').textContent, 'incident.create permission required.');
-  const declined = await eventPage(t, { confirm: () => false });
-  declined.ui.el('incidents').querySelector('[data-incident-delete="i1"]').click();
-  await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual(declined.state.removed, []);
-  const failed = await eventPage(t, { deleteFail: true });
-  failed.ui.el('incidents').querySelector('[data-incident-delete="i1"]').click();
-  await settle(() =>
-    /Failed to delete incident: Delete refused/.test(failed.ui.el('status').textContent),
-  );
-});
-
-test('the incident form is prefilled from the event and counts characters', async (t) => {
-  const { ui } = await eventPage(t, { event: diaryEvent({ summary: 'Incident on prod' }) });
-  ui.el('btnCreateIncident').click();
-  assert.equal(ui.el('incidentModal').dataset.shown, '1');
-  // An existing "Incident" prefix is not repeated.
-  assert.equal(ui.el('incidentTitle').value, 'Incident on prod');
-  ui.el('incidentText').value = 'abc';
-  ui.el('incidentText').dispatchEvent(new ui.window.Event('input'));
-  assert.equal(ui.el('incidentTextCount').textContent, '3');
-  const other = await eventPage(t);
-  other.ui.el('btnCreateIncident').click();
-  assert.equal(other.ui.el('incidentTitle').value, 'Incident: diary: Quarterly <b>review</b>');
-});
-
 test('audits that sampled the event are listed and the event can be sampled into another', async (t) => {
   const { ui, state } = await eventPage(t);
   const samples = ui.el('auditSamples');
@@ -564,68 +506,20 @@ test('comment failures are contained in the comments panel', async (t) => {
   assert.equal(empty.ui.el('commentBody').value, 'Q');
 });
 
-test('an incident is created from the event with sanitised plain text', async (t) => {
-  const { ui, state } = await eventPage(t, {
-    postResult: (u, body) => ({
-      incident: { id: 'i9', title: body.title, created_by: 'root', created_at: '2026-02-05' },
-    }),
-  });
-  ui.el('btnCreateIncident').click();
-  assert.equal(ui.el('incidentModal').dataset.shown, '1');
-  assert.equal(ui.el('incidentTitle').value, 'Incident: diary: Quarterly <b>review</b>');
-  ui.el('incidentTitle').value = '  Outage\u0000 <script>x</script>  ';
-  ui.el('incidentText').value = 'Line one\r\nLine two\u0007' + 'y'.repeat(6000);
-  ui.el('incidentText').dispatchEvent(new ui.window.Event('input'));
-  assert.equal(ui.el('incidentTextCount').textContent, String(ui.el('incidentText').value.length));
-  ui.el('incidentSubmit').click();
-  await settle(() => ui.el('status').textContent === 'Incident created from event.');
-  const [sent] = state.posted.filter((p) => p.path === '/api/v1/events/e1/incident');
-  // Control characters are dropped, newlines normalised and the text capped.
-  assert.equal(sent.body.title, 'Outage <script>x</script>');
-  assert.ok(sent.body.text.startsWith('Line one\nLine two' + 'y'));
-  assert.equal(sent.body.text.length, 5000);
-  assert.equal(ui.el('incidentModal').dataset.shown, '0');
-  assert.equal(ui.el('incidents').querySelector('script'), null);
-  assert.match(ui.el('incidents').textContent, /Outage <script>x<\/script>/);
-  assert.equal(ui.el('incidentSubmit').disabled, false);
-});
-
-test('incident creation requires a title and reports failures', async (t) => {
-  const { ui, state } = await eventPage(t, { postFail: true });
-  ui.el('btnCreateIncident').click();
-  ui.el('incidentTitle').value = ' \u0001 ';
-  ui.el('incidentSubmit').click();
-  await settle(() => ui.el('incidentStatus').textContent === 'Title is required.');
-  assert.equal(state.posted.length, 0);
-  ui.el('incidentTitle').value = 'Outage';
-  ui.el('incidentSubmit').click();
-  await settle(
-    () => ui.el('incidentStatus').textContent === 'Failed to create incident: Post refused',
-  );
-  assert.equal(ui.el('incidentSubmit').disabled, false);
-});
-
 test('actions on an event that failed to load are refused with a warning', async (t) => {
   const { ui, state } = await eventPage(t, { eventFail: true });
   assert.equal(ui.el('status').textContent, 'Failed to load event: Event <b>offline</b>');
   assert.equal(ui.el('status').querySelector('b'), null);
-  for (const [button, message] of [
-    ['btnSampleAudit', 'Event not loaded yet'],
-    ['btnCreateIncident', 'Event not loaded yet.'],
-  ]) {
-    ui.el('status').textContent = '';
-    ui.el(button).click();
-    assert.equal(ui.el('status').textContent, message, button);
-    assert.equal(ui.el('status').dataset.alert, 'warning');
-  }
-  ui.el('incidentSubmit').click();
-  assert.equal(ui.el('incidentStatus').textContent, 'Event not loaded yet.');
+  ui.el('status').textContent = '';
+  ui.el('btnSampleAudit').click();
+  assert.equal(ui.el('status').textContent, 'Event not loaded yet');
+  assert.equal(ui.el('status').dataset.alert, 'warning');
   assert.deepEqual([state.posted, state.patched, state.removed], [[], [], []]);
 });
 
 test('sampling into an audit needs the audits.manage permission', async (t) => {
   const { ui, state } = await eventPage(t, {
-    me: { can_view_events: true, can_create_incidents: true },
+    me: { can_view_events: true, can_manage_incidents: true },
   });
   assert.equal(ui.el('btnSampleAudit').style.display, 'none');
   ui.el('btnSampleAudit').click();

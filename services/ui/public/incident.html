@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Keen - Incident</title>
+  <script src="/vendor/mosp-design-system/theme-boot.js"></script>
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/vendor/wysi/wysi.min.css" rel="stylesheet"/>
+  <link rel="stylesheet" href="/styles.css"/>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/demo-notice.js" defer></script>
+</head>
+<body data-page="incidents">
+  <a class="visually-hidden-focusable" href="#main-content">Skip to content</a>
+  <div id="navbar"></div>
+
+  <main id="main-content" class="container container-tight py-4">
+    <div id="status" class="alert alert-info" style="display:none;" role="status"></div>
+    <div class="d-flex flex-wrap gap-2 align-items-start justify-content-between mb-3">
+      <div>
+        <a href="/incidents.html" data-nav-fw="1">← Incidents</a>
+        <h1 id="incidentTitle" class="h3 mt-2 mb-1">Loading</h1>
+        <div class="small-muted"><span id="incidentStatus"></span> <span id="incidentMeta"></span></div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button id="edit" class="btn btn-outline-primary" type="button" hidden><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
+        <button id="deleteIncident" class="btn btn-outline-danger" type="button" hidden>Delete incident</button>
+      </div>
+    </div>
+
+    <form id="incidentForm" class="card card-body mb-3" hidden>
+      <div class="row g-3">
+        <div class="col-md-8"><label for="title" class="form-label">Title</label><input id="title" class="form-control" maxlength="256" required></div>
+        <div class="col-md-4"><label for="statusSelect" class="form-label">Status</label><select id="statusSelect" class="form-select"></select></div>
+        <div class="col-md-4"><label for="coordinator" class="form-label">Incident coordinator</label><select id="coordinator" class="form-select"></select></div>
+        <div class="col-md-4"><label for="smes" class="form-label">Subject-matter experts</label><select id="smes" class="form-select" multiple size="5"></select></div>
+        <div class="col-md-4"><label for="others" class="form-label">Others</label><select id="others" class="form-select" multiple size="5"></select></div>
+        <div class="col-12"><div class="form-text">The people named here read this incident, whatever their permissions. Each holds one role on it.</div></div>
+        <div class="col-12"><label for="notes" class="form-label">Notes</label><div class="rich-text-editor"><textarea id="notes" class="form-control" data-rich-text="1" rows="10"></textarea></div><div class="form-text">What happened, when, and what was done about it. Use the toolbar for headings, lists and links.</div></div>
+        <div class="col-12">
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-2"><span class="form-label mb-0">Links</span><button class="btn btn-sm btn-outline-primary" id="addLink" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add link</button></div>
+          <div class="vstack gap-2" id="linkRows"></div>
+          <div class="form-text">Outside pages relevant to the incident, such as a supplier's status page or a ticket. Titles are optional.</div>
+        </div>
+        <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Save incident</button><button class="btn btn-outline-secondary" type="button" id="cancelEdit">Cancel</button></div>
+      </div>
+    </form>
+
+    <ul class="nav nav-tabs mb-3" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#detailsPane" type="button" role="tab" id="incidentDetailsTab">Details</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#recordsPane" type="button" role="tab" id="incidentRecordsTab">Linked records <span id="recordCount" class="badge text-bg-light"></span></button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#frameworkPane" type="button" role="tab" id="incidentFrameworkTab">Controls and clauses <span id="frameworkCount" class="badge text-bg-light"></span></button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#changelogPane" type="button" role="tab" id="incidentChangelogTab">Changelog</button></li>
+    </ul>
+    <div class="tab-content">
+      <section class="tab-pane fade show active" id="detailsPane" role="tabpanel">
+        <div class="row g-3">
+          <div class="col-12 col-xl-8">
+            <div class="card h-100"><div class="card-header fw-bold">Notes</div><div class="card-body"><div id="notesView" class="rich-text-content">Loading</div></div></div>
+          </div>
+          <div class="col-12 col-xl-4">
+            <div class="vstack gap-3">
+              <div class="card"><div class="card-header fw-bold">People</div><div class="card-body">
+                <dl class="row mb-0">
+                  <dt class="col-sm-5">Coordinator</dt><dd class="col-sm-7" id="coordinatorView">-</dd>
+                  <dt class="col-sm-5">Experts</dt><dd class="col-sm-7" id="smesView">-</dd>
+                  <dt class="col-sm-5">Others</dt><dd class="col-sm-7" id="othersView">-</dd>
+                </dl>
+              </div></div>
+              <div class="card"><div class="card-header fw-bold">Links</div><div class="card-body" id="linksView">-</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="tab-pane fade" id="recordsPane" role="tabpanel">
+        <p class="small-muted">The events and stories this incident gathers, and the documents, assets and risks it relates to. A record you cannot open is shown without its title, and an edit keeps it. Add events from the Events screen, or from an event's Incidents tab.</p>
+        <div id="recordLists" class="vstack gap-3"></div>
+        <section id="addRecords" class="card card-body mt-3" hidden>
+          <h2 class="h6">Link a record</h2>
+          <form id="searchForm" class="row g-2 align-items-end">
+            <div class="col-md-3"><label for="addKind" class="form-label">Kind</label><select id="addKind" class="form-select"><option value="story" data-feature="stories">Story</option><option value="document" data-feature="documents">Document</option><option value="asset" data-feature="assets">Asset</option><option value="risk" data-feature="risk_cia">Risk</option></select></div>
+            <div class="col-md-6"><label for="addSearch" class="form-label">Search</label><input id="addSearch" class="form-control" maxlength="256" placeholder="Title or name"></div>
+            <div class="col-md-3"><button class="btn btn-outline-primary" type="submit">Search</button></div>
+          </form>
+          <ul id="candidates" class="list-group mt-3" hidden></ul>
+        </section>
+      </section>
+      <section class="tab-pane fade" id="frameworkPane" role="tabpanel">
+        <p class="small-muted">The controls and clauses of the selected framework this incident bears on.</p>
+        <dl class="row mb-3">
+          <dt class="col-sm-2">Controls</dt><dd class="col-sm-10" id="linkedControls"></dd>
+          <dt class="col-sm-2">Clauses</dt><dd class="col-sm-10" id="linkedClauses"></dd>
+        </dl>
+        <form id="frameworkForm" hidden>
+          <div class="row g-3">
+            <div class="col-lg-6"><label class="form-label" for="incidentControls">Controls in selected framework</label><select id="incidentControls" class="form-select" multiple size="6"></select></div>
+            <div class="col-lg-6"><label class="form-label" for="incidentClauses">Clauses in selected framework</label><select id="incidentClauses" class="form-select" multiple size="6"></select></div>
+          </div>
+          <p id="frameworkStatus" class="small-muted mt-2 mb-0" role="status"></p>
+          <button class="btn btn-primary mt-3" type="submit" id="saveFramework" disabled>Save controls and clauses</button>
+        </form>
+      </section>
+      <section class="tab-pane fade" id="changelogPane" role="tabpanel"><div id="changelog"></div></section>
+    </div>
+  </main>
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="/vendor/wysi/wysi.min.js"></script>
+  <script type="module" src="/pages/incident.js"></script>
+</body>
+</html>

@@ -36,6 +36,7 @@ async function mount(
     swot: () => SWOT,
     legal: () => LEGAL,
     stories: () => ({ items: [] }),
+    incidents: () => ({ items: [] }),
     ...answers,
   };
   const ui = await loadUi('pages/related-items-tab.js', {
@@ -49,6 +50,8 @@ async function mount(
         if (url.startsWith('/api/v1/isms/legal-register?')) return world.legal();
         if (url.startsWith('/api/v1/stories/related/')) return world.stories();
         if (url === '/api/v1/stories?status=open&limit=200') return { items: [] };
+        if (url.startsWith('/api/v1/incidents/related/')) return world.incidents();
+        if (url === '/api/v1/incidents?limit=200') return { items: [] };
         throw new Error('Unexpected GET ' + url);
       },
       withFramework: (path, fw) => `${path}&framework=${fw}`,
@@ -92,13 +95,13 @@ test('a record gains one Related items tab, with a card for each kind related to
   assert.equal(view.mounted.pane, pane);
   assert.equal(pane.getAttribute('aria-labelledby'), 'relatedItemsTab');
   assert.equal(pane.parentElement.className, 'tab-content');
-  assert.deepEqual(view.titles(), ['SWOT analysis', 'Legal register', 'Stories']);
+  assert.deepEqual(view.titles(), ['SWOT analysis', 'Legal register', 'Stories', 'Incidents']);
   // The grid that spaces the cards is inside the pane, not the pane itself:
   // a tab's pane is shown and hidden by a display of its own.
   assert.equal(pane.classList.contains('mosp-related-cards'), false);
   assert.equal(pane.children.length, 1);
   assert.equal(pane.firstElementChild.className, 'mb-3 mosp-related-cards');
-  assert.equal(pane.firstElementChild.children.length, 3);
+  assert.equal(pane.firstElementChild.children.length, 4);
   for (const card of pane.querySelectorAll('.mosp-related-card'))
     assert.equal(card.closest('#relatedItemsPane'), pane);
   assert.match(el('relatedSwotCard').textContent, /SWOT items related to this document\./);
@@ -108,8 +111,10 @@ test('a record gains one Related items tab, with a card for each kind related to
   assert.deepEqual(calls, [], 'nothing is read until the tab is shown');
 
   view.show();
-  await settle(() => view.links('relatedLegalCard').length === 2 && calls.length === 4);
+  await settle(() => view.links('relatedLegalCard').length === 2 && calls.length === 6);
   assert.deepEqual(calls.slice().sort(), [
+    '/api/v1/incidents/related/document/d1',
+    '/api/v1/incidents?limit=200',
     '/api/v1/isms/legal-register?target_type=document&target_id=d1&limit=100',
     '/api/v1/isms/swot?target_type=document&target_id=d1&limit=100',
     '/api/v1/stories/related/document/d1',
@@ -128,6 +133,7 @@ test('a record gains one Related items tab, with a card for each kind related to
   ]);
   assert.equal(view.count('relatedLegalCard'), '2');
   assert.equal(view.count('relatedStoriesCard'), '0');
+  assert.equal(view.count('relatedIncidentsCard'), '0');
   assert.deepEqual(
     [...pane.querySelectorAll('.mosp-related-card-tools a')].map((a) => [
       a.textContent,
@@ -144,7 +150,7 @@ test('a record gains one Related items tab, with a card for each kind related to
   // Showing the tab again reads nothing more.
   view.show();
   await view.mounted.load();
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 6);
 });
 
 test('a record with nothing related says so in each card', async (t) => {
@@ -184,8 +190,8 @@ test('a list that cannot be read says why, and the next showing tries again', as
 test('the cards are those the kind of record and the reader allow', async (t) => {
   const off = (feature) => ({ is_admin: true, features: { enabled: { [feature]: false } } });
   for (const [options, titles] of [
-    [{ kind: 'asset' }, ['SWOT analysis', 'Legal register', 'Stories']],
-    [{ kind: 'risk' }, ['SWOT analysis', 'Legal register', 'Stories']],
+    [{ kind: 'asset' }, ['SWOT analysis', 'Legal register', 'Stories', 'Incidents']],
+    [{ kind: 'risk' }, ['SWOT analysis', 'Legal register', 'Stories', 'Incidents']],
     [{ kind: 'objective' }, ['SWOT analysis', 'Stories']],
     [{ kind: 'person' }, ['SWOT analysis', 'Stories']],
     [{ kind: 'vendor' }, ['SWOT analysis', 'Stories']],
@@ -193,9 +199,11 @@ test('the cards are those the kind of record and the reader allow', async (t) =>
     [{ kind: 'effectiveness_measure' }, ['Stories']],
     [{ me: { can_view_isms: true } }, ['SWOT analysis', 'Legal register']],
     [{ me: { can_view_stories: true } }, ['Stories']],
-    [{ me: off('swot') }, ['Legal register', 'Stories']],
-    [{ me: off('legal_register') }, ['SWOT analysis', 'Stories']],
-    [{ me: off('stories') }, ['SWOT analysis', 'Legal register']],
+    [{ me: { can_view_incidents: true } }, ['Incidents']],
+    [{ me: off('swot') }, ['Legal register', 'Stories', 'Incidents']],
+    [{ me: off('legal_register') }, ['SWOT analysis', 'Stories', 'Incidents']],
+    [{ me: off('stories') }, ['SWOT analysis', 'Legal register', 'Incidents']],
+    [{ me: off('incidents') }, ['SWOT analysis', 'Legal register', 'Stories']],
   ]) {
     const view = await mount(t, options);
     assert.deepEqual(view.titles(), titles, JSON.stringify(options));

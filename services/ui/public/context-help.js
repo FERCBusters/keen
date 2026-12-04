@@ -144,6 +144,12 @@ const topics = {
     'A story collects the events that tell one account of what happened, in the order you choose, with a note on each step. Stories can be shared, commented on and sampled into audits.',
     'Add events from the Events list or a visualisation window, then arrange them on the timeline. The guide walks through starting, building and using a story.',
   ],
+  incidents: [
+    'Incidents',
+    'using-events.html#incidents-workflow',
+    'An incident is the working record of something that went wrong: its coordinator and experts, notes kept as it unfolds, its status, and the events, stories, records, controls and outside pages it concerns.',
+    'Start an incident here or from the record that raised it, name its people, then gather events from their own Incidents tab and other records from Linked records. The guide covers who can see what.',
+  ],
   map: [
     'Map',
     'using-operations.html#map',
@@ -171,7 +177,7 @@ const topics = {
   comments: [
     'Comments and incidents',
     'using-events.html#comments-and-incidents',
-    'A comment starts a discussion about a record and keeps it with the record. An incident is declared from evidence and tracked to closure.',
+    'A comment starts a discussion about a record and keeps it with the record. An incident gathers the events and records of something that went wrong, with its people and notes, and is tracked to resolution.',
     'Comment from the record itself so the thread stays attached. The guide covers who is notified, who can reply and who can see each thread.',
   ],
   changelog: [
@@ -310,6 +316,7 @@ const pages = {
   events: 'events',
   comments: 'comments',
   stories: 'stories',
+  incidents: 'incidents',
   map: 'map',
   sources: 'sources',
   source: 'sources',

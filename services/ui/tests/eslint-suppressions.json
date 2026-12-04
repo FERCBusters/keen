@@ -112,7 +112,7 @@
   },
   "services/ui/public/pages/event.js": {
     "no-unsanitized/property": {
-      "count": 10
+      "count": 9
     }
   },
   "services/ui/public/pages/events.js": {

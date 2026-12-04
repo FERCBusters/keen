@@ -27,7 +27,6 @@ from app.db.models import (
     CommentThread,
     ControlItem,
     Event,
-    EventIncident,
     FrameworkClause,
     IsmsEntityClauseLink,
     IsmsEntityControlLink,
@@ -496,8 +495,8 @@ def remove_entity_link_diary(
     """Withdraw the automatic diary entry of a deleted record.
 
     The automatic mappings always go. The entry itself stays when an
-    administrator has edited it, a comment thread or incident record refers
-    to it, or an audit hold or another record references it.
+    administrator has edited it, a comment thread or an incident refers to
+    it, or an audit hold or another record references it.
     """
 
     entity_type = _record_type(entity_type)
@@ -525,9 +524,8 @@ def _remove(db: Session, entity_type: str, entity_id: uuid.UUID) -> None:
         )
         .first()
         is not None
-        or db.query(EventIncident.id).filter(EventIncident.event_id == event.id).first()
-        is not None
     )
+    # is_referenced covers incidents, as it does audit holds.
     if discussed or _admin_edited(db, event.id) or is_referenced(db, event.id):
         return
     for (storage_uri,) in db.query(Artifact.storage_uri).filter(

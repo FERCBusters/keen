@@ -11,16 +11,11 @@ from functools import partial
 from types import SimpleNamespace
 from typing import Any
 
-from mosp.core.datetime_utils import utc_now_naive
 from mosp.core.identifiers import try_uuid as _try_uuid
 from mosp.security.csv import spreadsheet_cell
-from mosp.security.permissions import has_permission
 from mosp.security.redaction import mask_event_data_obj as _mask_event_data_obj
 from mosp.security.redaction import redact_obj as _redact_obj
 from mosp.security.redaction import redact_str as _redact_str
-from mosp.security.roles import is_effective_admin
-from mosp.services.activity_log import record_action as _audit_action
-from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.orm import Session, load_only
@@ -33,18 +28,9 @@ from app.db.models import (
     Artifact,
     ControlItem,
     Event,
-    EventIncident,
     Mapping,
     User,
 )
-from app.outbound.incidents import (
-    IncidentWebhookConfig,
-    build_incident_payload,
-    incident_webhook_enabled,
-    post_incident_webhook,
-    sanitize_plain_text,
-)
-from app.schemas import IncidentCreatePayload
 from app.security.diary_visibility import diary_filter_condition, is_diary_event_visible
 from app.services.control_inheritance import (
     control_event_counts,
@@ -70,8 +56,6 @@ from app.services.presentation import extract_source_url as _extract_source_url
 from app.services.ueu_evidence import display_payload, evidence_record
 from app.storage.filenames import content_disposition_attachment
 
-INCIDENT_CREATE_PERMISSION = "incident.create"
-INCIDENT_DELETE_PERMISSION = "incident.delete"
 # Comment attachments are discussion material uploaded by Keen users. They stay
 # with their comment thread and never appear as the event's collected evidence.
 COMMENT_ATTACHMENT_KIND = "comment_attachment"
@@ -100,27 +84,6 @@ def _maybe_mask_event_sample_value(value: Any, sample_export: bool) -> Any:
         return value
     # Masks strings directly, and the strings within objects; None stays None.
     return _mask_event_data_obj(value)
-
-
-def _event_visible_or_404(db: Session, user: User, event_id: uuid.UUID) -> Event:
-    event = db.query(Event).filter(Event.id == event_id).one_or_none()
-    if not event:
-        raise DomainError(status_code=404, detail="Event not found")
-    if event.source == "diary" and not is_diary_event_visible(db, user, event_id):
-        raise DomainError(status_code=404, detail="Event not found")
-    return event
-
-
-def _incident_to_dict(incident: EventIncident) -> dict[str, Any]:
-    return {
-        "id": str(incident.id),
-        "event_id": str(incident.event_id),
-        "title": incident.title,
-        "text": incident.text,
-        "event_url": incident.event_url,
-        "created_by": getattr(incident.created_by, "username", None),
-        "created_at": incident.created_at.isoformat() if incident.created_at else None,
-    }
 
 
 def _event_conditions(db: Session, filters: EventFilters, user: User) -> list:
@@ -561,12 +524,6 @@ def get_event(*, event_id: str, framework: str, sample_export: bool, db: Session
         .order_by(desc(Artifact.captured_at))
         .all()
     )
-    incidents = (
-        db.query(EventIncident)
-        .filter(EventIncident.event_id == eid)
-        .order_by(desc(EventIncident.created_at))
-        .all()
-    )
 
     raw_pointer = _redact_obj(e.raw_pointer)
     provenance = evidence_record(db, eid) if e.source == "keen-agent" else None
@@ -606,7 +563,6 @@ def get_event(*, event_id: str, framework: str, sample_export: bool, db: Session
             }
             for a in arts
         ],
-        "incidents": [_incident_to_dict(i) for i in incidents],
         "ueu": provenance,
     }
 
@@ -894,148 +850,3 @@ def export_events(
         else ("application/x-ndjson" if fmt == "ndjson" else "application/json")
     )
     return Export(iter_chunks(), content_type=media, attributes=headers)
-
-
-def create_event_incident(
-    *,
-    event_id: str,
-    payload: IncidentCreatePayload,
-    context: ChangeContext,
-    db: Session,
-    event_url: str,
-):
-    if not incident_webhook_enabled():
-        raise DomainError(status_code=503, detail="Incident webhook is not configured")
-
-    user = context.actor
-    if user is None or (
-        not is_effective_admin(db, user)
-        and not has_permission(db, user, INCIDENT_CREATE_PERMISSION)
-    ):
-        raise DomainError(status_code=403, detail="incident.create permission required")
-
-    eid = _try_uuid(event_id)
-    if not eid:
-        raise DomainError(status_code=400, detail="event_id must be a UUID")
-
-    event = _event_visible_or_404(db, user, eid)
-
-    title = sanitize_plain_text(payload.title, max_chars=256)
-    text = sanitize_plain_text(payload.text, max_chars=5000)
-    if not title:
-        raise DomainError(status_code=400, detail="Title is required")
-
-    incident_id = uuid.uuid4()
-    created_at = utc_now_naive()
-    event_payload = {
-        "id": str(event.id),
-        "timestamp": event.timestamp.isoformat() if event.timestamp else None,
-        "source": event.source,
-        "connection_id": event.connection_id,
-        "connection_name": event.connection_name,
-        "system": _redact_str(event.system),
-        "actor": _redact_str(event.actor),
-        "action": _redact_str(event.action),
-        "outcome": _redact_str(event.outcome),
-        "severity": event.severity,
-        "summary": _redact_str(event.summary),
-    }
-    webhook_payload = build_incident_payload(
-        incident_id=str(incident_id),
-        title=title,
-        text=text,
-        created_at=created_at.isoformat(),
-        created_by=getattr(user, "username", None),
-        event=event_payload,
-        event_url=event_url,
-    )
-
-    config = IncidentWebhookConfig.from_settings()
-    try:
-        status_code, response_headers = post_incident_webhook(config, webhook_payload)
-    except ValueError:
-        raise DomainError(
-            status_code=503, detail="Incident webhook configuration is invalid"
-        ) from None
-    except Exception:
-        raise DomainError(
-            status_code=502,
-            detail="Incident webhook context failed; check connectivity and configuration",
-        ) from None
-
-    if not 200 <= int(status_code) < 300:
-        raise DomainError(
-            status_code=502,
-            detail=f"Incident webhook returned HTTP {int(status_code)}",
-        )
-
-    incident = EventIncident(
-        id=incident_id,
-        event_id=event.id,
-        title=title,
-        text=text,
-        event_url=event_url,
-        created_by_user_id=user.id,
-        webhook_status_code=int(status_code),
-        created_at=created_at,
-        meta={"webhook_response_headers": response_headers or {}},
-    )
-    db.add(incident)
-    db.flush()
-
-    _audit_action(
-        db,
-        context,
-        user,
-        "incident_created",
-        {
-            "event_id": event.id,
-            "incident_id": incident.id,
-            "webhook_status_code": status_code,
-        },
-    )
-    db.commit()
-    db.refresh(incident)
-    return {"ok": True, "incident": _incident_to_dict(incident)}
-
-
-def delete_event_incident(
-    *, event_id: str, incident_id: str, context: ChangeContext, db: Session
-):
-    user = context.actor
-    if user is None or (
-        not is_effective_admin(db, user)
-        and not has_permission(db, user, INCIDENT_DELETE_PERMISSION)
-    ):
-        raise DomainError(status_code=403, detail="incident.delete permission required")
-
-    eid = _try_uuid(event_id)
-    iid = _try_uuid(incident_id)
-    if not eid or not iid:
-        raise DomainError(
-            status_code=400, detail="event_id and incident_id must be UUIDs"
-        )
-
-    event = _event_visible_or_404(db, user, eid)
-    incident = (
-        db.query(EventIncident)
-        .filter(EventIncident.id == iid, EventIncident.event_id == event.id)
-        .one_or_none()
-    )
-    if not incident:
-        raise DomainError(status_code=404, detail="Incident not found")
-
-    _audit_action(
-        db,
-        context,
-        user,
-        "incident_deleted",
-        {
-            "event_id": event.id,
-            "incident_id": incident.id,
-            "title": incident.title,
-        },
-    )
-    db.delete(incident)
-    db.commit()
-    return {"ok": True}

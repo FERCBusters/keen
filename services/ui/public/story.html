@@ -45,6 +45,7 @@
       <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#timelinePane" type="button" role="tab" id="timelineTab">Timeline</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#flowPane" type="button" role="tab" id="flowTab">Flow chart</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#frameworkPane" type="button" role="tab" id="frameworkTab">Controls and clauses <span id="frameworkCount" class="badge text-bg-light"></span></button></li>
+      <li class="nav-item" id="incidentsTabItem"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#incidentsPane" type="button" role="tab" id="incidentsTab" data-feature="incidents">Incidents</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#commentsPane" type="button" role="tab" id="commentsTab" data-feature="comments">Comments <span id="commentCount" class="badge text-bg-light"></span></button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#changelogPane" type="button" role="tab" id="changelogTab">Changelog</button></li>
     </ul>
@@ -90,6 +91,7 @@
           <button class="btn btn-primary mt-3" type="submit" id="saveFramework" disabled>Save controls and clauses</button>
         </form>
       </section>
+      <section class="tab-pane fade" id="incidentsPane" role="tabpanel"><p class="small-muted">Incidents that include this story.</p><div id="storyIncidents"></div></section>
       <section class="tab-pane fade" id="commentsPane" role="tabpanel"><div id="commentPanel" data-feature="comments"></div></section>
       <section class="tab-pane fade" id="changelogPane" role="tabpanel"><div id="changelog"></div></section>
     </div>

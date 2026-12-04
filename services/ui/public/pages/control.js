@@ -1,4 +1,5 @@
 import { mountAssignedStories } from '/pages/story-related.js';
+import { mountIncidentRelated } from '/pages/incident-related.js';
 import { catalogueLabel } from '/pages/catalogue-options.js';
 import { featureEnabled } from '/pages/feature-availability.js';
 import { createRelatedControlsBrowser } from './related-controls.js';
@@ -87,6 +88,16 @@ const controlStoriesCard = relatedCard({
   wide: false,
 });
 controlStoriesCard.dataset.feature = 'stories';
+const controlIncidentsHost = node('div', { id: 'controlIncidents' });
+const controlIncidentsCard = relatedCard({
+  id: 'controlIncidentsCard',
+  title: 'Incidents',
+  description:
+    "Incidents that bear on this control, chosen on the incident's Controls and clauses tab.",
+  body: controlIncidentsHost,
+  wide: false,
+});
+controlIncidentsCard.dataset.feature = 'incidents';
 const adminClausesCard = relatedCard({
   id: 'adminClausesCard',
   title: 'Admin: clause applicability',
@@ -127,6 +138,7 @@ const controlPestleCard = relatedCard({
 for (const card of [
   clausesCard,
   controlStoriesCard,
+  controlIncidentsCard,
   adminClausesCard,
   risksCard,
   controlPestleCard,
@@ -146,6 +158,7 @@ relatedCards(
   [
     clausesCard,
     controlStoriesCard,
+    controlIncidentsCard,
     adminClausesCard,
     risksCard,
     controlIsmsCard,
@@ -1079,3 +1092,12 @@ const stories = mountAssignedStories({
   trigger: controlItemsTab,
 });
 controlStoriesCard.hidden = !stories;
+
+// The incidents that bear on this control, among its related items.
+controlIncidentsCard.hidden = !mountIncidentRelated({
+  me,
+  kind: 'control',
+  id,
+  host: controlIncidentsHost,
+  trigger: controlItemsTab,
+});

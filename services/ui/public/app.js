@@ -363,14 +363,31 @@ export function withStoriesLink(links = []) {
   return list;
 }
 
-// The Map follows Stories (or Audits) and is offered to everyone signed in:
+// Incidents follow Stories for accounts that can read incidents, or are named
+// on one.
+export function withIncidentsLink(links) {
+  const list = [...links];
+  if (list.some((link) => link?.key === 'incidents')) return list;
+  const after = Math.max(
+    list.findIndex((link) => link?.key === 'stories'),
+    list.findIndex((link) => link?.key === 'audits'),
+  );
+  list.splice(after < 0 ? list.length : after + 1, 0, {
+    key: 'incidents',
+    label: 'Incidents',
+    href: '/incidents.html',
+    requireAny: ['is_admin', 'can_view_incidents'],
+  });
+  return list;
+}
+
+// The Map follows Incidents, Stories or Audits and is offered to everyone signed in:
 // it shows each person only the records they can open.
 export function withMapLink(links) {
   const list = [...links];
   if (list.some((link) => link?.key === 'map')) return list;
   const after = Math.max(
-    list.findIndex((link) => link?.key === 'stories'),
-    list.findIndex((link) => link?.key === 'audits'),
+    ...['incidents', 'stories', 'audits'].map((key) => list.findIndex((link) => link?.key === key)),
   );
   list.splice(after < 0 ? list.length : after + 1, 0, {
     key: 'map',
@@ -439,7 +456,7 @@ async function initialiseNavbar(...args) {
   const menus = Object.prototype.hasOwnProperty.call(cfg.bell || {}, 'items');
   const me = await _mospInitNavbar({
     ...cfg,
-    links: withChatLink(withMapLink(withStoriesLink(cfg.links))),
+    links: withChatLink(withMapLink(withIncidentsLink(withStoriesLink(cfg.links)))),
     auth: { ...cfg.auth, meCacheMs: 0 },
     bell: {
       ...cfg.bell,

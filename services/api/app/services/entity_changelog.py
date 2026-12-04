@@ -156,6 +156,7 @@ _ENTITY_LABELS = {
     "risk": "Risk",
     "pestle_item": "PESTLE(E) item",
     "story": "Story",
+    "incident": "Incident",
     "quiz": "Quiz",
 }
 

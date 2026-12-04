@@ -139,6 +139,7 @@ async function controlPage(t, options = {}) {
           ],
         };
       }
+      if (p === '/api/v1/incidents/related/control/c1') return { items: options.incidents || [] };
       if (p === '/api/v1/stories/related/control/c1') {
         if (fail.stories) throw new Error('Stories offline');
         return { items: options.stories || [] };
@@ -591,6 +592,7 @@ test('each tab holds its own cards: related items, governance and the changelog'
     [
       ['clausesCard', 'Clauses'],
       ['controlStoriesCard', 'Stories'],
+      ['controlIncidentsCard', 'Incidents'],
       ['adminClausesCard', 'Admin: clause applicability'],
       ['risksCard', 'Cross-referenced risks'],
       ['controlIsmsCard', 'ISMS references'],
@@ -608,12 +610,13 @@ test('each tab holds its own cards: related items, governance and the changelog'
   assert.deepEqual(
     [
       'controlStoriesCard',
+      'controlIncidentsCard',
       'adminClausesCard',
       'risksCard',
       'controlIsmsCard',
       'controlPestleCard',
     ].map(wide),
-    [false, true, true, true, true],
+    [false, false, true, true, true, true],
   );
   assert.equal(wide('clausesCard'), true);
   assert.equal(ui.el('clausesView').querySelectorAll('tbody tr').length, 3);

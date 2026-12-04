@@ -15,12 +15,15 @@ import {
   withFramework,
 } from '/app.js';
 import { featureEnabled } from '/pages/feature-availability.js';
+import { incidentsCard } from '/pages/incident-related.js';
 import { storiesCard } from '/pages/related-records.js';
 import { KIND_NAMES } from '/pages/story-related.js';
 
 // The kinds of record a SWOT item and a legal register item can relate to.
 const SWOT_TARGETS = new Set(['risk', 'document', 'asset', 'objective', 'person', 'vendor']);
 const LEGAL_TARGETS = new Set(['risk', 'document', 'asset']);
+// The kinds of record an incident relates to.
+const INCIDENT_TARGETS = new Set(['risk', 'document', 'asset']);
 
 // Earlier addresses named a tab for each kind; they open Related items now.
 const TAB_NAMES = new Set(['related', 'stories', 'swot', 'legal']);
@@ -152,8 +155,9 @@ function insertTab() {
  * Show the records related to one record, a card for each kind.
  *
  * - kind, id: the record. The kind decides which cards there are: SWOT
- *   analysis and Legal register for the kinds those can relate to, and
- *   Stories for every kind, each only for a reader who can see that area.
+ *   analysis, Legal register and Incidents for the kinds those can relate
+ *   to, and Stories for every kind, each only for a reader who can see that
+ *   area.
  * - first: cards of the page's own, as `{ card, load }`, shown before those.
  * - host: where the cards go. Without one, a Related items tab joins the
  *   page's tabs and the lists load when it is first shown; with one, they
@@ -191,8 +195,12 @@ export function mountRelatedItems({
     trigger: tabbed?.tab || null,
     noun: KIND_NAMES[kind],
   });
+  const incidents = INCIDENT_TARGETS.has(kind)
+    ? incidentsCard({ me, kind, id, framework, trigger: tabbed?.tab || null })
+    : null;
   const cards = fetched.map((entry) => entry.card);
   if (stories) cards.push(stories);
+  if (incidents) cards.push(incidents);
   if (!cards.length) {
     tabbed?.tab.closest('li').remove();
     tabbed?.pane.remove();
