@@ -324,7 +324,7 @@ test('a link to a risk comment thread opens it', async (t) => {
     me: { can_view_risks: true, can_create_comments: true, user: 'erin', user_id: 'u-erin' },
     query: '&id=r1&tab=comments&thread=t1',
   });
-  await settle(() => ui.el('thread-t1')?.classList.contains('question-thread-focus'));
+  await settle(() => ui.el('thread-t1')?.classList.contains('comment-thread-focus'));
   assert.ok(ui.el('commentReply-t1'));
 });
 

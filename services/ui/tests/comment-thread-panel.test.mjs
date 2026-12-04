@@ -126,7 +126,7 @@ test('threads show their posts as text, with the actions the API reports', async
   });
   await threads.refresh();
   assert.deepEqual(requests[0], ['GET', '/api/v1/comments/entities/risk/r1']);
-  const body = host.querySelector('#thread-t1 .question-post .mt-2');
+  const body = host.querySelector('#thread-t1 .comment-post .mt-2');
   assert.equal(body.textContent, 'Why was <b>this</b> skipped?\nSecond line');
   assert.equal(host.querySelector('b'), null);
   assert.equal(host.querySelector('#thread-t1 .badge').textContent, 'Unread');
@@ -135,9 +135,9 @@ test('threads show their posts as text, with the actions the API reports', async
   const quiet = host.querySelector('#thread-t2');
   assert.equal(quiet.querySelector('[data-comment-action="reply"]'), null);
   assert.match(quiet.textContent, /The thread's author and the people who manage/);
-  assert.match(quiet.querySelector('.question-title').textContent, /Thread by -/);
+  assert.match(quiet.querySelector('.comment-title').textContent, /Thread by -/);
   assert.match(quiet.textContent, /Started -/);
-  assert.match(quiet.querySelector('.question-post-meta').textContent, /^- · -$/);
+  assert.match(quiet.querySelector('.comment-post-meta').textContent, /^- · -$/);
   assert.match(host.querySelector('#thread-t3').textContent, /No posts yet\./);
   assert.equal(host.querySelector('[data-comment-start]').hidden, false);
   // Opening the tab with unread threads reads them.
@@ -294,7 +294,7 @@ test('evidence comments take attachments, on new threads and replies', async (t)
     }),
   });
   await threads.refresh();
-  const links = [...host.querySelectorAll('.question-attachments a')];
+  const links = [...host.querySelectorAll('.comment-attachments a')];
   assert.deepEqual(
     links.map((a) => [a.getAttribute('href'), a.textContent.trim()]),
     [
@@ -302,7 +302,7 @@ test('evidence comments take attachments, on new threads and replies', async (t)
       ['/api/v1/artifacts/a3/download', '<b>report</b>.pdf'],
     ],
   );
-  assert.equal(host.querySelectorAll('.question-attachments').length, 1);
+  assert.equal(host.querySelectorAll('.comment-attachments').length, 1);
   const form = host.querySelector('[data-comment-start]');
   assert.equal(form.elements.attachments.hidden, false);
   const file = new File(['%PDF-1.7'], 'a.pdf', { type: 'application/pdf' });
@@ -326,7 +326,7 @@ test('evidence comments take attachments, on new threads and replies', async (t)
 test('replies and deletions act on their own thread; other clicks do nothing', async (t) => {
   const { ui, host, threads, requests, notices } = await panel(t);
   await threads.refresh();
-  host.querySelector('.question-post').click();
+  host.querySelector('.comment-post').click();
   await tick();
   assert.deepEqual(sent(requests), []);
 
@@ -377,10 +377,10 @@ test('a linked thread opens once, through the page, its tab or neither', async (
     },
   });
   await linked.threads.refresh();
-  assert.ok(linked.host.querySelector('#thread-t1').classList.contains('question-thread-focus'));
+  assert.ok(linked.host.querySelector('#thread-t1').classList.contains('comment-thread-focus'));
   await linked.threads.refresh();
   // Drawn again, the thread keeps its highlight and is not scrolled to twice.
-  assert.ok(linked.host.querySelector('#thread-t1').classList.contains('question-thread-focus'));
+  assert.ok(linked.host.querySelector('#thread-t1').classList.contains('comment-thread-focus'));
   assert.deepEqual(scrolls, ['thread-t1']);
   assert.deepEqual(linked.focused, [true]);
 
@@ -407,7 +407,7 @@ test('a linked thread opens once, through the page, its tab or neither', async (
     },
   });
   await plain.threads.refresh();
-  assert.ok(plain.host.querySelector('#thread-t1').classList.contains('question-thread-focus'));
+  assert.ok(plain.host.querySelector('#thread-t1').classList.contains('comment-thread-focus'));
 
   const missing = await panel(t, { query: '&thread=t9' });
   await missing.threads.refresh();

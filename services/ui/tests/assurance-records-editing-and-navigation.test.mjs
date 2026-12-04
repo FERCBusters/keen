@@ -184,7 +184,7 @@ test("a link to one of a record's comment threads opens the Comments tab on that
   ui.el('tab-comments').click();
   await settle(() => ui.document.getElementById('thread-t1'));
   assert.equal(activeTab(ui), 'tab-comments');
-  assert.ok(ui.el('thread-t1').classList.contains('question-thread-focus'));
+  assert.ok(ui.el('thread-t1').classList.contains('comment-thread-focus'));
   assert.equal(new URL(ui.window.location.href).searchParams.get('tab'), 'comments');
   // Reading the open tab marks the thread as seen.
   await settle(() => sent.some(([, path]) => path.endsWith('/mark-seen')));

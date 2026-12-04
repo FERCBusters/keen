@@ -476,7 +476,7 @@ test('event comments take attachments and count on the tab', async (t) => {
   assert.equal(ui.el('eventCommentsCount').textContent, '2');
   // The Comments tab is closed, so nothing is marked read.
   assert.ok(!state.posted.some((p) => p.path.endsWith('/mark-seen')));
-  const attachments = [...panel.querySelectorAll('.question-attachments a')];
+  const attachments = [...panel.querySelectorAll('.comment-attachments a')];
   assert.deepEqual(
     attachments.map((a) => a.getAttribute('href')),
     ['/api/v1/artifacts/q1/download', '/api/v1/artifacts/q2/download'],
@@ -522,7 +522,7 @@ test('a linked comment thread opens the Comments tab and is focused', async (t) 
     },
   });
   await settle(() => shown.length > 0);
-  assert.ok(ui.el('thread-t1').classList.contains('question-thread-focus'));
+  assert.ok(ui.el('thread-t1').classList.contains('comment-thread-focus'));
   assert.deepEqual(shown, ['eventCommentsTab']);
   assert.ok(ui.document.getElementById('commentReply-t1'));
   assert.equal(ui.document.getElementById('commentReply-t2'), null);

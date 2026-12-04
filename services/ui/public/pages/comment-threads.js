@@ -2,7 +2,7 @@
 // and the row helper for the Comments page and each person's own comments.
 // The API decides who may start, reply to and delete threads; the panel shows
 // the actions it reports. Everything is built as elements with text, never as
-// HTML. (The thread styles are the design system's question-thread classes.)
+// HTML. (The thread styles are the design system's comment-thread classes.)
 import { featureEnabled } from '/pages/feature-availability.js';
 import {
   errorText,
@@ -188,7 +188,7 @@ export function mountCommentThreads({
       })
       .filter(Boolean);
     return links.length
-      ? node('div', { class: 'question-attachments small-muted mt-1' }, ...links)
+      ? node('div', { class: 'comment-attachments small-muted mt-1' }, ...links)
       : null;
   }
 
@@ -196,10 +196,10 @@ export function mountCommentThreads({
     // Line breaks in the text show as written; it is never read as HTML.
     return node(
       'div',
-      { class: 'question-post' },
+      { class: 'comment-post' },
       node(
         'div',
-        { class: 'question-post-meta' },
+        { class: 'comment-post-meta' },
         node(
           'div',
           { class: 'small-muted' },
@@ -251,19 +251,19 @@ export function mountCommentThreads({
     const tid = String(thread.id);
     const posts = thread.posts.map(postElement);
     // The requested thread keeps its highlight when the list is drawn again.
-    const highlight = focused && tid === focusId ? ' question-thread-focus' : '';
+    const highlight = focused && tid === focusId ? ' comment-thread-focus' : '';
     return node(
       'div',
-      { class: `question-thread${highlight}`, id: `thread-${tid}`, 'data-thread': tid },
+      { class: `comment-thread${highlight}`, id: `thread-${tid}`, 'data-thread': tid },
       node(
         'div',
-        { class: 'question-header' },
+        { class: 'comment-header' },
         node(
           'div',
           {},
           node(
             'div',
-            { class: 'question-title' },
+            { class: 'comment-title' },
             'Thread by ',
             node('span', { class: 'mono' }, thread?.created_by_username || '-'),
           ),
@@ -302,7 +302,7 @@ export function mountCommentThreads({
     focused = true;
     if (onFocus) onFocus();
     else if (tab && window.bootstrap?.Tab) window.bootstrap.Tab.getOrCreateInstance(tab).show();
-    el.classList.add('question-thread-focus');
+    el.classList.add('comment-thread-focus');
     try {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch {

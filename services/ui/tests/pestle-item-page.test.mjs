@@ -462,7 +462,7 @@ test('control and clause relevance are chosen in the shared picker and saved for
 test('PESTLE(E) item comments are posted at the item and read in its Comments tab', async (t) => {
   const { ui, state } = await pestleItem(t);
   tab(ui, 'pestleCommentsTab');
-  await settle(() => ui.el('pestleComments').querySelector('.question-thread'));
+  await settle(() => ui.el('pestleComments').querySelector('.comment-thread'));
   assert.match(ui.window.location.search, /tab=comments/);
   assert.equal(ui.el('thread-t1').querySelector('script'), null);
   assert.equal(ui.el('commentBody').placeholder, 'Write a comment about this PESTLE(E) item');
@@ -482,7 +482,7 @@ test('a link to a PESTLE(E) comment thread opens it', async (t) => {
     me: { can_view_pestle: true, can_create_comments: true, user: 'erin', user_id: 'u-erin' },
     query: '&id=p1&tab=comments&thread=t1',
   });
-  await settle(() => ui.el('thread-t1')?.classList.contains('question-thread-focus'));
+  await settle(() => ui.el('thread-t1')?.classList.contains('comment-thread-focus'));
   assert.ok(ui.el('commentReply-t1'));
 });
 
