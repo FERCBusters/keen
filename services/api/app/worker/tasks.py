@@ -14,11 +14,11 @@ from app.agents.credentials import LOCK_NOT_AVAILABLE
 from app.core.config import settings
 from app.db.models import (
     Artifact,
+    CommentPost,
+    CommentPostAttachment,
+    CommentThread,
     ControlItem,
     Event,
-    EventQuestionPost,
-    EventQuestionPostAttachment,
-    EventQuestionThread,
     Mapping,
     User,
 )
@@ -26,18 +26,22 @@ from app.db.session import SessionLocal
 from app.ingest.connections import start_run
 from app.ingest.registry import Source, polled
 from app.ingest.registry import find as find_source
-from app.outbound.question_webhooks import (
+from app.outbound.comment_webhooks import (
+    CREATED,
+    REPLIED,
     OutboundWebhookConfig,
+    build_comment_links,
     build_generic_payload,
-    build_question_links,
-    send_question_created_webhooks,
-    send_question_reply_webhooks,
+    send_comment_created_webhooks,
+    send_comment_reply_webhooks,
 )
 from app.services.audit_schedules import (
     materialize_due_scheduled_audits,
     send_audit_reminders,
 )
 from app.services.chat.store import remove_expired as remove_expired_chats
+from app.services.comments.targets import target
+from app.services.comments.threads import thread_label
 from app.services.control_evidence_stats import refresh_framework_event_counts_cache
 from app.services.effectiveness_metrics import materialize_missing_monthly_zero_metrics
 from app.services.inbox import remove_old_items
@@ -195,16 +199,56 @@ def refresh_event_counter_cache_task() -> dict:
         db.close()
 
 
-def _question_webhooks(thread_id: str, post_id: str, *, reply: bool) -> dict:
-    """Send one question post, the first or a reply, to the outbound webhooks.
+def _event_details(db: Session, event_id: uuid.UUID) -> tuple[dict, list[dict]]:
+    """An evidence event and the controls mapped to it, for a webhook payload."""
+    ev = db.query(Event).filter(Event.id == event_id).first()
+    event = {
+        "id": str(event_id),
+        "timestamp": iso_or_none(ev.timestamp) if ev else None,
+        "source": ev.source if ev else None,
+        "system": ev.system if ev else None,
+        "actor": ev.actor if ev else None,
+        "action": ev.action if ev else None,
+        "outcome": ev.outcome if ev else None,
+        "severity": ev.severity if ev else None,
+        "summary": ev.summary if ev else None,
+    }
+    controls: list[dict] = []
+    try:
+        q = (
+            db.query(ControlItem)
+            .join(Mapping, Mapping.control_item_id == ControlItem.id)
+            .filter(Mapping.event_id == event_id)
+        )
+        # The default framework's controls, else every framework's.
+        rows = (
+            q.filter(ControlItem.framework_slug == settings.default_framework_slug)
+            .order_by(ControlItem.ref.asc())
+            .all()
+        ) or q.order_by(ControlItem.framework_slug.asc(), ControlItem.ref.asc()).all()
+        # Keep payload bounded.
+        controls = [
+            {
+                "framework_slug": c.framework_slug,
+                "type": c.type,
+                "ref": c.ref,
+                "title": c.title,
+                "in_scope": bool(c.in_scope),
+            }
+            for c in rows[:200]
+        ]
+    except Exception:
+        controls = []
+    return event, controls
+
+
+def _comment_webhooks(thread_id: str, post_id: str, *, reply: bool) -> dict:
+    """Send one comment post, a thread's first or a reply, to the outbound
+    webhooks.
 
     Best-effort: a failed delivery is logged and reported, never raised.
     """
-    cfg = (
-        OutboundWebhookConfig.from_settings(event="reply")
-        if reply
-        else OutboundWebhookConfig.from_settings()
-    )
+    cfg = OutboundWebhookConfig.from_settings(event="reply" if reply else "created")
     if not cfg.any_enabled():
         return {"enabled": False}
 
@@ -218,146 +262,98 @@ def _question_webhooks(thread_id: str, post_id: str, *, reply: bool) -> dict:
     try:
         from app.services.features import state
 
-        if not state(db).enabled("questions"):
-            return {"enabled": False}
-        thread = (
-            db.query(EventQuestionThread).filter(EventQuestionThread.id == tid).first()
-        )
-        post = db.query(EventQuestionPost).filter(EventQuestionPost.id == pid).first()
+        thread = db.query(CommentThread).filter(CommentThread.id == tid).first()
+        post = db.query(CommentPost).filter(CommentPost.id == pid).first()
         if not thread or not post:
             return {"enabled": False, "error": "thread/post not found"}
+        kind = target(thread.target_type)
+        features = state(db)
+        if (
+            kind is None
+            or not features.enabled("comments")
+            or not features.enabled(kind.feature)
+        ):
+            return {"enabled": False}
 
-        ev = db.query(Event).filter(Event.id == thread.event_id).first()
-        thread_author = (
-            db.query(User).filter(User.id == thread.created_by_user_id).first()
-        )
-        # The first post of a thread is its author's.
-        post_author = (
-            db.query(User).filter(User.id == post.author_user_id).first()
-            if reply
-            else thread_author
-        )
-
-        atts: list[dict] = []
-        rows = (
-            db.query(EventQuestionPostAttachment, Artifact)
-            .join(Artifact, Artifact.id == EventQuestionPostAttachment.artifact_id)
-            .filter(EventQuestionPostAttachment.post_id == post.id)
-            .order_by(EventQuestionPostAttachment.created_at.asc())
-            .all()
-        )
-        for att, art in rows:
-            filename = None
-            try:
-                filename = (art.meta or {}).get("filename")
-            except Exception:
-                filename = None
-            atts.append(
-                {
-                    "artifact_id": str(art.id),
-                    "filename": filename,
-                    "content_type": art.content_type,
-                    "size_bytes": art.size_bytes,
-                    "download_url": f"/api/v1/artifacts/{art.id}/download",
-                }
-            )
-
-        # Control mappings for this event (prefer the configured default framework, but include others too).
-        controls: list[dict] = []
-        try:
-            q = (
-                db.query(ControlItem)
-                .join(Mapping, Mapping.control_item_id == ControlItem.id)
-                .filter(Mapping.event_id == thread.event_id)
-            )
-
-            iso = (
-                q.filter(ControlItem.framework_slug == settings.default_framework_slug)
-                .order_by(ControlItem.ref.asc())
-                .all()
-            )
-            control_rows = iso or (
-                q.order_by(
-                    ControlItem.framework_slug.asc(), ControlItem.ref.asc()
-                ).all()
-            )
-            # Keep payload bounded.
-            for c in control_rows[:200]:
-                controls.append(
-                    {
-                        "framework_slug": c.framework_slug,
-                        "type": c.type,
-                        "ref": c.ref,
-                        "title": c.title,
-                        "in_scope": bool(c.in_scope),
-                    }
+        authors: dict[uuid.UUID | None, str] = {
+            u.id: u.username
+            for u in db.query(User).filter(
+                User.id.in_(
+                    [i for i in (thread.created_by_user_id, post.author_user_id) if i]
                 )
-        except Exception:
-            controls = []
-
-        thread_out = {
-            "id": str(thread.id),
-            "event_id": str(thread.event_id),
-            "status": thread.status,
-            "created_by_user_id": str(thread.created_by_user_id),
-            "created_by_username": thread_author.username if thread_author else None,
-            "created_at": iso_or_none(thread.created_at),
-            "updated_at": iso_or_none(thread.updated_at),
-        }
-        described: dict = {}
-        if reply:
-            thread_out["last_admin_reply_at"] = iso_or_none(thread.last_admin_reply_at)
-            as_role = (
-                "admin"
-                if (post_author and str(post_author.role).lower() == "admin")
-                else "author"
             )
-            # The canonical payload says who replied.
-            described = {
-                "event_type": "keen.question.replied",
-                "extra": {"reply": {"as": as_role}},
+        }
+        atts = [
+            {
+                "artifact_id": str(art.id),
+                "filename": art.meta.get("filename")
+                if isinstance(art.meta, dict)
+                else None,
+                "content_type": art.content_type,
+                "size_bytes": art.size_bytes,
+                "download_url": f"/api/v1/artifacts/{art.id}/download",
             }
+            for _att, art in db.query(CommentPostAttachment, Artifact)
+            .join(Artifact, Artifact.id == CommentPostAttachment.artifact_id)
+            .filter(CommentPostAttachment.post_id == post.id)
+            .order_by(CommentPostAttachment.created_at.asc())
+            .all()
+        ]
+        record_path = kind.url(thread.target_id, thread.id)
+        event, controls = (
+            _event_details(db, thread.target_id)
+            if kind.key == "event"
+            else (None, None)
+        )
+        extra = None
+        if reply:
+            by_author = post.author_user_id == thread.created_by_user_id
+            extra = {"reply": {"as": "author" if by_author else "responder"}}
 
         generic = build_generic_payload(
-            event={
-                "id": str(ev.id) if ev else str(thread.event_id),
-                "timestamp": (
-                    ev.timestamp.isoformat() if (ev and ev.timestamp) else None
-                ),
-                "source": ev.source if ev else None,
-                "system": ev.system if ev else None,
-                "actor": ev.actor if ev else None,
-                "action": ev.action if ev else None,
-                "outcome": ev.outcome if ev else None,
-                "severity": ev.severity if ev else None,
-                "summary": ev.summary if ev else None,
+            record={
+                "type": kind.key,
+                "id": str(thread.target_id),
+                "label": thread_label(thread),
+                "ref": thread.target_ref,
+                "title": thread.target_title,
             },
-            thread=thread_out,
+            thread={
+                "id": str(thread.id),
+                "created_by_user_id": str(thread.created_by_user_id)
+                if thread.created_by_user_id
+                else None,
+                "created_by_username": authors.get(thread.created_by_user_id),
+                "created_at": iso_or_none(thread.created_at),
+                "updated_at": iso_or_none(thread.updated_at),
+            },
             post={
                 "id": str(post.id),
                 "thread_id": str(post.thread_id),
-                "author_user_id": str(post.author_user_id),
-                "author_username": post_author.username if post_author else None,
+                "author_user_id": str(post.author_user_id)
+                if post.author_user_id
+                else None,
+                "author_username": authors.get(post.author_user_id),
                 "body": post.body,
                 "created_at": iso_or_none(post.created_at),
                 "attachments": atts,
             },
+            links=build_comment_links(record_path),
+            event=event,
             controls=controls,
-            links=build_question_links(
-                event_id=str(thread.event_id), thread_id=str(thread.id)
-            ),
-            **described,
+            event_type=REPLIED if reply else CREATED,
+            extra=extra,
         )
 
         try:
             if reply:
-                return send_question_reply_webhooks(cfg, generic)
-            return send_question_created_webhooks(cfg, generic)
+                return send_comment_reply_webhooks(cfg, generic)
+            return send_comment_created_webhooks(cfg, generic)
         except Exception:
             log.warning(
-                "question reply webhook fanout failed"
+                "comment reply webhook fanout failed"
                 if reply
-                else "question webhook fanout failed"
+                else "comment webhook fanout failed"
             )
             return {
                 "enabled": True,
@@ -367,16 +363,16 @@ def _question_webhooks(thread_id: str, post_id: str, *, reply: bool) -> dict:
         db.close()
 
 
-@celery_app.task(name="app.worker.tasks.send_question_webhooks_task")
-def send_question_webhooks_task(thread_id: str, post_id: str) -> dict:
-    """Fan a new auditor question out to external webhook destinations."""
-    return _question_webhooks(thread_id, post_id, reply=False)
+@celery_app.task(name="app.worker.tasks.send_comment_webhooks_task")
+def send_comment_webhooks_task(thread_id: str, post_id: str) -> dict:
+    """Fan a new comment thread out to external webhook destinations."""
+    return _comment_webhooks(thread_id, post_id, reply=False)
 
 
-@celery_app.task(name="app.worker.tasks.send_question_reply_webhooks_task")
-def send_question_reply_webhooks_task(thread_id: str, post_id: str) -> dict:
-    """Fan a reply, an administrator's or the author's, out to the same destinations."""
-    return _question_webhooks(thread_id, post_id, reply=True)
+@celery_app.task(name="app.worker.tasks.send_comment_reply_webhooks_task")
+def send_comment_reply_webhooks_task(thread_id: str, post_id: str) -> dict:
+    """Fan a reply out to the same destinations."""
+    return _comment_webhooks(thread_id, post_id, reply=True)
 
 
 @celery_app.task(name="app.worker.tasks.backfill_rule_task")

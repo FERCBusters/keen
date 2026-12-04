@@ -3,7 +3,6 @@ import {
   safeExternalHref,
   initNavbar,
   apiGet,
-  apiPost,
   esc,
   fmtTs,
   getCurrentFramework,
@@ -14,7 +13,6 @@ import {
   openAuditSampleModal,
   loadEntityChangelog,
   renderRichTextContent,
-  userDisplayName,
 } from '/app.js';
 
 import {
@@ -22,6 +20,7 @@ import {
   clauseBadges,
   controlBadges,
 } from '/pages/isms-detail-common.js';
+import { mountCommentThreads } from '/pages/comment-threads.js';
 import { mountDocumentDiagrams } from '/pages/document-diagrams.js';
 
 const me = await initNavbar();
@@ -152,43 +151,25 @@ async function showRevision(button) {
   $('revisionPreview').replaceChildren(preview);
 }
 
-async function loadComments() {
-  const comments = await apiGet(documentApi('comments'));
-  const list = $('commentList');
-  if (!comments.length) {
-    list.className = 'small-muted';
-    list.textContent = 'No comments yet.';
-    return;
+// Revisions report their own failure, so the rest of the page stays readable.
+async function loadHistory() {
+  try {
+    await loadRevisions();
+  } catch (err) {
+    $('revisionList').textContent = 'Revisions could not be loaded.';
+    toast(status, `Could not load revisions: ${errorText(err)}`, 'warning');
   }
-  list.className = '';
-  list.replaceChildren(
-    ...comments.map((comment) => {
-      const row = element('div', 'border-bottom py-2');
-      row.append(
-        element('strong', '', userDisplayName(comment.author, 'Former user')),
-        ' ',
-        element('small', 'small-muted', fmtTs(comment.created_at)),
-        element('div', 'whitespace-pre-wrap', comment.body),
-      );
-      return row;
-    }),
-  );
 }
 
-// Revisions and comments each report their own failure, so one that cannot
-// load leaves the other readable.
-async function loadHistory() {
-  const results = await Promise.allSettled([loadRevisions(), loadComments()]);
-  const [revisions, comments] = results;
-  if (revisions.status === 'rejected') {
-    $('revisionList').textContent = 'Revisions could not be loaded.';
-    toast(status, `Could not load revisions: ${errorText(revisions.reason)}`, 'warning');
-  }
-  if (comments.status === 'rejected') {
-    $('commentList').textContent = 'Comments could not be loaded.';
-    toast(status, `Could not load comments: ${errorText(comments.reason)}`, 'warning');
-  }
-}
+// The comment panel loads when its tab opens and reports its own failure in
+// place.
+mountCommentThreads({
+  panel: $('documentComments'),
+  me,
+  status,
+  placeholder: 'Write a comment about this document',
+  entity: () => ({ type: 'isms_document', id: documentId }),
+});
 
 const TABS = {
   revisions: $('documentRevisionsTab'),
@@ -244,20 +225,6 @@ $('revisionList').addEventListener('click', async (ev) => {
     await showRevision(button);
   } catch (err) {
     toast(status, `Could not open the revision: ${errorText(err)}`, 'danger');
-  }
-});
-
-// Managers discuss a document in its comments; readers see them.
-$('commentForm').hidden = !canManageIsms;
-$('commentForm').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  try {
-    await apiPost(documentApi('comments'), { body: $('commentBody').value });
-    $('commentBody').value = '';
-    await loadComments();
-    toast(status, 'Comment added.', 'success');
-  } catch (err) {
-    toast(status, `Could not add the comment: ${errorText(err)}`, 'danger');
   }
 });
 

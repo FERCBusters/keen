@@ -13,7 +13,7 @@ OWNERS = {
     "map": "map",
     "home": "explorer",
     "audits": "audits",
-    "questions": "questions",
+    "comments": "comments",
     "risks": "risk_cia",
     "risk_register": "risk_register",
     "pestle": "pestle",
@@ -79,8 +79,6 @@ def requirements(route, params=None, query=None):
     if "mitigator" in parts and owner == "risks":
         needed.add("mitigator")
     if owner == "controls" and "evidence" in parts:
-        needed.add("evidence")
-    if owner == "questions" and "events" in parts:
         needed.add("evidence")
     if owner == "stats" and "charts" in parts:
         needed.add("visualisations")

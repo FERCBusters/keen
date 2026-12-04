@@ -55,7 +55,7 @@ async function riskPage(t, { query = '&id=r1', record = risk(), setup, scripts }
     get: async (u) => {
       if (u.pathname === '/api/v1/risks/r1') return structuredClone(record);
       if (u.pathname === '/api/v1/risks/r1/changelog') return { items: [] };
-      if (u.pathname === '/api/v1/questions/entities/risk/r1') return { threads: [] };
+      if (u.pathname === '/api/v1/comments/entities/risk/r1') return { threads: [] };
       if (u.pathname === '/api/v1/isms/swot') return { items: [], total: 0 };
       throw new Error('Unexpected GET ' + u);
     },
@@ -69,14 +69,14 @@ const shown = (ui, id) => ui.el(id).dispatchEvent(new ui.window.Event('shown.bs.
 test('a risk address without an id requests nothing from its questions and changelog tabs', async (t) => {
   const ui = await riskPage(t, { query: '' });
   assert.equal(ui.el('status').textContent, 'Missing risk id.');
-  shown(ui, 'riskQuestionsTab');
-  assert.match(ui.window.location.search, /tab=questions/);
+  shown(ui, 'riskCommentsTab');
+  assert.match(ui.window.location.search, /tab=comments/);
   // With no record to ask about, the panel explains itself and hides the form.
   assert.equal(
-    ui.el('riskQuestions').querySelector('[data-question-list]').textContent,
+    ui.el('riskComments').querySelector('[data-comment-list]').textContent,
     'Save the record first.',
   );
-  assert.equal(ui.el('riskQuestions').querySelector('[data-question-ask]').hidden, true);
+  assert.equal(ui.el('riskComments').querySelector('[data-comment-start]').hidden, true);
   shown(ui, 'riskChangelogTab');
   assert.match(ui.window.location.search, /tab=changelog/);
   await new Promise((r) => setTimeout(r, 10));
@@ -91,7 +91,7 @@ test('a risk address without an id requests nothing from its questions and chang
 test('a deep link to a tab opens it through Bootstrap', async (t) => {
   for (const [tab, expected] of [
     ['&tab=changelog', 'riskChangelogTab'],
-    ['&tab=questions', 'riskQuestionsTab'],
+    ['&tab=comments', 'riskCommentsTab'],
     ['', 'riskDetailsTab'],
   ]) {
     const opened = [];

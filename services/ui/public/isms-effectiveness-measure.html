@@ -36,6 +36,7 @@
       <li class="nav-item" role="presentation"><button class="nav-link active" id="measureDetailsTab" data-bs-toggle="tab" data-bs-target="#measureDetailsPane" type="button" role="tab">Details</button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" id="measureMetricsTab" data-bs-toggle="tab" data-bs-target="#measureMetricsPane" type="button" role="tab">Metrics</button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" id="measureVisualisationsTab" data-bs-toggle="tab" data-bs-target="#measureVisualisationsPane" type="button" role="tab" data-feature="visualisations">Visualisations</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" id="measureCommentsTab" data-feature="comments" data-bs-toggle="tab" data-bs-target="#measureCommentsPane" type="button" role="tab">Comments</button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" id="measureChangelogTab" data-bs-toggle="tab" data-bs-target="#measureChangelogPane" type="button" role="tab">Changelog</button></li>
     </ul>
 
@@ -140,6 +141,10 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <section class="tab-pane fade" id="measureCommentsPane" role="tabpanel" tabindex="0">
+        <div class="card" data-feature="comments"><div class="card-body"><div id="measureComments"></div></div></div>
       </section>
 
       <section class="tab-pane fade" id="measureChangelogPane" role="tabpanel" tabindex="0">

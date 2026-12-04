@@ -9,7 +9,7 @@ import fakeredis
 import pytest
 from app.db.models import (
     Audit,
-    EventQuestionThread,
+    CommentThread,
     IsmsDocument,
     IsmsEffectivenessMeasure,
     IsmsEffectivenessMetricEntry,
@@ -238,36 +238,36 @@ def test_integration_origin_change_requires_credential(postgres_engine, monkeypa
         generator.close()
 
 
-# --- Question deletion, storage cleanup and routed-path policy ---------------
+# --- Comment deletion, storage cleanup and routed-path policy ----------------
 
 
-def test_question_delete_permission_works_and_queues_attachment_cleanup(
+def test_comment_delete_permission_works_and_queues_attachment_cleanup(
     sampling_client,  # noqa: F811
     queued,
     monkeypatch,
 ):
     from app.worker import tasks
 
-    monkeypatch.setattr(tasks.send_question_webhooks_task, "delay", lambda *a: None)
+    monkeypatch.setattr(tasks.send_comment_webhooks_task, "delay", lambda *a: None)
     client, factory, ids = sampling_client
-    for code in ("events.read", "question.create"):
+    for code in ("events.read", "comment.create"):
         grant(factory, ids.user, code)
     png = b"\x89PNG\r\n\x1a\n" + b"SYNTHETIC SCREENSHOT"
     created = client.post(
-        f"/v1/events/{ids.event}/questions",
+        f"/v1/comments/entities/event/{ids.event}",
         data={"body": "please review"},
         files={"attachments": ("screenshot.png", png, "image/png")},
     )
     assert created.status_code == 200, created.text
     thread = created.json()["thread_id"]
-    for path in (f"/v1/questions/{thread}", f"/v1/questions/{thread}/extra"):
+    for path in (f"/v1/comments/{thread}", f"/v1/comments/{thread}/extra"):
         assert client.delete(path).status_code in {403, 404, 405}
 
-    grant(factory, ids.user, "question.delete")
-    deleted = client.delete(f"/v1/questions/{thread}")
+    grant(factory, ids.user, "comment.delete")
+    deleted = client.delete(f"/v1/comments/{thread}")
     assert deleted.status_code == 200, deleted.text
     with factory() as db:
-        assert db.query(EventQuestionThread).count() == 0
+        assert db.query(CommentThread).count() == 0
     assert len(queued) == 1 and queued[0].endswith(".png")
 
 
@@ -278,7 +278,7 @@ def test_encoded_query_separator_cannot_choose_a_different_write_policy(
     grant(factory, ids.user, "events.read")
     for path in (
         f"/v1/events/{ids.event}/incident",
-        "/v1/events/questions%3F/incident",
+        "/v1/events/comments%3F/incident",
     ):
         response = client.post(path, json={"title": "x"})
         assert response.status_code == 403, (path, response.text)
@@ -288,13 +288,14 @@ def test_encoded_query_separator_cannot_choose_a_different_write_policy(
 @pytest.mark.parametrize(
     "path,method",
     [
-        ("/v1/questions/thread/posts/extra", "POST"),
-        ("/v1/events/event/questions/extra", "POST"),
-        ("/v1/questions/thread", "PATCH"),
+        ("/v1/comments/thread/posts/extra", "POST"),
+        ("/v1/comments/entities/event/id/extra", "POST"),
+        ("/v1/comments/thread", "PATCH"),
+        ("/v1/comments/entities/event/id/mark-seen/extra", "POST"),
         ("/v1/events/event/incident", "POST"),
     ],
 )
-def test_question_write_exemptions_are_exact(path, method):
+def test_comment_write_exemptions_are_exact(path, method):
     from mosp.security.route_policy import is_permission_checked_write
 
     from tests.test_security_design_contracts import request

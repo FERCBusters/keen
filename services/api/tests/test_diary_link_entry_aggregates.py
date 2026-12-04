@@ -5,7 +5,7 @@ diary entry. Entries about risks are readable only with risk read or manage
 permission, and entries about other ISMS records with ISMS read access. The
 event list and event detail already enforce this; these tests hold the other
 views and side doors to the same rule: source counters, facets, the
-latest-event ticker, exports, graphs, questions and artifact downloads.
+latest-event ticker, exports, graphs, comments and artifact downloads.
 Aggregates are cached, so each reader asks after a reader with wider access
 has populated the cache. Statistics count every entry, as SECURITY.md
 accepts, and a test pins that too.
@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 from app.core.config import settings
-from app.db.models import Artifact, ControlItem, Event, EventQuestionThread, Mapping
+from app.db.models import Artifact, CommentThread, ControlItem, Event, Mapping
 
 from tests.test_assembled_authority_regressions import keen, unsafe  # noqa: F401
 from tests.test_isms_link_diary import FW, _entry, _risk
@@ -186,7 +186,7 @@ def test_source_graph_counts_only_visible_entries(keen, entries):  # noqa: F811 
         assert nodes[target]["mapped_events"] == 1 + len(visible), name
 
 
-def test_hidden_entries_accept_no_questions_and_serve_no_artifacts(
+def test_hidden_entries_accept_no_comments_and_serve_no_artifacts(
     keen,  # noqa: F811 - fixture imported above
     entries,
     monkeypatch,
@@ -196,7 +196,7 @@ def test_hidden_entries_accept_no_questions_and_serve_no_artifacts(
     # Record webhook fan-out instead of waiting on a broker.
     fanout = []
     monkeypatch.setattr(
-        tasks.send_question_webhooks_task, "delay", lambda *ids: fanout.append(ids)
+        tasks.send_comment_webhooks_task, "delay", lambda *ids: fanout.append(ids)
     )
     db = entries.db
     artifacts = {
@@ -207,33 +207,32 @@ def test_hidden_entries_accept_no_questions_and_serve_no_artifacts(
     }
     assert all(artifacts.values()), "link entries record their content as artifacts"
 
-    # Question authors pass the question permission check, so the visibility
-    # rule is what decides.
-    for name, client, visible, hidden in _readers(keen, entries, "question.create"):
+    # Commenters pass the comment permission check, so the visibility rule is
+    # what decides.
+    for name, client, visible, hidden in _readers(keen, entries, "comment.create"):
         for entry_id in visible | hidden:
             expected = 200 if entry_id in visible else 404
-            questions = client.get(f"/v1/events/{entry_id}/questions")
-            assert questions.status_code == expected, (name, questions.text)
+            path = f"/v1/comments/entities/event/{entry_id}"
+            comments = client.get(path)
+            assert comments.status_code == expected, (name, comments.text)
             for artifact_id in artifacts[entry_id]:
                 download = client.get(f"/v1/artifacts/{artifact_id}/download")
                 assert download.status_code == expected, (name, download.text)
             asked = client.post(
-                f"/v1/events/{entry_id}/questions",
+                path,
                 data={"body": "Who linked this?"},
                 headers=unsafe(client),
             )
             assert asked.status_code == expected, (name, asked.text)
     db.expire_all()
-    asked_about = {
-        event_id for (event_id,) in db.query(EventQuestionThread.event_id).all()
-    }
+    asked_about = {event_id for (event_id,) in db.query(CommentThread.target_id).all()}
     assert entries.risk.id in asked_about
-    # Only the risk reader could see, and so ask about, the risk entry; the ISMS
-    # and risk readers asked about the document entry.
-    threads = db.query(EventQuestionThread.id, EventQuestionThread.event_id).all()
+    # Only the risk reader could see, and so comment on, the risk entry; the ISMS
+    # and risk readers commented on the document entry.
+    threads = db.query(CommentThread.id, CommentThread.target_id).all()
     asked = sorted(str(event_id) for _, event_id in threads)
     assert asked == sorted([str(entries.risk.id)] + [str(entries.document.id)] * 2)
-    # Webhooks announce only the questions that were accepted.
+    # Webhooks announce only the comments that were accepted.
     assert sorted(thread for thread, _ in fanout) == sorted(
         str(thread_id) for thread_id, _ in threads
     )

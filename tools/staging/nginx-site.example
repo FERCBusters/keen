@@ -28,19 +28,9 @@ server {
 		# Replace any client-supplied value: KEEN trusts the hops behind this one.
 		proxy_set_header X-Forwarded-For $remote_addr;
 		proxy_set_header X-Forwarded-Proto https;
-		# Notification WebSockets.
-		proxy_set_header Upgrade $http_upgrade;
-		proxy_set_header Connection $connection_upgrade;
 		proxy_read_timeout 3600s;
 		proxy_buffering off;
 	}
-}
-
-# Needed once per nginx configuration for the Connection header above; omit it
-# if another site already defines $connection_upgrade.
-map $http_upgrade $connection_upgrade {
-	default upgrade;
-	"" close;
 }
 
 server {

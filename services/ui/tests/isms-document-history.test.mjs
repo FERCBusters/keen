@@ -1,7 +1,6 @@
 // A document's Revisions and Comments tabs: saved versions of the text written
-// in Keen, previewed through the shared sanitiser, and the discussion managers
-// add to it. Each tab reports its own failure, so one that cannot load leaves
-// the other readable.
+// in Keen, previewed through the shared sanitiser, and the comment threads of
+// the shared panel, which load when their tab opens.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { page, settle } from './support/page-fixture.mjs';
@@ -28,12 +27,12 @@ async function documentPage(
     me = { is_admin: true },
     query = '',
     revisions = [],
-    comments = [],
+    threads = [],
     fail = {},
     tabs = null,
   } = {},
 ) {
-  const state = { comments: structuredClone(comments), posted: [] };
+  const state = { posted: [] };
   const ui = await page(t, 'isms-document', {
     me,
     query: '&id=d1' + query,
@@ -61,9 +60,9 @@ async function documentPage(
           created_at: '2026-01-01T00:00:00',
         };
       }
-      if (p === `${base}/comments`) {
+      if (p === '/api/v1/comments/entities/isms_document/d1') {
         if (fail.comments) throw new Error(fail.comments);
-        return structuredClone(state.comments);
+        return { can_comment: !!me.is_admin, threads: structuredClone(threads) };
       }
       if (p === '/api/v1/isms/document/d1/changelog') return { items: [] };
       if (p === '/api/v1/isms/swot') return { items: [], total: 0 };
@@ -73,25 +72,27 @@ async function documentPage(
     post: async (u, body) => {
       state.posted.push({ path: u.pathname, body: plain(body) });
       if (fail.post) throw new Error(fail.post);
-      state.comments.push({
-        id: 'c9',
-        body: body.body,
-        author: { username: 'alice' },
-        created_at: '2026-03-01T00:00:00',
-      });
-      return { id: 'c9' };
+      return { thread_id: 't9' };
     },
   });
-  await settle(
-    () =>
-      !/^Loading/.test(ui.el('revisionList').textContent) &&
-      !/^Loading/.test(ui.el('commentList').textContent),
-  );
+  await settle(() => !/^Loading/.test(ui.el('revisionList').textContent));
   return { ui, state };
 }
 
+const openComments = async (ui) => {
+  ui.el('documentCommentsTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
+  await settle(
+    () =>
+      ui.el('documentComments').querySelector('[data-comment-list]').textContent !==
+      'Loading comments',
+  );
+};
+
 const submitComment = (ui) =>
-  ui.el('commentForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
+  ui
+    .el('documentComments')
+    .querySelector('[data-comment-start]')
+    .dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
 
 test('revisions are listed newest first and a chosen version is previewed safely', async (t) => {
   const { ui } = await documentPage(t, {
@@ -132,91 +133,57 @@ test('revisions are listed newest first and a chosen version is previewed safely
 test('a document without revisions or comments says so', async (t) => {
   const { ui } = await documentPage(t);
   assert.equal(ui.el('revisionList').textContent, 'No text written in Keen has been saved yet.');
-  assert.equal(ui.el('commentList').textContent, 'No comments yet.');
+  // Comments wait for their tab.
+  assert.ok(!ui.calls.some((c) => c.url.startsWith('/api/v1/comments/')));
+  await openComments(ui);
+  assert.equal(ui.el('documentComments').textContent.includes('No comments yet.'), true);
   assert.equal(ui.el('status').textContent, '');
 });
 
-test('comments show their author, time and text, and a former user is named as such', async (t) => {
-  const { ui } = await documentPage(t, {
-    comments: [
+test('the Comments tab shows the document’s threads and posts new ones', async (t) => {
+  const { ui, state } = await documentPage(t, {
+    threads: [
       {
-        id: 'c1',
-        body: `${hostile}Looks good\nSecond line`,
-        author: { username: 'dana' },
-        created_at: '2026-01-03T00:00:00',
+        id: 't1',
+        created_by_username: 'dana',
+        posts: [{ author_username: 'dana', body: `${hostile}Looks good` }],
       },
-      { id: 'c2', body: 'Plain', author: null, created_at: '2026-01-04T00:00:00' },
     ],
   });
-  const rows = [...ui.el('commentList').children];
-  assert.deepEqual(
-    rows.map((row) => [
-      row.querySelector('strong').textContent,
-      row.querySelector('small').textContent,
-      row.querySelector('div').textContent,
-    ]),
-    [
-      ['dana', '2026-01-03T00:00:00', `${hostile}Looks good\nSecond line`],
-      ['Former user', '2026-01-04T00:00:00', 'Plain'],
-    ],
-  );
-  assert.equal(ui.el('commentList').querySelector('img'), null);
-});
-
-test('managers add a comment, which is listed and the box cleared', async (t) => {
-  const { ui, state } = await documentPage(t);
-  assert.equal(ui.el('commentForm').hidden, false);
+  await openComments(ui);
+  assert.equal(ui.el('documentComments').querySelector('img'), null);
+  assert.match(ui.el('thread-t1').textContent, /<img src=x onerror=alert\(1\)>Looks good/);
   ui.el('commentBody').value = 'Reviewed for Q1';
   submitComment(ui);
-  await settle(() => ui.el('status').textContent === 'Comment added.');
-  assert.deepEqual(state.posted, [{ path: `${base}/comments`, body: { body: 'Reviewed for Q1' } }]);
-  assert.equal(ui.el('commentBody').value, '');
-  assert.equal(
-    ui.el('commentList').querySelector('.whitespace-pre-wrap').textContent,
-    'Reviewed for Q1',
-  );
+  await settle(() => ui.el('status').textContent === 'Comment posted');
+  assert.deepEqual(state.posted, [
+    { path: '/api/v1/comments/entities/isms_document/d1', body: { body: 'Reviewed for Q1' } },
+  ]);
 });
 
-test('a refused comment is reported and keeps the text typed', async (t) => {
-  const { ui } = await documentPage(t, { fail: { post: 'Comment cannot be empty' } });
-  ui.el('commentBody').value = 'Draft';
-  submitComment(ui);
-  await settle(() => ui.el('status').textContent.includes('Comment cannot be empty'));
-  assert.equal(ui.el('status').textContent, 'Could not add the comment: Comment cannot be empty');
-  assert.equal(ui.el('status').dataset.alert, 'danger');
-  assert.equal(ui.el('commentBody').value, 'Draft');
-});
-
-test('readers see revisions and comments without the comment form', async (t) => {
-  const { ui } = await documentPage(t, {
-    me: { can_view_isms: true },
-    comments: [{ id: 'c1', body: 'Noted', author: { username: 'dana' }, created_at: '' }],
-  });
-  assert.equal(ui.el('commentForm').hidden, true);
-  assert.equal(ui.el('commentList').children.length, 1);
+test('readers without comment.create see threads without the form', async (t) => {
+  const { ui } = await documentPage(t, { me: { can_view_isms: true } });
+  await openComments(ui);
+  assert.equal(ui.el('documentComments').querySelector('[data-comment-start]').hidden, true);
 });
 
 test('revisions and comments that cannot load are each reported, leaving the other', async (t) => {
-  const revisionsDown = await documentPage(t, {
-    fail: { revisions: 'Revisions offline' },
-    comments: [{ id: 'c1', body: 'Still here', author: { username: 'dana' }, created_at: '' }],
-  });
+  const revisionsDown = await documentPage(t, { fail: { revisions: 'Revisions offline' } });
   assert.equal(revisionsDown.ui.el('revisionList').textContent, 'Revisions could not be loaded.');
   assert.equal(
     revisionsDown.ui.el('status').textContent,
     'Could not load revisions: Revisions offline',
   );
   assert.equal(revisionsDown.ui.el('status').dataset.alert, 'warning');
-  assert.equal(revisionsDown.ui.el('commentList').textContent.includes('Still here'), true);
 
   const commentsDown = await documentPage(t, {
     fail: { comments: 'Comments offline' },
     revisions: [{ version: 1, sha256: 'a', created_at: '2026-01-01T00:00:00' }],
   });
-  assert.equal(commentsDown.ui.el('commentList').textContent, 'Comments could not be loaded.');
+  await openComments(commentsDown.ui);
   assert.equal(
-    commentsDown.ui.el('status').textContent,
-    'Could not load comments: Comments offline',
+    commentsDown.ui.el('documentComments').querySelector('[data-comment-list]').textContent,
+    'Failed to load comments: Comments offline',
   );
   assert.equal(commentsDown.ui.el('revisionList').querySelectorAll('[data-revision]').length, 1);
 });

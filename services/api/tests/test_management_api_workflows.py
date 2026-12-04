@@ -4,7 +4,7 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
-from app.api.routes import audits, isms, pestle, questions, risks
+from app.api.routes import audits, comments, isms, pestle, risks
 from app.core.config import settings
 from app.db.models import ControlItem, Framework, FrameworkClause, User
 from app.db.session import get_db
@@ -37,7 +37,7 @@ def api(contract_db, monkeypatch, tmp_path):
     db.commit()
     identity = {"user": admin}
     app = FastAPI()
-    for module in [isms, risks, pestle, audits, questions]:
+    for module in [isms, risks, pestle, audits, comments]:
         app.include_router(module.router, prefix="/api")
 
     @app.middleware("http")

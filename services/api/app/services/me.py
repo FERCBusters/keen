@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.source_meta import normalize_hex_color
-from app.db.models import EventQuestionThread, SavedSearch, User
+from app.db.models import SavedSearch, User
 from app.schemas import (
     PreferencesOut,
     PreferencesUpdatePayload,
@@ -277,7 +277,6 @@ def _capabilities(db: Session, user: User, *, is_admin: bool) -> dict[str, bool]
     admin_stories = allowed("stories.admin")
     manage_stories = admin_stories or allowed("stories.manage")
     manage_quizzes = allowed("quiz.manage")
-    create_questions = allowed("question.create")
     incident_webhook_enabled = bool(settings.incident_webhook_url.strip())
     return {
         "can_view_audits": manage_audits or allowed("audits.read"),
@@ -296,9 +295,8 @@ def _capabilities(db: Session, user: User, *, is_admin: bool) -> dict[str, bool]
         "can_admin_stories": admin_stories,
         "can_view_quizzes": manage_quizzes or allowed("quiz.read"),
         "can_manage_quizzes": manage_quizzes,
-        "can_create_questions": create_questions,
-        "can_question_events": create_questions,
-        "can_delete_questions": allowed("question.delete"),
+        "can_create_comments": allowed("comment.create"),
+        "can_delete_comments": allowed("comment.delete"),
         "incident_webhook_enabled": incident_webhook_enabled,
         "can_create_incidents": incident_webhook_enabled and allowed("incident.create"),
         "can_delete_incidents": allowed("incident.delete"),
@@ -315,29 +313,9 @@ _FEATURE_CAPABILITIES = {
     "evidence": ("can_view_events",),
     "stories": ("can_view_stories", "can_manage_stories", "can_admin_stories"),
     "quizzes": ("can_view_quizzes", "can_manage_quizzes"),
-    "questions": (
-        "can_create_questions",
-        "can_question_events",
-        "can_delete_questions",
-    ),
+    "comments": ("can_create_comments", "can_delete_comments"),
     "incidents": ("can_create_incidents", "can_delete_incidents"),
 }
-
-
-def _unread_question_replies(db: Session, user: User) -> int:
-    return (
-        db.query(EventQuestionThread)
-        .filter(EventQuestionThread.created_by_user_id == user.id)
-        .filter(EventQuestionThread.last_admin_reply_at.isnot(None))
-        .filter(
-            (EventQuestionThread.author_last_seen_at.is_(None))
-            | (
-                EventQuestionThread.author_last_seen_at
-                < EventQuestionThread.last_admin_reply_at
-            )
-        )
-        .count()
-    )
 
 
 def me(*, context: ChangeContext, db: Session) -> dict:
@@ -371,9 +349,6 @@ def me(*, context: ChangeContext, db: Session) -> dict:
         "effective_role": user.effective_role,
         "is_admin": is_admin,
         **capabilities,
-        "unread_question_replies_count": _unread_question_replies(db, user)
-        if features.enabled("questions")
-        else 0,
         "password_change_enabled": bool(
             settings.local_auth_enabled
             and user.auth_backend != "ldap"

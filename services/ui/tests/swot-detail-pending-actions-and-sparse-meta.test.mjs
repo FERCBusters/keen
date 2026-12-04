@@ -63,7 +63,7 @@ async function swotPage(
       if (u.pathname.startsWith('/api/v1/isms/swot-choices/'))
         return choices ? choices(u) : { items: [] };
       if (u.pathname === '/api/v1/isms/swot/s1/changelog') return { items: [] };
-      if (u.pathname === '/api/v1/questions/entities/isms_swot/s1') return { threads: [] };
+      if (u.pathname === '/api/v1/comments/entities/isms_swot/s1') return { threads: [] };
       throw new Error('Unexpected GET ' + u);
     },
     patch: async (u, body) => {
@@ -251,14 +251,14 @@ test('a deep link opens the named tab of the item', async (t) => {
 
 test('a draft opened at its Questions tab asks for the item to be saved first', async (t) => {
   const ui = await swotPage(t, {
-    query: '&new=1&tab=questions',
+    query: '&new=1&tab=comments',
     me: { is_admin: true },
     setup(window) {
       window.bootstrap = { Tab: { getOrCreateInstance: () => ({ show() {} }) } };
     },
   });
-  const panel = ui.el('questionPanel');
-  assert.equal(panel.querySelector('[data-question-list]').textContent, 'Save the record first.');
-  assert.equal(panel.querySelector('[data-question-ask]').hidden, true);
+  const panel = ui.el('commentPanel');
+  assert.equal(panel.querySelector('[data-comment-list]').textContent, 'Save the record first.');
+  assert.equal(panel.querySelector('[data-comment-start]').hidden, true);
   assert.ok(!ui.calls.some((c) => c.url.startsWith('/api/v1/questions/')));
 });

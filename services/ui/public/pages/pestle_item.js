@@ -1,4 +1,4 @@
-import { mountQuestionThreads } from '/pages/question-threads.js';
+import { mountCommentThreads } from '/pages/comment-threads.js';
 import { catalogueLabel } from '/pages/catalogue-options.js';
 import { controlHref, relevanceBadgeHtml, relevanceStrength } from '/pages/risk-common.js';
 import { renderRecordLinksGraph } from '/pages/record-links-graph.js';
@@ -58,7 +58,7 @@ const pestleDetailsTab = document.getElementById('pestleDetailsTab');
 const pestleRelevanceTab = document.getElementById('pestleRelevanceTab');
 const pestleGraphTab = document.getElementById('pestleGraphTab');
 const pestleGraph = document.getElementById('pestleGraph');
-const pestleQuestionsTab = document.getElementById('pestleQuestionsTab');
+const pestleCommentsTab = document.getElementById('pestleCommentsTab');
 const pestleChangelogTab = document.getElementById('pestleChangelogTab');
 
 const pestleForm = document.getElementById('pestleForm');
@@ -104,13 +104,12 @@ const RELEVANCE_EDITORS = [
 ];
 
 const pestleChangelogEl = document.getElementById('pestleChangelog');
-const pestleQuestions = mountQuestionThreads({
-  panel: document.getElementById('pestleQuestions'),
+const pestleComments = mountCommentThreads({
+  panel: document.getElementById('pestleComments'),
   me,
   status,
-  placeholder: 'Write a question about this PESTLE(E) item',
-  base: () =>
-    itemId ? `/api/v1/questions/entities/pestle_item/${encodeURIComponent(itemId)}` : null,
+  placeholder: 'Write a comment about this PESTLE(E) item',
+  entity: () => ({ type: 'pestle_item', id: itemId }),
   unsaved: 'Save the item first.',
 });
 
@@ -135,7 +134,7 @@ function activateTab(tabName) {
       details: pestleDetailsTab,
       relevance: pestleRelevanceTab,
       visualisation: pestleGraphTab,
-      questions: pestleQuestionsTab,
+      comments: pestleCommentsTab,
       changelog: pestleChangelogTab,
     },
     tabName,
@@ -157,9 +156,9 @@ function wireTabs() {
     // start-up draws the graph then.
     if (currentItem) await loadItemGraph(currentItem);
   });
-  pestleQuestionsTab?.addEventListener('shown.bs.tab', async () => {
-    setTabQuery('questions');
-    await pestleQuestions.refresh();
+  // The panel reloads its threads as the tab opens.
+  pestleCommentsTab?.addEventListener('shown.bs.tab', () => {
+    setTabQuery('comments');
   });
   pestleChangelogTab?.addEventListener('shown.bs.tab', async () => {
     setTabQuery('changelog');
@@ -274,7 +273,7 @@ function renderItem(item = null) {
   if (!isExisting) {
     if (pestleChangelogEl)
       pestleChangelogEl.innerHTML = '<div class="p-3 small-muted">Save the item first.</div>';
-    pestleQuestions.refresh();
+    pestleComments.refresh();
     for (const editor of RELEVANCE_EDITORS) {
       editor.rows = [];
       renderRelevance(editor);
@@ -386,11 +385,7 @@ async function saveCurrentItem(ev) {
     itemId = saved.id;
     currentItem = saved;
     renderItem(saved);
-    await Promise.all([
-      loadItemRelations(itemId),
-      loadPestleChangelog(),
-      pestleQuestions.refresh(),
-    ]);
+    await Promise.all([loadItemRelations(itemId), loadPestleChangelog(), pestleComments.refresh()]);
     history.replaceState(
       {},
       '',
@@ -485,7 +480,7 @@ try {
     await mountAffected();
     if (itemId && requestedTab === 'relevance') await loadItemRelations(itemId);
     if (currentItem && requestedTab === 'visualisation') await loadItemGraph(currentItem);
-    if (itemId && requestedTab === 'questions') await pestleQuestions.refresh();
+    if (itemId && requestedTab === 'comments') await pestleComments.refresh();
     if (itemId && requestedTab === 'changelog') await loadPestleChangelog();
   }
 } catch (e) {

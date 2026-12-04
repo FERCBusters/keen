@@ -1,6 +1,6 @@
 """Shared route guards through the assembled application.
 
-Evidence routes use one events.read dependency and question routes use the
+Evidence routes use one events.read dependency and comment routes use the
 common authentication guard; each route still refuses anonymous callers and,
 for evidence, signed-in users without events.read.
 """
@@ -33,17 +33,18 @@ EVIDENCE_ROUTES = [
     ("DELETE", f"/v1/events/{ID}/incidents/{ID}"),
 ]
 
-QUESTION_ROUTES = [
-    ("GET", f"/v1/events/{ID}/questions"),
-    ("POST", f"/v1/events/{ID}/questions"),
-    ("POST", f"/v1/questions/{ID}/posts"),
-    ("DELETE", f"/v1/questions/{ID}"),
-    ("GET", "/v1/me/questions/summary"),
-    ("GET", "/v1/me/questions"),
-    ("GET", f"/v1/questions/entities/risk/{ID}"),
-    ("POST", f"/v1/questions/entities/risk/{ID}"),
-    ("POST", f"/v1/questions/entities/risk/{ID}/mark-seen"),
-    ("POST", f"/v1/events/{ID}/questions/mark-seen"),
+COMMENT_ROUTES = [
+    ("GET", "/v1/comments"),
+    ("GET", "/v1/comments/summary"),
+    ("POST", "/v1/comments/mark-all-seen"),
+    ("GET", f"/v1/comments/entities/event/{ID}"),
+    ("POST", f"/v1/comments/entities/event/{ID}"),
+    ("POST", f"/v1/comments/entities/event/{ID}/mark-seen"),
+    ("GET", f"/v1/comments/entities/risk/{ID}"),
+    ("POST", f"/v1/comments/entities/risk/{ID}"),
+    ("POST", f"/v1/comments/entities/risk/{ID}/mark-seen"),
+    ("POST", f"/v1/comments/{ID}/posts"),
+    ("DELETE", f"/v1/comments/{ID}"),
 ]
 
 
@@ -75,8 +76,8 @@ def test_evidence_routes_require_events_read(keen, method, path):  # noqa: F811
     assert _call(admin, method, path).status_code not in (401, 403), path
 
 
-@pytest.mark.parametrize("method,path", QUESTION_ROUTES)
-def test_question_routes_require_a_signed_in_user(keen, method, path):  # noqa: F811
+@pytest.mark.parametrize("method,path", COMMENT_ROUTES)
+def test_comment_routes_require_a_signed_in_user(keen, method, path):  # noqa: F811
     refused = _call(keen.client(), method, path)
     assert (refused.status_code, refused.json()) == (
         401,

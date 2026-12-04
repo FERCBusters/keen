@@ -39,7 +39,9 @@ async function detail(t, name, { path, row, me = { is_admin: true }, risks, quer
     get: async (u) => {
       if (u.pathname === path) return structuredClone(row);
       if (u.pathname.endsWith('/changelog')) return { items: [] };
-      if (u.pathname.endsWith('/revisions') || u.pathname.endsWith('/comments')) return [];
+      if (u.pathname.endsWith('/revisions')) return [];
+      if (u.pathname.startsWith('/api/v1/comments/entities/'))
+        return { can_comment: false, threads: [] };
       if (u.pathname === '/api/v1/isms/swot') return { items: [], total: 0 };
       if (u.pathname === '/api/v1/isms/legal-register') return { items: [], total: 0 };
       if (u.pathname.startsWith('/api/v1/stories')) return { items: [] };

@@ -190,17 +190,17 @@ test('a browser refusing to update the address still opens the tab and loads its
   assert.equal(ui.window.location.hash, '');
 });
 
-test('a click in My questions away from a delete button deletes nothing', async (t) => {
+test('a click in My comments away from a delete button deletes nothing', async (t) => {
   const { ui, state } = await account(t, {
     lists: {
-      '/api/v1/me/questions': [
+      '/api/v1/comments': [
         { thread_id: 't1', target_label: 'Policy', target_url: '/x.html', status: 'open' },
       ],
     },
   });
-  showTab(ui, 'my-questions-tab');
-  await settle(() => ui.el('myQuestionsTbody').querySelector('[data-delete-question]'));
-  ui.el('myQuestionsTbody').querySelector('td').click();
+  showTab(ui, 'my-comments-tab');
+  await settle(() => ui.el('myCommentsTbody').querySelector('[data-delete-comment]'));
+  ui.el('myCommentsTbody').querySelector('td').click();
   await pause();
   assert.deepEqual(state.removed, []);
   assert.equal(ui.confirmations.length, 0);

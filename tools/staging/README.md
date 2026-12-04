@@ -55,8 +55,8 @@ For TLS, use `nginx-site.example` if the host already runs nginx, or
 `Caddyfile.example` for Caddy. Either front must replace any client-supplied
 `X-Forwarded-For` with the connecting address and proxy to `127.0.0.1:8081`;
 Keen trusts only the UI container and the Docker gateway behind the front. The
-nginx example also hides its version, matches Keen's body limit and passes
-WebSocket upgrades, all of which the suite checks.
+nginx example also hides its version and matches Keen's body limit, both of
+which the suite checks.
 
 Restrict the site to the machines that run the suite (`allow`/`deny` in nginx,
 `remote_ip` in Caddy). This does not affect the results as long as the suite

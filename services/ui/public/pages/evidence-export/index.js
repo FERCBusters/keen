@@ -150,11 +150,11 @@ export function createEvidenceExporter({ preferences: me, getSourceMeta, status 
     const evidenceCard = document.getElementById('evidenceCard');
     const normalizedCard = document.getElementById('normalized')?.closest('.card');
     const rawCard = document.getElementById('raw')?.closest('.card');
-    // Questions sit on their own tab and are exported with the snapshot.
-    const questionsCard = document.getElementById('questionsCard');
+    // Comments sit on their own tab and are exported with the snapshot.
+    const commentsCard = document.getElementById('commentsCard');
 
     // Capture everything as one continuous flow to avoid forcing a page break after Artifacts.
-    const nodes = [topRow, evidenceCard, questionsCard, normalizedCard, rawCard].filter(Boolean);
+    const nodes = [topRow, evidenceCard, commentsCard, normalizedCard, rawCard].filter(Boolean);
     const segments = [nodes];
 
     const allPages = [];

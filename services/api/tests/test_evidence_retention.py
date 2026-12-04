@@ -178,10 +178,20 @@ class RetentionDatabaseTests(unittest.TestCase):
             spec = importlib.util.spec_from_file_location("retention_migration", path)
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
+            # The question attachments this historical migration indexed are
+            # comment attachments now, indexed by the model itself.
+            retired = (
+                "CREATE INDEX IF NOT EXISTS ix_question_attachments_artifact"
+                " ON event_question_post_attachments(artifact_id);"
+            )
             with (
                 cls.engine.begin() as c,
                 patch.object(
-                    module, "op", SimpleNamespace(execute=lambda q: c.execute(text(q)))
+                    module,
+                    "op",
+                    SimpleNamespace(
+                        execute=lambda q: c.execute(text(q.replace(retired, "")))
+                    ),
                 ),
             ):
                 module.upgrade()

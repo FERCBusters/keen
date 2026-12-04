@@ -70,7 +70,7 @@ async function riskPage(t, options = {}) {
     threads: options.threads || [
       {
         id: 't1',
-        status: 'unanswered',
+        can_reply: true,
         created_by_user_id: 'u-erin',
         created_by_username: 'erin',
         posts: [{ author_username: 'erin', body: 'Why <b>16</b>?' }],
@@ -101,9 +101,9 @@ async function riskPage(t, options = {}) {
           ],
         };
       }
-      if (p === '/api/v1/questions/entities/risk/r1') {
-        if (fail.questions) throw new Error('Questions <i>offline</i>');
-        return { threads: state.threads };
+      if (p === '/api/v1/comments/entities/risk/r1') {
+        if (fail.comments) throw new Error('Comments <i>offline</i>');
+        return { can_comment: true, threads: state.threads };
       }
       if (p === '/api/v1/isms/swot') {
         if (fail.swot) throw new Error('denied');
@@ -203,7 +203,7 @@ test('risk details render scores, types, controls and mitigator context as text'
   // cards of one Related items tab, ahead of the Changelog.
   assert.deepEqual(
     [...ui.document.querySelectorAll('main .nav-tabs button')].map((b) => b.textContent.trim()),
-    ['Details', 'Visualisation', 'Questions', 'Related items', 'Changelog'],
+    ['Details', 'Visualisation', 'Comments', 'Related items', 'Changelog'],
   );
   assert.deepEqual(
     [...ui.el('relatedItemsPane').querySelectorAll('.mosp-related-card-title')].map(
@@ -281,7 +281,7 @@ test('risks without optional data show fallbacks and readers lose edit and sampl
   assert.equal(ui.el('editRisk').style.display, 'none');
   assert.equal(ui.el('deleteRisk').style.display, 'none');
   assert.equal(ui.el('sampleRiskAudit').style.display, 'none');
-  assert.equal(ui.el('riskQuestions').querySelector('[data-question-ask]').hidden, true);
+  assert.equal(ui.el('riskComments').querySelector('[data-comment-start]').hidden, true);
   // A reader of risks alone has no related-items card to see, so no tab.
   assert.equal(ui.el('relatedItemsTab'), null);
 });
@@ -294,50 +294,47 @@ test('related SWOT items that cannot be read say so in their card', async (t) =>
   assert.equal(body.textContent, 'SWOT analysis could not be loaded: denied');
 });
 
-test('risk questions are asked and answered at the risk', async (t) => {
+test('risk comments are posted and answered at the risk', async (t) => {
   const { ui, state } = await riskPage(t);
-  tab(ui, 'riskQuestionsTab');
+  tab(ui, 'riskCommentsTab');
   await settle(() => ui.el('thread-t1'));
-  assert.match(ui.window.location.search, /tab=questions/);
-  assert.equal(ui.el('riskQuestions').querySelector('b'), null);
-  assert.equal(ui.el('questionBody').placeholder, 'Write a question about this risk');
-  ui.el('questionBody').value = 'Owner?';
-  ui.el('riskQuestions')
-    .querySelector('[data-question-ask]')
+  assert.match(ui.window.location.search, /tab=comments/);
+  assert.equal(ui.el('riskComments').querySelector('b'), null);
+  assert.equal(ui.el('commentBody').placeholder, 'Write a comment about this risk');
+  ui.el('commentBody').value = 'Owner?';
+  ui.el('riskComments')
+    .querySelector('[data-comment-start]')
     .dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
-  await settle(() => ui.el('status').textContent === 'Question submitted');
+  await settle(() => ui.el('status').textContent === 'Comment posted');
   assert.deepEqual(state.posted[0], {
-    path: '/api/v1/questions/entities/risk/r1',
+    path: '/api/v1/comments/entities/risk/r1',
     body: { body: 'Owner?' },
   });
-  ui.el('questionReply-t1').value = 'Because';
-  ui.el('thread-t1').querySelector('[data-question-action="reply"]').click();
+  ui.el('commentReply-t1').value = 'Because';
+  ui.el('thread-t1').querySelector('[data-comment-action="reply"]').click();
   await settle(() => ui.el('status').textContent === 'Reply sent');
   assert.deepEqual(state.posted[1], {
-    path: '/api/v1/questions/t1/posts',
+    path: '/api/v1/comments/t1/posts',
     body: { body: 'Because' },
   });
 });
 
-test('a link to a risk question thread opens it and marks the replies seen', async (t) => {
-  const { ui, state } = await riskPage(t, {
-    me: { can_view_risks: true, can_create_questions: true, user: 'erin', user_id: 'u-erin' },
-    query: '&id=r1&tab=questions&thread=t1',
+test('a link to a risk comment thread opens it', async (t) => {
+  const { ui } = await riskPage(t, {
+    me: { can_view_risks: true, can_create_comments: true, user: 'erin', user_id: 'u-erin' },
+    query: '&id=r1&tab=comments&thread=t1',
   });
-  await settle(() =>
-    state.posted.some((p) => p.path === '/api/v1/questions/entities/risk/r1/mark-seen'),
-  );
-  assert.ok(ui.el('thread-t1').classList.contains('question-thread-focus'));
-  assert.ok(ui.el('questionReply-t1'));
+  await settle(() => ui.el('thread-t1')?.classList.contains('comment-thread-focus'));
+  assert.ok(ui.el('commentReply-t1'));
 });
 
-test('changelog and question load failures stay inside their tabs', async (t) => {
-  const { ui } = await riskPage(t, { fail: { changelog: true, questions: true } });
+test('changelog and comment load failures stay inside their tabs', async (t) => {
+  const { ui } = await riskPage(t, { fail: { changelog: true, comments: true } });
   tab(ui, 'riskChangelogTab');
   await settle(() => /Failed to load changelog/.test(ui.el('riskChangelog').textContent));
-  tab(ui, 'riskQuestionsTab');
-  await settle(() => /Failed to load questions/.test(ui.el('riskQuestions').textContent));
-  assert.equal(ui.el('riskQuestions').querySelector('i'), null);
+  tab(ui, 'riskCommentsTab');
+  await settle(() => /Failed to load comments/.test(ui.el('riskComments').textContent));
+  assert.equal(ui.el('riskComments').querySelector('i'), null);
   tab(ui, 'riskDetailsTab');
   assert.doesNotMatch(ui.window.location.search, /tab=/);
   const log = await riskPage(t, { query: '&id=r1&tab=changelog' });

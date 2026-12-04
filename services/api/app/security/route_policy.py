@@ -56,15 +56,16 @@ PUBLIC_HTTP_ROUTES = {
 
 _PERMISSION_WRITES = {
     "POST": (
-        "/v1/events/{event_id}/questions",
-        "/v1/events/{event_id}/questions/mark-seen",
-        "/v1/questions/{thread_id}/posts",
-        "/v1/questions/entities/{entity_type}/{entity_id}",
-        "/v1/questions/entities/{entity_type}/{entity_id}/mark-seen",
+        # Comments: each operation checks the record's own read rule, and
+        # comment.create, authorship or the record's responders.
+        "/v1/comments/{thread_id}/posts",
+        "/v1/comments/entities/{entity_type}/{entity_id}",
+        # A person marks only their own reading of threads.
+        "/v1/comments/entities/{entity_type}/{entity_id}/mark-seen",
+        "/v1/comments/mark-all-seen",
         "/v1/pestle/items",
         "/v1/stories",
         "/v1/stories/{story_id}/items",
-        "/v1/stories/{story_id}/comments",
         # A person sits only their own attempts; the operation checks the
         # account's linked person and the round's participants.
         "/v1/me/quizzes/rounds/{round_id}/attempt",
@@ -96,11 +97,10 @@ _PERMISSION_WRITES = {
         "/v1/me/quizzes/attempts/{attempt_id}/pages/{page}",
     ),
     "DELETE": (
-        "/v1/questions/{thread_id}",
+        "/v1/comments/{thread_id}",
         "/v1/pestle/items/{item_id}",
         "/v1/stories/{story_id}",
         "/v1/stories/{story_id}/items/{item_id}",
-        "/v1/stories/{story_id}/comments/{comment_id}",
         # A person revokes only their own MCP connections.
         "/v1/me/mcp/grants/{grant_id}",
         "/v1/chat/conversations/{conversation_id}",
@@ -137,8 +137,8 @@ KEEN_POLICY = RoutePolicy(
         ),
     ),
     admin_prefixes=("/v1/users", "/v1/admin"),
-    # The administrators' question badge poll and the webhook ingesters.
-    unaudited_paths=frozenset({"/v1/admin/questions/summary", "/v1/webhooks"}),
+    # The navigation's comment badge poll and the webhook ingesters.
+    unaudited_paths=frozenset({"/v1/comments/summary", "/v1/webhooks"}),
     unaudited_public_reads=frozenset({"/health", "/v1/agents/server-key"}),
 )
 

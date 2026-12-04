@@ -10,9 +10,9 @@ from app.db.models import (
     Artifact,
     Audit,
     AuditEvidence,
+    CommentThread,
     ControlItem,
     Event,
-    EventQuestionThread,
     FrameworkClause,
     IsmsDocument,
     IsmsEntityClauseLink,
@@ -309,7 +309,7 @@ def test_deleting_a_record_withdraws_its_entry(db, storage):
     assert sorted(storage.queued) == sorted("test://" + key for key in storage.writes)
 
 
-@pytest.mark.parametrize("reason", ["admin edit", "question thread"])
+@pytest.mark.parametrize("reason", ["admin edit", "comment thread"])
 def test_deletion_keeps_entries_others_rely_on(db, reason):
     editor = _user(db, "editor")
     document = _document(db)
@@ -319,8 +319,12 @@ def test_deletion_keeps_entries_others_rely_on(db, reason):
         _admin_revision(db, entry.id)
     else:
         db.add(
-            EventQuestionThread(
-                event_id=entry.id, target_type="event", created_by_user_id=editor.id
+            CommentThread(
+                target_type="event",
+                target_id=entry.id,
+                target_ref="",
+                target_title=entry.summary,
+                created_by_user_id=editor.id,
             )
         )
         db.flush()

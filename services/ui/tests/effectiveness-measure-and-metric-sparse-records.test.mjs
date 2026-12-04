@@ -203,6 +203,8 @@ async function metricPage(t, { row, sourcesFail = false }) {
         return { items: [] };
       }
       if (u.pathname === '/api/v1/isms/effectiveness-metrics/x1') return structuredClone(row);
+      if (u.pathname === '/api/v1/comments/entities/isms_effectiveness_metric/x1')
+        return { can_comment: false, threads: [] };
       if (u.pathname === '/api/v1/audits')
         return { items: [{ id: 'au1', title: 'Audit', status: 'open' }] };
       throw new Error('Unexpected GET ' + u);

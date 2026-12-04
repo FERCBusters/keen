@@ -198,9 +198,9 @@ test('the account shell turns off account caching and asks the bell for the righ
   assert.equal(config.nav.extraHtml({}), '');
   assert.deepEqual([config.framework.selectMinChars, config.framework.selectMaxChars], [14, 19]);
   const summary = config.bell.summaryEndpoint;
-  assert.equal(summary({ is_admin: true }), '/api/v1/admin/questions/summary');
-  assert.equal(summary({ is_admin: false }), '/api/v1/me/questions/summary');
-  assert.equal(summary({ is_admin: true, features: { enabled: { questions: false } } }), '');
+  assert.equal(summary({ is_admin: true }), '/api/v1/comments/summary');
+  assert.equal(summary({ is_admin: false }), '/api/v1/comments/summary');
+  assert.equal(summary({ is_admin: true, features: { enabled: { comments: false } } }), '');
 });
 
 test('a framework no longer enabled gives way to the default, everywhere on the page', async (t) => {

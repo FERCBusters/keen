@@ -31,7 +31,7 @@ const CHOICE = {
 };
 
 async function detail(t, { item = swot(), get, ...options } = {}) {
-  const state = { item: copy(item), detailLoads: 0, questionLoads: 0 };
+  const state = { item: copy(item), detailLoads: 0, commentLoads: 0 };
   const ui = await page(t, 'swot', {
     query: '&id=' + item.id,
     ...options,
@@ -40,7 +40,7 @@ async function detail(t, { item = swot(), get, ...options } = {}) {
         state.detailLoads += 1;
         return copy(state.item);
       }
-      if (u.pathname.startsWith('/api/v1/questions/entities/')) state.questionLoads += 1;
+      if (u.pathname.startsWith('/api/v1/comments/entities/')) state.commentLoads += 1;
       if (get) {
         const answer = await get(u);
         if (answer !== undefined) return answer;
@@ -50,11 +50,12 @@ async function detail(t, { item = swot(), get, ...options } = {}) {
       if (u.pathname.endsWith('/changelog')) return { items: [] };
       if (u.pathname === '/api/v1/isms/swot-choices/objective') return { items: [] };
       if (u.pathname === '/api/v1/isms/swot-choices/document') return { items: [CHOICE] };
-      if (u.pathname.startsWith('/api/v1/questions/entities/')) return { threads: [] };
+      if (u.pathname.startsWith('/api/v1/comments/entities/'))
+        return { can_comment: true, threads: [] };
       throw new Error('Unexpected GET ' + u);
     },
   });
-  await settle(() => ui.el('pageTitle').textContent === item.title && state.questionLoads > 0);
+  await settle(() => ui.el('pageTitle').textContent === item.title && state.commentLoads > 0);
   return { ...ui, state };
 }
 
@@ -110,20 +111,20 @@ test('a relationship the server refuses is reported', async (t) => {
   assert.equal(ui.el('status').dataset.alert, 'danger');
 });
 
-test('a question about the item is posted and the thread list refreshed', async (t) => {
+test('a comment about the item is posted and the thread list refreshed', async (t) => {
   const ui = await detail(t, { post: async () => ({ id: 'q1' }) });
-  ui.el('questionBody').value = 'Who owns the relocation?';
-  const loads = ui.state.questionLoads;
+  ui.el('commentBody').value = 'Who owns the relocation?';
+  const loads = ui.state.commentLoads;
 
-  ui.el('questionPanel')
-    .querySelector('[data-question-ask]')
+  ui.el('commentPanel')
+    .querySelector('[data-comment-start]')
     .dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
 
-  await settle(() => ui.state.questionLoads === loads + 1);
+  await settle(() => ui.state.commentLoads === loads + 1);
   const post = ui.calls.find((c) => c.method === 'POST');
-  assert.equal(post.url, '/api/v1/questions/entities/isms_swot/s1');
+  assert.equal(post.url, '/api/v1/comments/entities/isms_swot/s1');
   assert.deepEqual(copy(post.body), { body: 'Who owns the relocation?' });
-  assert.equal(ui.el('questionBody').value, '');
+  assert.equal(ui.el('commentBody').value, '');
 });
 
 test('deleting an item asks first and returns to the workspace', async (t) => {
@@ -406,7 +407,7 @@ test('leaving a new item with unsaved edits asks for confirmation', async (t) =>
 
 // --- Refused actions, sampling and load failures -------------------------------------
 
-test('refused unlinking, questions, replies and deletion are reported and leave the item as it was', async (t) => {
+test('refused unlinking, comments, replies and deletion are reported and leave the item as it was', async (t) => {
   const refuse = async () => {
     throw new Error('Item changed; reload');
   };
@@ -414,14 +415,15 @@ test('refused unlinking, questions, replies and deletion are reported and leave 
     item: swot({
       links: [{ ...CHOICE, target_type: 'document' }],
     }),
-    me: { user_id: 'u7', is_admin: true, can_create_questions: true },
+    me: { user_id: 'u7', is_admin: true, can_create_comments: true },
     get: (u) =>
-      u.pathname.startsWith('/api/v1/questions/entities/')
+      u.pathname.startsWith('/api/v1/comments/entities/')
         ? {
+            can_comment: true,
             threads: [
               {
                 id: 'q1',
-                status: 'unanswered',
+                can_reply: true,
                 created_by_user_id: 'u7',
                 posts: [{ author_username: 'erin', body: 'Why?' }],
               },
@@ -440,16 +442,16 @@ test('refused unlinking, questions, replies and deletion are reported and leave 
   assert.ok(ui.el('relatedList').querySelector('[data-unlink-id="d1"]'));
   reset();
 
-  ui.el('questionBody').value = 'Who owns this?';
-  ui.el('questionPanel')
-    .querySelector('[data-question-ask]')
+  ui.el('commentBody').value = 'Who owns this?';
+  ui.el('commentPanel')
+    .querySelector('[data-comment-start]')
     .dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
   await settle(reported);
-  assert.equal(ui.el('questionBody').value, 'Who owns this?');
+  assert.equal(ui.el('commentBody').value, 'Who owns this?');
   reset();
 
-  ui.el('questionReply-q1').value = 'Facilities';
-  ui.el('thread-q1').querySelector('[data-question-action="reply"]').click();
+  ui.el('commentReply-q1').value = 'Facilities';
+  ui.el('thread-q1').querySelector('[data-comment-action="reply"]').click();
   await settle(reported);
   reset();
 

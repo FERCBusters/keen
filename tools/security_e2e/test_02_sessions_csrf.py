@@ -1,8 +1,7 @@
-"""Sign-in, cookies, sign-out, CSRF and WebSocket origin checks."""
+"""Sign-in, cookies, sign-out and CSRF checks."""
 
 from __future__ import annotations
 
-import ssl
 import time
 
 import pytest
@@ -167,51 +166,14 @@ def test_credentials_never_appear_in_urls(page_as, target):
     assert method.lower() == "post"
 
 
-def _ws_url(target):
-    return (
-        target.origin.replace("https://", "wss://").replace("http://", "ws://")
-        + "/api/ws/notifications"
-    )
-
-
-def _ws_try(target, origin, cookie_header):
-    from websockets.sync.client import connect
-
-    ssl_context = None
-    if target.origin.startswith("https"):
-        ssl_context = (
-            target.verify
-            if isinstance(target.verify, ssl.SSLContext)
-            else ssl.create_default_context()
-        )
-    try:
-        with connect(
-            _ws_url(target),
-            origin=origin,
-            additional_headers={"Cookie": cookie_header} if cookie_header else None,
-            ssl=ssl_context,
-            open_timeout=10,
-        ) as ws:
-            try:
-                ws.recv(timeout=5)
-                return "open"
-            except Exception:
-                return "open-no-message"
-    except Exception as exc:
-        return type(exc).__name__
-
-
-def test_websocket_requires_origin_and_session(target, accounts):
+def test_no_websocket_endpoint_is_served(accounts):
+    """Keen serves no WebSocket; the retired notification socket stays gone."""
     session = accounts("plain")
-    cookie = (
-        f"{session.session_cookie}={session.http.cookies.get(session.session_cookie)}"
+    response = session.get(
+        "/api/ws/notifications",
+        headers={"Connection": "Upgrade", "Upgrade": "websocket"},
     )
-    assert _ws_try(target, "https://evil.example", cookie) not in (
-        "open",
-        "open-no-message",
-    )
-    assert _ws_try(target, target.origin, "") not in ("open", "open-no-message")
-    assert _ws_try(target, target.origin, cookie) in ("open", "open-no-message")
+    assert response.status_code == 404
 
 
 def test_forwarded_headers_cannot_change_the_recorded_client_address(

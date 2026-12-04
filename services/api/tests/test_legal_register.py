@@ -1,6 +1,6 @@
 """The legal register through sign-in, middleware and its domain operations:
 items and their categories, framework links, related records, assessments,
-the export, audit sampling, questions and assessment reminders."""
+the export, audit sampling, comments and assessment reminders."""
 
 import csv
 import io
@@ -1057,7 +1057,7 @@ def test_the_register_filters_pages_and_exports(keen):  # noqa: F811
     assert refused.status_code == 400
 
 
-# --- Audit sampling and questions -----------------------------------------------------
+# --- Audit sampling and comments ------------------------------------------------------
 
 
 def test_an_item_is_sampled_into_an_audit_with_its_controls(keen):  # noqa: F811
@@ -1119,12 +1119,12 @@ def test_an_item_is_sampled_into_an_audit_with_its_controls(keen):  # noqa: F811
     )
 
 
-def test_questions_are_asked_about_an_item_by_those_who_read_it(keen):  # noqa: F811
-    manager = keen.client(keen.user("isms.manage", "question.create"))
-    outsider = keen.client(keen.user("question.create"))
+def test_comments_are_made_on_an_item_by_those_who_read_it(keen):  # noqa: F811
+    manager = keen.client(keen.user("isms.manage", "comment.create"))
+    outsider = keen.client(keen.user("comment.create"))
     item = create(manager, category_name="Labour law")
     bare = create(manager, title="Uncategorised")
-    path = f"/v1/questions/entities/isms_legal_item/{item['id']}"
+    path = f"/v1/comments/entities/isms_legal_item/{item['id']}"
     asked = manager.post(
         path, json={"body": "Who confirmed this applies?"}, headers=unsafe(manager)
     )
@@ -1134,36 +1134,34 @@ def test_questions_are_asked_about_an_item_by_those_who_read_it(keen):  # noqa: 
         "isms_legal_item",
         item["id"],
     )
-    assert thread["target_label"] == (
-        "Legal register item: Labour law - Data Protection Act 2018"
-    )
-    assert thread["target_url"] == (
-        f"/legal-register.html?id={item['id']}&tab=questions&thread={thread['id']}"
-    )
     asked = manager.post(
-        f"/v1/questions/entities/isms_legal_item/{bare['id']}",
+        f"/v1/comments/entities/isms_legal_item/{bare['id']}",
         json={"body": "Which category?"},
         headers=unsafe(manager),
     )
     assert asked.status_code == 200, asked.text
-    mine = manager.get("/v1/me/questions").json()["items"]
-    assert "Legal register item: Legal register - Uncategorised" in [
-        row["target_label"] for row in mine
-    ]
-    refused = outsider.post(path, json={"body": "x"}, headers=unsafe(outsider))
-    assert (refused.status_code, refused.json()) == (
-        403,
-        {"detail": "ISMS access required"},
+    mine = {
+        row["target_id"]: row
+        for row in manager.get("/v1/comments", params={"view": "mine"}).json()["items"]
+    }
+    assert mine[item["id"]]["target_label"] == (
+        "Legal register item: Labour law - Data Protection Act 2018"
     )
+    assert mine[item["id"]]["target_url"] == (
+        f"/legal-register.html?id={item['id']}&tab=comments&thread={thread['id']}"
+    )
+    assert mine[bare["id"]]["target_label"] == (
+        "Legal register item: Legal register - Uncategorised"
+    )
+    not_found = {"detail": "Record not found"}
+    refused = outsider.post(path, json={"body": "x"}, headers=unsafe(outsider))
+    assert (refused.status_code, refused.json()) == (404, not_found)
     refused = manager.post(
-        f"/v1/questions/entities/isms_legal_item/{uuid.uuid4()}",
+        f"/v1/comments/entities/isms_legal_item/{uuid.uuid4()}",
         json={"body": "x"},
         headers=unsafe(manager),
     )
-    assert (refused.status_code, refused.json()) == (
-        404,
-        {"detail": "Legal register item not found"},
-    )
+    assert (refused.status_code, refused.json()) == (404, not_found)
 
 
 # --- The feature switch ---------------------------------------------------------------
@@ -1171,7 +1169,7 @@ def test_questions_are_asked_about_an_item_by_those_who_read_it(keen):  # noqa: 
 
 def test_the_register_is_withdrawn_when_its_feature_is_off(keen, smtp):  # noqa: F811
     admin = keen.client(keen.user(role="admin"))
-    manager = keen.client(keen.user("isms.manage", "question.create"))
+    manager = keen.client(keen.user("isms.manage", "comment.create"))
     item = create(manager)
     version = admin.get("/v1/admin/features").json()["version"]
     switched = admin.put(
@@ -1186,7 +1184,7 @@ def test_the_register_is_withdrawn_when_its_feature_is_off(keen, smtp):  # noqa:
         BASE + "/meta",
         f"{BASE}/{item['id']}",
         f"/v1/isms/legal-item/{item['id']}/changelog",
-        f"/v1/questions/entities/isms_legal_item/{item['id']}",
+        f"/v1/comments/entities/isms_legal_item/{item['id']}",
     ):
         refused = manager.get(path)
         assert (refused.status_code, refused.json()) == (404, disabled), path

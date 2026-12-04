@@ -14,10 +14,6 @@ from fastapi.openapi.utils import get_openapi
 from mosp import middleware
 from mosp.api.errors import domain_error_response, validation_error_response
 from mosp.api.sql_trace import RequestLabelMiddleware
-from mosp.realtime.notifications import (
-    start_notification_listener,
-    stop_notification_listener,
-)
 from mosp.security.headers import SecurityHeadersMiddleware
 from mosp.security.request_limits import RequestBodyLimitMiddleware
 from mosp.services.errors import DomainError
@@ -34,13 +30,9 @@ log = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    await _startup_realtime_notifications()
-    try:
-        await run_in_threadpool(middleware.bootstrap_initial_admin)
-        async with mcp_server.lifespan(_app):
-            yield
-    finally:
-        await _shutdown_realtime_notifications()
+    await run_in_threadpool(middleware.bootstrap_initial_admin)
+    async with mcp_server.lifespan(_app):
+        yield
 
 
 app = FastAPI(
@@ -80,22 +72,6 @@ def custom_openapi():
 
 
 app.openapi = custom_openapi  # type: ignore[method-assign]  # FastAPI's documented override
-
-
-async def _startup_realtime_notifications() -> None:
-    # Best-effort; the app should still start even if Redis is temporarily
-    # unavailable.
-    try:
-        await start_notification_listener()
-    except Exception:
-        pass
-
-
-async def _shutdown_realtime_notifications() -> None:
-    try:
-        await stop_notification_listener()
-    except Exception:
-        pass
 
 
 @app.get("/health")
@@ -160,7 +136,7 @@ app.include_router(api_router, prefix="")
 # Authentication, CSRF and the audit trail (mosp), inside the middleware below.
 middleware.install(app)
 
-# Outermost guard also covers auth-exempt integrations and WebSockets.
+# Outermost guard also covers auth-exempt integrations.
 app.add_middleware(DemoExpiryMiddleware)
 
 

@@ -53,7 +53,6 @@ from app.db.models import (  # noqa: E402
     BookStackSectionEvidence,
     Event,
     EventIncident,
-    EventQuestionThread,
     IsmsAccessControlMatrixEntry,
     IsmsAccessControlMatrixRole,
     IsmsDocument,
@@ -88,7 +87,6 @@ from app.db.models import (  # noqa: E402
     RiskClauseLink,
     RiskControlLink,
     Story,
-    StoryComment,
     StoryItem,
     StoryLink,
 )
@@ -344,7 +342,6 @@ class DemoTeardown:
 
     def delete_stories(self, found: dict[str, list[Any]]) -> None:
         stories = found["stories"]
-        self.delete_ids(StoryComment, StoryComment.story_id, stories)
         self.delete_ids(StoryLink, StoryLink.story_id, stories)
         self.delete_ids(StoryItem, StoryItem.story_id, stories)
         self.delete_ids(Story, Story.id, stories)
@@ -396,7 +393,6 @@ class DemoTeardown:
     def delete_event_dependents(self, event_ids: list[Any]) -> None:
         self.delete_ids(Mapping, Mapping.event_id, event_ids)
         self.delete_ids(EventIncident, EventIncident.event_id, event_ids)
-        self.delete_ids(EventQuestionThread, EventQuestionThread.event_id, event_ids)
         if event_ids:
             for (uri,) in self.db.query(Artifact.storage_uri).filter(
                 Artifact.event_id.in_(event_ids)

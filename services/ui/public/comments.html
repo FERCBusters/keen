@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Keen - Comments</title>
+  <script src="/vendor/mosp-design-system/theme-boot.js"></script>
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css"/>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/demo-notice.js" defer></script>
+</head>
+<body data-page="comments">
+  <a class="visually-hidden-focusable" href="#main-content">Skip to content</a>
+  <div id="navbar"></div>
+  <main id="main-content" class="container container-tight py-4">
+    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
+      <div>
+        <h1 id="pageTitle" class="h3 mb-1">Comments</h1>
+        <div id="pageSubtitle" class="small-muted">Threads you started or replied to, and threads on the records you manage.</div>
+      </div>
+      <div class="d-flex gap-2 no-print">
+        <a class="btn btn-outline-primary" href="/account.html#my-comments">My comments</a>
+      </div>
+    </div>
+    <div id="status" class="alert alert-info" style="display:none;" role="status"></div>
+    <div class="card">
+      <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
+        <div class="fw-semibold">Threads</div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <select id="commentsView" class="form-select form-select-sm" style="min-width:180px;" aria-label="Threads to show">
+            <option value="unread">Unread</option>
+            <option value="all">All I follow</option>
+            <option value="mine">Started or replied to by me</option>
+          </select>
+          <button class="btn btn-sm btn-outline-secondary" id="btnMarkAllRead" type="button"><i class="bi bi-check2-all"></i> Mark all as read</button>
+          <button class="btn btn-sm btn-outline-primary" id="btnRefresh" type="button"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Record</th>
+                <th>Unread</th>
+                <th>Last post</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="commentsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/pages/comments.js"></script>
+</body>
+</html>

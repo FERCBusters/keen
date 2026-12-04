@@ -12,7 +12,8 @@ from unittest.mock import Mock
 
 import pytest
 from app.core.config import settings
-from app.services import artifacts, questions
+from app.services import artifacts
+from app.services.comments import threads
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -215,9 +216,9 @@ def test_attachment_failures_propagate_without_logging_untrusted_names(
     elif failure == "read":
         upload.read.side_effect = OSError("read failed")
     store = Mock(side_effect=OSError("storage failed"))
-    monkeypatch.setattr(questions, "put_bytes", store)
+    monkeypatch.setattr(threads, "put_bytes", store)
     with pytest.raises(error, match=f"^{message}$"):
-        questions._store_attachments(
+        threads._store_attachments(
             Mock(),
             event_id=uuid.uuid4(),
             thread_id=uuid.uuid4(),
@@ -410,7 +411,7 @@ def test_outbound_notification_rejects_cleartext_and_loopback(
 
 def test_later_invalid_attachment_prevents_all_storage_writes(monkeypatch):
     store = Mock()
-    monkeypatch.setattr(questions, "put_bytes", store)
+    monkeypatch.setattr(threads, "put_bytes", store)
     files = [
         SimpleNamespace(
             filename="good.pdf",
@@ -427,7 +428,7 @@ def test_later_invalid_attachment_prevents_all_storage_writes(monkeypatch):
         DomainError,
         match="^Invalid file type: file content does not match declared content-type$",
     ):
-        questions._store_attachments(
+        threads._store_attachments(
             Mock(),
             event_id=uuid.uuid4(),
             thread_id=uuid.uuid4(),

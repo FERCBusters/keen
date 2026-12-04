@@ -323,7 +323,7 @@ test('meeting minutes offer to join a story from their own page', async (t) => {
   assert.equal(tab.textContent, 'Related items');
   assert.deepEqual(
     [...ui.el('meetingTabs').querySelectorAll('button')].map((button) => button.id),
-    ['meetingDetailsTab', 'relatedItemsTab', 'meetingChangelogTab'],
+    ['meetingDetailsTab', 'meetingCommentsTab', 'relatedItemsTab', 'meetingChangelogTab'],
   );
   const card = ui.el('relatedStoriesCard');
   assert.equal(card.closest('#relatedItemsPane') !== null, true);

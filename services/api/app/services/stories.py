@@ -4,12 +4,12 @@ A story collects evidence that belongs together, such as the events of an
 incident, the risk it realised, the policy that applied and the meeting that
 reviewed it, with a note for each step. Items sit on a timeline and on a flow
 chart whose boxes and links the author arranges. Each record's own page lists
-the stories that include it. Stories are sampled into audits and questioned
-like other records.
+the stories that include it. Stories are sampled into audits and take
+comments like other records.
 
 Permissions:
 
-- ``stories.read`` views stories and adds comments.
+- ``stories.read`` views stories.
 - ``stories.manage`` creates stories and edits or deletes the stories its
   holder created, including the controls and clauses assigned to them.
 - ``stories.admin`` edits or deletes any story.
@@ -53,7 +53,6 @@ from app.db.models import (
     Mapping,
     Story,
     StoryClauseLink,
-    StoryComment,
     StoryControlLink,
     StoryItem,
     StoryLink,
@@ -95,7 +94,6 @@ MAX_FRAMEWORK_LINKS = 200
 STATUSES = ("open", "closed")
 MAX_ITEMS = 200
 MAX_LINKS = 400
-MAX_COMMENTS = 500
 MAX_COORDINATE = 20000
 # Boxes a new item lands on before the author arranges the flow chart.
 COLUMNS, COLUMN_WIDTH, ROW_HEIGHT, MARGIN = 4, 240, 130, 40
@@ -191,11 +189,6 @@ class LayoutPayload(BaseModel):
     positions: list[Position] = Field(default_factory=list, max_length=MAX_ITEMS)
     links: list[DraftLink] = Field(default_factory=list, max_length=MAX_LINKS)
     expected_version: int = Field(ge=1)
-
-
-class CommentPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    body: str = Field(min_length=1, max_length=5000)
 
 
 # --- Access -------------------------------------------------------------------
@@ -521,11 +514,6 @@ def output(db: Session, user: User, row: Story, framework: str) -> dict:
             order.get(link.to_item_id, MAX_ITEMS),
         ),
     )
-    comment_count = (
-        db.query(func.count(StoryComment.id))
-        .filter(StoryComment.story_id == row.id)
-        .scalar()
-    )
     out = summary(
         row, created_by=_username(db, row.created_by_user_id), item_count=len(items)
     )
@@ -549,7 +537,6 @@ def output(db: Session, user: User, row: Story, framework: str) -> dict:
             controls.setdefault(control["id"], control)
     out["controls"] = sorted(controls.values(), key=lambda c: (c["ref"], c["id"]))
     out["linked_controls"], out["linked_clauses"] = _assigned(db, row.id, framework)
-    out["comment_count"] = int(comment_count or 0)
     return out
 
 
@@ -828,7 +815,8 @@ def delete_story(*, story_id, expected_version, user, db, context):
     row = _editable_story(db, user, story_id)
     _version(row, expected_version)
     _record(db, row, "deleted", summary(row), None, user, context)
-    # Items, links and comments cascade with the story.
+    # Items and links cascade with the story; its comment threads go with it
+    # through the database's trigger.
     db.delete(row)
     db.commit()
     return {"ok": True}
@@ -960,100 +948,3 @@ def save_layout(*, story_id, payload: LayoutPayload, framework, user, db, contex
     )
     db.commit()
     return output(db, user, row, framework_parameter(framework))
-
-
-# --- Comments -----------------------------------------------------------------
-
-
-def _comment_out(comment: StoryComment, names: dict, user: User, db) -> dict:
-    return {
-        "id": str(comment.id),
-        "body": comment.body,
-        "created_by_user_id": str(comment.created_by_user_id)
-        if comment.created_by_user_id
-        else None,
-        "created_by": names.get(comment.created_by_user_id),
-        "created_at": comment.created_at.isoformat(),
-        "can_delete": comment.created_by_user_id == user.id
-        or can_admin_stories(db, user),
-    }
-
-
-def list_comments(*, story_id, user, db):
-    require_read(db, user)
-    row = _story_or_404(db, story_id)
-    comments = (
-        db.query(StoryComment)
-        .filter(StoryComment.story_id == row.id)
-        .order_by(StoryComment.created_at, StoryComment.id)
-        .limit(MAX_COMMENTS)
-        .all()
-    )
-    names = dict(
-        db.query(User.id, User.username)
-        .filter(
-            User.id.in_(
-                {c.created_by_user_id for c in comments if c.created_by_user_id}
-            )
-        )
-        .all()
-        if comments
-        else []
-    )
-    return {"items": [_comment_out(c, names, user, db) for c in comments]}
-
-
-def add_comment(*, story_id, payload: CommentPayload, user, db, context):
-    """Readers comment; the story's version is untouched by discussion."""
-    require_read(db, user)
-    row = _story_or_404(db, story_id, lock=True)
-    count = (
-        db.query(func.count(StoryComment.id))
-        .filter(StoryComment.story_id == row.id)
-        .scalar()
-    )
-    if int(count or 0) >= MAX_COMMENTS:
-        raise DomainError(400, f"A story holds up to {MAX_COMMENTS} comments")
-    comment = StoryComment(
-        story_id=row.id,
-        body=_text(payload.body, max_len=5000, label="comment", required=True),
-        created_by_user_id=user.id,
-        created_at=_utcnow(),
-    )
-    db.add(comment)
-    db.flush()
-    _note(db, row, "comment_added", {"comment_id": str(comment.id)}, user, context)
-    db.commit()
-    return _comment_out(comment, {user.id: user.username}, user, db)
-
-
-def delete_comment(*, story_id, comment_id, user, db, context):
-    require_read(db, user)
-    row = _story_or_404(db, story_id, lock=True)
-    cid = try_uuid(comment_id)
-    comment = (
-        db.query(StoryComment)
-        .filter(StoryComment.story_id == row.id, StoryComment.id == cid)
-        .one_or_none()
-        if cid
-        else None
-    )
-    if comment is None:
-        raise DomainError(404, "Comment not found")
-    if comment.created_by_user_id != user.id and not can_admin_stories(db, user):
-        raise DomainError(403, "You can delete your own comments")
-    db.delete(comment)
-    _note(db, row, "comment_removed", {"comment_id": str(comment.id)}, user, context)
-    db.commit()
-    return {"ok": True}
-
-
-# --- Other features -----------------------------------------------------------
-
-
-def readable_story(db: Session, user: User, story_id) -> Story | None:
-    """The story when the caller may read it; sampling and questions use this."""
-    if not can_read_stories(db, user):
-        return None
-    sid = try_uuid(story_id) if not isinstance(story_id, uuid.UUID) else story_id
-    return db.get(Story, sid) if sid else None

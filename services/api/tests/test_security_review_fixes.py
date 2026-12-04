@@ -8,12 +8,12 @@ from unittest.mock import AsyncMock
 
 import mosp.services.sso_emails as sso_emails_operations
 import pytest
-from app.api.routes import questions
+from app.api.routes import comments
 from app.core.config import settings
 from app.db.models import (
+    CommentPost,
+    CommentThread,
     Event,
-    EventQuestionPost,
-    EventQuestionThread,
     SsoEmailChallenge,
     User,
     UserIdentity,
@@ -202,23 +202,29 @@ def test_cookie_flags(monkeypatch):
     )
 
 
-def test_event_questions_and_owner_listing(db, user):
+def test_event_comments_and_owner_listing(db, user):
     ev = Event(
         timestamp=utc_now_naive(), source="loki", summary="private", external_id="1"
     )
     db.add(ev)
     db.flush()
-    thread = EventQuestionThread(event_id=ev.id, created_by_user_id=user.id)
+    thread = CommentThread(
+        target_type="event",
+        target_id=ev.id,
+        target_title="private",
+        created_by_user_id=user.id,
+    )
     db.add(thread)
     db.flush()
-    db.add(
-        EventQuestionPost(thread_id=thread.id, author_user_id=user.id, body="secret")
-    )
+    db.add(CommentPost(thread_id=thread.id, author_user_id=user.id, body="secret"))
     db.commit()
-    with pytest.raises(DomainError, match=r"^events\.read permission required$") as e:
-        questions.list_event_questions(str(ev.id), req(user), db)
-    assert e.value.status_code == 403
-    assert "private" not in str(questions.my_questions_list(req(user), db))
+    # Without events.read the record is refused like one that does not exist,
+    # and the author's own thread leaves their list.
+    with pytest.raises(DomainError, match=r"^Record not found$") as e:
+        comments.list_record_comments("event", str(ev.id), req(user), db)
+    assert e.value.status_code == 404
+    mine = comments.list_comments(req(user), "mine", db)
+    assert mine["items"] == [] and "private" not in str(mine)
     admin = User(
         username="administrator",
         password_hash="synthetic",
@@ -228,7 +234,9 @@ def test_event_questions_and_owner_listing(db, user):
     db.add(admin)
     db.commit()
     user = admin
-    assert "secret" in str(questions.list_event_questions(str(ev.id), req(user), db))
+    assert "secret" in str(
+        comments.list_record_comments("event", str(ev.id), req(user), db)
+    )
 
 
 @pytest.mark.parametrize(

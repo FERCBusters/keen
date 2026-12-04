@@ -19,7 +19,7 @@
     <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
       <div>
         <h1 class="h3 mb-1">Account</h1>
-        <div class="small-muted">Manage your preferences, security, saved searches, questions, audits, controls, meetings and risks.</div>
+        <div class="small-muted">Manage your preferences, security, saved searches, comments, audits, controls, meetings and risks.</div>
       </div>
       <div class="d-flex gap-2">
         <button id="logoutBtn" class="btn btn-outline-primary" type="button">Logout</button>
@@ -41,7 +41,7 @@
       </li>
       <li class="admin-nav-label" role="presentation">My work</li>
       <li class="nav-item" role="presentation">
-        <button class="nav-link" id="my-questions-tab" data-feature="questions" data-bs-toggle="tab" data-bs-target="#my-questions-pane" type="button" role="tab" aria-controls="my-questions-pane" aria-selected="false" data-tab-hash="#my-questions"><i class="bi bi-chat-left-text" aria-hidden="true"></i> My questions</button>
+        <button class="nav-link" id="my-comments-tab" data-feature="comments" data-bs-toggle="tab" data-bs-target="#my-comments-pane" type="button" role="tab" aria-controls="my-comments-pane" aria-selected="false" data-tab-hash="#my-comments"><i class="bi bi-chat-left-text" aria-hidden="true"></i> My comments</button>
       </li>
       <li class="nav-item" role="presentation">
         <button class="nav-link" id="my-audits-tab" data-feature="audits" data-bs-toggle="tab" data-bs-target="#my-audits-pane" type="button" role="tab" aria-controls="my-audits-pane" aria-selected="false" data-tab-hash="#my-audits"><i class="bi bi-clipboard-check" aria-hidden="true"></i> My audits</button>
@@ -206,29 +206,29 @@
         </div>
       </section>
 
-      <section class="tab-pane fade" id="my-questions-pane" role="tabpanel" aria-labelledby="my-questions-tab" tabindex="0">
-        <div id="myQuestionsStatus" class="alert alert-info" style="display:none;" role="status"></div>
+      <section class="tab-pane fade" id="my-comments-pane" role="tabpanel" aria-labelledby="my-comments-tab" tabindex="0">
+        <div id="myCommentsStatus" class="alert alert-info" style="display:none;" role="status"></div>
         <div class="card mb-3">
           <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
             <div>
-              <div class="fw-semibold">My questions</div>
-              <div class="small-muted">Threads you have opened on evidence, risks, PESTLE(E) items, SWOT items and stories, with their replies.</div>
+              <div class="fw-semibold">My comments</div>
+              <div class="small-muted">Comment threads you started or replied to, on any record you can still read. Unread threads have new posts since you last opened them.</div>
             </div>
-            <button class="btn btn-sm btn-outline-primary" id="myQuestionsRefresh" type="button"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+            <button class="btn btn-sm btn-outline-primary" id="myCommentsRefresh" type="button"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
           </div>
           <div class="card-body">
-            <div id="myQuestionsEmpty" class="small-muted" style="display:none;">No questions yet.</div>
-            <div class="table-responsive" id="myQuestionsTableWrap" style="display:none;">
+            <div id="myCommentsEmpty" class="small-muted" style="display:none;">No comments yet.</div>
+            <div class="table-responsive" id="myCommentsTableWrap" style="display:none;">
               <table class="table table-sm align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>Event</th>
-                    <th>Status</th>
-                    <th>Updated</th>
+                    <th>Record</th>
+                    <th>Unread</th>
+                    <th>Last post</th>
                     <th class="text-end">Actions</th>
                   </tr>
                 </thead>
-                <tbody id="myQuestionsTbody"></tbody>
+                <tbody id="myCommentsTbody"></tbody>
               </table>
             </div>
           </div>

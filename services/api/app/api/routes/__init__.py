@@ -15,6 +15,7 @@ from .audits import router as audits_router
 from .bookstack_sections import router as bookstack_sections_router
 from .chat import router as chat_router
 from .clauses import router as clauses_router
+from .comments import router as comments_router
 from .control_links import router as control_links_router
 from .controls import router as controls_router
 from .events import router as events_router
@@ -31,7 +32,6 @@ from .map import router as map_router
 from .mcp import router as mcp_router
 from .me import router as me_router
 from .pestle import router as pestle_router
-from .questions import router as questions_router
 from .quizzes import router as quizzes_router
 from .risk_register import router as risk_register_router
 from .risks import router as risks_router
@@ -60,7 +60,10 @@ OPENAPI_TAGS = [
         "description": "Compliance framework catalogue and metadata.",
     },
     {"name": "Events", "description": "Event and timeline endpoints."},
-    {"name": "Questions", "description": "Q&A and event question endpoints."},
+    {
+        "name": "Comments",
+        "description": "Discussion threads on records, and each person's comment notifications.",
+    },
     {
         "name": "Risks",
         "description": "Risk register (simple and CIA risks), categories and risk mappings to controls and clauses.",
@@ -139,7 +142,7 @@ router.include_router(clauses_router, tags=["Clauses"])
 router.include_router(frameworks_router, tags=["Frameworks"])
 router.include_router(managed_configurations_router, tags=["Admin"])
 router.include_router(events_router, tags=["Events"])
-router.include_router(questions_router, tags=["Questions"])
+router.include_router(comments_router, tags=["Comments"])
 router.include_router(pestle_router, tags=["PESTLE(E)"])
 router.include_router(affected_router, tags=["Affected records"])
 router.include_router(isms_router, tags=["ISMS"])

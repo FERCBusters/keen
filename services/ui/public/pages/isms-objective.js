@@ -17,6 +17,7 @@ import {
   clauseBadges,
   controlBadges,
 } from '/pages/isms-detail-common.js';
+import { mountCommentThreads } from '/pages/comment-threads.js';
 
 const me = await initNavbar();
 const framework = getCurrentFramework();
@@ -27,6 +28,15 @@ const $ = (id) => document.getElementById(id);
 const canManageIsms = !!(me?.is_admin || me?.can_manage_isms || me?.can_manage_risks);
 const canSampleAudits = canSampleIntoAudit(me, 'isms');
 let objective = null;
+const TABS = { comments: $('objectiveCommentsTab'), changelog: $('objectiveChangelogTab') };
+// The threads load when the Comments tab opens.
+mountCommentThreads({
+  panel: $('objectiveComments'),
+  me,
+  status,
+  placeholder: 'Write a comment about this objective',
+  entity: () => ({ type: 'isms_objective', id: objectiveId }),
+});
 
 function objectiveHref(id = objectiveId) {
   return withFramework(`/isms-objective.html?id=${encodeURIComponent(id)}`, framework);
@@ -102,7 +112,7 @@ async function load() {
     );
     renderObjective(row);
     await loadChangelog();
-    activateTabFromHashOrQuery(params, { changelog: $('objectiveChangelogTab') });
+    activateTabFromHashOrQuery(params, TABS);
   } catch (e) {
     toast(status, `Failed to load objective: ${errorText(e)}`, 'danger');
   }
@@ -120,9 +130,7 @@ $('sampleObjectiveAudit')?.addEventListener('click', () => {
   });
 });
 
-window.addEventListener('hashchange', () =>
-  activateTabFromHashOrQuery(params, { changelog: $('objectiveChangelogTab') }),
-);
+window.addEventListener('hashchange', () => activateTabFromHashOrQuery(params, TABS));
 load();
 
 import { mountRelatedItems } from '/pages/related-items-tab.js';

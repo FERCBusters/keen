@@ -749,6 +749,13 @@ class User(Base, UserMixin):
         Boolean, default=False, nullable=False
     )
 
+    # A thread without a comment_reads row for this person is read up to this
+    # time; "Mark all as read" sets it and clears those rows. Unset, the
+    # account's creation time stands in.
+    comments_seen_before: Mapped[datetime | None] = mapped_column(
+        DateTime, nullable=True
+    )
+
     # Per-user overrides for source badge colors.
     # Keys are event sources (e.g. 'loki', 'webhook:github'), values are
     # normalized hex strings ('#RRGGBB').
@@ -1700,7 +1707,6 @@ class IsmsDocument(Base):
     content_revisions = relationship(
         "IsmsDocumentRevision", cascade="all, delete-orphan"
     )
-    comments = relationship("IsmsDocumentComment", cascade="all, delete-orphan")
     # Diagrams from MIDENA shown with the document, metadata only: each
     # drawing is loaded on its own (IsmsDocumentDiagram.svg is deferred).
     diagrams = relationship(
@@ -1785,27 +1791,6 @@ class IsmsDocumentRevision(Base):
     __table_args__ = (
         UniqueConstraint("document_id", "version", name="uq_isms_document_revision"),
     )
-
-
-class IsmsDocumentComment(Base):
-    __tablename__ = "isms_document_comments"
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    document_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("isms_documents.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    body: Mapped[str] = mapped_column(Text, nullable=False)
-    author_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False
-    )
-    author = relationship("User")
 
 
 class BookStackSectionEvidence(Base):
@@ -2679,108 +2664,131 @@ class AuditFinding(Base):
 
 
 # -----------------------------------------------------------------------------
-# Event questions (auditor Q&A threads)
+# Comments: discussion threads on records
 # -----------------------------------------------------------------------------
 
 
-class EventQuestionThread(Base):
-    __tablename__ = "event_question_threads"
+class CommentThread(Base):
+    """A discussion about one record, named by its type and id.
+
+    ``target_type`` is one of the types in ``services/comments/targets.py``.
+    The record has no foreign key here; deleting it removes its threads
+    through the trigger migration 0068 adds to each commentable table.
+    ``updated_at`` is the time of the latest post.
+    """
+
+    __tablename__ = "comment_threads"
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
-
-    event_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"), nullable=True
-    )
-    target_type: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="event", index=True
-    )
-    target_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), nullable=True, index=True
-    )
+    target_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     target_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
     target_title: Mapped[str | None] = mapped_column(String(512), nullable=True)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False, index=True
     )
 
-    status: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="unanswered"
-    )
-
-    # Notification helpers
-    last_admin_reply_at: Mapped[datetime | None] = mapped_column(
-        DateTime, nullable=True
-    )
-    author_last_seen_at: Mapped[datetime | None] = mapped_column(
-        DateTime, nullable=True
-    )
-
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-
-    event = relationship("Event")
     created_by = relationship("User")
     posts = relationship(
-        "EventQuestionPost",
+        "CommentPost",
         back_populates="thread",
         cascade="all, delete-orphan",
-        order_by="EventQuestionPost.created_at",
+        order_by="CommentPost.created_at",
     )
 
+    __table_args__ = (Index("ix_comment_threads_target", "target_type", "target_id"),)
 
-class EventQuestionPost(Base):
-    __tablename__ = "event_question_posts"
+
+class CommentPost(Base):
+    __tablename__ = "comment_posts"
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
-
     thread_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("event_question_threads.id", ondelete="CASCADE"),
+        ForeignKey("comment_threads.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
     author_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False
     )
 
-    body: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-
-    thread = relationship("EventQuestionThread", back_populates="posts")
+    thread = relationship("CommentThread", back_populates="posts")
     author = relationship("User")
     attachments = relationship(
-        "EventQuestionPostAttachment",
+        "CommentPostAttachment",
         back_populates="post",
         cascade="all, delete-orphan",
-        order_by="EventQuestionPostAttachment.created_at",
+        order_by="CommentPostAttachment.created_at",
     )
 
 
-class EventQuestionPostAttachment(Base):
-    __tablename__ = "event_question_post_attachments"
+class CommentPostAttachment(Base):
+    """A file attached to a post on an evidence event's thread; the file is
+    an artifact of that event."""
+
+    __tablename__ = "comment_post_attachments"
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
-
     post_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("event_question_posts.id", ondelete="CASCADE"),
+        ForeignKey("comment_posts.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
     artifact_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("artifacts.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False
     )
 
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-
-    post = relationship("EventQuestionPost", back_populates="attachments")
+    post = relationship("CommentPost", back_populates="attachments")
     artifact = relationship("Artifact")
+
+
+class CommentRead(Base):
+    """When a person last read a thread; posts after it are unread for them."""
+
+    __tablename__ = "comment_reads"
+
+    thread_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("comment_threads.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
 class IntegrationConnection(Base):
@@ -3342,7 +3350,6 @@ Index(
     Base.metadata.tables["bookstack_section_evidence"].c.storage_uri,
 )
 Index("ix_audits_report_storage_uri", Audit.final_report_storage_uri)
-Index("ix_question_attachments_artifact", EventQuestionPostAttachment.artifact_id)
 
 
 class MfaCredential(Base, MfaCredentialMixin):
@@ -3618,26 +3625,6 @@ class StoryClauseLink(Base):
     framework_slug: Mapped[str] = mapped_column(String(64), nullable=False)
 
     clause = relationship("FrameworkClause")
-
-
-class StoryComment(Base):
-    __tablename__ = "story_comments"
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    story_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("stories.id", ondelete="CASCADE"), nullable=False
-    )
-    body: Mapped[str] = mapped_column(Text, nullable=False)
-    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False
-    )
-    __table_args__ = (
-        Index("ix_story_comments_story_created", "story_id", "created_at"),
-    )
 
 
 # --- Quizzes -----------------------------------------------------------------------

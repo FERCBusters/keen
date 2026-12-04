@@ -587,10 +587,10 @@ a.schedule-calendar-event {
   }
 }
 
-/* A printed event shows its evidence snapshot and questions, whichever tab is open. */
+/* A printed event shows its evidence snapshot and comments, whichever tab is open. */
 @media print {
   #eventSnapshotPane,
-  #eventQuestionsPane {
+  #eventCommentsPane {
     display: block !important;
     opacity: 1 !important;
   }

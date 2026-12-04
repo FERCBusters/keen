@@ -1,4 +1,4 @@
-import { mountQuestionThreads } from '/pages/question-threads.js';
+import { mountCommentThreads } from '/pages/comment-threads.js';
 import {
   isoDateToDisplay,
   errorText,
@@ -61,15 +61,15 @@ const linkedControls = document.getElementById('linkedControls');
 const riskDetailsTab = document.getElementById('riskDetailsTab');
 const riskGraphTab = document.getElementById('riskGraphTab');
 const riskGraph = document.getElementById('riskGraph');
-const riskQuestionsTab = document.getElementById('riskQuestionsTab');
+const riskCommentsTab = document.getElementById('riskCommentsTab');
 const riskChangelogTab = document.getElementById('riskChangelogTab');
 const riskChangelogEl = document.getElementById('riskChangelog');
-const riskQuestions = mountQuestionThreads({
-  panel: document.getElementById('riskQuestions'),
+const riskComments = mountCommentThreads({
+  panel: document.getElementById('riskComments'),
   me,
   status,
-  placeholder: 'Write a question about this risk',
-  base: () => (id ? `/api/v1/questions/entities/risk/${encodeURIComponent(id)}` : null),
+  placeholder: 'Write a comment about this risk',
+  entity: () => ({ type: 'risk', id }),
 });
 let currentRisk = null;
 
@@ -85,7 +85,7 @@ function activateRiskTab(tabName) {
     {
       details: riskDetailsTab,
       visualisation: riskGraphTab,
-      questions: riskQuestionsTab,
+      comments: riskCommentsTab,
       changelog: riskChangelogTab,
     },
     tabName,
@@ -127,9 +127,9 @@ function wireRiskTabs() {
     setRiskTabQuery('visualisation');
     if (currentRisk) renderRiskGraph(currentRisk);
   });
-  riskQuestionsTab?.addEventListener('shown.bs.tab', () => {
-    setRiskTabQuery('questions');
-    riskQuestions.refresh();
+  // The panel reloads its threads as the tab opens.
+  riskCommentsTab?.addEventListener('shown.bs.tab', () => {
+    setRiskTabQuery('comments');
   });
   riskChangelogTab?.addEventListener('shown.bs.tab', () => {
     setRiskTabQuery('changelog');
@@ -350,7 +350,7 @@ async function loadRisk() {
     renderRisk(risk);
     if (qs('tab') === 'visualisation') renderRiskGraph(risk);
     if (qs('tab') === 'changelog') await loadRiskChangelog();
-    if (qs('tab') === 'questions') await riskQuestions.refresh();
+    if (qs('tab') === 'comments') await riskComments.refresh();
   } catch (e) {
     toast(status, `Failed to load risk: ${errorText(e)}`, 'danger');
     if (linkedControls)

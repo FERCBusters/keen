@@ -28,6 +28,7 @@ import {
   activateTabFromHashOrQuery,
   effectivenessControlBadges,
 } from '/pages/isms-detail-common.js';
+import { mountCommentThreads } from '/pages/comment-threads.js';
 
 const me = await initNavbar();
 enableTableSorting();
@@ -412,11 +413,21 @@ async function loadChangelog() {
   );
 }
 
+// The threads load when the Comments tab opens.
+mountCommentThreads({
+  panel: $('measureComments'),
+  me,
+  status,
+  placeholder: 'Write a comment about this effectiveness measure',
+  entity: () => ({ type: 'isms_effectiveness_measure', id: measureId }),
+});
+
 function activateMeasureTab() {
   activateTabFromHashOrQuery(params, {
     metrics: $('measureMetricsTab'),
     visualisations: $('measureVisualisationsTab'),
     visualizations: $('measureVisualisationsTab'),
+    comments: $('measureCommentsTab'),
     changelog: $('measureChangelogTab'),
   });
 }

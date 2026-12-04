@@ -213,20 +213,6 @@ def test_the_check_detects_a_given_operation_run_on_the_loop():
     assert [c for *_, c in blocking_calls(source, "services/x.py")] == ["operation"]
 
 
-def test_question_operations_run_off_the_event_loop():
-    from app.services import questions
-
-    seen = []
-
-    def operation(*, notices, value):
-        seen.append((_off_the_loop(), value))
-        notices.admin_open = None
-        return value
-
-    assert asyncio.run(questions._in_thread(operation, value=7)) == 7
-    assert seen == [(True, 7)]
-
-
 def test_arguments_given_to_a_hand_off_are_checked():
     source = (
         "async def start(request):\n"

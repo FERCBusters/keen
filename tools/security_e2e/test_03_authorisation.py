@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from conftest import ROLES
 
-EVENTS = {"events_reader", "questioner", "audit_manager"}
+EVENTS = {"events_reader", "commenter", "audit_manager"}
 RISK = {"risk_reader", "risk_manager"}
 ISMS = {"isms_reader", "isms_manager", "audit_manager"} | RISK
 PESTLE = {"pestle_reader"} | RISK
@@ -55,7 +55,9 @@ READS = [
     ("/api/v1/admin/evidence-retention", set()),
     ("/api/v1/admin/audit", set()),
     ("/api/v1/admin/entity-changelog", set()),
-    ("/api/v1/admin/questions", set()),
+    ("/api/v1/comments/entities/risk/{risk}", RISK),
+    ("/api/v1/comments/entities/pestle_item/{pestle}", PESTLE),
+    ("/api/v1/comments/entities/isms_document/{document}", ISMS),
 ]
 
 
@@ -178,14 +180,14 @@ def test_audit_managers_cannot_edit_or_delete_other_audits(accounts, seed):
     ).status_code in (403, 404)
 
 
-def test_questions_need_permission_and_visibility(accounts, seed, evidence_writes):
+def test_comments_need_permission_and_visibility(accounts, seed, evidence_writes):
     if not evidence_writes:
         pytest.skip(
             "Needs KEEN_E2E_ALLOW_EVIDENCE_WRITES=1 for a synthetic diary event"
         )
-    event = seed.ids["event"]
+    path = f"/api/v1/comments/entities/event/{seed.ids['event']}"
     reader = accounts("events_reader")
-    response = reader.post(f"/api/v1/events/{event}/questions", json={"body": "e2e"})
-    assert response.status_code == 403
+    assert reader.post(path, json={"body": "e2e"}).status_code == 403
     plain = accounts("plain")
-    assert plain.get(f"/api/v1/events/{event}/questions").status_code == 403
+    assert plain.get(path).status_code in (403, 404)
+    assert plain.post(path, json={"body": "e2e"}).status_code in (403, 404)

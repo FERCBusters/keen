@@ -6,8 +6,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from app.services import questions
 from app.services.audits import reports
+from app.services.comments import threads
 from app.services.isms import documents
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
@@ -39,8 +39,8 @@ def test_oversized_report_does_not_write_storage_or_metadata(
         assert db.get(Audit, ids.audit).final_report_storage_uri is None
 
 
-def test_later_oversized_question_attachment_prevents_all_storage_writes(monkeypatch):
-    monkeypatch.setattr(questions, "MAX_ATTACHMENT_BYTES", 16)
+def test_later_oversized_comment_attachment_prevents_all_storage_writes(monkeypatch):
+    monkeypatch.setattr(threads, "MAX_ATTACHMENT_BYTES", 16)
     uploads = [
         UploadFile(io.BytesIO(b"%PDF-1.7\n"), filename="ok.pdf"),
         UploadFile(io.BytesIO(b"%PDF-1.7\n" + b"x" * 40), filename="large.pdf"),
@@ -48,10 +48,10 @@ def test_later_oversized_question_attachment_prevents_all_storage_writes(monkeyp
     from mosp.api.uploads import upload_inputs
 
     store = Mock()
-    monkeypatch.setattr(questions, "put_bytes", store)
+    monkeypatch.setattr(threads, "put_bytes", store)
     db = Mock()
     with pytest.raises(DomainError) as error:
-        questions._store_attachments(
+        threads._store_attachments(
             db,
             event_id=uuid.uuid4(),
             thread_id=uuid.uuid4(),

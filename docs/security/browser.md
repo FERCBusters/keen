@@ -2,11 +2,9 @@
 
 These design notes describe how Keen implements the guarantees in [SECURITY.md](../../SECURITY.md#browser-boundaries) for CSRF, rendering, proxy paths and downloads. They explain mechanisms, current defaults and the reasons behind them, so that reviewers can find the enforcing code. They are not promises of their own: SECURITY.md states what Keen guarantees, what it does on a best-effort basis and what it accepts. Numbers given here are current defaults or limits, which may change without a change to those guarantees.
 
-## CSRF, Origin and WebSockets
+## CSRF and Origin
 
 Cookie-authenticated writes require a matching CSRF cookie/header token and reject any browser Origin other than `KEEN_PUBLIC_BASE_URL`; the request's Host and forwarded headers play no part in that check. The CSRF cookie is `__Host-keen_csrf` where cookies are Secure and no cookie domain is set, and Keen then reads the token from no other cookie name; the UI reads that cookie first and the configured name otherwise. Sign-in stores the token in the session, and a write must carry that session's token, so another account's token, or a cookie set by anything other than Keen, proves nothing. A signed-in browser without the CSRF cookie receives its session's token again with its next authenticated response; one authenticated by the trusted proxy has no Keen session and receives a fresh random token, checked against its cookie alone. Sign-out runs before authentication and checks the cookie, header and Origin. MFA ceremonies require `KEEN_PUBLIC_BASE_URL` as their Origin, and its host is the WebAuthn relying-party ID.
-
-Notification WebSockets require an allowed Origin and an authenticated identity; connections are limited in each API process (`KEEN_API_WORKERS` sets how many run) and authorization is rechecked at intervals of up to 30 seconds. Notification connections release database sessions between checks. A change or revocation can take up to that interval to close an existing notification connection. Notification connections and sends are bounded.
 
 ## Rendering, links and navigation
 

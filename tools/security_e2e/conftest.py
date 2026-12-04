@@ -25,7 +25,7 @@ from keen_e2e.payloads import Payloads  # noqa: E402
 ROLES = {
     "plain": [],
     "events_reader": ["events.read"],
-    "questioner": ["events.read", "question.create"],
+    "commenter": ["events.read", "comment.create"],
     "risk_reader": ["risk.read"],
     "risk_manager": ["risk.read", "risk.manage"],
     "isms_reader": ["isms.read"],

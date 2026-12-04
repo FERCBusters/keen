@@ -1,4 +1,4 @@
-// One story's page: the timeline, the flow chart layout, comments, questions
+// One story's page: the timeline, the flow chart layout, comments
 // and the actions an author has that a reader does not.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +17,6 @@ function story(overrides = {}) {
     created_at: '2026-05-01T12:00:00',
     updated_at: '2026-05-02T12:00:00',
     item_count: 4,
-    comment_count: 2,
     can_edit: false,
     framework: 'A',
     controls: [{ id: 'c1', ref: 'A.5.15', title: 'Access' }],
@@ -97,7 +96,6 @@ async function open(
   {
     me,
     detail = story(),
-    comments = [],
     threads = [],
     changelog = [],
     post,
@@ -114,21 +112,21 @@ async function open(
   const ui = await page(t, 'story', {
     query: '&id=s1' + query,
     setup,
-    me: { user_id: 'u1', can_view_stories: true, can_create_questions: true, ...me },
+    me: { user_id: 'u1', can_view_stories: true, can_create_comments: true, ...me },
     globals,
     confirm,
     get:
       get ||
       (async (url) => {
         if (url.pathname === '/api/v1/stories/s1') return detail;
-        if (url.pathname === '/api/v1/stories/s1/comments') return { items: comments };
         if (url.pathname === '/api/v1/stories/s1/changelog') return { items: changelog };
-        if (url.pathname === '/api/v1/questions/entities/story/s1') return { threads };
+        if (url.pathname === '/api/v1/comments/entities/story/s1')
+          return { can_comment: true, threads };
         throw new Error('Unexpected GET ' + url);
       }),
     post: async (url, body) => {
-      // Reading the questions marks their replies seen; tests follow the other posts.
-      if (url.pathname === '/api/v1/questions/entities/story/s1/mark-seen') return {};
+      // Reading the comments marks them seen; tests follow the other posts.
+      if (url.pathname === '/api/v1/comments/entities/story/s1/mark-seen') return {};
       if (!post) throw new Error('Unexpected POST ' + url);
       return post(url, body);
     },
@@ -137,11 +135,11 @@ async function open(
     remove,
   });
   await settle(() => ui.el('storyTitle').textContent !== 'Loading');
-  await settle(() => !/Loading questions/.test(ui.el('questionPanel').textContent));
+  await settle(() => !/Loading comments/.test(ui.el('commentPanel').textContent));
   return ui;
 }
 
-const askForm = (ui) => ui.el('questionPanel').querySelector('[data-question-ask]');
+const commentForm = (ui) => ui.el('commentPanel').querySelector('[data-comment-start]');
 
 const timeline = (ui) =>
   [...ui.document.querySelectorAll('#timeline [data-item-id]')].map((li) => [
@@ -151,13 +149,11 @@ const timeline = (ui) =>
 
 test('a reader sees the timeline in time order with withheld items marked', async (t) => {
   const ui = await open(t, {
-    comments: [
+    threads: [
       {
         id: 'k1',
-        body: 'Looks <complete>',
-        created_by: 'bob',
-        created_at: '2026-05-03T10:00:00',
-        can_delete: false,
+        created_by_username: 'bob',
+        posts: [{ author_username: 'bob', body: 'Looks <complete>' }],
       },
     ],
   });
@@ -197,15 +193,14 @@ test('a reader sees the timeline in time order with withheld items marked', asyn
     ]),
     [['A.5.15', '/control.html?id=c1&framework=A']],
   );
-  // Readers comment and ask; they neither edit nor arrange nor sample.
+  // Readers comment; they neither edit nor arrange nor sample.
   for (const id of ['edit', 'deleteStory', 'sample', 'addItems', 'flowToolbar'])
     assert.equal(ui.el(id).hidden, true, id);
-  assert.equal(ui.el('commentForm').hidden, false);
-  assert.equal(askForm(ui).hidden, false);
+  assert.equal(commentForm(ui).hidden, false);
   assert.equal(ui.document.querySelector('#timeline [data-edit-item]'), null);
   assert.equal(ui.el('commentCount').textContent, '1');
-  assert.equal(ui.el('comments').querySelector('.story-note').textContent, 'Looks <complete>');
-  assert.equal(ui.el('comments').querySelector('[data-delete-comment]'), null);
+  assert.match(ui.el('commentPanel').textContent, /Looks <complete>/);
+  assert.equal(ui.el('commentPanel').querySelector('[data-comment-action="delete"]'), null);
   assert.equal(ui.document.querySelectorAll('#flow [data-item-id]').length, 4);
   assert.equal(
     ui.document.querySelector('#flow [data-link-from="i-login"] text').textContent,
@@ -256,9 +251,9 @@ test('an author edits the story, adds notes and records, and saves the layout', 
     detail,
     get: async (url) => {
       if (url.pathname === '/api/v1/stories/s1') return detail;
-      if (url.pathname === '/api/v1/stories/s1/comments') return { items: [] };
       if (url.pathname === '/api/v1/stories/s1/changelog') return { items: [] };
-      if (url.pathname === '/api/v1/questions/entities/story/s1') return { threads: [] };
+      if (url.pathname === '/api/v1/comments/entities/story/s1')
+        return { can_comment: true, threads: [] };
       if (url.pathname === '/api/v1/events')
         return {
           items: [
@@ -395,21 +390,12 @@ test('an author edits the story, adds notes and records, and saves the layout', 
   await settle(() => ui.el('saveLayout').disabled);
 });
 
-test('item edits, removals, comments and questions carry the current version', async (t) => {
+test('item edits and removals carry the current version, and comments post to the story', async (t) => {
   const calls = { post: [], patch: [], remove: [] };
   const detail = story({ can_edit: true });
   const ui = await open(t, {
     me: { can_manage_stories: true, can_admin_stories: true },
     detail,
-    comments: [
-      {
-        id: 'k1',
-        body: 'Mine',
-        created_by: 'me',
-        created_at: '2026-05-03T10:00:00',
-        can_delete: true,
-      },
-    ],
     post: async (url, body) => {
       calls.post.push([url.pathname, body]);
       return {};
@@ -463,18 +449,10 @@ test('item edits, removals, comments and questions carry the current version', a
   ]);
   await settle(() => !ui.document.querySelector('#timeline [data-item-id="i-note"]'));
 
-  ui.el('commentBody').value = 'Agreed';
-  ui.el('commentForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
+  ui.el('commentBody').value = 'Why?';
+  commentForm(ui).dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
   await settle(() => calls.post.length === 1);
-  assert.deepEqual(plain(calls.post[0]), ['/api/v1/stories/s1/comments', { body: 'Agreed' }]);
-  ui.el('comments').querySelector('[data-delete-comment="k1"]').click();
-  await settle(() => calls.remove.length === 2);
-  assert.equal(calls.remove[1], '/api/v1/stories/s1/comments/k1');
-
-  ui.el('questionBody').value = 'Why?';
-  askForm(ui).dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
-  await settle(() => calls.post.length === 2);
-  assert.deepEqual(plain(calls.post[1]), ['/api/v1/questions/entities/story/s1', { body: 'Why?' }]);
+  assert.deepEqual(plain(calls.post[0]), ['/api/v1/comments/entities/story/s1', { body: 'Why?' }]);
 });
 
 test('deleting the story returns to the register and a missing story is reported', async (t) => {
@@ -511,7 +489,7 @@ test('deleting the story returns to the register and a missing story is reported
   assert.equal(gone.el('status').textContent, '404 Story not found');
 });
 
-test('question threads show replies the author may send, and failures are reported', async (t) => {
+test('comment threads offer the replies the API allows, and failures are reported', async (t) => {
   const posted = [];
   const ui = await open(t, {
     me: { user_id: 'u1', can_manage_stories: true },
@@ -519,11 +497,11 @@ test('question threads show replies the author may send, and failures are report
     threads: [
       {
         id: 't1',
-        status: 'unanswered',
+        can_reply: true,
         created_by_user_id: 'u1',
         posts: [{ author_username: 'me', body: 'Why <was> it allowed?' }],
       },
-      { id: 't2', status: 'answered', created_by_user_id: 'u2', posts: [] },
+      { id: 't2', created_by_user_id: 'u2', posts: [] },
     ],
     post: async (url, body) => {
       posted.push([url.pathname, body]);
@@ -533,18 +511,18 @@ test('question threads show replies the author may send, and failures are report
       throw new Error('409 This story changed. Reload before saving.');
     },
   });
-  // The author may reply to their own thread only.
-  const replies = [...ui.el('questionPanel').querySelectorAll('[data-question-action="reply"]')];
+  // Replies are offered where the API allows them.
+  const replies = [...ui.el('commentPanel').querySelectorAll('[data-comment-action="reply"]')];
   assert.deepEqual(
     replies.map((button) => button.closest('[data-thread]').dataset.thread),
     ['t1'],
   );
-  assert.equal(ui.el('questionPanel').textContent.includes('Why <was> it allowed?'), true);
-  ui.el('questionReply-t1').value = 'Because of the change window';
+  assert.equal(ui.el('commentPanel').textContent.includes('Why <was> it allowed?'), true);
+  ui.el('commentReply-t1').value = 'Because of the change window';
   replies[0].click();
   await settle(() => ui.el('status').textContent === 'Reply sent');
   assert.deepEqual(plain(posted[0]), [
-    '/api/v1/questions/t1/posts',
+    '/api/v1/comments/t1/posts',
     { body: 'Because of the change window' },
   ]);
 
@@ -568,32 +546,12 @@ test('every refused change is reported and leaves the page as it was', async (t)
   const ui = await open(t, {
     me: { can_manage_stories: true, can_admin_stories: true },
     detail,
-    comments: [
-      {
-        id: 'k1',
-        body: 'Mine',
-        created_by: 'me',
-        created_at: '2026-05-03T10:00:00',
-        can_delete: true,
-      },
-    ],
     confirm: () => true,
     get: async (url) => {
       if (url.pathname === '/api/v1/stories/s1') return detail;
-      if (url.pathname === '/api/v1/stories/s1/comments')
-        return {
-          items: [
-            {
-              id: 'k1',
-              body: 'Mine',
-              created_by: 'me',
-              created_at: '2026-05-03T10:00:00',
-              can_delete: true,
-            },
-          ],
-        };
       if (url.pathname === '/api/v1/stories/s1/changelog') return { items: [] };
-      if (url.pathname === '/api/v1/questions/entities/story/s1') return { threads: [] };
+      if (url.pathname === '/api/v1/comments/entities/story/s1')
+        return { can_comment: true, threads: [] };
       if (url.pathname === '/api/v1/events') throw new Error('Search index offline');
       throw new Error('Unexpected GET ' + url);
     },
@@ -646,22 +604,12 @@ test('every refused change is reported and leaves the page as it was', async (t)
   assert.ok(ui.document.querySelector('#timeline [data-item-id="i-login"]'));
   reset();
 
-  ui.el('commentBody').value = 'Agreed';
-  ui.el('commentForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
-  await settle(reported);
-  assert.equal(ui.el('commentBody').value, 'Agreed');
-  reset();
-  ui.el('comments').querySelector('[data-delete-comment="k1"]').click();
-  await settle(reported);
-  assert.ok(ui.el('comments').querySelector('[data-delete-comment="k1"]'));
-  reset();
-
-  ui.el('questionBody').value = 'Why?';
-  askForm(ui).dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
+  ui.el('commentBody').value = 'Why?';
+  commentForm(ui).dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
   await settle(
     () => ui.el('status').textContent === '409 This story changed. Reload before saving.',
   );
-  assert.equal(ui.el('questionBody').value, 'Why?');
+  assert.equal(ui.el('commentBody').value, 'Why?');
   reset();
 
   ui.el('saveLayout').disabled = false;
@@ -685,9 +633,9 @@ test('an author samples the story into an audit with a link back to it', async (
     detail: story({ can_edit: true }),
     get: async (url) => {
       if (url.pathname === '/api/v1/stories/s1') return story({ can_edit: true });
-      if (url.pathname === '/api/v1/stories/s1/comments') return { items: [] };
       if (url.pathname === '/api/v1/stories/s1/changelog') return { items: [] };
-      if (url.pathname === '/api/v1/questions/entities/story/s1') return { threads: [] };
+      if (url.pathname === '/api/v1/comments/entities/story/s1')
+        return { can_comment: true, threads: [] };
       if (url.pathname === '/api/v1/audits')
         return {
           items: [{ id: 'au1', title: 'Annual audit', status: 'open', created_by_user_id: 'u1' }],
@@ -728,9 +676,9 @@ test('a selected link can be removed, unsaved layout changes hold the page, and 
     },
     get: async (url) => {
       if (url.pathname === '/api/v1/stories/s1') return story({ can_edit: true });
-      if (url.pathname === '/api/v1/stories/s1/comments') return { items: [] };
       if (url.pathname === '/api/v1/stories/s1/changelog') return { items: [] };
-      if (url.pathname === '/api/v1/questions/entities/story/s1') return { threads: [] };
+      if (url.pathname === '/api/v1/comments/entities/story/s1')
+        return { can_comment: true, threads: [] };
       throw new Error('Unexpected GET ' + url);
     },
   });
@@ -771,9 +719,9 @@ test('flow chart titles open records in a new tab and authors add any kind of re
     detail,
     get: async (url) => {
       if (url.pathname === '/api/v1/stories/s1') return detail;
-      if (url.pathname === '/api/v1/stories/s1/comments') return { items: [] };
       if (url.pathname === '/api/v1/stories/s1/changelog') return { items: [] };
-      if (url.pathname === '/api/v1/questions/entities/story/s1') return { threads: [] };
+      if (url.pathname === '/api/v1/comments/entities/story/s1')
+        return { can_comment: true, threads: [] };
       if (url.pathname === '/api/v1/stories/choices/meeting')
         return {
           items: [{ target_id: 'm1', title: 'Monthly <review>', url: '/isms-meeting.html?id=m1' }],
@@ -846,9 +794,9 @@ const CLAUSES = [
 function frameworkReads(detail, world) {
   return async (url) => {
     if (url.pathname === '/api/v1/stories/s1') return detail;
-    if (url.pathname === '/api/v1/stories/s1/comments') return { items: [] };
     if (url.pathname === '/api/v1/stories/s1/changelog') return { items: [] };
-    if (url.pathname === '/api/v1/questions/entities/story/s1') return { threads: [] };
+    if (url.pathname === '/api/v1/comments/entities/story/s1')
+      return { can_comment: true, threads: [] };
     if (url.pathname === '/api/v1/controls' || url.pathname === '/api/v1/clauses') {
       world.catalogue.push(url.pathname + url.search);
       if (world.fail) throw new Error('Catalogue offline');

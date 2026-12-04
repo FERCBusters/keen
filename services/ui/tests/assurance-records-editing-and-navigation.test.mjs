@@ -85,6 +85,8 @@ async function record(t, kind = 'person', options = {}) {
         if (options.metaFails) throw new Error('Metadata offline');
         return meta();
       }
+      if (u.pathname === `/api/v1/comments/entities/isms_${kind}/${id}`)
+        return structuredClone(options.comments ?? { can_comment: false, threads: [] });
       if (u.pathname === `/api/v1/isms/vendors/${id}/cloud-posture`)
         return { providers: [], can_refresh: false, interval_seconds: 3600 };
       throw new Error('Unexpected GET ' + u);
@@ -162,6 +164,40 @@ test('a tab named in the address opens when it is visible, and the default opens
   // Posture is hidden without evidence access, so assurance opens instead.
   const posture = await record(t, 'person', { search: '?id=pe1&tab=posture' });
   assert.equal(activeTab(posture.ui), 'tab-assurance');
+});
+
+test("a link to one of a record's comment threads opens the Comments tab on that thread", async (t) => {
+  const thread = {
+    id: 't1',
+    created_by_username: 'dana',
+    created_at: '2026-03-01T00:00:00Z',
+    updated_at: '2026-03-01T00:00:00Z',
+    unread: true,
+    can_reply: false,
+    posts: [{ id: 'p1', author_username: 'dana', body: 'Is this current?', attachments: [] }],
+  };
+  const { ui, sent } = await record(t, 'person', {
+    search: '?id=pe1&tab=details&thread=t1',
+    comments: { can_comment: true, threads: [thread] },
+  });
+  // Opening the Comments tab highlights the requested thread.
+  ui.el('tab-comments').click();
+  await settle(() => ui.document.getElementById('thread-t1'));
+  assert.equal(activeTab(ui), 'tab-comments');
+  assert.ok(ui.el('thread-t1').classList.contains('comment-thread-focus'));
+  assert.equal(new URL(ui.window.location.href).searchParams.get('tab'), 'comments');
+  // Reading the open tab marks the thread as seen.
+  await settle(() => sent.some(([, path]) => path.endsWith('/mark-seen')));
+  assert.deepEqual(
+    sent.find(([, path]) => path.endsWith('/mark-seen')),
+    ['POST', '/api/v1/comments/entities/isms_person/pe1/mark-seen', {}],
+  );
+  const vendor = await record(t, 'vendor', {
+    record: { id: 've1', name: 'Vendor', assurances: [] },
+    search: '?id=ve1&tab=comments',
+  });
+  await settle(() => /No comments yet/.test(vendor.ui.el('recordComments').textContent));
+  assert.ok(vendor.ui.calls.some((c) => c.url === '/api/v1/comments/entities/isms_vendor/ve1'));
 });
 
 test('a vendor whose cloud provider reports posture opens on the cloud tab', async (t) => {

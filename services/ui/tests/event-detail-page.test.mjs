@@ -25,7 +25,7 @@ async function fixture(t, options = {}) {
         if (options.fail) throw new Error('Unavailable');
         return { ...event, ...options.event };
       }
-      if (u.pathname === '/api/v1/events/e1/questions') return { threads: [] };
+      if (u.pathname === '/api/v1/comments/entities/event/e1') return { threads: [] };
       // The print view reads the account itself instead of drawing the navigation.
       if (u.pathname === '/api/v1/me') return { is_admin: true, ...options.me };
       if (u.pathname === '/api/v1/events/e1/control-suggestions') {
@@ -54,7 +54,7 @@ async function fixture(t, options = {}) {
     post: async (u, b) => {
       if (u.pathname.endsWith('/incident'))
         return { id: 'incident1', url: 'https://example.org/incident' };
-      if (u.pathname.endsWith('/questions/mark-seen')) return { ok: true };
+      if (u.pathname.endsWith('/mark-seen')) return { ok: true };
       throw new Error('Unexpected POST ' + u);
     },
   });
@@ -258,7 +258,7 @@ test('a mapped event offers suggestions on request; readers see them without a p
   ui.el('suggestedControlsLoad').click();
   await settle(() => ui.el('suggestedControlsList').children.length === 4);
   assert.equal(ui.el('suggestedControlsLoad').hidden, true);
-  const reader = await fixture(t, { me: { is_admin: false, can_question_events: true } });
+  const reader = await fixture(t, { me: { is_admin: false, can_create_comments: true } });
   await settle(() => reader.el('suggestedControlsList').children.length === 4);
   assert.equal(reader.el('suggestedControlsList').querySelector('input'), null);
   assert.equal(reader.el('suggestedControlsActions').hidden, true);

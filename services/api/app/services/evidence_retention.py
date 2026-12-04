@@ -28,7 +28,7 @@ BATCH_SIZE = 200
 RECHECK_AFTER_COMPLETION = timedelta(hours=1)
 
 # Audit holds keep sampled events. Additional references keep lineage and
-# question attachments belonging to other records; those events can become
+# comment attachments belonging to other records; those events can become
 # eligible after the other records are removed.
 UNREFERENCED = """
 NOT EXISTS (SELECT 1 FROM audit_event_retention_holds h WHERE h.event_id=e.id)
@@ -37,10 +37,11 @@ AND NOT EXISTS (
     WHERE a.event_id=e.id AND child.event_id<>e.id)
 AND NOT EXISTS (
     SELECT 1 FROM artifacts a
-    JOIN event_question_post_attachments qa ON qa.artifact_id=a.id
-    JOIN event_question_posts qp ON qp.id=qa.post_id
-    JOIN event_question_threads qt ON qt.id=qp.thread_id
-    WHERE a.event_id=e.id AND qt.event_id IS DISTINCT FROM e.id)
+    JOIN comment_post_attachments ca ON ca.artifact_id=a.id
+    JOIN comment_posts cp ON cp.id=ca.post_id
+    JOIN comment_threads ct ON ct.id=cp.thread_id
+    WHERE a.event_id=e.id
+    AND (ct.target_type <> 'event' OR ct.target_id <> e.id))
 """
 # Diary entries are persistent records of ISMS and risk associations and
 # manual observations, so no retention mode removes them.

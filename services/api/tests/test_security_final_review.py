@@ -246,7 +246,7 @@ def test_custom_transport_total_deadline_closes_connection(monkeypatch):
     ],
 )
 def test_outbound_log_hint_excludes_credentials(url):
-    from app.outbound.question_webhooks import _safe_url_hint
+    from app.outbound.comment_webhooks import _safe_url_hint
 
     assert _safe_url_hint(url) == "https://example.test"
 

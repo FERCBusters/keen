@@ -28,6 +28,7 @@ import {
   treatmentStatusLabel,
 } from '/pages/risk-common.js';
 import { fetchedCard, mountRelatedItems } from '/pages/related-items-tab.js';
+import { mountCommentThreads } from '/pages/comment-threads.js';
 
 const me = await initNavbar();
 const framework = getCurrentFramework();
@@ -40,6 +41,14 @@ const canSampleAudits = canSampleIntoAudit(me, 'isms');
 const canViewRisks =
   featureEnabled(me, 'risk_cia') && !!(me?.is_admin || me?.can_view_risks || me?.can_manage_risks);
 let asset = null;
+// The threads load when the Comments tab opens.
+mountCommentThreads({
+  panel: $('assetComments'),
+  me,
+  status,
+  placeholder: 'Write a comment about this asset',
+  entity: () => ({ type: 'isms_asset', id: assetId }),
+});
 
 function renderAsset(row) {
   asset = row;
@@ -158,6 +167,7 @@ const related = mountRelatedItems({
 // An address that names the Risks tab, as earlier pages did, opens the tab
 // the risks are on now.
 const tabs = () => ({
+  comments: $('assetCommentsTab'),
   changelog: $('assetChangelogTab'),
   ...(related ? { related: related.tab } : {}),
   ...(related && canViewRisks ? { risks: related.tab } : {}),
