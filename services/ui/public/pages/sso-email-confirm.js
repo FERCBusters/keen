@@ -17,7 +17,7 @@ button.addEventListener('click', async () => {
   } catch (error) {
     status.textContent =
       errorText(error) +
-      ' Sign into the requesting account and reopen the email link, or request a fresh link from Account → Security.';
+      ' Sign into the requesting account and reopen the email link, or request a fresh link from Account → Settings → Security.';
     button.disabled = false;
   }
 });

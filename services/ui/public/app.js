@@ -1,4 +1,4 @@
-import { applyFeatures, featureEnabled } from '/pages/feature-availability.js';
+import { applyFeatures, featureEnabled, hrefFeature } from '/pages/feature-availability.js';
 // Re-export the MOSP design-system helpers.
 export * from '/vendor/mosp-design-system/app.js';
 export { confirmAction } from './pages/confirm-modal.js';
@@ -181,6 +181,87 @@ function _patchIsmsNavDropdown() {
   navRoot.dataset.ismsDropdownPatched = '1';
 }
 
+// Activity gathers the record of what happened: evidence and its sources, and
+// the stories and incidents made from it. Each entry is the design system's own
+// link, kept only where its permission and feature let the reader open it, so
+// the menu holds what the separate links would have shown, or is left out.
+const ACTIVITY_PAGES = ['/events.html', '/sources.html', '/stories.html', '/incidents.html'];
+
+function _groupActivityNav(me) {
+  const top = [...document.querySelectorAll('#navbar ul.navbar-nav > li > a.nav-link')];
+  const links = ACTIVITY_PAGES.flatMap((page) =>
+    top.filter((a) => new URL(a.href, window.location.origin).pathname === page),
+  );
+  if (!links.length) return;
+  const toggle = node(
+    'a',
+    {
+      class: 'nav-link dropdown-toggle',
+      href: '#',
+      id: 'activityDropdown',
+      role: 'button',
+      'data-bs-toggle': 'dropdown',
+      'aria-expanded': 'false',
+    },
+    'Activity',
+  );
+  const menu = node('ul', { class: 'dropdown-menu', 'aria-labelledby': 'activityDropdown' });
+  links[0].closest('li').before(node('li', { class: 'nav-item dropdown' }, toggle, menu));
+  for (const link of links) {
+    link.closest('li').remove();
+    if (!featureEnabled(me, hrefFeature(link.getAttribute('href')))) continue;
+    link.classList.replace('nav-link', 'dropdown-item');
+    // The menu marks the current page as the top-level link did; the item
+    // itself carries no Bootstrap highlight, like the Risks and ISMS menus.
+    if (link.classList.contains('active')) {
+      toggle.classList.add('active');
+      link.classList.remove('active');
+      link.setAttribute('aria-current', 'page');
+    }
+    menu.append(node('li', {}, link));
+  }
+  if (!menu.children.length) toggle.closest('li').remove();
+}
+
+// Account opens a menu of the account's Settings and Logout. The design
+// system's link and button move into it, with the sign-out handlers attached
+// to the button.
+function _groupAccountNav() {
+  const settings = document.querySelector('#navbar a.btn[href="/account.html"]');
+  const logout = document.getElementById('navLogout');
+  if (!settings || !logout) return;
+  const menu = node('ul', {
+    class: 'dropdown-menu dropdown-menu-end',
+    'aria-labelledby': 'navAccount',
+  });
+  settings.before(
+    node(
+      'div',
+      { class: 'dropdown', id: 'navAccountWrap' },
+      node(
+        'button',
+        {
+          class: 'btn btn-sm btn-light dropdown-toggle',
+          id: 'navAccount',
+          type: 'button',
+          'data-bs-toggle': 'dropdown',
+          'aria-expanded': 'false',
+        },
+        'Account',
+      ),
+      menu,
+    ),
+  );
+  settings.className = 'dropdown-item';
+  settings.textContent = 'Settings';
+  logout.className = 'dropdown-item';
+  menu.append(
+    node('li', {}, settings),
+    node('li', {}, node('hr', { class: 'dropdown-divider' })),
+    node('li', {}, logout),
+  );
+}
+
 function _removeHomeNavItem() {
   const navRoot = document.getElementById('navbar');
   if (!navRoot || navRoot.dataset.homeRemoved === '1') return;
@@ -348,6 +429,13 @@ export function initNavbar(...args) {
   return navbarInitialisation;
 }
 
+// The design system's Diary link opens Events filtered to diary entries. The
+// diary is a source like any other, under Activity → Sources, and
+// administrators add entries in Admin, so the navigation leaves it out.
+export function withoutDiaryLink(links) {
+  return (Array.isArray(links) ? links : []).filter((link) => link?.key !== 'diary');
+}
+
 // Stories sit after Audits in the navigation for accounts that can read them.
 export function withStoriesLink(links = []) {
   const list = Array.isArray(links) ? [...links] : [];
@@ -456,7 +544,9 @@ async function initialiseNavbar(...args) {
   const menus = Object.prototype.hasOwnProperty.call(cfg.bell || {}, 'items');
   const me = await _mospInitNavbar({
     ...cfg,
-    links: withChatLink(withMapLink(withIncidentsLink(withStoriesLink(cfg.links)))),
+    links: withChatLink(
+      withMapLink(withIncidentsLink(withStoriesLink(withoutDiaryLink(cfg.links)))),
+    ),
     auth: { ...cfg.auth, meCacheMs: 0 },
     bell: {
       ...cfg.bell,
@@ -467,14 +557,10 @@ async function initialiseNavbar(...args) {
       ...(menus ? { title: 'Notifications', items: bellItems } : {}),
     },
     brandIcon: '/keen-mitigator-64.png',
-    nav: {
-      ...cfg.nav,
-      expandClass: 'navbar-expand-lg',
-      extraHtml: (me) =>
-        me?.can_manage_audits || me?.is_admin
-          ? '<a class="btn btn-sm btn-light me-2" data-nav-fw="1" data-base-href="/audit-wizard.html" href="/audit-wizard.html"><i class="bi bi-clipboard2-plus me-1" aria-hidden="true"></i><span class="nav-label-optional">Start audit</span></a>'
-          : '',
-    },
+    // No call to action beside the search: audits are started from the Audits
+    // page, which every account that may start one reaches. An empty value
+    // replaces the design system's default Start audit button.
+    nav: { ...cfg.nav, expandClass: 'navbar-expand-lg', extraHtml: '' },
     framework: { ...cfg.framework, selectMaxChars: 19, selectMinChars: 14 },
   });
   signedInAccount = String(me?.user_id || '');
@@ -528,8 +614,10 @@ async function initialiseNavbar(...args) {
     // refreshFrameworkNavigation hides the Clauses links before it reads it.
   }
   _removeHomeNavItem();
+  _groupActivityNav(me);
   _patchRiskNavDropdown();
   _patchIsmsNavDropdown();
+  _groupAccountNav();
   _collapseFilterSectionsByDefault();
   setTimeout(_collapseFilterSectionsByDefault, 0);
   applyFeatures(me);

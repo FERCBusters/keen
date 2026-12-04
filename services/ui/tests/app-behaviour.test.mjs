@@ -390,6 +390,13 @@ test('the Stories link follows Audits and is offered once', () => {
   assert.deepEqual([...a.withStoriesLink(undefined).map((link) => link.key)], ['stories']);
 });
 
+test("the design system's Diary link is left out of the navigation", () => {
+  const links = [{ key: 'events' }, { key: 'diary' }, { key: 'admin' }];
+  assert.deepEqual([...a.withoutDiaryLink(links).map((link) => link.key)], ['events', 'admin']);
+  assert.equal(links.length, 3);
+  assert.deepEqual([...a.withoutDiaryLink(undefined)], []);
+});
+
 test('the Incidents link follows Stories, or Audits, and is offered once', () => {
   const keys = (links) => [...a.withIncidentsLink(links).map((link) => link.key)];
   const links = [{ key: 'audits' }, { key: 'stories' }, { key: 'admin' }];

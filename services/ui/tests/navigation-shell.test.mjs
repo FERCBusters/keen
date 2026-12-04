@@ -12,17 +12,19 @@ const LINKS = [
   ['Audits', '/audits.html?framework=A'],
 ];
 
-// The navbar markup the design system renders for these links.
-function navbarHtml(links) {
+// The navbar markup the design system renders for these links, with its
+// Account link and Logout button.
+function navbarHtml(links, account) {
   const items = links
     .map(
-      ([label, href, attrs = 'data-nav-fw="1"']) =>
-        `<li class="nav-item"><a class="nav-link" ${attrs} href="${href}">${label}</a></li>`,
+      ([label, href, attrs = 'data-nav-fw="1"', active = '']) =>
+        `<li class="nav-item"><a class="nav-link${active}" ${attrs} href="${href}">${label}</a></li>`,
     )
     .join('');
   return `<nav class="navbar"><ul class="navbar-nav me-auto">${items}</ul>
     <select id="navFrameworkSelect" disabled><option>Loading</option></select>
-    <button id="navLogout" type="button">Logout</button></nav>`;
+    <div class="mosp-nav-actions">${account ? '<a class="btn btn-sm btn-light me-2" href="/account.html">Account</a>' : ''}
+    <button class="btn btn-sm btn-outline-light" id="navLogout" type="button">Logout</button></div></nav>`;
 }
 
 const CATALOG = {
@@ -34,6 +36,7 @@ async function shell(
   t,
   {
     links = LINKS,
+    account = true,
     catalog = CATALOG,
     catalogRequest,
     me = { is_admin: true, user: 'admin' },
@@ -75,7 +78,7 @@ async function shell(
       apiPost: apiPost ?? (async () => ({})),
       initNavbar: async (config) => {
         seen.config = config;
-        win.document.getElementById('navbar').innerHTML = navbarHtml(links);
+        win.document.getElementById('navbar').innerHTML = navbarHtml(links, account);
         return me;
       },
       ...vendor,
@@ -125,7 +128,7 @@ test('risk and ISMS pages are grouped into menus that keep the framework', async
   assert.deepEqual(ui.topLevel(), [
     'Controls',
     'Clauses',
-    'Events',
+    'Activity',
     'Risks',
     'ISMS',
     'Audits',
@@ -181,6 +184,92 @@ test('an ISMS link supplied by the design system is used as it is', async (t) =>
   assert.equal(ui.topLevel().filter((label) => label === 'ISMS').length, 1);
 });
 
+test('events, sources, stories and incidents are one Activity menu where Events was', async (t) => {
+  const ui = await shell(t, {
+    links: [
+      ['Controls', '/controls.html?framework=A'],
+      ['Incidents', '/incidents.html?framework=A'],
+      ['Events', '/events.html?framework=A'],
+      ['Risks', '/risks.html?framework=A'],
+      ['Stories', '/stories.html?framework=A', 'data-nav-fw="1"', ' active'],
+      ['Sources', '/sources.html?framework=A'],
+      ['Map', '/map.html?framework=A'],
+    ],
+  });
+  // The menu takes the place of the first of its links, in its own order.
+  assert.deepEqual(ui.topLevel(), ['Controls', 'Activity', 'Risks', 'ISMS', 'Map', 'Help']);
+  assert.deepEqual(ui.menu('activityDropdown'), [
+    ['Events', '/events.html?framework=A'],
+    ['Sources', '/sources.html?framework=A'],
+    ['Stories', '/stories.html?framework=A'],
+    ['Incidents', '/incidents.html?framework=A'],
+  ]);
+  // The page's own entry is marked, and so is the menu that holds it.
+  const toggle = ui.nav.querySelector('#activityDropdown');
+  assert.equal(toggle.className, 'nav-link dropdown-toggle active');
+  // The item is marked for assistive technology without Bootstrap's highlight.
+  assert.equal(ui.nav.querySelectorAll('[aria-labelledby="activityDropdown"] .active').length, 0);
+  assert.equal(
+    ui.nav.querySelector('[aria-labelledby="activityDropdown"] [aria-current="page"]').textContent,
+    'Stories',
+  );
+  assert.ok(
+    [...ui.nav.querySelectorAll('[aria-labelledby="activityDropdown"] a')].every(
+      (a) => a.classList.contains('dropdown-item') && !a.classList.contains('nav-link'),
+    ),
+  );
+  // The links keep what framework reconciliation reads.
+  assert.equal(ui.nav.querySelector('[aria-labelledby="activityDropdown"] a').dataset.navFw, '1');
+});
+
+test('the Activity menu holds only what the switched-on features allow', async (t) => {
+  const links = [
+    ['Events', '/events.html?framework=A'],
+    ['Stories', '/stories.html?framework=A'],
+    ['Audits', '/audits.html?framework=A'],
+  ];
+  const some = await shell(t, {
+    links,
+    me: { is_admin: true, user: 'a', features: { enabled: { stories: false } } },
+  });
+  assert.deepEqual(some.menu('activityDropdown'), [['Events', '/events.html?framework=A']]);
+  const none = await shell(t, {
+    links,
+    me: { is_admin: true, user: 'a', features: { enabled: { stories: false, evidence: false } } },
+  });
+  assert.equal(none.nav.querySelector('#activityDropdown'), null);
+  assert.ok(!none.topLevel().includes('Activity'));
+  assert.ok(none.topLevel().includes('Audits'));
+  // An account that may open none of them gets no menu.
+  const without = await shell(t, { links: [['Audits', '/audits.html?framework=A']] });
+  assert.equal(without.nav.querySelector('#activityDropdown'), null);
+});
+
+test('Settings and Logout are one Account menu, keeping the sign-out button', async (t) => {
+  const ui = await shell(t);
+  const toggle = ui.nav.querySelector('#navAccount');
+  assert.equal(toggle.textContent, 'Account');
+  assert.equal(toggle.dataset.bsToggle, 'dropdown');
+  const items = [...ui.nav.querySelectorAll('[aria-labelledby="navAccount"] li')];
+  assert.deepEqual(
+    items.map((li) => li.firstElementChild.className),
+    ['dropdown-item', 'dropdown-divider', 'dropdown-item'],
+  );
+  assert.deepEqual(
+    [items[0].firstElementChild.textContent, items[0].firstElementChild.getAttribute('href')],
+    ['Settings', '/account.html'],
+  );
+  assert.equal(items[2].firstElementChild.id, 'navLogout');
+  assert.equal(
+    ui.nav.querySelector('#navAccountWrap').closest('.mosp-nav-actions'),
+    ui.nav.querySelector('.mosp-nav-actions'),
+  );
+  // Without an account link, Logout stays where the design system put it.
+  const bare = await shell(t, { account: false });
+  assert.equal(bare.nav.querySelector('#navAccount'), null);
+  assert.equal(bare.nav.querySelector('#navLogout').className, 'btn btn-sm btn-outline-light');
+});
+
 test('the Home link to the explorer is removed and other Home pages stay', async (t) => {
   const ui = await shell(t, {
     links: [['Home', '/index.html'], ['Home', '/home.html'], ...LINKS],
@@ -198,11 +287,9 @@ test('the account shell turns off account caching and asks the bell for the righ
   assert.equal(config.auth.meCacheMs, 0);
   assert.equal(config.brandIcon, '/keen-mitigator-64.png');
   assert.equal(config.nav.expandClass, 'navbar-expand-lg');
-  // The one accent owns the navbar: the start-audit call to action is the
-  // on-accent inverted button, never a second hue.
-  assert.match(config.nav.extraHtml({ is_admin: true }), /btn-light/);
-  assert.doesNotMatch(config.nav.extraHtml({ is_admin: true }), /btn-success/);
-  assert.equal(config.nav.extraHtml({}), '');
+  // Audits start from the Audits page: the design system's Start audit
+  // button is replaced by nothing.
+  assert.equal(config.nav.extraHtml, '');
   assert.deepEqual([config.framework.selectMinChars, config.framework.selectMaxChars], [14, 19]);
   const summary = config.bell.summaryEndpoint;
   assert.equal(summary({ is_admin: true }), '/api/v1/comments/summary');

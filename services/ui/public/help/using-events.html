@@ -82,7 +82,7 @@
 <li>Open the record and its <strong>Comments</strong> tab. Anyone who can read the record reads every thread on it; starting a thread needs the <code>comment.create</code> permission.</li>
 <li>Write something specific, such as “Which restore test does this result refer to, and where is its completion record?”</li>
 <li>On evidence, attach supporting files where useful. Comments on other records are text only.</li>
-<li>Follow the discussion from the bell, the <strong>Comments</strong> page or <strong>Account → My comments</strong>, and return to the record to read it in context.</li>
+<li>Follow the discussion from the bell, the <strong>Comments</strong> page or <strong>Account → Settings → My comments</strong>, and return to the record to read it in context.</li>
 </ol>
 <table><thead><tr><th>Who</th><th>Is told of new posts, and may reply</th></tr></thead><tbody>
 <tr><td>The thread's author</td><td>Yes, on their own thread.</td></tr>
@@ -96,7 +96,7 @@
 <p>Optional administrator-configured comment webhooks can notify Slack, Teams, Google Chat or a generic destination of new threads and replies on any record; the discussion itself stays in Keen, and a reply in an external chat does not post in Keen. A record holds up to 100 threads, a thread up to 100 posts, and a post up to 10,000 characters. Deleting a thread needs the <code>comment.delete</code> permission and removes the discussion history with its attachments; deleting the record removes its threads too.</p>
 </details>
 <h3 id="incidents-workflow">Run an incident</h3>
-<p>Open <strong>Incidents</strong> in the navigation to list incidents by status, search them by title, or tick <strong>Only mine</strong> for those you are working on. Each incident has a title, a status (<em>New</em>, <em>In progress</em>, <em>Pending review</em>, <em>Waiting</em> or <em>Resolved</em>), notes, its people, the records it gathers and links to outside pages.</p>
+<p>Open <strong>Activity → Incidents</strong> in the navigation to list incidents by status, search them by title, or tick <strong>Only mine</strong> for those you are working on. Each incident has a title, a status (<em>New</em>, <em>In progress</em>, <em>Pending review</em>, <em>Waiting</em> or <em>Resolved</em>), notes, its people, the records it gathers and links to outside pages.</p>
 <ol class="steps">
 <li><strong>Start it.</strong> Choose <strong>New incident</strong> on the Incidents page, or <strong>Start an incident</strong> on an event's <strong>Incidents</strong> tab, a story's <strong>Incidents</strong> tab, or the <strong>Incidents</strong> card on the <strong>Related items</strong> tab of a risk, document or asset. Starting from a record links it to the new incident.</li>
 <li><strong>Name the people.</strong> Choose <strong>Edit</strong> and pick the <strong>Incident coordinator</strong>, the <strong>Subject-matter experts</strong> and anyone else working on it from the Keen accounts. Each person holds one role on an incident.</li>
@@ -118,7 +118,7 @@
 <ul>
 <li>In the <strong>Events</strong> list, tick events (or right-click a row) and choose <strong>Create story</strong>. The selection survives paging and filtering until you clear it. <strong>Add to story</strong> appends the selection to an open story you can edit.</li>
 <li>On the histogram, zoom into a range and choose <strong>Story from window</strong>, or right-click a bar to take that bar alone. Write what happened in the window; it becomes the story's first note, followed by the window's events under the current filters, newest first, up to 200.</li>
-<li>Open <strong>Stories</strong> in the navigation to read, search or start a story from scratch.</li>
+<li>Open <strong>Activity → Stories</strong> in the navigation to read, search or start a story from scratch.</li>
 <li>Open the <strong>Related items</strong> tab on a risk, document, asset, objective, effectiveness measure, set of meeting minutes, SWOT item or legal register item, and find its <strong>Stories</strong> card. People and vendors have the same tab when you view them under <strong>ISMS → People &amp; vendors</strong>, and an event page has a <strong>Stories</strong> tab. Each lists the stories that include the record. With <code>stories.manage</code> it also adds the record to an open story you can edit, or starts a new story with it.</li>
 </ul>
 <figure><a href="images/events-selection.jpg"><img alt="Tick events in the list and the selection bar offers a story title, Create story and Add to story." loading="lazy" src="images/events-selection.jpg"/></a><figcaption>Tick events in the list and the selection bar offers a story title, Create story and Add to story.</figcaption></figure>
