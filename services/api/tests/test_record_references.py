@@ -113,6 +113,9 @@ REVIEWED_PROSE = {
     "services/audits/samples.py:audit_sample_entity_reference: measure.summary": (
         "a sampled entry's measure, clipped to 160 characters"
     ),
+    "services/comments/targets.py:_metric_names: measure.summary": (
+        "a metric entry's measure, once as a thread starts, clipped to 512 characters"
+    ),
     "services/audits/serializers.py:evidence_dict: ev.summary": (
         "each audit evidence row's own event"
     ),

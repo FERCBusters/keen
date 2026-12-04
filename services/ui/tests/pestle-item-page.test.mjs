@@ -72,7 +72,7 @@ async function pestleItem(t, options = {}) {
     threads: options.threads || [
       {
         id: 't1',
-        status: 'reviewing',
+        can_reply: true,
         created_by_user_id: 'u-erin',
         created_by_username: 'erin',
         created_at: '2026-03-02T00:00:00Z',
@@ -137,9 +137,14 @@ async function pestleItem(t, options = {}) {
         if (fail.changelog) throw new Error('Log offline');
         return { items: [{ summary: 'Item created', changed_by_username: 'root', changes: [] }] };
       }
-      if (p === '/api/v1/questions/entities/pestle_item/p1') {
-        if (fail.questions) throw new Error('<b>Questions offline</b>');
-        return { threads: state.threads };
+      if (p === '/api/v1/comments/entities/pestle_item/p1') {
+        if (fail.comments) throw new Error('<b>Comments offline</b>');
+        const me = options.me || { is_admin: true };
+        return {
+          can_comment: !!(me.is_admin || me.can_create_comments),
+          can_delete: !!me.is_admin,
+          threads: state.threads,
+        };
       }
       if (p === '/api/v1/audits')
         return {
@@ -285,7 +290,7 @@ test('read-only PESTLE viewers see disabled fields and no mutation controls', as
     'saveClauseRelevance',
   ])
     assert.equal(ui.el(id).style.display, 'none', id);
-  assert.equal(ui.el('pestleQuestions').querySelector('[data-question-ask]').hidden, true);
+  assert.equal(ui.el('pestleComments').querySelector('[data-comment-start]').hidden, true);
   tab(ui, 'pestleRelevanceTab');
   await settle(() => ui.el('controlRelevance').options.length);
   // A reader sees what is chosen; the picker follows the disabled selects.
@@ -317,10 +322,10 @@ test('new PESTLE items require text and are created before relevance can be edit
   assert.match(ui.el('pestleChangelog').textContent, /Save the item first/);
   assert.equal(ui.el('deletePestleItem').style.display, 'none');
   // Questions wait until the item exists.
-  const ask = ui.el('pestleQuestions').querySelector('[data-question-ask]');
+  const ask = ui.el('pestleComments').querySelector('[data-comment-start]');
   assert.equal(ask.hidden, true);
   assert.equal(
-    ui.el('pestleQuestions').querySelector('[data-question-list]').textContent,
+    ui.el('pestleComments').querySelector('[data-comment-list]').textContent,
     'Save the item first.',
   );
 
@@ -452,43 +457,40 @@ test('control and clause relevance are chosen in the shared picker and saved for
   });
 });
 
-// The shared question panel is tested through the event page; these tests
-// cover what the PESTLE(E) item page supplies.
-test('PESTLE(E) item questions are asked at the item and read in its Questions tab', async (t) => {
+// The shared comment panel has its own tests; these cover what the PESTLE(E)
+// item page supplies.
+test('PESTLE(E) item comments are posted at the item and read in its Comments tab', async (t) => {
   const { ui, state } = await pestleItem(t);
-  tab(ui, 'pestleQuestionsTab');
-  await settle(() => ui.el('pestleQuestions').querySelector('.question-thread'));
-  assert.match(ui.window.location.search, /tab=questions/);
+  tab(ui, 'pestleCommentsTab');
+  await settle(() => ui.el('pestleComments').querySelector('.question-thread'));
+  assert.match(ui.window.location.search, /tab=comments/);
   assert.equal(ui.el('thread-t1').querySelector('script'), null);
-  assert.equal(ui.el('questionBody').placeholder, 'Write a question about this PESTLE(E) item');
-  ui.el('questionBody').value = '  Who owns this?  ';
-  ui.el('pestleQuestions')
-    .querySelector('[data-question-ask]')
+  assert.equal(ui.el('commentBody').placeholder, 'Write a comment about this PESTLE(E) item');
+  ui.el('commentBody').value = '  Who owns this?  ';
+  ui.el('pestleComments')
+    .querySelector('[data-comment-start]')
     .dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
-  await settle(() => ui.el('status').textContent === 'Question submitted');
+  await settle(() => ui.el('status').textContent === 'Comment posted');
   assert.deepEqual(state.posted.at(-1), {
-    path: '/api/v1/questions/entities/pestle_item/p1',
+    path: '/api/v1/comments/entities/pestle_item/p1',
     body: { body: 'Who owns this?' },
   });
 });
 
-test('a link to a PESTLE(E) question thread opens it and marks the replies seen', async (t) => {
-  const { ui, state } = await pestleItem(t, {
-    me: { can_view_pestle: true, can_create_questions: true, user: 'erin', user_id: 'u-erin' },
-    query: '&id=p1&tab=questions&thread=t1',
+test('a link to a PESTLE(E) comment thread opens it', async (t) => {
+  const { ui } = await pestleItem(t, {
+    me: { can_view_pestle: true, can_create_comments: true, user: 'erin', user_id: 'u-erin' },
+    query: '&id=p1&tab=comments&thread=t1',
   });
-  await settle(() =>
-    state.posted.some((p) => p.path === '/api/v1/questions/entities/pestle_item/p1/mark-seen'),
-  );
-  assert.ok(ui.el('thread-t1').classList.contains('question-thread-focus'));
-  assert.ok(ui.el('questionReply-t1'));
+  await settle(() => ui.el('thread-t1')?.classList.contains('question-thread-focus'));
+  assert.ok(ui.el('commentReply-t1'));
 });
 
-test('question and changelog failures are reported inside their panes', async (t) => {
-  const { ui } = await pestleItem(t, { fail: { questions: true, changelog: true } });
-  tab(ui, 'pestleQuestionsTab');
-  await settle(() => /Failed to load questions/.test(ui.el('pestleQuestions').textContent));
-  assert.equal(ui.el('pestleQuestions').querySelector('b'), null);
+test('comment and changelog failures are reported inside their panes', async (t) => {
+  const { ui } = await pestleItem(t, { fail: { comments: true, changelog: true } });
+  tab(ui, 'pestleCommentsTab');
+  await settle(() => /Failed to load comments/.test(ui.el('pestleComments').textContent));
+  assert.equal(ui.el('pestleComments').querySelector('b'), null);
   tab(ui, 'pestleChangelogTab');
   await settle(() => /Failed to load changelog/.test(ui.el('pestleChangelog').textContent));
   assert.match(ui.window.location.search, /tab=changelog/);
@@ -582,7 +584,7 @@ test('inherited object names in the tab parameter open the details tab', async (
 test('a new item opens its deep-linked tab and every pane asks for a save first', async (t) => {
   const shown = [];
   const { ui } = await pestleItem(t, {
-    query: '&tab=questions',
+    query: '&tab=comments',
     item: null,
     setup(window) {
       window.bootstrap = {
@@ -590,9 +592,9 @@ test('a new item opens its deep-linked tab and every pane asks for a save first'
       };
     },
   });
-  assert.deepEqual(shown, ['pestleQuestionsTab']);
+  assert.deepEqual(shown, ['pestleCommentsTab']);
   assert.equal(
-    ui.el('pestleQuestions').querySelector('[data-question-list]').textContent,
+    ui.el('pestleComments').querySelector('[data-comment-list]').textContent,
     'Save the item first.',
   );
   tab(ui, 'pestleChangelogTab');

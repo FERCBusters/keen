@@ -118,7 +118,7 @@ The palette is one accent hue plus dark ink neutrals on a tinted off-white canva
 - **Ink** (`#1f1f2a`, `--keen-ink`): body text, chart-agnostic darks, chip text.
 - **Ink Muted** (`#5e5e75`, `--keen-muted`): helper labels, KPI labels, small-muted text (12px).
 - **Deep Accent (hover/links)** (`#003768`, accent-700) and **Link Hover** (`#002c57`): links and pressed/hover states.
-- **White surfaces**: cards, KPI blocks and question threads at 0.70–0.92 opacity for the glass feel.
+- **White surfaces**: cards, KPI blocks and comment threads at 0.70–0.92 opacity for the glass feel.
 
 ### Other palette themes
 Each `data-theme` replaces the accent family and canvas tint in one move (ocean `#2563eb`, forest `#16a34a`, sunset `#f97316`, rose `#db2777`, slate `#475569`, teal `#0f766e`, purple `#7e57c2`, each with matching `-700`/`-100`/`-rgb`/hover/canvas values and white-on-accent contrast, except sunset's contrast, which is `#111827`).
@@ -171,7 +171,7 @@ Gently lifted, ambient. Depth is the glass model: translucent white surfaces (0.
 
 ## Shapes
 
-Soft and generous. Cards and KPI blocks at 18px radius; media frames, graph cards and question posts at 12–14px; admin rails and their nav links at 14–18px; nav links at 10px; small toggles at 8–10px. Pills and chips (tags, tab buttons, score pills, zoom buttons) go all the way to 999px. Distinctive geometry: translucency as material (surface = white at partial alpha), accent borders always as 1px alpha-tinted lines (0.16–0.55), dashed accent-tinted guides for tree child-edges, and circular dot markers inside tag pills. Borders carry the definition; backgrounds rarely change for state — they deepen by a small alpha step on hover/selection (0.06 → 0.08 → 0.16 → 0.22 → 0.4/0.65).
+Soft and generous. Cards and KPI blocks at 18px radius; media frames, graph cards and comment posts at 12–14px; admin rails and their nav links at 14–18px; nav links at 10px; small toggles at 8–10px. Pills and chips (tags, tab buttons, score pills, zoom buttons) go all the way to 999px. Distinctive geometry: translucency as material (surface = white at partial alpha), accent borders always as 1px alpha-tinted lines (0.16–0.55), dashed accent-tinted guides for tree child-edges, and circular dot markers inside tag pills. Borders carry the definition; backgrounds rarely change for state — they deepen by a small alpha step on hover/selection (0.06 → 0.08 → 0.16 → 0.22 → 0.4/0.65).
 
 **The Side-Marker Rule.** A semantic category marker on a panel or list row — documentation callouts, story-node kind markers, framework section rows — is expressed as a single 4px to 5px marker on one side of a rounded panel, always written with `border-inline-start` (never `border-left`/`border-right`) so the idiom follows reading direction. Its colour belongs to the token's semantic state (theme accent, Bootstrap status colours, per-entity hue variables such as `--section-hue` and `--framework-hue`), never a free decorative tint.
 
@@ -200,7 +200,7 @@ Rounded soft-blocks on Bootstrap 5 primitives. All shared component styling is o
 - **Border:** 1px accent at 0.20 alpha.
 - **Header:** vertical accent gradient (0.10 → 0.02) over a 0.18 alpha accent bottom rule.
 - **KPI:** translucent white (0.78), 18px radius, label 12px muted + value 22px/700.
-- **Containers of controls** (admin rails, question threads, taxonomy browser): same family, 12–16px radius, translucent white backs.
+- **Containers of controls** (admin rails, comment threads, taxonomy browser): same family, 12–16px radius, translucent white backs.
 
 ### Inputs / Fields
 - **Style:** light glass — white at ~0.92–0.95 alpha over the canvas (0.35 alpha white border when on the navbar).

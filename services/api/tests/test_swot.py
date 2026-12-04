@@ -230,25 +230,20 @@ def test_links_require_target_access_and_do_not_leak_in_history(keen):
     )
 
 
-def test_swot_questions_and_audit_scope_permissions(without_implied_permissions, keen):
+def test_swot_comments_and_audit_scope_permissions(without_implied_permissions, keen):
     from app.db.models import Audit
     from mosp.core.datetime_utils import utc_now_naive
 
-    owner = keen.user("isms.manage", "isms.read", "audits.manage", "question.create")
+    owner = keen.user("isms.manage", "isms.read", "audits.manage", "comment.create")
     client = keen.client(owner)
     root = create(client)
-    denied = keen.client(keen.user("question.create", "audits.manage"))
-    qpath = f"/v1/questions/entities/isms_swot/{root['id']}"
+    denied = keen.client(keen.user("comment.create", "audits.manage"))
+    qpath = f"/v1/comments/entities/isms_swot/{root['id']}"
+    not_found = (404, {"detail": "Record not found"})
     refused = denied.get(qpath)
-    assert (refused.status_code, refused.json()) == (
-        403,
-        {"detail": "ISMS access required"},
-    )
+    assert (refused.status_code, refused.json()) == not_found
     refused = denied.post(qpath, json={"body": "blocked"}, headers=unsafe(denied))
-    assert (refused.status_code, refused.json()) == (
-        403,
-        {"detail": "ISMS access required"},
-    )
+    assert (refused.status_code, refused.json()) == not_found
     result = client.post(
         qpath, json={"body": "How do we test continuity?"}, headers=unsafe(client)
     )

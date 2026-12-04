@@ -72,9 +72,9 @@ from app.storage.filenames import content_disposition_attachment
 
 INCIDENT_CREATE_PERMISSION = "incident.create"
 INCIDENT_DELETE_PERMISSION = "incident.delete"
-# Question attachments are discussion material uploaded by Keen users. They stay
-# with their question thread and never appear as the event's collected evidence.
-QUESTION_ATTACHMENT_KIND = "question_attachment"
+# Comment attachments are discussion material uploaded by Keen users. They stay
+# with their comment thread and never appear as the event's collected evidence.
+COMMENT_ATTACHMENT_KIND = "comment_attachment"
 # An export reads its events in pages of this many, and stops after this long
 # however many remain: each page's statements run within the time left.
 EXPORT_PAGE_ROWS = 1000
@@ -214,7 +214,7 @@ def list_events(
             rows = (
                 db.query(Artifact.event_id, func.count(Artifact.id))
                 .filter(Artifact.event_id.in_(event_ids))
-                .filter(Artifact.kind != QUESTION_ATTACHMENT_KIND)
+                .filter(Artifact.kind != COMMENT_ATTACHMENT_KIND)
                 .group_by(Artifact.event_id)
                 .all()
             )
@@ -557,7 +557,7 @@ def get_event(*, event_id: str, framework: str, sample_export: bool, db: Session
     arts = (
         db.query(Artifact)
         .filter(Artifact.event_id == eid)
-        .filter(Artifact.kind != QUESTION_ATTACHMENT_KIND)
+        .filter(Artifact.kind != COMMENT_ATTACHMENT_KIND)
         .order_by(desc(Artifact.captured_at))
         .all()
     )
@@ -685,7 +685,7 @@ def _export_page(db: Session, framework: str, qry, after, take: int):
         rows = (
             db.query(Artifact.event_id, func.count(Artifact.id))
             .filter(Artifact.event_id.in_(event_ids))
-            .filter(Artifact.kind != QUESTION_ATTACHMENT_KIND)
+            .filter(Artifact.kind != COMMENT_ATTACHMENT_KIND)
             .group_by(Artifact.event_id)
             .all()
         )

@@ -1,9 +1,9 @@
 // The legal register: the list of laws, regulations and contractual
 // requirements with its filters, export and categories, and one item's page
-// with its details, assessments, related records, graph, questions and history.
+// with its details, assessments, related records, graph, comments and history.
 // Everything shown is built as elements, so stored text is never parsed as HTML.
 import { featureEnabled } from '/pages/feature-availability.js';
-import { mountQuestionThreads } from '/pages/question-threads.js';
+import { mountCommentThreads } from '/pages/comment-threads.js';
 import { renderRelatedRecords, storiesCard } from '/pages/related-records.js';
 import { renderRecordLinksGraph } from '/pages/record-links-graph.js';
 import {
@@ -53,7 +53,7 @@ const relatedTo =
   types.includes(params.get('target_type')) && params.get('target_id')
     ? { target_type: params.get('target_type'), target_id: params.get('target_id') }
     : null;
-const TABS = ['details', 'assessments', 'related', 'graph', 'questions', 'changelog'];
+const TABS = ['details', 'assessments', 'related', 'graph', 'comments', 'changelog'];
 
 let meta = { categories: [], statuses: [], outcomes: [], default_controls: [] };
 let row = null,
@@ -62,13 +62,13 @@ let row = null,
   busy = false;
 
 initCollapsibleFilterSections();
-const questions = mountQuestionThreads({
-  panel: $('questionPanel'),
+const comments = mountCommentThreads({
+  panel: $('commentPanel'),
   me,
   status: $('status'),
-  placeholder: 'Write a question about this legal register item',
-  // Questions are read only for a saved item, which has an id.
-  base: () => `/api/v1/questions/entities/isms_legal_item/${encodeURIComponent(itemId)}`,
+  placeholder: 'Write a comment about this legal register item',
+  // Comments are read only for a saved item, which has an id.
+  entity: () => ({ type: 'isms_legal_item', id: itemId }),
 });
 
 function fail(error) {
@@ -492,7 +492,7 @@ async function loadDetail() {
   renderRelated();
   renderGraph();
   if (types.length && manage) await choices();
-  await questions.refresh();
+  await comments.refresh();
   await loadEntityChangelog(
     $('changelog'),
     `/api/v1/isms/legal-item/${encodeURIComponent(itemId)}/changelog?limit=100`,

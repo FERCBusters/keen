@@ -114,11 +114,11 @@ def resolver(admin, seed):
     if "event" in ids:
         known["/v1/events"] = ids["event"]
         thread = admin.post(
-            f"/api/v1/events/{ids['event']}/questions",
+            f"/api/v1/comments/entities/event/{ids['event']}",
             json={"body": "e2e access check"},
         )
         if thread.status_code in (200, 201):
-            known["/v1/questions"] = thread.json().get("thread_id")
+            known["/v1/comments"] = thread.json().get("thread_id")
     return Resolver(admin, known)
 
 

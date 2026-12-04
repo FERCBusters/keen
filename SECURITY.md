@@ -67,7 +67,7 @@ Design notes: [docs/security/authentication.md](docs/security/authentication.md)
 - Second factors (TOTP, WebAuthn and recovery codes) are verified before a session is issued. Wrong codes are limited for each account. Managing factors requires reauthentication. TOTP secrets are stored encrypted, and recovery codes are stored hashed and work once.
 - OpenID Connect sign-in checks the token's signature, issuer, audience (the configured client ID alone) and nonce, and uses PKCE with single-use state bound to the browser. Callback addresses are configured, never derived from the request.
 - An identity is linked to an existing account automatically only when both Keen and the provider have verified the email address. The account holder is told of each link and can remove it.
-- Trusted remote-user headers are accepted only from a direct peer in `KEEN_REMOTE_USER_TRUSTED_CIDRS`, over HTTP and WebSockets alike. Keen does not start in that mode without the list.
+- Trusted remote-user headers are accepted only from a direct peer in `KEEN_REMOTE_USER_TRUSTED_CIDRS`, on every request. Keen does not start in that mode without the list.
 - Client addresses follow `X-Forwarded-For` only through hops in `KEEN_SECURITY_TRUSTED_PROXY_CIDRS`.
 - Sign-in throttling and the other authentication limits fail closed when Valkey is unavailable. While no session can be read, authenticated requests are answered 503 and name no account.
 
@@ -91,6 +91,7 @@ Design notes: [docs/security/authorisation.md](docs/security/authorisation.md).
 - Lists, searches, counts, relationship views, the Map, stories, exports and change histories show only records their reader can open. A related record the reader cannot read is left out or shown as unavailable. The exceptions are the deliberate disclosures and the evidence statistics listed under accepted risks.
 - What a risk or PESTLE(E) item affects (people, vendors and assets) is shown only to readers who may read those registers, including in the record's history and over MCP.
 - A person's quiz answers and scores reach only that person, as the quiz allows, and the people who manage the quiz. Results for anyone else are shown only for closed, fully graded rounds of at least three people, without names, answers or the options people chose.
+- A record's comment threads reach only accounts that can read the record, in its Comments tab, the Comments page, My comments, the bell's count and outbound webhooks alike. Starting a thread needs `comment.create`; a reply comes only from the thread's author or someone who answers for the record (an administrator, a manager of its area or an account the record names); deleting a thread needs `comment.delete`. Deleting a record deletes its threads.
 - An account sees and marks only its own notifications, and only for records it can open. A notification email is queued only if its recipient could open the record at that time.
 - A disabled feature rejects its operational routes, for administrators too.
 
@@ -110,7 +111,6 @@ Design notes: [docs/security/browser.md](docs/security/browser.md).
 ### Guarantees
 
 - A cookie-authenticated write needs a CSRF token bound to the session, and an Origin equal to `KEEN_PUBLIC_BASE_URL`. Request Host and forwarded headers play no part in that check.
-- Notification WebSockets need an allowed Origin and an authenticated identity, and their authorisation is checked again while they stay open.
 - Plain text is escaped before it is inserted as HTML. Rich text is reduced to a formatting allowlist on the server and sanitised again when it is rendered. The rich-text editor receives saved or pasted content only through the shared sanitiser.
 - Links, post-login destinations and stored URLs are followed only as HTTP(S) addresses or same-origin paths that cannot resolve to another host.
 - The supplied nginx policy allows scripts only from the installation's own origin, and blocks inline scripts, string evaluation and embedded objects.
@@ -120,7 +120,6 @@ Design notes: [docs/security/browser.md](docs/security/browser.md).
 
 ### Accepted risks
 
-- Revoking access can take up to the recheck interval (at most 30 seconds) to close a notification WebSocket that is already open.
 - The UI's content security policy allows inline styles.
 - A front proxy placed before the supplied nginx must forward request targets unchanged. Keen cannot enforce that.
 
@@ -252,7 +251,7 @@ Design notes: [docs/security/storage-and-supply-chain.md](docs/security/storage-
 
 - Artifacts carry recorded SHA-256 checksums. Each stored object has its own key, and local and hosted storage refuse to replace an existing object.
 - Objects written by a transaction that does not commit are deleted later by the retention worker, once no record references them.
-- Event views and evidence exports present only collected evidence artifacts. Files attached to questions stay with their question threads.
+- Event views and evidence exports present only collected evidence artifacts. Files attached to comments stay with their comment threads.
 
 ### Accepted risks
 
@@ -293,10 +292,10 @@ Reviewers check these boundaries after every round of changes and before a relea
 - **Timing and account-discovery oracles:** compare existing, absent, inactive and externally authenticated accounts on login, recovery, linking and reauthentication paths. Check response bodies, status codes, lengths and expensive operations as well as timing. Require comparable password-derivation work on rejected local-login paths, constant-time secret comparison and bounded inputs. Rate limiting supplements these controls. Test the work performed deterministically; use repeated, interleaved measurements when claiming timing resistance. Network-backed identity providers have separate timing behaviour.
 - **TLS identity and credential ordering:** verify trusted matching certificates succeed and trusted wrong-name, untrusted and expired certificates fail for every transport, including LDAPS and StartTLS. Prove that credentials are never bound or sent before verification. Inspect the complete library verification path: a disabled SSLContext hostname flag can coexist with explicit library hostname validation. Keep dependency-version regression tests and test custom CA stores.
 - **Inbound ingestion credentials:** exercise every provider and connection type with absent, empty, incorrect and correct secrets, missing configuration, duplicate credential headers and legacy environment settings. No operator switch may turn a credential-bearing ingestion endpoint into anonymous ingestion. Preserve signature, replay, connection isolation, body-limit and rate-limit checks.
-- **Validation and failure propagation:** send wrong magic bytes, misleading MIME types, malformed uploads and hostile filenames through the HTTP boundary. Confirm a rejected attachment rejects the operation without committing its question or post. Exercise read, storage and database failures; broad exception handlers must not turn them into partial success. Review orphaned-object cleanup separately from database rollback. Do not interpolate untrusted filenames or upstream diagnostics into logs.
+- **Validation and failure propagation:** send wrong magic bytes, misleading MIME types, malformed uploads and hostile filenames through the HTTP boundary. Confirm a rejected attachment rejects the operation without committing its comment thread or post. Exercise read, storage and database failures; broad exception handlers must not turn them into partial success. Review orphaned-object cleanup separately from database rollback. Do not interpolate untrusted filenames or upstream diagnostics into logs.
 - **Authorization inventory:** compare every mutation's method and full route shape with middleware policy and adapter permissions. Exercise permitted non-admin users, users without the permission, other owners, inactive accounts and unauthenticated callers. Check adjacent paths, extra segments, wrong methods and encoded separators. Permission-owned exceptions remain authenticated and CSRF protected; new routes do not inherit public status.
 - **Logout and CSRF:** GET and other safe methods must not revoke sessions or mutate account state. Test intentional logout, cross-site GET/POST, missing and wrong CSRF tokens, expired sessions, pending MFA and provider logout. Check Origin against the configured public origin, including proxy deployments. Review cookie scope, sibling-domain cookie injection, duplicate cookies and whether double-submit tokens require session binding under the deployment's threat model. Never assume SameSite alone provides CSRF protection.
-- **Proxy identities:** require an explicitly trusted direct socket peer and exactly one identity header. Test untrusted peers, duplicate headers, client-supplied forwarding chains, absent headers and malformed addresses. Enforce the same boundary in HTTP and WebSockets. Upstream proxies must strip client identity headers; forwarded client addresses do not establish proxy trust.
+- **Proxy identities:** require an explicitly trusted direct socket peer and exactly one identity header. Test untrusted peers, duplicate headers, client-supplied forwarding chains, absent headers and malformed addresses. Enforce the same boundary on every protocol Keen serves. Upstream proxies must strip client identity headers; forwarded client addresses do not establish proxy trust.
 - **Resources, storage and previews:** bound cache bytes and entry counts, masking buffers, downloads, uploads, parser work, decompression, render concurrency and response bodies. Test real byte counts independently of metadata. Close streams on success, rejection and cancellation. Match media types exactly after parsing parameters. Validate object keys before backend selection, and exercise both local and S3 storage. Keep storage locations and credentials out of presentation APIs. Check cache eviction and response delivery together for races.
 - **Administrative lockout and concurrency:** evaluate effective administrators after proposed group-role, membership, user-role and active-state changes. Cover multiple inherited administrators in one group, replacement with inactive or explicitly normal users, other surviving administrator groups, and concurrent operations. Verify transaction rollback and session/authorisation invalidation. A sequential lockout guard does not establish a concurrency guarantee.
 - **MIDENA diagrams:** a hostile MIDENA answer (scripts, event handlers, `foreignObject`, external links and styles in the drawing, oversized or malformed documents, wrong identifiers, unexpected shapes and statuses) is refused or rebuilt before storage, and its body never reaches an error; the token goes only to the configured origin; readers cannot search MIDENA or change what a document shows.

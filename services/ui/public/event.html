@@ -47,8 +47,8 @@
       <li class="nav-item" role="presentation" id="eventIncidentsTabItem" hidden>
         <button class="nav-link" id="eventIncidentsTab" data-feature="incidents" data-bs-toggle="tab" data-bs-target="#eventIncidentsPane" type="button" role="tab" aria-controls="eventIncidentsPane" aria-selected="false">Incidents <span id="eventIncidentsCount" class="badge text-bg-light" hidden></span></button>
       </li>
-      <li class="nav-item" role="presentation" id="eventQuestionsTabItem" data-feature="questions">
-        <button class="nav-link" id="eventQuestionsTab" data-bs-toggle="tab" data-bs-target="#eventQuestionsPane" type="button" role="tab" aria-controls="eventQuestionsPane" aria-selected="false">Questions <span id="eventQuestionsCount" class="badge text-bg-light" hidden></span></button>
+      <li class="nav-item" role="presentation" id="eventCommentsTabItem" data-feature="comments">
+        <button class="nav-link" id="eventCommentsTab" data-bs-toggle="tab" data-bs-target="#eventCommentsPane" type="button" role="tab" aria-controls="eventCommentsPane" aria-selected="false">Comments <span id="eventCommentsCount" class="badge text-bg-light" hidden></span></button>
       </li>
     </ul>
 
@@ -174,14 +174,14 @@
         </div>
       </section>
 
-      <section class="tab-pane fade" id="eventQuestionsPane" role="tabpanel" aria-labelledby="eventQuestionsTab" tabindex="0">
-        <div id="questionsCard" class="card mb-3" data-feature="questions">
+      <section class="tab-pane fade" id="eventCommentsPane" role="tabpanel" aria-labelledby="eventCommentsTab" tabindex="0">
+        <div id="commentsCard" class="card mb-3" data-feature="comments">
           <div class="card-header">
-            <div class="fw-bold">Questions</div>
-            <div class="small-muted">Auditor questions and responses associated with this evidence.</div>
+            <div class="fw-bold">Comments</div>
+            <div class="small-muted">Discussion of this evidence, with any files attached to it.</div>
           </div>
           <div class="card-body">
-            <div id="questions"></div>
+            <div id="comments"></div>
           </div>
         </div>
       </section>

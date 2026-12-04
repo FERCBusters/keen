@@ -21,6 +21,8 @@ LATER = (
     VERSIONS / "0050_external_auditor_questions.py",
     VERSIONS / "0063_keen_chat.py",
 )
+# A later migration that renames permissions in every group that holds them.
+RENAMES = VERSIONS / "0068_comments.py"
 
 
 def _section(start, end):
@@ -42,12 +44,17 @@ def _migration(path):
 
 def _starting_groups():
     """Each starting group with the permissions it holds once every migration
-    has run: 0049 adds the groups and later migrations add to them."""
+    has run: 0049 adds the groups, later migrations add to them and 0068
+    renames the question permissions."""
     groups = {name: list(codes) for name, _, codes in _migration(MIGRATION).GROUPS}
     for path in LATER:
         later = _migration(path)
         groups[later.GROUP] += later.ADDED
-    return groups
+    renamed = {old: new for old, new, *_ in _migration(RENAMES).PERMISSIONS}
+    return {
+        name: [renamed.get(code, code) for code in codes]
+        for name, codes in groups.items()
+    }
 
 
 def test_help_lists_exactly_the_permissions_the_api_checks():
@@ -80,11 +87,11 @@ def test_starting_groups_hold_real_permissions_and_help_describes_them():
         name: {c for c in codes if not c.endswith(".read")}
         for name, codes in groups.items()
     }
-    # Staff change nothing. External auditors run audits and ask questions,
-    # and hold no permission that edits or deletes a record.
+    # Staff change nothing. External auditors run audits and comment, and
+    # hold no permission that edits or deletes a record.
     assert writes["Staff"] == set()
-    assert writes["External auditors"] == {"audits.manage", "question.create"}
-    # stories.read comments on stories: auditors may, staff go without it.
+    assert writes["External auditors"] == {"audits.manage", "comment.create"}
+    # Auditors read stories; staff go without them.
     assert "stories.read" in groups["External auditors"]
     assert "stories.read" not in groups["Staff"]
     # Internal auditors reach every permission, directly or through one that

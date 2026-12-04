@@ -40,7 +40,7 @@ NEIGHBOURS = [
     "/v1/audits/7f1d/report/extra",
     "/v1/audits/report",
     "/v1/audits/7f1d/evidence",
-    "/v1/questions/7f1d/posts",
+    "/v1/comments/7f1d/posts",
     "/api/v1/isms/documents/7f1d/file",
 ]
 

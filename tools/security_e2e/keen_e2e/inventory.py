@@ -78,7 +78,7 @@ FALLBACK_PAGES = [
     "isms-effectiveness-metric.html",
     "audits.html",
     "audit.html",
-    "questions.html",
+    "comments.html",
     "account.html",
     "assurance.html",
     "statement-of-applicability.html",

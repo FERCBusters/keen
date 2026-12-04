@@ -44,7 +44,7 @@ DEFINITIONS = (
     ("audit_scheduling", "Scheduled audits", "audits"),
     ("sampling", "Evidence and entity sampling into audits", "audits"),
     ("event_sampling", "Event sampling as PDF or audit evidence", "evidence"),
-    ("questions", "Questions and replies", None),
+    ("comments", "Comments", None),
     ("stories", "Stories", None),
     ("incidents", "Incident actions", None),
 )
@@ -67,6 +67,8 @@ ENTITY_FEATURES = {
     "isms_legal_item": "legal_register",
     "person": "people",
     "vendor": "vendors",
+    "isms_person": "people",
+    "isms_vendor": "vendors",
     "objective": "objectives",
     "document": "documents",
     "asset": "assets",

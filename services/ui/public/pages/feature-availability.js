@@ -10,7 +10,7 @@ const pages = {
   '/event.html': 'evidence',
   '/sources.html': 'sources',
   '/source.html': 'sources',
-  '/questions.html': 'questions',
+  '/comments.html': 'comments',
   '/isms-access.html': 'access_control',
   '/isms-effectiveness-metric.html': 'effectiveness',
   '/statement-of-applicability.html': 'soa',
@@ -106,7 +106,7 @@ export function applyFeatures(me) {
     if (toggle) toggle.dataset.feature = key;
   }
   const bell = document.getElementById('navBell');
-  if (bell) bell.dataset.feature = 'questions';
+  if (bell) bell.dataset.feature = 'comments';
   apply(document);
   if (!featureEnabled(me, 'visualisations')) {
     const url = new URL(window.location.href);

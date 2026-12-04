@@ -118,7 +118,7 @@ function reads(state) {
       state.choices.push([path.split('/').pop(), url.searchParams.get('q')]);
       return state.choice(path.split('/').pop(), url.searchParams.get('q'));
     }
-    if (path === '/api/v1/questions/entities/isms_legal_item/l1') return { threads: [] };
+    if (path === '/api/v1/comments/entities/isms_legal_item/l1') return { threads: [] };
     if (path === '/api/v1/isms/legal-item/l1/changelog') return { items: [] };
     if (path === '/api/v1/stories/related/legal_item/l1') return { items: state.stories || [] };
     if (path === '/api/v1/stories') return { items: [] };
@@ -527,7 +527,7 @@ test('an item shows its details, assessments, related records and history', asyn
   assert.equal(ui.el('deleteItem').hidden, false);
   assert.equal(ui.el('sourceLink').hidden, false);
   assert.equal(ui.el('sourceLink').href, 'https://www.legislation.gov.uk/ukpga/2018/12/contents');
-  for (const tab of ['assessments', 'related', 'graph', 'questions', 'changelog'])
+  for (const tab of ['assessments', 'related', 'graph', 'comments', 'changelog'])
     assert.equal(ui.el(tab + 'Tab').disabled, false, tab);
 
   for (const id of ['statusSummary', 'assessmentSummary'])
@@ -604,7 +604,7 @@ test('an item shows its details, assessments, related records and history', asyn
   ui.el('graphTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
   assert.notEqual(ui.el('graph').querySelector('svg'), before);
 
-  assert.equal(ui.el('questionPanel').textContent.includes('No questions yet.'), true);
+  assert.equal(ui.el('commentPanel').textContent.includes('No comments yet.'), true);
   assert.match(ui.el('changelog').textContent, /No changes recorded\./);
   assert.ok(ui.calls.some((call) => call.url === '/api/v1/isms/legal-item/l1/changelog?limit=100'));
 });
@@ -1005,7 +1005,7 @@ test('a new item starts with the control for legal requirements and opens once s
   assert.equal(ui.el('draftNotice').hidden, false);
   // A draft has only its Details tab, whatever tab the address names.
   assert.deepEqual(shown, ['detailsTab']);
-  for (const tab of ['assessments', 'related', 'graph', 'questions', 'changelog'])
+  for (const tab of ['assessments', 'related', 'graph', 'comments', 'changelog'])
     assert.equal(ui.el(tab + 'Tab').disabled, true, tab);
   for (const id of ['deleteItem', 'sample', 'sourceLink']) assert.equal(ui.el(id).hidden, true, id);
   assert.equal(ui.el('inScope').value, 'true');

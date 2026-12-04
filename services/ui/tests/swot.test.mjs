@@ -132,7 +132,7 @@ test('SWOT detail renders escaped relationships and submits bounded fields with 
       if (url.pathname === '/api/v1/isms/swot') return { items: [item], total: 1 };
       if (url.pathname.includes('/changelog')) return { items: [] };
       if (url.pathname.startsWith('/api/v1/isms/swot-choices/')) return { items: [] };
-      if (url.pathname.startsWith('/api/v1/questions/entities/')) return { threads: [] };
+      if (url.pathname.startsWith('/api/v1/comments/entities/')) return { threads: [] };
       throw Error('Unexpected GET ' + url);
     },
     patch(url, body) {
@@ -250,7 +250,7 @@ test('graph wraps complete labels as text and allocates space for every line', a
   }
 });
 
-test('SWOT filters default to collapsed and question composers share consistent sizing', async (t) => {
+test('SWOT filters default to collapsed and comment composers share consistent sizing', async (t) => {
   const ui = await page(t, 'swot', {
     query: '&id=s1',
     get(url) {
@@ -268,15 +268,15 @@ test('SWOT filters default to collapsed and question composers share consistent 
       if (url.pathname === '/api/v1/isms/swot') return { items: [], total: 0 };
       if (url.pathname.includes('/changelog') || url.pathname.includes('swot-choices'))
         return { items: [] };
-      if (url.pathname.includes('/questions/entities/'))
-        return { threads: [{ id: 'q1', status: 'unanswered', posts: [] }] };
+      if (url.pathname.includes('/comments/entities/'))
+        return { can_comment: true, threads: [{ id: 'q1', can_reply: true, posts: [] }] };
       throw Error('Unexpected GET ' + url);
     },
   });
-  await settle(() => ui.el('questionPanel').querySelector('[data-thread] textarea'));
-  const reply = ui.el('questionPanel').querySelector('[data-thread] textarea');
-  assert.equal(reply.rows, ui.el('questionBody').rows);
-  assert.equal(ui.el('questionBody').placeholder, 'Write a question about this SWOT item');
+  await settle(() => ui.el('commentPanel').querySelector('[data-thread] textarea'));
+  const reply = ui.el('commentPanel').querySelector('[data-thread] textarea');
+  assert.equal(reply.rows, ui.el('commentBody').rows);
+  assert.equal(ui.el('commentBody').placeholder, 'Write a comment about this SWOT item');
   assert.equal(ui.el('filters').dataset.mospFilterDefault, 'collapsed');
   assert.ok(ui.el('filters').querySelector('[data-mosp-filter-body]').hidden);
   assert.equal(ui.el('view').closest('#filters'), null);
@@ -524,13 +524,13 @@ test('new SWOT relationships remain local, deduplicate and travel in the final c
   assert.equal(ui.el('relatedList').querySelectorAll('[data-unlink-id]').length, 1);
 });
 
-test('SWOT question authors can reply to their own threads only', async (t) => {
+test('SWOT comment threads offer the replies the API allows', async (t) => {
   const posted = [];
   const seen = [];
   const ui = await page(t, 'swot', {
     query: '&id=s1',
     // /me identifies the user by user_id; `user` is the username string.
-    me: { user: 'erin', user_id: 'u7', can_view_isms: true, can_create_questions: true },
+    me: { user: 'erin', user_id: 'u7', can_view_isms: true, can_create_comments: true },
     get(url) {
       if (url.pathname === '/api/v1/isms/swot/s1')
         return {
@@ -546,48 +546,52 @@ test('SWOT question authors can reply to their own threads only', async (t) => {
       if (url.pathname === '/api/v1/isms/swot') return { items: [], total: 0 };
       if (url.pathname.includes('/changelog') || url.pathname.includes('swot-choices'))
         return { items: [] };
-      if (url.pathname.includes('/questions/entities/'))
+      if (url.pathname.includes('/comments/entities/'))
         return {
+          can_comment: true,
           threads: [
             {
               id: 'q1',
-              status: 'answered',
+              unread: true,
+              can_reply: true,
               created_by_user_id: 'u7',
               posts: [{ author_username: 'erin', body: '<b>Why?</b>' }],
             },
             {
               id: 'q2',
-              status: 'unanswered',
               created_by_user_id: 'u9',
               posts: [{ author_username: 'sam', body: 'Other' }],
             },
-            { id: 'q3', status: 'unanswered', created_by_user_id: null, posts: [] },
+            { id: 'q3', created_by_user_id: null, posts: [] },
           ],
         };
       throw Error('Unexpected GET ' + url);
     },
     post(url, body) {
-      // Reading the threads marks their replies seen for the author.
+      // Reading the open tab's threads marks them seen.
       if (url.pathname.endsWith('/mark-seen')) seen.push(url.pathname);
       else posted.push({ path: url.pathname, body: JSON.parse(JSON.stringify(body)) });
       return {};
     },
   });
+  await settle(() => ui.el('commentPanel').querySelector('[data-thread]'));
+  ui.el('commentsPane').classList.add('active');
+  ui.el('commentsTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
   await settle(() => seen.length === 1);
-  assert.deepEqual(seen, ['/api/v1/questions/entities/isms_swot/s1/mark-seen']);
-  const panel = ui.el('questionPanel');
-  const replies = [...panel.querySelectorAll('[data-question-action="reply"]')];
+  assert.deepEqual(seen, ['/api/v1/comments/entities/isms_swot/s1/mark-seen']);
+  const panel = ui.el('commentPanel');
+  const replies = [...panel.querySelectorAll('[data-comment-action="reply"]')];
   assert.deepEqual(
     replies.map((button) => button.closest('[data-thread]').dataset.thread),
     ['q1'],
   );
   assert.equal(panel.querySelector('b'), null);
   assert.match(panel.textContent, /<b>Why\?<\/b>/);
-  ui.el('questionReply-q1').value = 'Thanks, resolved';
+  ui.el('commentReply-q1').value = 'Thanks, resolved';
   replies[0].click();
   await settle(() => posted.length === 1);
   assert.deepEqual(posted[0], {
-    path: '/api/v1/questions/q1/posts',
+    path: '/api/v1/comments/q1/posts',
     body: { body: 'Thanks, resolved' },
   });
 });
@@ -849,7 +853,7 @@ test('SWOT relationships that resolve to another host link nowhere', async (t) =
       if (url.pathname === '/api/v1/isms/swot') return { items: [item], total: 1 };
       if (url.pathname.includes('/changelog')) return { items: [] };
       if (url.pathname.startsWith('/api/v1/isms/swot-choices/')) return { items: [] };
-      if (url.pathname.startsWith('/api/v1/questions/entities/')) return { threads: [] };
+      if (url.pathname.startsWith('/api/v1/comments/entities/')) return { threads: [] };
       throw Error('Unexpected GET ' + url);
     },
   });
@@ -894,7 +898,7 @@ test('a SWOT item relates to legal register items among its other relationships'
         if (url.pathname === '/api/v1/isms/swot') return { items: [item], total: 1 };
         if (url.pathname.includes('/changelog')) return { items: [] };
         if (url.pathname.startsWith('/api/v1/isms/swot-choices/')) return { items: [] };
-        if (url.pathname.startsWith('/api/v1/questions/entities/')) return { threads: [] };
+        if (url.pathname.startsWith('/api/v1/comments/entities/')) return { threads: [] };
         throw Error('Unexpected GET ' + url);
       },
     });
@@ -942,7 +946,7 @@ test('a saved SWOT item lists the stories that include it in a card among its re
         if (url.pathname === '/api/v1/isms/meta') return { users: [], controls: [], clauses: [] };
         if (url.pathname.includes('/changelog')) return { items: [] };
         if (url.pathname.startsWith('/api/v1/isms/swot-choices/')) return { items: [] };
-        if (url.pathname.startsWith('/api/v1/questions/entities/')) return { threads: [] };
+        if (url.pathname.startsWith('/api/v1/comments/entities/')) return { threads: [] };
         if (url.pathname === '/api/v1/isms/swot') return { items: [item], total: 1 };
         if (url.pathname === '/api/v1/stories/related/swot/s1')
           return {

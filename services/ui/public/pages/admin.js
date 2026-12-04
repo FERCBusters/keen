@@ -387,7 +387,7 @@ function renderUsers(users) {
         !(await confirmAction({
           title: `Delete ${username}`,
           message:
-            'Delete this account permanently? The account row is removed; historical audit and question records keep a blank or deleted author.',
+            'Delete this account permanently? The account row is removed; historical audit and comment records keep a blank or deleted author.',
           confirmLabel: 'Delete',
           danger: true,
         }))

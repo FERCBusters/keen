@@ -1,6 +1,6 @@
-// One story: its timeline, flow chart, controls and clauses, comments,
-// questions and changelog.
-import { mountQuestionThreads } from '/pages/question-threads.js';
+// One story: its timeline, flow chart, controls and clauses, comments and
+// changelog.
+import { mountCommentThreads } from '/pages/comment-threads.js';
 import {
   errorText,
   initNavbar,
@@ -120,8 +120,6 @@ function render() {
   $('addItems').hidden = !story.can_edit;
   $('flowToolbar').hidden = !story.can_edit;
   $('flowHint').hidden = !story.can_edit;
-  $('commentForm').hidden = false;
-  $('commentCount').textContent = story.comment_count ? String(story.comment_count) : '';
   const controls = story.controls;
   $('controlsLine').hidden = !controls.length;
   $('controlsList').innerHTML = controls
@@ -481,59 +479,14 @@ window.addEventListener('beforeunload', (ev) => {
 
 // --- Comments ----------------------------------------------------------------
 
-async function loadComments() {
-  const data = await apiGet(`${base}/comments`);
-  const items = data.items;
-  $('comments').innerHTML = items.length
-    ? items
-        .map(
-          (c) => `<article class="card card-body mb-2" data-comment-id="${esc(c.id)}">
-        <div class="small-muted">${esc(c.created_by || 'unknown')} · ${esc(fmtTs(c.created_at))}${c.can_delete ? ` <button class="btn btn-link btn-sm p-0 ms-2" type="button" data-delete-comment="${esc(c.id)}">Delete</button>` : ''}</div>
-        <p class="mb-0 story-note">${esc(c.body)}</p>
-      </article>`,
-        )
-        .join('')
-    : '<p class="small-muted">No comments yet.</p>';
-  $('commentCount').textContent = items.length ? String(items.length) : '';
-}
-$('commentForm').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  try {
-    await apiPost(`${base}/comments`, { body: $('commentBody').value });
-    $('commentBody').value = '';
-    await loadComments();
-  } catch (error) {
-    fail(error);
-  }
-});
-$('comments').addEventListener('click', async (ev) => {
-  const button = ev.target.closest('[data-delete-comment]');
-  if (!button) return;
-  if (
-    !(await confirmAction({
-      title: 'Delete comment',
-      message: 'Delete this comment?',
-      confirmLabel: 'Delete',
-    }))
-  )
-    return;
-  try {
-    await apiDelete(`${base}/comments/${encodeURIComponent(button.dataset.deleteComment)}`);
-    await loadComments();
-  } catch (error) {
-    fail(error);
-  }
-});
-
-// --- Questions ---------------------------------------------------------------
-
-const storyQuestions = mountQuestionThreads({
-  panel: $('questionPanel'),
+const storyComments = mountCommentThreads({
+  panel: $('commentPanel'),
   me,
   status: $('status'),
-  placeholder: 'Write a question about this story',
-  // The page stops before loading questions when no story is named.
-  base: () => `/api/v1/questions/entities/story/${encodeURIComponent(storyId)}`,
+  placeholder: 'Write a comment about this story',
+  // The page stops before loading comments when no story is named.
+  entity: () => ({ type: 'story', id: storyId }),
+  onCount: (count) => ($('commentCount').textContent = count ? String(count) : ''),
 });
 
 // --- Start -------------------------------------------------------------------
@@ -543,13 +496,12 @@ try {
   await load();
   kindFieldsVisible();
   const tab = params.get('tab');
-  if (['flow', 'framework', 'comments', 'questions', 'changelog'].includes(tab)) {
+  if (['flow', 'framework', 'comments', 'changelog'].includes(tab)) {
     window.bootstrap?.Tab.getOrCreateInstance($(`${tab}Tab`))?.show();
   }
   if (tab === 'framework') await loadCatalogue();
   await Promise.all([
-    loadComments(),
-    storyQuestions.refresh(),
+    storyComments.refresh(),
     loadEntityChangelog($('changelog'), `${base}/changelog?limit=100`, {
       empty: 'No changes recorded.',
     }),

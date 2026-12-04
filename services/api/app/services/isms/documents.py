@@ -19,7 +19,6 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     BookStackSectionEvidence,
     IsmsDocument,
-    IsmsDocumentComment,
     IsmsDocumentFolder,
     IsmsDocumentRevision,
     User,
@@ -34,8 +33,8 @@ from app.storage.s3 import put_file
 from .common import _by_id_or_404, _list_response, _record
 from .constants import DOCUMENT_TYPES
 from .mutations import _apply_links, _delete_entity_links
-from .schemas import DocumentCommentPayload, DocumentFolderPayload, DocumentPayload
-from .serializers import _document_out, _user_summary
+from .schemas import DocumentFolderPayload, DocumentPayload
+from .serializers import _document_out
 
 MAX_DOCUMENT_BYTES = MAX_FILE_UPLOAD
 
@@ -200,45 +199,6 @@ def get_document_revision(
         "version": row.version,
         "sha256": row.sha256,
         "content_html": row.content_html,
-        "created_at": row.created_at.isoformat(),
-    }
-
-
-def list_document_comments(*, document_id: uuid.UUID, user: User, db: Session):
-    if db.get(IsmsDocument, document_id) is None:
-        raise DomainError(status_code=404, detail="Document not found")
-    return [
-        {
-            "id": str(row.id),
-            "body": row.body,
-            "author": _user_summary(row.author),
-            "created_at": row.created_at.isoformat(),
-        }
-        for row in db.query(IsmsDocumentComment)
-        .filter_by(document_id=document_id)
-        .order_by(IsmsDocumentComment.created_at.asc())
-        .all()
-    ]
-
-
-def create_document_comment(
-    *, document_id: uuid.UUID, payload: DocumentCommentPayload, user: User, db: Session
-):
-    if db.get(IsmsDocument, document_id) is None:
-        raise DomainError(status_code=404, detail="Document not found")
-    row = IsmsDocumentComment(
-        document_id=document_id,
-        body=payload.body.strip(),
-        author_user_id=user.id,
-        created_at=_utcnow(),
-    )
-    if not row.body:
-        raise DomainError(status_code=400, detail="Comment cannot be empty")
-    db.add(row)
-    db.commit()
-    return {
-        "id": str(row.id),
-        "body": row.body,
         "created_at": row.created_at.isoformat(),
     }
 

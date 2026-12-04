@@ -28,14 +28,12 @@ from mosp.security import csrf, oidc
 from sqlalchemy.orm import sessionmaker
 
 # Imported fixtures: the assembled application with an in-memory session
-# store, and the production middleware with a notification socket client.
+# store, and the production middleware.
 from tests.test_assembled_authority_regressions import BASE, keen  # noqa: F401
 from tests.test_security_design_contracts import (  # noqa: F401
     ORIGIN,
-    _notification_client,
     production_client,
 )
-from tests.timing import measured
 
 ISSUER = "https://tenant.auth0.example/"
 CLIENT_ID = "tenant-client"
@@ -350,30 +348,14 @@ def test_an_ended_demo_answers_only_its_status(keen, monkeypatch):  # noqa: F811
         assert (response.status_code, response.json()) == (410, ENDED), path
 
 
-def test_a_live_notification_socket_closes_when_the_demo_ends(
+def test_an_ended_demo_still_serves_no_websocket(
     production_client,  # noqa: F811 - fixture imported above
     monkeypatch,
 ):
-    from mosp.realtime.notifications import notification_hub
     from starlette.websockets import WebSocketDisconnect
 
-    client, _ = _notification_client(production_client, monkeypatch, recheck=60)
-    _demo_ends_at(monkeypatch, datetime.now(timezone.utc) + timedelta(seconds=1))
-
-    with (
-        measured(time.monotonic) as timing,
-        client.websocket_connect("/ws/notifications", headers=ORIGIN) as socket,
-    ):
-        assert socket.receive_json()["type"] == "questions.unread_replies_count"
-        with pytest.raises(WebSocketDisconnect) as closed:
-            socket.receive_json()
-    assert closed.value.code == 1008
-    assert 0.5 < timing.seconds < 10
-    assert not notification_hub._user_sockets
-
-    # After the end, a new socket is closed before it reaches the application.
-    with pytest.raises(WebSocketDisconnect) as refused:
+    client, *_ = production_client
+    _demo_ends_at(monkeypatch, datetime.now(timezone.utc) - timedelta(seconds=1))
+    with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect("/ws/notifications", headers=ORIGIN):
             pass
-    assert refused.value.code == 1008
-    assert not notification_hub._user_sockets

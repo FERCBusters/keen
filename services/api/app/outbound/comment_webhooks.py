@@ -4,7 +4,6 @@ import json
 import logging
 from dataclasses import dataclass
 from typing import Any, Iterable
-from urllib.parse import urlencode
 
 import httpx2 as httpx
 from mosp.security.regex import scan_pattern
@@ -72,11 +71,14 @@ def _abs_url(path: str) -> str:
     return settings.public_base_url + path
 
 
-def build_question_links(*, event_id: str, thread_id: str) -> dict[str, str]:
-    qs = urlencode({"id": event_id, "thread": thread_id})
+def build_comment_links(record_path: str) -> dict[str, str]:
+    """Absolute links to the thread on its record and to the comments list.
+
+    ``record_path`` is the Keen path ``targets.Target.url`` builds.
+    """
     return {
-        "event": _abs_url(f"/event.html?{qs}#questions"),
-        "admin_queue": _abs_url("/questions.html"),
+        "record": _abs_url(record_path),
+        "comments": _abs_url("/comments.html"),
     }
 
 
@@ -94,31 +96,31 @@ class OutboundWebhookConfig:
     def from_settings(cls, *, event: str = "created") -> "OutboundWebhookConfig":
         """Build a config from env.
 
-        event: "created" (new question) or "reply" (new post on existing thread).
+        event: "created" (new thread) or "reply" (new post on existing thread).
         """
 
-        # Anything other than a reply reads the question URLs.
+        # Anything other than a reply reads the comment URLs.
         ev = (event or "created").strip().lower()
         if ev == "reply":
-            use_fallback = settings.question_reply_webhook_use_question_urls_if_empty
+            use_fallback = settings.comment_reply_webhook_use_comment_urls_if_empty
 
-            slack_raw = settings.question_reply_webhook_slack_urls or (
-                settings.question_webhook_slack_urls if use_fallback else ""
+            slack_raw = settings.comment_reply_webhook_slack_urls or (
+                settings.comment_webhook_slack_urls if use_fallback else ""
             )
-            teams_raw = settings.question_reply_webhook_teams_urls or (
-                settings.question_webhook_teams_urls if use_fallback else ""
+            teams_raw = settings.comment_reply_webhook_teams_urls or (
+                settings.comment_webhook_teams_urls if use_fallback else ""
             )
-            gchat_raw = settings.question_reply_webhook_google_chat_urls or (
-                settings.question_webhook_google_chat_urls if use_fallback else ""
+            gchat_raw = settings.comment_reply_webhook_google_chat_urls or (
+                settings.comment_webhook_google_chat_urls if use_fallback else ""
             )
-            generic_raw = settings.question_reply_webhook_generic_urls or (
-                settings.question_webhook_generic_urls if use_fallback else ""
+            generic_raw = settings.comment_reply_webhook_generic_urls or (
+                settings.comment_webhook_generic_urls if use_fallback else ""
             )
         else:
-            slack_raw = settings.question_webhook_slack_urls
-            teams_raw = settings.question_webhook_teams_urls
-            gchat_raw = settings.question_webhook_google_chat_urls
-            generic_raw = settings.question_webhook_generic_urls
+            slack_raw = settings.comment_webhook_slack_urls
+            teams_raw = settings.comment_webhook_teams_urls
+            gchat_raw = settings.comment_webhook_google_chat_urls
+            generic_raw = settings.comment_webhook_generic_urls
 
         return cls(
             slack_urls=_split_urls(slack_raw),
@@ -126,12 +128,12 @@ class OutboundWebhookConfig:
             google_chat_urls=_split_urls(gchat_raw),
             generic_urls=_split_urls(generic_raw),
             generic_headers=_parse_json_headers(
-                settings.question_webhook_generic_headers_json
+                settings.comment_webhook_generic_headers_json
             ),
             generic_signing_secret=str(
-                settings.question_webhook_signing_secret or ""
+                settings.comment_webhook_signing_secret or ""
             ).strip(),
-            timeout_seconds=float(settings.question_webhook_timeout_seconds or 6.0),
+            timeout_seconds=float(settings.comment_webhook_timeout_seconds or 6.0),
         )
 
     def any_enabled(self) -> bool:
@@ -143,38 +145,45 @@ class OutboundWebhookConfig:
         )
 
 
+CREATED = "keen.comment.created"
+REPLIED = "keen.comment.replied"
+
+
 def build_generic_payload(
     *,
-    event: dict[str, Any],
+    record: dict[str, Any],
     thread: dict[str, Any],
     post: dict[str, Any],
-    controls: list[dict[str, Any]] | None,
     links: dict[str, str],
-    event_type: str = "keen.question.created",
+    event: dict[str, Any] | None = None,
+    controls: list[dict[str, Any]] | None = None,
+    event_type: str = CREATED,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build the canonical JSON payload sent to generic webhooks.
 
-    event_type:
-      - keen.question.created
-      - keen.question.replied
+    event_type is keen.comment.created or keen.comment.replied. ``event`` and
+    ``controls`` describe an evidence event and its mapped controls, for a
+    thread on an event.
     """
 
     payload: dict[str, Any] = {
         "type": event_type,
-        "event": event,
+        "record": record,
         "thread": thread,
         "post": post,
-        "controls": controls or [],
         "links": links,
     }
+    if event is not None:
+        payload["event"] = event
+        payload["controls"] = controls or []
     if extra:
         payload.update(extra)
     return payload
 
 
-# Question text, usernames and event summaries (which come from evidence
-# sources) are untrusted. Each chat service reads its own syntax in message text:
+# Comment text, usernames, record titles and event summaries (which come from
+# evidence sources) are untrusted. Each chat service reads its own syntax in message text:
 # <url|label> links and <!channel> or <users/all> mentions in Slack and Google
 # Chat, [label](url) links in Teams. Slack documents entity escapes for its
 # syntax; Google Chat documents none, so its brackets become lookalikes, as do
@@ -198,16 +207,14 @@ def _compact_text(payload: dict[str, Any], table: dict[int, str] | None = None) 
     ``table`` neutralises the chat service's markup in untrusted values.
     """
 
-    ev = payload.get("event") or {}
+    record = payload.get("record") or {}
+    ev = payload.get("event")
     post = payload.get("post") or {}
     thread = payload.get("thread") or {}
     links = payload.get("links") or {}
-    event_type = str(payload.get("type") or "").strip()
+    reply = payload.get("type") == REPLIED
 
-    ev_sum = _plain(ev.get("summary") or "(no summary)", table)
-    ev_source = _plain(ev.get("source") or "", table)
-    ev_ts = _plain(ev.get("timestamp") or "", table)
-
+    label = _plain(record.get("label") or "a record", table)
     thread_author = _plain(
         thread.get("created_by_username") or thread.get("created_by_user_id") or "",
         table,
@@ -215,70 +222,52 @@ def _compact_text(payload: dict[str, Any], table: dict[int, str] | None = None) 
     post_author = _plain(
         post.get("author_username") or post.get("author_user_id") or "", table
     )
-
     body = _plain(post.get("body") or "", table)
 
-    ctrls = payload.get("controls") or []
+    lines = [f"New reply on {label}" if reply else f"New comment on {label}"]
+    if ev:
+        source = _plain(ev.get("source") or "", table)
+        when = _plain(ev.get("timestamp") or "", table)
+        lines.append(f"Source: {source}{(' · ' + when) if when else ''}")
+    if reply:
+        as_role = _plain((payload.get("reply") or {}).get("as") or "", table).strip()
+        if thread_author:
+            lines.append(f"Thread started by: {thread_author}")
+        if post_author:
+            lines.append(
+                f"Replied by: {post_author} ({as_role})"
+                if as_role
+                else f"Replied by: {post_author}"
+            )
+    elif thread_author:
+        lines.append(f"Comment by: {thread_author}")
+
     ctrl_refs = [
         _plain(ref, table)
-        for c in ctrls
+        for c in payload.get("controls") or []
         if (ref := str((c or {}).get("ref") or "").strip())
     ]
-
     ctrl_part = f"\nControls: {', '.join(ctrl_refs[:12])}" if ctrl_refs else ""
     if len(ctrl_refs) > 12:
         ctrl_part += f" (+{len(ctrl_refs) - 12} more)"
 
-    link = str(links.get("event") or "")
+    link = str(links.get("record") or "")
     link_part = f"\nOpen: {link}" if link else ""
 
-    lines: list[str] = []
-
-    if event_type == "keen.question.replied":
-        reply = payload.get("reply") or {}
-        as_role = _plain(reply.get("as") or "", table).strip()
-        header = "New reply on question"
-        if as_role:
-            header = f"New {as_role} reply on question"
-
-        lines.append(header)
-        lines.append(f"Event: {ev_sum}")
-        lines.append(f"Source: {ev_source}{(' · ' + ev_ts) if ev_ts else ''}")
-        if thread_author:
-            lines.append(f"Thread author: {thread_author}")
-        if post_author:
-            if as_role:
-                lines.append(f"Replied by: {post_author} ({as_role})")
-            else:
-                lines.append(f"Replied by: {post_author}")
-        st = _plain(thread.get("status") or "", table).strip()
-        if st:
-            lines.append(f"Thread status: {st}")
-    else:
-        lines.append("New question on event")
-        lines.append(f"Event: {ev_sum}")
-        lines.append(f"Source: {ev_source}{(' · ' + ev_ts) if ev_ts else ''}")
-        if thread_author:
-            lines.append(f"Asked by: {thread_author}")
-
-    head = "\n".join([line for line in lines if str(line).strip()])
-
+    head = "\n".join(line for line in lines if line.strip())
     return f"{head}\n\n{body}".strip() + ctrl_part + link_part
 
 
 def slack_payload(payload: dict[str, Any]) -> dict[str, Any]:
     links = payload.get("links") or {}
-    ev_link = str(links.get("event") or "")
+    link = str(links.get("record") or "")
     text = _compact_text(payload, _SLACK_TEXT)
 
     # Slack supports mrkdwn and <url|label>.
-    if ev_link:
-        text = text.replace(f"Open: {ev_link}", f"Open: <{ev_link}|View in Keen>")
+    if link:
+        text = text.replace(f"Open: {link}", f"Open: <{link}|View in Keen>")
 
-    event_type = str(payload.get("type") or "").strip()
-    emoji = (
-        ":question:" if event_type == "keen.question.created" else ":speech_balloon:"
-    )
+    emoji = ":speech_balloon:" if payload.get("type") == REPLIED else ":memo:"
     return {"text": f"{emoji} {text}"}
 
 
@@ -288,24 +277,23 @@ def google_chat_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 def teams_payload(payload: dict[str, Any]) -> dict[str, Any]:
     links = payload.get("links") or {}
-    ev_link = str(links.get("event") or "")
-    event_type = str(payload.get("type") or "").strip()
-    is_reply = event_type == "keen.question.replied"
+    link = str(links.get("record") or "")
+    is_reply = payload.get("type") == REPLIED
 
     # Microsoft Teams Incoming Webhook (MessageCard)
-    ev = payload.get("event") or {}
+    record = payload.get("record") or {}
     title = _plain(
-        ev.get("summary") or ("New reply" if is_reply else "New question"),
+        record.get("label") or ("New reply" if is_reply else "New comment"),
         _TEAMS_TEXT,
     )
     txt = _compact_text(payload, _TEAMS_TEXT)
-    if ev_link:
+    if link:
         # MessageCard supports basic markdown links.
-        txt += f"\n\n[View in Keen]({ev_link})"
+        txt += f"\n\n[View in Keen]({link})"
     return {
         "@type": "MessageCard",
         "@context": "https://schema.org/extensions",
-        "summary": "Keen question reply" if is_reply else "Keen question",
+        "summary": "Keen comment reply" if is_reply else "Keen comment",
         "title": f"Keen: {title}",
         "text": txt,
     }
@@ -370,10 +358,10 @@ def _send_many(
     return sent, failed
 
 
-def send_question_created_webhooks(
+def send_comment_created_webhooks(
     config: OutboundWebhookConfig, generic_payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Send the 'question created' webhook fanout.
+    """Send the 'comment created' webhook fanout.
 
     Returns a dict with counts by channel (best-effort).
     Raises _TemporarySendError for retry-worthy errors.
@@ -452,13 +440,13 @@ def send_question_created_webhooks(
     return out
 
 
-def send_question_reply_webhooks(
+def send_comment_reply_webhooks(
     config: OutboundWebhookConfig, generic_payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Send the 'question replied' webhook fanout.
+    """Send the 'comment replied' webhook fanout.
 
-    This reuses the same fanout implementation as question creation; the payload's
-    `type` should be `keen.question.replied`.
+    This reuses the same fanout implementation as a new thread; the payload's
+    `type` should be `keen.comment.replied`.
     """
 
-    return send_question_created_webhooks(config, generic_payload)
+    return send_comment_created_webhooks(config, generic_payload)

@@ -39,15 +39,11 @@ function story(overrides = {}) {
     items: [note],
     links: [],
     controls: [],
-    comment_count: 0,
     ...overrides,
   };
 }
 
-async function open(
-  t,
-  { query = '&id=s1', detail = story(), comments = [], confirm = true, get } = {},
-) {
+async function open(t, { query = '&id=s1', detail = story(), confirm = true, get } = {}) {
   const requests = [];
   const ui = await page(t, 'story', {
     query,
@@ -59,9 +55,8 @@ async function open(
         if (answer !== undefined) return answer;
       }
       if (url.pathname === '/api/v1/stories/s1') return structuredClone(detail);
-      if (url.pathname === '/api/v1/stories/s1/comments') return { items: comments };
       if (url.pathname === '/api/v1/stories/s1/changelog') return { items: [] };
-      if (url.pathname === '/api/v1/questions/entities/story/s1') return { threads: [] };
+      if (url.pathname === '/api/v1/comments/entities/story/s1') return { threads: [] };
       throw new Error('Unexpected GET ' + url);
     },
     patch: async (url, body) => {
@@ -166,33 +161,4 @@ test('declining to remove an item keeps it, and clicks elsewhere on the timeline
   assert.equal(ui.confirmations[0].title, 'Remove item from story');
   assert.deepEqual(requests, []);
   assert.ok(ui.el('timeline').querySelector('[data-item-id="i-note"]'));
-});
-
-test('comments by deleted accounts are unattributed, and declining or missing Delete keeps them', async (t) => {
-  const { ui, requests } = await open(t, {
-    confirm: false,
-    comments: [
-      {
-        id: 'k1',
-        body: 'Rotated <b>keys</b>',
-        created_by_user_id: null,
-        created_by: null,
-        created_at: '2026-05-01T13:00:00',
-        can_delete: true,
-      },
-    ],
-  });
-  await settle(() => ui.el('comments').querySelector('[data-comment-id]'));
-  const comment = ui.el('comments').querySelector('[data-comment-id="k1"]');
-  assert.match(comment.querySelector('.small-muted').textContent, /^unknown · 2026-05-01T13:00:00/);
-  assert.equal(comment.querySelector('b'), null);
-  comment.querySelector('.story-note').click();
-  await pause();
-  assert.deepEqual(ui.confirmations, []);
-  comment.querySelector('[data-delete-comment]').click();
-  await settle(() => ui.confirmations.length === 1);
-  await pause();
-  assert.equal(ui.confirmations[0].title, 'Delete comment');
-  assert.deepEqual(requests, []);
-  assert.ok(ui.el('comments').querySelector('[data-comment-id="k1"]'));
 });

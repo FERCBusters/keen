@@ -1,5 +1,5 @@
 import { featureEnabled } from '/pages/feature-availability.js';
-import { mountQuestionThreads } from '/pages/question-threads.js';
+import { mountCommentThreads } from '/pages/comment-threads.js';
 import {
   errorText,
   initNavbar,
@@ -39,13 +39,12 @@ const itemId = params.get('id'),
   isNew = params.has('new'),
   base = '/api/v1/isms/swot';
 const fw = `framework=${encodeURIComponent(framework)}`;
-const swotQuestions = mountQuestionThreads({
-  panel: $('questionPanel'),
+const swotComments = mountCommentThreads({
+  panel: $('commentPanel'),
   me,
   status: $('status'),
-  placeholder: 'Write a question about this SWOT item',
-  base: () =>
-    itemId ? `/api/v1/questions/entities/isms_swot/${encodeURIComponent(itemId)}` : null,
+  placeholder: 'Write a comment about this SWOT item',
+  entity: () => ({ type: 'isms_swot', id: itemId }),
 });
 let row = null,
   rows = [],
@@ -286,21 +285,21 @@ async function loadDetail() {
   $('linkForm').hidden = !manage;
   $('draftNotice').hidden = !isNew;
   $('saveDraft').hidden = !isNew || !manage;
-  $('questionsTab').disabled = isNew;
+  $('commentsTab').disabled = isNew;
   $('changelogTab').disabled = isNew;
   renderRelations();
   await choices('linkType', 'linkItem');
   if (row) {
     renderRelations();
-    await swotQuestions.refresh();
+    await swotComments.refresh();
     await loadEntityChangelog(
       $('changelog'),
       `/api/v1/isms/swot/${encodeURIComponent(itemId)}/changelog?limit=100`,
       { empty: 'No changes recorded.' },
     );
   } else {
-    // A draft's Questions pane asks for a save first.
-    await swotQuestions.refresh();
+    // A draft's Comments pane asks for a save first.
+    await swotComments.refresh();
   }
 }
 let filterTimer;
@@ -481,7 +480,7 @@ try {
       });
       renderRelations();
     }
-    const tab = ['details', 'related', 'visualisation', 'questions', 'changelog'].includes(
+    const tab = ['details', 'related', 'visualisation', 'comments', 'changelog'].includes(
       params.get('tab'),
     )
       ? params.get('tab')

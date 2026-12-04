@@ -1,7 +1,7 @@
 """Stories through the assembled application.
 
 A story holds events, risks, ISMS records and notes with a timeline and a flow
-chart. Three permissions govern it: stories.read views and comments,
+chart. Three permissions govern it: stories.read views stories,
 stories.manage creates and edits its holder's own stories, stories.admin edits
 any story. Every item is shown only to readers who can read the referenced
 record themselves, and adding an item needs that same access.
@@ -593,62 +593,44 @@ def test_layout_names_only_the_story_own_items(world):
 # --- Comments -------------------------------------------------------------------
 
 
-def test_readers_comment_and_delete_their_own_comments(world):
+def test_a_story_needs_a_title(world):
+    author = world.client("stories.manage")
+    refused = author.post(
+        f"/v1/stories?framework={FW}", json={"title": "  \n "}, headers=unsafe(author)
+    )
+    assert (refused.status_code, refused.json()) == (
+        400,
+        {"detail": "title is required"},
+    )
+
+
+def test_story_comments_are_shared_comment_threads_that_leave_the_story_alone(world):
     author = world.client("stories.manage")
     story = world.create(author)
-    reader = world.client("stories.read")
-    other = world.client("stories.read")
-    admin = world.client("stories.admin")
-    path = f"/v1/stories/{story['id']}/comments"
-
-    refused_2 = world.client().post(
-        path, json={"body": "x"}, headers=unsafe(world.client())
+    sid = story["id"]
+    reader = world.client("stories.read", "comment.create")
+    # The story's own comment routes are gone: a read finds nothing and a
+    # write meets the default refusal for unlisted writes.
+    gone = reader.get(f"/v1/stories/{sid}/comments")
+    assert gone.status_code in (404, 405), gone.text
+    refused = reader.post(
+        f"/v1/stories/{sid}/comments", json={"body": "x"}, headers=unsafe(reader)
     )
-    assert (refused_2.status_code, refused_2.json()) == (
-        403,
-        {"detail": "CSRF token missing or invalid"},
-    )
-    posted = reader.post(
-        path, json={"body": "  Looks complete.  "}, headers=unsafe(reader)
-    )
-    assert posted.status_code == 200, posted.text
-    comment = posted.json()
-    assert (comment["body"], comment["can_delete"]) == ("Looks complete.", True)
-    refused_2 = reader.post(path, json={"body": "   "}, headers=unsafe(reader))
-    assert (refused_2.status_code, refused_2.json()) == (
-        400,
-        {"detail": "comment is required"},
-    )
-    listed = other.get(path).json()["items"]
-    assert [(c["body"], c["can_delete"]) for c in listed] == [
-        ("Looks complete.", False)
-    ]
-    assert admin.get(path).json()["items"][0]["can_delete"] is True
-    # Comments do not bump the story version; its count is reported.
-    detail = reader.get(f"/v1/stories/{story['id']}").json()
-    assert (detail["version"], detail["comment_count"]) == (1, 1)
-
-    refused = other.delete(f"{path}/{comment['id']}", headers=unsafe(other))
     assert (refused.status_code, refused.json()) == (
         403,
-        {"detail": "You can delete your own comments"},
+        {"detail": "Read-only users cannot perform write actions"},
     )
-    refused_2 = other.delete(f"{path}/{uuid.uuid4()}", headers=unsafe(other))
-    assert (refused_2.status_code, refused_2.json()) == (
-        404,
-        {"detail": "Comment not found"},
+    posted = reader.post(
+        f"/v1/comments/entities/story/{sid}",
+        json={"body": "Looks complete."},
+        headers=unsafe(reader),
     )
-    assert (
-        admin.delete(f"{path}/{comment['id']}", headers=unsafe(admin)).status_code
-        == 200
-    )
-    assert reader.get(path).json()["items"] == []
-    # Authors remove their own comments without stories.admin.
-    own = reader.post(path, json={"body": "Mine"}, headers=unsafe(reader)).json()
-    assert (
-        reader.delete(f"{path}/{own['id']}", headers=unsafe(reader)).status_code == 200
-    )
-    assert reader.get(path).json()["items"] == []
+    assert posted.status_code == 200, posted.text
+    # A comment changes neither the story's version nor its history.
+    detail = reader.get(f"/v1/stories/{sid}").json()
+    assert detail["version"] == 1 and "comment_count" not in detail
+    log = reader.get(f"/v1/stories/{sid}/changelog").json()["items"]
+    assert [entry["action"] for entry in log] == ["created"]
 
 
 # --- Other features -------------------------------------------------------------
@@ -694,33 +676,29 @@ def test_sampling_a_story_into_an_audit_needs_story_read_access(world):
     assert sample["entity"]["missing"] is True
 
 
-def test_questions_target_stories_readers_can_see(world):
+def test_comments_target_stories_readers_can_see(world):
     author = world.client("stories.manage")
     story = world.create(author)
-    asker = world.client("stories.read", "question.create")
-    path = f"/v1/questions/entities/story/{story['id']}"
+    asker = world.client("stories.read", "comment.create")
+    path = f"/v1/comments/entities/story/{story['id']}"
     posted = asker.post(
         path, json={"body": "Why was the export allowed?"}, headers=unsafe(asker)
     )
     assert posted.status_code == 200, posted.text
     (thread,) = asker.get(path).json()["threads"]
-    assert thread["target_label"] == "Story: open - Payroll export incident"
-    assert thread["target_url"] == (
-        f"/story.html?id={story['id']}&tab=questions&thread={thread['id']}"
+    (listed,) = asker.get("/v1/comments", params={"view": "mine"}).json()["items"]
+    assert listed["target_label"] == "Story: open - Payroll export incident"
+    assert listed["target_url"] == (
+        f"/story.html?id={story['id']}&tab=comments&thread={thread['id']}"
     )
-    stranger = world.client("question.create")
+    not_found = (404, {"detail": "Record not found"})
+    stranger = world.client("comment.create")
     refused = stranger.get(path)
-    assert (refused.status_code, refused.json()) == (
-        403,
-        {"detail": "stories.read permission required"},
-    )
+    assert (refused.status_code, refused.json()) == not_found
     refused = stranger.post(path, json={"body": "x"}, headers=unsafe(stranger))
-    assert (refused.status_code, refused.json()) == (
-        403,
-        {"detail": "stories.read permission required"},
-    )
-    unknown = asker.get(f"/v1/questions/entities/story/{uuid.uuid4()}")
-    assert (unknown.status_code, unknown.json()) == (404, {"detail": "Story not found"})
+    assert (refused.status_code, refused.json()) == not_found
+    unknown = asker.get(f"/v1/comments/entities/story/{uuid.uuid4()}")
+    assert (unknown.status_code, unknown.json()) == not_found
 
 
 def test_changes_are_recorded_in_the_story_changelog(world):
@@ -732,9 +710,6 @@ def test_changes_are_recorded_in_the_story_changelog(world):
         json={"positions": [], "links": [], "expected_version": 1},
         headers=unsafe(author),
     )
-    author.post(
-        f"/v1/stories/{sid}/comments", json={"body": "noted"}, headers=unsafe(author)
-    )
     author.patch(
         f"/v1/stories/{sid}",
         json={"status": "closed", "expected_version": 2},
@@ -743,7 +718,6 @@ def test_changes_are_recorded_in_the_story_changelog(world):
     log = author.get(f"/v1/stories/{sid}/changelog").json()["items"]
     assert [e["action"] for e in log] == [
         "updated",
-        "comment_added",
         "layout_saved",
         "created",
     ]
@@ -1063,9 +1037,6 @@ def test_the_service_checks_permissions_itself(world):
             world.db, world.keen.user("stories.manage"), story["id"]
         )
     world.db.rollback()
-    assert service.readable_story(world.db, nobody, story["id"]) is None
-    assert service.readable_story(world.db, reader, story["id"]).title == "Service"
-    assert service.readable_story(world.db, reader, "not-a-uuid") is None
 
 
 def test_story_edits_change_named_fields_and_keep_items_to_their_action(world):
@@ -1135,38 +1106,6 @@ def test_an_event_item_needs_an_existing_event(world):
     assert missing.status_code == 404
     assert missing.json()["detail"] == "Event not found"
     assert world.db.query(StoryItem).count() == 0
-
-
-def test_a_story_holds_a_bounded_number_of_comments(world):
-    from app.db.models import StoryComment
-
-    author = world.client("stories.manage")
-    story = world.create(author)
-    reader_user = world.keen.user("stories.read")
-    reader = world.keen.client(reader_user)
-    story_id = uuid.UUID(story["id"])
-    for index in range(service.MAX_COMMENTS):
-        world.db.add(
-            StoryComment(
-                story_id=story_id,
-                body=f"Comment {index}",
-                created_by_user_id=reader_user.id,
-            )
-        )
-    world.db.commit()
-    refused = reader.post(
-        f"/v1/stories/{story['id']}/comments",
-        json={"body": "One more"},
-        headers=unsafe(reader),
-    )
-    assert (refused.status_code, refused.json()) == (
-        400,
-        {"detail": "A story holds up to 500 comments"},
-    )
-    assert (
-        world.db.query(StoryComment).filter_by(story_id=story_id).count()
-        == service.MAX_COMMENTS
-    )
 
 
 def test_text_and_author_helpers_guard_their_bounds(world):

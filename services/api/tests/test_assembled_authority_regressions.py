@@ -969,10 +969,10 @@ def test_withheld_aggregates_never_reuse_a_readers_cache(keen):
     assert plain.get("/v1/stats/summary").json()["stats_source"] == "evidence_withheld"
 
 
-# --- Question attachments stay out of collected evidence ---------------------
+# --- Comment attachments stay out of collected evidence ----------------------
 
 
-def test_question_attachments_are_not_presented_as_event_evidence(
+def test_comment_attachments_are_not_presented_as_event_evidence(
     keen, monkeypatch, tmp_path
 ):
     monkeypatch.setattr(settings, "artifact_storage_backend", "local")
@@ -985,10 +985,10 @@ def test_question_attachments_are_not_presented_as_event_evidence(
     )
     keen.db.add(event)
     keen.db.commit()
-    asker = keen.client(keen.user("events.read", "question.create"))
+    asker = keen.client(keen.user("events.read", "comment.create"))
     png = b"\x89PNG\r\n\x1a\n" + b"synthetic-image"
     created = asker.post(
-        f"/v1/events/{event.id}/questions",
+        f"/v1/comments/entities/event/{event.id}",
         data={"body": "Is this the right screenshot?"},
         files={"attachments": ("screenshot.png", png, "image/png")},
         headers=unsafe(asker),
@@ -998,7 +998,7 @@ def test_question_attachments_are_not_presented_as_event_evidence(
     reader = keen.client(keen.user("events.read"))
     detail = reader.get(f"/v1/events/{event.id}").json()
     assert detail["artifacts"] == []
-    threads = reader.get(f"/v1/events/{event.id}/questions").json()["threads"]
+    threads = reader.get(f"/v1/comments/entities/event/{event.id}").json()["threads"]
     attachment = threads[0]["posts"][0]["attachments"][0]
     assert attachment["filename"] == "screenshot.png"
     download = reader.get(attachment["download_url"].removeprefix("/api"))
@@ -1327,7 +1327,7 @@ def test_document_managers_reach_the_bookstack_catalogue(keen, monkeypatch):
 
 
 def test_hand_parsed_bodies_must_be_json_objects(keen, contract_db):
-    asker = keen.user("events.read", "question.create")
+    asker = keen.user("events.read", "comment.create")
     client = keen.client(asker)
     event = Event(
         timestamp=utc_now_naive(),
@@ -1339,14 +1339,14 @@ def test_hand_parsed_bodies_must_be_json_objects(keen, contract_db):
     )
     contract_db.add(event)
     contract_db.commit()
-    path = f"/v1/events/{event.id}/questions"
+    path = f"/v1/comments/entities/event/{event.id}"
     listed = client.post(path, json=["not", "an", "object"], headers=unsafe(client))
     assert (listed.status_code, listed.json()) == (
         400,
         {"detail": "Request body must be a JSON object"},
     )
     form = client.post(
-        path, data={"body": "synthetic \x00 question"}, headers=unsafe(client)
+        path, data={"body": "synthetic \x00 comment"}, headers=unsafe(client)
     )
     assert form.status_code == 200, form.text
     assert sorted(form.json()) == ["post_id", "thread_id"]

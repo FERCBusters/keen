@@ -7,26 +7,25 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 const HOSTILE = '<img src=x onerror="globalThis.pwned=1">';
 
 const lists = {
-  '/api/v1/me/questions': [
+  '/api/v1/comments': [
     {
       thread_id: 't1',
       target_label: HOSTILE + 'Policy review',
       target_type: 'pestle_item',
       target_ref: 'PESTLE-1',
-      target_url: '/pestle_item.html?id=p1#questions',
-      status: 'answered',
+      target_url: '/pestle_item.html?id=p1&tab=comments&thread=t1',
+      created_by_username: 'erin',
+      posts: 2,
       updated_at: '2026-10-01T10:00:00Z',
     },
     {
       thread_id: 't2',
-      event_summary: 'Login event',
-      event_source: 'okta',
-      event_timestamp: '2026-09-30T09:00:00Z',
-      event_id: 'e/1',
-      status: 'reviewing',
+      target_label: 'Evidence: okta - Login event',
+      target_url: '/event.html?id=e%2F1&tab=comments&thread=t2',
+      posts: 1,
       unread: true,
     },
-    { thread_id: 't3', target_url: 'javascript:alert(1)', status: 'open' },
+    { thread_id: 't3', target_url: 'javascript:alert(1)' },
   ],
   '/api/v1/me/audits': [
     {
@@ -185,7 +184,7 @@ async function account(t, options = {}) {
     },
     vendor: options.vendor,
     setup(window) {
-      // The design system's navbar exposes this hook for the question bell.
+      // The design system's navbar exposes this hook for the bell.
       window.keenRefreshBell = () => (state.bell += 1);
       if (options.tabs) window.bootstrap = options.tabs;
     },
@@ -228,7 +227,7 @@ async function account(t, options = {}) {
       state.removed.push(u.pathname);
       if (fail.remove) throw new Error('Not allowed');
       const id = decodeURIComponent(u.pathname.split('/').pop());
-      state.lists['/api/v1/me/questions'] = state.lists['/api/v1/me/questions'].filter(
+      state.lists['/api/v1/comments'] = state.lists['/api/v1/comments'].filter(
         (q) => q.thread_id !== id,
       );
       return {};
@@ -255,67 +254,67 @@ function fakeTabs() {
 }
 const showTab = (ui, id) => ui.el(id).dispatchEvent(new ui.window.Event('shown.bs.tab'));
 
-test('my questions show status badges, safe links and deletion for administrators', async (t) => {
+test('my comments show unread threads, safe links and deletion for administrators', async (t) => {
   const tabs = fakeTabs();
-  const { ui, state } = await account(t, { query: '#my-questions', tabs });
-  assert.deepEqual(tabs.shown, ['my-questions-tab']);
-  await settle(() => ui.el('myQuestionsTbody').querySelectorAll('tr').length === 3);
-  const rows = [...ui.el('myQuestionsTbody').querySelectorAll('tr')];
-  assert.equal(ui.el('myQuestionsTbody').querySelector('img'), null);
+  const { ui, state } = await account(t, { query: '#my-comments', tabs });
+  assert.deepEqual(tabs.shown, ['my-comments-tab']);
+  await settle(() => ui.el('myCommentsTbody').querySelectorAll('tr').length === 3);
+  const rows = [...ui.el('myCommentsTbody').querySelectorAll('tr')];
+  assert.equal(ui.el('myCommentsTbody').querySelector('img'), null);
   assert.equal(ui.window.pwned, undefined);
   assert.equal(rows[0].querySelector('.fw-semibold').textContent, HOSTILE + 'Policy review');
-  assert.match(rows[0].textContent, /PESTLE\(E\) item · PESTLE-1/);
+  assert.match(rows[0].textContent, /Started by erin · 2 posts/);
   assert.equal(
     rows[0].querySelector('a').getAttribute('href'),
-    '/pestle_item.html?id=p1&framework=A#questions',
+    '/pestle_item.html?id=p1&tab=comments&thread=t1&framework=A',
   );
   assert.deepEqual(
-    rows.map((r) => r.querySelector('.badge').textContent),
-    ['answered', 'new reply', 'unanswered'],
+    rows.map((r) => r.querySelector('.badge')?.textContent ?? ''),
+    ['', 'Unread', ''],
   );
   assert.equal(rows[1].className.trim(), 'table-warning');
   assert.equal(
     rows[1].querySelector('a').getAttribute('href'),
-    '/event.html?id=e%2F1&thread=t2&framework=A#questions',
+    '/event.html?id=e%2F1&tab=comments&thread=t2&framework=A',
   );
-  assert.match(rows[1].textContent, /okta · 2026-09-30T09:00:00Z/);
+  assert.equal(state.gets.filter((g) => g === '/api/v1/comments?view=mine').length, 1);
   // A script URL is never made clickable.
   assert.equal(rows[2].querySelector('a').getAttribute('href'), '#');
   assert.equal(state.bell, 1);
   // The hash is kept in sync with the active tab.
-  assert.equal(ui.window.location.hash, '#my-questions');
+  assert.equal(ui.window.location.hash, '#my-comments');
 
-  rows[0].querySelector('[data-delete-question="t1"]').click();
-  await settle(() => ui.el('status').textContent === 'Question deleted');
-  assert.deepEqual(state.removed, ['/api/v1/questions/t1']);
-  assert.equal(state.prompts.at(-1).title, 'Delete question thread');
-  await settle(() => ui.el('myQuestionsTbody').querySelectorAll('tr').length === 2);
+  rows[0].querySelector('[data-delete-comment="t1"]').click();
+  await settle(() => ui.el('status').textContent === 'Comment thread deleted');
+  assert.deepEqual(state.removed, ['/api/v1/comments/t1']);
+  assert.equal(state.prompts.at(-1).title, 'Delete comment thread');
+  await settle(() => ui.el('myCommentsTbody').querySelectorAll('tr').length === 2);
 });
 
-test('question deletion respects confirmation, permissions and failures', async (t) => {
-  const declined = await account(t, { confirm: false, query: '#my-questions', tabs: fakeTabs() });
-  await settle(() => declined.ui.el('myQuestionsTbody').querySelector('[data-delete-question]'));
-  declined.ui.el('myQuestionsTbody').querySelector('[data-delete-question]').click();
+test('comment deletion respects confirmation, permissions and failures', async (t) => {
+  const declined = await account(t, { confirm: false, query: '#my-comments', tabs: fakeTabs() });
+  await settle(() => declined.ui.el('myCommentsTbody').querySelector('[data-delete-comment]'));
+  declined.ui.el('myCommentsTbody').querySelector('[data-delete-comment]').click();
   assert.deepEqual(declined.state.removed, []);
 
   const failing = await account(t, {
     fail: { remove: true },
-    query: '#my-questions',
+    query: '#my-comments',
     tabs: fakeTabs(),
   });
-  await settle(() => failing.ui.el('myQuestionsTbody').querySelector('[data-delete-question]'));
-  const button = failing.ui.el('myQuestionsTbody').querySelector('[data-delete-question]');
+  await settle(() => failing.ui.el('myCommentsTbody').querySelector('[data-delete-comment]'));
+  const button = failing.ui.el('myCommentsTbody').querySelector('[data-delete-comment]');
   button.click();
   await settle(() => failing.ui.el('status').textContent === 'Not allowed');
   assert.equal(button.disabled, false);
 
   const reader = await account(t, {
     me: { preferences: {} },
-    query: '#my-questions',
+    query: '#my-comments',
     tabs: fakeTabs(),
   });
-  await settle(() => reader.ui.el('myQuestionsTbody').querySelectorAll('tr').length === 3);
-  assert.equal(reader.ui.el('myQuestionsTbody').querySelector('[data-delete-question]'), null);
+  await settle(() => reader.ui.el('myCommentsTbody').querySelectorAll('tr').length === 3);
+  assert.equal(reader.ui.el('myCommentsTbody').querySelector('[data-delete-comment]'), null);
 });
 
 test('my audits, controls and risks show status, roles, scope and score bands', async (t) => {
@@ -455,13 +454,13 @@ test("ISMS meetings, objectives, roles and assets list the user's responsibiliti
 const emptyLists = Object.fromEntries(Object.keys(lists).map((k) => [k, []]));
 for (const [tab, endpoint, tbody, empty, wrap, statusId, message] of [
   [
-    'my-questions-tab',
-    '/api/v1/me/questions',
-    'myQuestionsTbody',
-    'myQuestionsEmpty',
-    'myQuestionsTableWrap',
-    'myQuestionsStatus',
-    'Failed to load questions: Offline',
+    'my-comments-tab',
+    '/api/v1/comments',
+    'myCommentsTbody',
+    'myCommentsEmpty',
+    'myCommentsTableWrap',
+    'myCommentsStatus',
+    'Failed to load comments: Offline',
   ],
   [
     'my-audits-tab',
@@ -557,7 +556,7 @@ for (const [tab, endpoint, tbody, empty, wrap, statusId, message] of [
 test('disabled features skip their account lists', async (t) => {
   const features = {
     enabled: {
-      questions: false,
+      comments: false,
       audits: false,
       controls: false,
       risk_cia: false,
@@ -569,7 +568,7 @@ test('disabled features skip their account lists', async (t) => {
   };
   const { ui, state } = await account(t, { me: { is_admin: true, preferences: {}, features } });
   for (const tab of [
-    'my-questions-tab',
+    'my-comments-tab',
     'my-audits-tab',
     'my-controls-tab',
     'my-risks-tab',
@@ -591,7 +590,7 @@ test("each tab's own hash opens it, and an unknown hash opens the default tab", 
     ['#preferences', 'preferences-tab'],
     ['#security', 'security-tab'],
     ['#saved-searches', 'saved-searches-tab'],
-    ['#my-questions', 'my-questions-tab'],
+    ['#my-comments', 'my-comments-tab'],
     ['#my-audits', 'my-audits-tab'],
     ['#my-controls', 'my-controls-tab'],
     ['#my-meetings', 'my-meetings-tab'],
@@ -912,27 +911,27 @@ test('a framework catalogue that cannot load still offers the saved default fram
   );
 });
 
-test('Refresh fetches my questions again and shows a later failure in the card', async (t) => {
+test('Refresh fetches my comments again and shows a later failure in the card', async (t) => {
   const fail = {};
-  const { ui, state } = await account(t, { query: '#my-questions', tabs: fakeTabs(), fail });
-  await settle(() => ui.el('myQuestionsTbody').querySelectorAll('tr').length === 3);
-  const requests = () => state.gets.filter((g) => g.startsWith('/api/v1/me/questions')).length;
+  const { ui, state } = await account(t, { query: '#my-comments', tabs: fakeTabs(), fail });
+  await settle(() => ui.el('myCommentsTbody').querySelectorAll('tr').length === 3);
+  const requests = () => state.gets.filter((g) => g.startsWith('/api/v1/comments')).length;
   assert.equal(requests(), 1);
 
   // Re-showing the tab reuses the loaded list; Refresh asks again.
-  showTab(ui, 'my-questions-tab');
+  showTab(ui, 'my-comments-tab');
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(requests(), 1);
-  ui.el('myQuestionsRefresh').click();
+  ui.el('myCommentsRefresh').click();
   await settle(() => requests() === 2);
-  await settle(() => ui.el('myQuestionsTbody').querySelectorAll('tr').length === 3);
+  await settle(() => ui.el('myCommentsTbody').querySelectorAll('tr').length === 3);
   assert.equal(state.bell, 2);
 
-  fail['/api/v1/me/questions'] = true;
-  ui.el('myQuestionsRefresh').click();
-  await settle(() => ui.el('myQuestionsStatus').textContent.includes('Offline'));
-  assert.equal(ui.el('myQuestionsStatus').textContent, 'Failed to load questions: Offline');
-  assert.equal(ui.el('myQuestionsTableWrap').style.display, 'none');
+  fail['/api/v1/comments'] = true;
+  ui.el('myCommentsRefresh').click();
+  await settle(() => ui.el('myCommentsStatus').textContent.includes('Offline'));
+  assert.equal(ui.el('myCommentsStatus').textContent, 'Failed to load comments: Offline');
+  assert.equal(ui.el('myCommentsTableWrap').style.display, 'none');
 });
 
 test('My legal items lists the items the account owns, with the next assessment and status', async (t) => {

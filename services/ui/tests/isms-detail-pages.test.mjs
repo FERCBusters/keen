@@ -34,8 +34,11 @@ async function detail(
       }
       if (u.pathname.endsWith('/changelog'))
         return { items: [{ summary: 'Changed ' + hostile, changes: [] }] };
-      // A document page also lists its revisions and comments.
-      if (u.pathname.endsWith('/revisions') || u.pathname.endsWith('/comments')) return [];
+      // A document page also lists its revisions.
+      if (u.pathname.endsWith('/revisions')) return [];
+      // The metric entry page shows its comments; the others when their tab opens.
+      if (u.pathname.startsWith('/api/v1/comments/entities/'))
+        return { can_comment: false, threads: [] };
       if (swot && u.pathname === '/api/v1/isms/swot') return { items: [], total: 0 };
       if (u.pathname === '/api/v1/isms/legal-register') return { items: [], total: 0 };
       if (u.pathname.startsWith('/api/v1/stories')) return { items: [] };
@@ -464,7 +467,7 @@ test('an asset lists its risks to risk readers among its related items', async (
   // The risks are the first card of Related items; there is no Risks tab.
   assert.deepEqual(
     [...ui.el('assetTabs').querySelectorAll('button')].map((b) => b.textContent),
-    ['Details', 'Related items', 'Changelog'],
+    ['Details', 'Comments', 'Related items', 'Changelog'],
   );
   assert.equal(ui.el('relatedItemsPane').querySelector('.mosp-related-card').id, 'assetRisksCard');
   assert.match(ui.el('assetRisksCard').textContent, /Risks recorded against this asset/);
@@ -523,3 +526,24 @@ for (const [name, path, message] of [
     const missing = await detail(t, name, { path, query: '', swot: true, sources: true });
     assert.match(missing.ui.el('status').textContent, /^Missing /);
   });
+
+test("each ISMS record's Comments tab loads that record's threads", async (t) => {
+  const records = [
+    ['isms-objective', '/api/v1/isms/objectives/x1', 'objective', 'isms_objective'],
+    ['isms-asset', '/api/v1/isms/assets/x1', 'asset', 'isms_asset'],
+    ['isms-meeting', '/api/v1/isms/meetings/x1', 'meeting', 'isms_meeting'],
+    ['isms-document', '/api/v1/isms/documents/x1', 'document', 'isms_document'],
+  ];
+  for (const [name, path, prefix, type] of records) {
+    const row = { id: 'x1', links: [] };
+    const { ui } = await detail(t, name, { path, row, swot: true });
+    const comments = (c) => c.url.startsWith('/api/v1/comments/entities/');
+    assert.equal(ui.calls.filter(comments).length, 0, name);
+    ui.el(`${prefix}CommentsPane`).classList.add('active');
+    ui.el(`${prefix}CommentsTab`).dispatchEvent(new ui.window.Event('shown.bs.tab'));
+    await settle(() => ui.calls.some(comments));
+    assert.equal(ui.calls.find(comments).url, `/api/v1/comments/entities/${type}/x1`, name);
+    await settle(() => /No comments yet/.test(ui.el(`${prefix}Comments`).textContent));
+    assert.equal(ui.el('status').textContent, '', name);
+  }
+});

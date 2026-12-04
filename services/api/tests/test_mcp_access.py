@@ -173,13 +173,8 @@ def mcp(keen, monkeypatch):
     from app import main
     from mosp import middleware as mosp_middleware
 
-    async def nothing():
-        return None
-
     monkeypatch.setattr(settings, "mcp_enabled", True)
     monkeypatch.setattr(provider, "SessionLocal", mosp_middleware.SessionLocal)
-    monkeypatch.setattr(main, "start_notification_listener", nothing)
-    monkeypatch.setattr(main, "stop_notification_listener", nothing)
     monkeypatch.setattr(mosp_middleware, "bootstrap_initial_admin", lambda: None)
     keen.db.add(Framework(slug=FW, name="ISO"))
     keen.db.add(

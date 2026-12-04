@@ -151,7 +151,3 @@ class MeetingPayload(IsmsLinksPayload):
 class DocumentFolderPayload(BaseModel):
     name: str = Field(min_length=1, max_length=256)
     parent_id: uuid.UUID | None = None
-
-
-class DocumentCommentPayload(BaseModel):
-    body: str = Field(min_length=1, max_length=5000)

@@ -196,7 +196,7 @@ test('the SWOT page keeps its own guide on tabs without a topic of their own', a
   const swot = await open('swot.html');
   assert.equal(swot('detailsTab').url, '/help/using-swot.html');
   assert.equal(swot('relatedTab').title, 'SWOT analysis and objective planning');
-  assert.equal(swot('questionsTab').url, '/help/using-events.html#questions-and-incidents');
+  assert.equal(swot('commentsTab').url, '/help/using-events.html#comments-and-incidents');
   // The legal register shares the ISMS page name too, and has its own guide.
   const legal = await open('legal-register.html');
   assert.equal(legal('detailsTab').url, '/help/using-isms.html#legal-register');

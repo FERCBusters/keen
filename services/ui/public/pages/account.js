@@ -1,5 +1,5 @@
 import { featureEnabled } from '/pages/feature-availability.js';
-import { deleteQuestionThread, myQuestionRowHtml } from '/pages/question-threads.js';
+import { commentRow, deleteCommentThread } from '/pages/comment-threads.js';
 import { mountMyQuizzes } from '/pages/my-quizzes.js';
 import { scoreBadge } from '/pages/risk-common.js';
 import {
@@ -90,7 +90,7 @@ const sourceColorsBody = document.getElementById('sourceColorsBody');
 const sourceColorsResetAll = document.getElementById('sourceColorsResetAll');
 
 const me = await initNavbar();
-const canDeleteQuestions = Boolean(me?.is_admin || me?.can_delete_questions);
+const canDeleteComments = Boolean(me?.is_admin || me?.can_delete_comments);
 
 // Hide local password management when using trusted proxy auth.
 if (pwCard && me?.password_change_enabled === false) {
@@ -540,7 +540,7 @@ loadSavedSearches();
 // Account tabs
 // ---------------------------------------------------------------------------
 
-// A hash names the tab whose data-tab-hash matches it, such as #my-questions.
+// A hash names the tab whose data-tab-hash matches it, such as #my-comments.
 function accountTabForHash(hash) {
   const wanted = String(hash || '')
     .trim()
@@ -596,13 +596,14 @@ function bindAccountTabs() {
 }
 
 // ---------------------------------------------------------------------------
-// My questions
+// My comments
 // ---------------------------------------------------------------------------
 
-// Each "My ..." tab lists records from one /api/v1/me endpoint. Its elements
-// share the tab's id prefix: <prefix>Status, <prefix>Tbody, <prefix>Empty,
-// <prefix>TableWrap and <prefix>Refresh. A list loads the first time its tab
-// opens; Refresh loads it again.
+// Each "My ..." tab lists records from one endpoint. Its elements share the
+// tab's id prefix: <prefix>Status, <prefix>Tbody, <prefix>Empty,
+// <prefix>TableWrap and <prefix>Refresh. `row` makes a table row, as HTML or
+// as an element. A list loads the first time its tab opens; Refresh loads it
+// again.
 function accountList({
   prefix,
   feature,
@@ -630,7 +631,9 @@ function accountList({
       const items = res.items;
       empty.style.display = items.length ? 'none' : '';
       wrap.style.display = items.length ? '' : 'none';
-      tbody.innerHTML = items.map(row).join('');
+      const rows = items.map(row);
+      if (rows.every((r) => r instanceof Node)) tbody.replaceChildren(...rows);
+      else tbody.innerHTML = rows.join('');
       loaded = true;
       onLoaded?.();
     } catch (err) {
@@ -644,14 +647,14 @@ function accountList({
   return { load, loadOnce: () => (loaded ? undefined : load()) };
 }
 
-document.getElementById('myQuestionsTbody')?.addEventListener('click', async (ev) => {
-  const button = ev.target.closest?.('[data-delete-question]');
-  if (!button || !canDeleteQuestions) return;
+document.getElementById('myCommentsTbody')?.addEventListener('click', async (ev) => {
+  const button = ev.target.closest?.('[data-delete-comment]');
+  if (!button || !canDeleteComments) return;
   button.disabled = true;
   try {
-    if (await deleteQuestionThread(button.dataset.deleteQuestion)) {
-      toast(status, 'Question deleted', 'success');
-      await accountLists['#my-questions-pane'].load();
+    if (await deleteCommentThread(button.dataset.deleteComment)) {
+      toast(status, 'Comment thread deleted', 'success');
+      await accountLists['#my-comments-pane'].load();
     }
   } catch (e) {
     toast(status, errorText(e), 'danger');
@@ -872,15 +875,15 @@ function myLegalItemRow(item) {
 }
 
 const accountLists = {
-  '#my-questions-pane': accountList({
-    prefix: 'myQuestions',
-    feature: 'questions',
-    endpoint: '/api/v1/me/questions',
-    noun: 'questions',
+  '#my-comments-pane': accountList({
+    prefix: 'myComments',
+    feature: 'comments',
+    endpoint: '/api/v1/comments?view=mine',
+    noun: 'comments',
     columns: 4,
     row: (item) =>
-      myQuestionRowHtml(item, { framework: getCurrentFramework(), canDelete: canDeleteQuestions }),
-    // Keep the navbar's question count in step with the list.
+      commentRow(item, { framework: getCurrentFramework(), canDelete: canDeleteComments }),
+    // Keep the navbar's comment count in step with the list.
     onLoaded: () => window.keenRefreshBell?.(),
   }),
   '#my-controls-pane': accountList({

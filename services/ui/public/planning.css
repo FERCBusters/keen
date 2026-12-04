@@ -64,15 +64,6 @@
 .planning-visual {
   overflow-x: auto;
 }
-.planning-question-form {
-  width: 100%;
-  max-width: 48rem;
-}
-.planning-question-form textarea {
-  width: 100%;
-  min-height: 6rem;
-  resize: vertical;
-}
 
 .planning-quadrant-tree,
 .planning-quadrant-tree ul {

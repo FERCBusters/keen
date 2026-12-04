@@ -395,8 +395,8 @@ export function withChatLink(links) {
   return list;
 }
 
-// The bell's notification kinds: questions for everyone who has them, and
-// suggested mapping rules for administrators. Several kinds make the bell a menu.
+// The bell's notification kinds: unread comments for everyone, and suggested
+// mapping rules for administrators. Several kinds make the bell a menu.
 export function bellItems(me) {
   // Everyone has an inbox: audits, quizzes and meeting minutes that concern them.
   const items = [
@@ -408,16 +408,13 @@ export function bellItems(me) {
       countKey: 'unread_count',
     },
   ];
-  if (featureEnabled(me, 'questions'))
+  if (featureEnabled(me, 'comments'))
     items.push({
-      label: 'Questions',
-      href: '/questions.html',
+      label: 'Comments',
+      href: '/comments.html',
       icon: 'bi-chat-left-text',
-      summaryEndpoint: me?.is_admin
-        ? '/api/v1/admin/questions/summary'
-        : '/api/v1/me/questions/summary',
-      countKey: me?.is_admin ? 'open_count' : 'unread_count',
-      ws: true,
+      summaryEndpoint: '/api/v1/comments/summary',
+      countKey: 'unread_count',
     });
   if (me?.is_admin && featureEnabled(me, 'evidence'))
     items.push({
@@ -438,7 +435,7 @@ async function initialiseNavbar(...args) {
   mosp.enhanceMultiSelects?.();
   const cfg = getUiConfig(args[0]);
   // A design system with bell menus lists `items` among its bell defaults; an
-  // older one keeps the questions bell that summaryEndpoint describes.
+  // older one keeps the single comments bell that summaryEndpoint describes.
   const menus = Object.prototype.hasOwnProperty.call(cfg.bell || {}, 'items');
   const me = await _mospInitNavbar({
     ...cfg,
@@ -446,12 +443,10 @@ async function initialiseNavbar(...args) {
     auth: { ...cfg.auth, meCacheMs: 0 },
     bell: {
       ...cfg.bell,
-      summaryEndpoint: (me) =>
-        featureEnabled(me, 'questions')
-          ? me?.is_admin
-            ? '/api/v1/admin/questions/summary'
-            : '/api/v1/me/questions/summary'
-          : '',
+      href: '/comments.html',
+      title: 'Comments',
+      summaryEndpoint: (me) => (featureEnabled(me, 'comments') ? '/api/v1/comments/summary' : ''),
+      countKey: 'unread_count',
       ...(menus ? { title: 'Notifications', items: bellItems } : {}),
     },
     brandIcon: '/keen-mitigator-64.png',

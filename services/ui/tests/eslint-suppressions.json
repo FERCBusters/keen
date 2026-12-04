@@ -223,16 +223,6 @@
       "count": 1
     }
   },
-  "services/ui/public/pages/question-threads.js": {
-    "no-unsanitized/property": {
-      "count": 2
-    }
-  },
-  "services/ui/public/pages/questions.js": {
-    "no-unsanitized/property": {
-      "count": 2
-    }
-  },
   "services/ui/public/pages/quiz-take.js": {
     "no-unsanitized/property": {
       "count": 6
@@ -318,7 +308,7 @@
   },
   "services/ui/public/pages/story.js": {
     "no-unsanitized/property": {
-      "count": 4
+      "count": 3
     }
   },
   "services/ui/public/pages/swot.js": {

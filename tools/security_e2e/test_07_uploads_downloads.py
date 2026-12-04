@@ -71,15 +71,15 @@ def test_audit_report_uploads(admin, seed):
     assert not findings, findings
 
 
-def test_question_attachments_validate_content(accounts, seed, evidence_writes):
+def test_comment_attachments_validate_content(accounts, seed, evidence_writes):
     if not evidence_writes:
         pytest.skip(
             "Needs KEEN_E2E_ALLOW_EVIDENCE_WRITES=1 for a synthetic diary event"
         )
-    session = accounts("questioner")
+    session = accounts("commenter")
     event = seed.ids["event"]
     spoofed = session.post(
-        f"/api/v1/events/{event}/questions",
+        f"/api/v1/comments/entities/event/{event}",
         data={"body": "e2e attachment check"},
         files={
             "attachments": ("x.png", b"<html><script>alert(1)</script>", "image/png")
@@ -88,7 +88,7 @@ def test_question_attachments_validate_content(accounts, seed, evidence_writes):
     assert spoofed.status_code == 400, spoofed.status_code
     detail = session.get(f"/api/v1/events/{event}").json()
     assert all(
-        a.get("kind") != "question_attachment" for a in detail.get("artifacts", [])
+        a.get("kind") != "comment_attachment" for a in detail.get("artifacts", [])
     )
 
 
@@ -122,9 +122,10 @@ def test_multipart_text_fields_with_control_characters(accounts, seed, evidence_
         pytest.skip(
             "Needs KEEN_E2E_ALLOW_EVIDENCE_WRITES=1 for a synthetic diary event"
         )
-    session = accounts("questioner")
+    session = accounts("commenter")
     event = seed.ids["event"]
     response = session.post(
-        f"/api/v1/events/{event}/questions", data={"body": "e2e \x00 \x1b[31m question"}
+        f"/api/v1/comments/entities/event/{event}",
+        data={"body": "e2e \x00 \x1b[31m comment"},
     )
     assert response.status_code < 500, response.status_code

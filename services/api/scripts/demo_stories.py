@@ -10,13 +10,14 @@ to right in time order, and labelled links show how one step led to the next.
 from datetime import datetime, time, timedelta
 
 from app.db.models import (
+    CommentPost,
+    CommentThread,
     IsmsEffectivenessMeasure,
     IsmsMeeting,
     IsmsPerson,
     IsmsVendor,
     Story,
     StoryClauseLink,
-    StoryComment,
     StoryControlLink,
     StoryItem,
     StoryLink,
@@ -603,14 +604,22 @@ def seed_stories(seeder, events, docs, assets, risks, objectives, legal):
                 },
                 {"label": label},
             )
+        # Each comment starts a thread on the story.
         for offset, body in enumerate(spec["comments"]):
-            seeder.ensure_link(
-                StoryComment,
-                {"story_id": story.id, "body": body},
+            at = story.updated_at + timedelta(minutes=5 + offset)
+            thread = seeder.ensure_link(
+                CommentThread,
+                {"target_type": "story", "target_id": story.id, "created_at": at},
                 {
+                    "target_title": story.title,
                     "created_by_user_id": seeder.user.id,
-                    "created_at": story.updated_at + timedelta(minutes=5 + offset),
+                    "updated_at": at,
                 },
+            )
+            seeder.ensure_link(
+                CommentPost,
+                {"thread_id": thread.id, "body": body},
+                {"author_user_id": seeder.user.id, "created_at": at},
             )
         if created:
             _assign(seeder, story, spec)

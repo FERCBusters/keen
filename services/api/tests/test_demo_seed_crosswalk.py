@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import sys
+import uuid
 from collections import Counter, defaultdict
 from contextlib import ExitStack
 from datetime import datetime
@@ -26,6 +27,7 @@ from app.db.models import (
     Base,
     CloudPostureScope,
     CloudProvider,
+    CommentThread,
     ControlItem,
     CrossFrameworkControlLink,
     Event,
@@ -720,7 +722,11 @@ def test_stories_show_linked_records_on_a_timeline_and_flow(seeded):
             for link in story["links"]
         )
         assert story["controls"]
-        comments += story["comment_count"]
+        comments += (
+            db.query(CommentThread)
+            .filter_by(target_type="story", target_id=uuid.UUID(row["id"]))
+            .count()
+        )
         history = list_entity_changelogs(
             db, entity_type="story", entity_id=row["id"], limit=10, offset=0
         )

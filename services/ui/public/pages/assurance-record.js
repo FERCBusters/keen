@@ -22,6 +22,7 @@ import { cloudPosture } from './cloud-posture.js';
 import { mountRelatedItems } from './related-items-tab.js';
 import { personQuizzes } from './person-quizzes.js';
 import { unsavedGuard } from './unsaved-guard.js';
+import { mountCommentThreads } from './comment-threads.js';
 
 export async function assuranceRecord(kind) {
   const me = await initNavbar(),
@@ -55,6 +56,15 @@ export async function assuranceRecord(kind) {
   // A vendor shows cloud posture only once a cloud provider links to it.
   const hasCloud = () => !person && evidenceReader && !!record?.has_cloud_posture;
   const tabButtons = [...document.querySelectorAll('[data-record-tab]')];
+  // The record's comments load each time their tab opens; the pane is read
+  // only while it is the open tab.
+  const comments = mountCommentThreads({
+    panel: $('recordComments'),
+    me,
+    status: $('status'),
+    placeholder: `Write a comment about this ${person ? 'person' : 'vendor'}`,
+    entity: () => ({ type: person ? 'isms_person' : 'isms_vendor', id: record?.id }),
+  });
   if (person) $('tab-posture').parentElement.hidden = !canPosture;
   $('tab-assets').parentElement.hidden = !featureEnabled(me, 'assets');
   function activate(tab, update = true) {
@@ -73,6 +83,7 @@ export async function assuranceRecord(kind) {
       url.searchParams.set('tab', tab);
       history.replaceState({}, '', url.pathname + url.search);
     }
+    if (record && tab === 'comments') comments.refresh();
     if (record && tab === 'posture') posture.select(record);
     if (record && tab === 'cloud') posture.select(record);
     if (record && tab === 'related' && !relatedLoaded) {

@@ -18,6 +18,7 @@ import {
   metricHref,
 } from '/app.js';
 import { effectivenessControlBadges } from '/pages/isms-detail-common.js';
+import { mountCommentThreads } from '/pages/comment-threads.js';
 
 const me = await initNavbar();
 const framework = getCurrentFramework();
@@ -28,6 +29,14 @@ const $ = (id) => document.getElementById(id);
 const canSampleAudits = canSampleIntoAudit(me, 'isms');
 let entry = null;
 let sourceMeta = {};
+// The entry's page has no tabs: its comments follow the details.
+const comments = mountCommentThreads({
+  panel: $('metricComments'),
+  me,
+  status,
+  placeholder: 'Write a comment about this metric entry',
+  entity: () => ({ type: 'isms_effectiveness_metric', id: metricId }),
+});
 
 function measureHref(id) {
   return withFramework(
@@ -105,6 +114,7 @@ async function load() {
       `/api/v1/isms/effectiveness-metrics/${encodeURIComponent(metricId)}?framework=${encodeURIComponent(framework)}`,
     );
     renderMetric(row);
+    await comments.refresh();
   } catch (e) {
     toast(status, `Failed to load effectiveness metric: ${errorText(e)}`, 'danger');
   }

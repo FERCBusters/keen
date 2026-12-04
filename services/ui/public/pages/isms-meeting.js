@@ -19,6 +19,7 @@ import {
   clauseBadges,
   controlBadges,
 } from '/pages/isms-detail-common.js';
+import { mountCommentThreads } from '/pages/comment-threads.js';
 
 const me = await initNavbar();
 const canManageIsms = !!(me?.is_admin || me?.can_manage_isms || me?.can_manage_risks);
@@ -89,8 +90,21 @@ async function loadChangelog() {
   );
 }
 
+// The threads load when the Comments tab opens.
+mountCommentThreads({
+  panel: $('meetingComments'),
+  me,
+  status,
+  placeholder: 'Write a comment about these meeting minutes',
+  entity: () => ({ type: 'isms_meeting', id: meetingId }),
+});
+
+// Attendees read and discuss the minutes; the change history is for ISMS readers.
 function activateMeetingTab() {
-  if (canReadIsms) activateTabFromHashOrQuery(params, { changelog: $('meetingChangelogTab') });
+  activateTabFromHashOrQuery(params, {
+    comments: $('meetingCommentsTab'),
+    ...(canReadIsms ? { changelog: $('meetingChangelogTab') } : {}),
+  });
 }
 
 // Without ISMS access the way back is My meetings, and the change history,

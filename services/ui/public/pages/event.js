@@ -3,7 +3,7 @@ import { chosenIds, fillCatalogueSelect } from '/pages/catalogue-options.js';
 import { canManageStories, mountStoryRelated } from '/pages/story-related.js';
 import { createEvidenceExporter } from './evidence-export/index.js';
 import { renderJson } from '/json-highlight.js';
-import { mountQuestionThreads } from '/pages/question-threads.js';
+import { mountCommentThreads } from '/pages/comment-threads.js';
 import { renderUeuEvidence } from '/pages/ueu-evidence.js';
 import {
   errorText,
@@ -80,7 +80,7 @@ function setText(id, val) {
 let currentEvent = null;
 
 // ------------------------------------------------------------------
-// Tabs: the evidence snapshot, then stories, audits, incidents and questions.
+// Tabs: the evidence snapshot, then stories, audits, incidents and comments.
 // A tab other than the snapshot appears when it has something to show.
 // ------------------------------------------------------------------
 
@@ -89,7 +89,7 @@ const EVENT_TABS = {
   stories: 'eventStoriesTab',
   audits: 'eventAuditsTab',
   incidents: 'eventIncidentsTab',
-  questions: 'eventQuestionsTab',
+  comments: 'eventCommentsTab',
 };
 
 function setEventTab(name, visible, count = 0) {
@@ -838,20 +838,20 @@ async function load() {
           `;
     }
 
-    // Questions (auditor Q&A)
-    await questionThreads.refresh();
+    // Comments
+    await commentThreads.refresh();
 
     // JSON panes
     renderJson(document.getElementById('normalized'), pretty(e.normalized_payload));
     renderJson(document.getElementById('raw'), pretty(e.raw_pointer ?? {}));
 
     // A deep link opens its tab once the tabs know what they hold; a linked
-    // question thread has already opened the Questions tab.
-    if (!questionThreadFocused && qs('tab')) showEventTab(qs('tab'));
+    // comment thread has already opened the Comments tab.
+    if (!commentThreadFocused && qs('tab')) showEventTab(qs('tab'));
 
     // If this is the dedicated print window, trigger the native print dialog
     // after the event + thumbnails are rendered. The printout shows the raw
-    // pointer and the questions with the snapshot.
+    // pointer and the comments with the snapshot.
     if (PRINT_MODE) {
       const rawPointer = document.getElementById('rawPointerCard');
       if (rawPointer) rawPointer.open = true;
@@ -1169,25 +1169,24 @@ incidentTextEl?.addEventListener('input', updateIncidentTextCount);
 incidentSubmitBtn?.addEventListener('click', submitIncident);
 
 // ------------------------------------------------------------------
-// Questions (auditor Q&A)
+// Comments
 // ------------------------------------------------------------------
 
-// A link to a question thread opens the Questions tab instead of ?tab=.
-let questionThreadFocused = false;
-const questionThreads = mountQuestionThreads({
-  panel: document.getElementById('questions'),
+// A link to a comment thread opens the Comments tab instead of ?tab=.
+let commentThreadFocused = false;
+const commentThreads = mountCommentThreads({
+  panel: document.getElementById('comments'),
   me,
   status,
-  attachments: true,
   placeholder: 'e.g. What was this about?',
-  // The panel asks for its address once the event has loaded.
-  base: () => `/api/v1/events/${encodeURIComponent(currentEvent.id)}/questions`,
-  // The print window leaves unread replies for the author to read on screen.
+  // The panel asks for its record once the event has loaded.
+  entity: () => ({ type: 'event', id: currentEvent.id }),
+  // The print window leaves unread comments to be read on screen.
   markSeen: !PRINT_MODE,
-  onCount: (count) => setEventTab('questions', featureEnabled(me, 'questions'), count),
+  onCount: (count) => setEventTab('comments', featureEnabled(me, 'comments'), count),
   onFocus: () => {
-    questionThreadFocused = true;
-    showEventTab('questions');
+    commentThreadFocused = true;
+    showEventTab('comments');
   },
 });
 

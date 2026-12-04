@@ -1,6 +1,6 @@
-"""ISMS documents, folders, comments and files through the assembled application.
+"""ISMS documents, folders and files through the assembled application.
 
-Readers with isms.read browse documents, revisions, comments and files, and
+Readers with isms.read browse documents, revisions and files, and
 isms.manage covers every change. A text save names the content version its
 editor opened, so a stale save is refused rather than overwriting another
 editor's work. Requests pass through the production middleware, password
@@ -14,11 +14,11 @@ from types import SimpleNamespace
 import pytest
 from app.db.models import (
     BookStackSectionEvidence,
+    CommentThread,
     ControlItem,
     EntityChangelog,
     Framework,
     IsmsDocument,
-    IsmsDocumentComment,
     IsmsDocumentRevision,
 )
 from sqlalchemy import text
@@ -253,7 +253,6 @@ def test_reading_needs_isms_read_and_every_change_needs_isms_manage(docs):
         item,
         item + "/revisions",
         item + "/revisions/1",
-        item + "/comments",
     ):
         assert docs.reader.get(path).status_code == 200, path
         refused = outsider.get(path)
@@ -266,7 +265,6 @@ def test_reading_needs_isms_read_and_every_change_needs_isms_manage(docs):
         ("POST", DOCS, {"json": {"title": "Backup standard"}}),
         ("PATCH", item, {"json": {"title": "Renamed"}}),
         ("DELETE", item, {}),
-        ("POST", item + "/comments", {"json": {"body": "Looks good"}}),
         ("POST", item + "/file", {"files": {"file": ("a.txt", b"a", "text/plain")}}),
     ]
     for method, path, kwargs in changes:
@@ -277,7 +275,6 @@ def test_reading_needs_isms_read_and_every_change_needs_isms_manage(docs):
 
     assert docs.call(docs.reader, "GET", item) == document
     assert docs.call(docs.reader, "GET", FOLDERS) == [folder]
-    assert docs.call(docs.reader, "GET", item + "/comments") == []
     assert docs.changelog(document["id"]) == ["created"]
 
 
@@ -297,7 +294,7 @@ def test_switching_documents_off_hides_documents_and_folders(docs):
     item = f"{DOCS}/{document['id']}"
     switch(documents=False)
 
-    for path in (FOLDERS, DOCS, item, item + "/comments", item + "/file"):
+    for path in (FOLDERS, DOCS, item, item + "/file"):
         refused = docs.reader.get(path)
         assert (refused.status_code, refused.json()["detail"]) == (404, DISABLED)
     refused = docs.manager.post(
@@ -546,45 +543,39 @@ def test_the_list_searches_titles_descriptions_and_links_in_pages(docs):
 # --- Comments -------------------------------------------------------------------
 
 
-def test_comments_are_listed_oldest_first_with_their_authors(docs):
+def test_document_comments_are_shared_comment_threads(docs):
+    """A document's discussion lives in the shared comment threads; the
+    document's own comment routes are gone."""
     document = docs.create()
-    path = f"{DOCS}/{document['id']}/comments"
+    item = f"{DOCS}/{document['id']}"
+    for method in ("GET", "POST"):
+        gone = docs.manager.request(
+            method, item + "/comments", json={"body": "x"}, headers=unsafe(docs.manager)
+        )
+        assert gone.status_code in (404, 405), (method, gone.text)
 
-    first = docs.call(
-        docs.manager, "POST", path, json={"body": "  Please review section 2  "}
+    path = f"/v1/comments/entities/isms_document/{document['id']}"
+    commenter = docs.keen.client(docs.keen.user("isms.read", "comment.create"))
+    started = docs.call(commenter, "POST", path, json={"body": "Please review s2"})
+    # An ISMS manager answers for the document.
+    docs.call(
+        docs.manager,
+        "POST",
+        f"/v1/comments/{started['thread_id']}/posts",
+        json={"body": "Reviewed"},
     )
-    second = docs.call(docs.manager, "POST", path, json={"body": "Reviewed"})
-    blank = docs.call(docs.manager, "POST", path, 400, json={"body": "   "})
-
-    assert first["body"] == "Please review section 2"
-    assert blank["detail"] == "Comment cannot be empty"
-    author = {
-        "id": str(docs.manager_user.id),
-        "username": docs.manager_user.username,
-        "email": None,
-    }
-    assert docs.call(docs.reader, "GET", path) == [
-        {
-            "id": first["id"],
-            "body": "Please review section 2",
-            "author": author,
-            "created_at": first["created_at"],
-        },
-        {
-            "id": second["id"],
-            "body": "Reviewed",
-            "author": author,
-            "created_at": second["created_at"],
-        },
+    listed = docs.call(docs.reader, "GET", path)
+    assert [p["body"] for p in listed["threads"][0]["posts"]] == [
+        "Please review s2",
+        "Reviewed",
     ]
+    assert listed["attachments"] is False
 
 
-def test_unknown_documents_have_no_comments_or_revisions(docs):
+def test_unknown_documents_have_no_revisions(docs):
     unknown = f"{DOCS}/{uuid.uuid4()}"
 
     for method, path, kwargs in (
-        ("GET", unknown + "/comments", {}),
-        ("POST", unknown + "/comments", {"json": {"body": "Hello"}}),
         ("GET", unknown + "/revisions", {}),
         ("GET", unknown, {}),
         ("PATCH", unknown, {"json": {"title": "Renamed"}}),
@@ -669,7 +660,14 @@ def test_a_replacement_file_retires_the_previous_one(docs):
 def test_deleting_a_document_retires_its_file_and_history(docs):
     document = docs.create(content_html="<p>Text</p>")
     item = f"{DOCS}/{document['id']}"
-    docs.call(docs.manager, "POST", item + "/comments", json={"body": "Noted"})
+    docs.keen.db.add(
+        CommentThread(
+            target_type="isms_document",
+            target_id=uuid.UUID(document["id"]),
+            target_title="Access policy",
+        )
+    )
+    docs.keen.db.commit()
     docs.upload(document["id"], "policy.txt", b"policy", "text/plain")
     uri = docs.row(document["id"]).storage_uri
 
@@ -679,8 +677,16 @@ def test_deleting_a_document_retires_its_file_and_history(docs):
     assert docs.queued() == [uri]
     assert docs.changelog(document["id"]) == ["created", "updated", "deleted"]
     document_id = uuid.UUID(document["id"])
-    for model in (IsmsDocumentRevision, IsmsDocumentComment):
-        assert docs.keen.db.query(model).filter_by(document_id=document_id).all() == []
+    assert (
+        docs.keen.db.query(IsmsDocumentRevision)
+        .filter_by(document_id=document_id)
+        .all()
+        == []
+    )
+    # The database deletes the document's comment threads with it.
+    assert (
+        docs.keen.db.query(CommentThread).filter_by(target_id=document_id).all() == []
+    )
 
 
 def test_captured_bookstack_evidence_keeps_its_document(docs):

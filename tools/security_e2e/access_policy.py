@@ -44,8 +44,8 @@ PERMISSIONS = (
     "audits.admin",
     "incident.create",
     "incident.delete",
-    "question.create",
-    "question.delete",
+    "comment.create",
+    "comment.delete",
     "stories.read",
     "stories.manage",
     "stories.admin",
@@ -85,7 +85,7 @@ PUBLIC = Rule("public")
 SIGNED_IN = Rule("signed-in")
 ADMIN = Rule("admin")
 # Served routes the API schema omits; checked by the backend inventory test and
-# by test_01 (documentation) and test_02 (WebSocket).
+# by test_01 (documentation).
 OUTSIDE = Rule("outside")
 
 # risk.read and risk.manage extend to the ISMS and PESTLE(E) registers
@@ -192,12 +192,27 @@ OBJECT_RULES = {
         "audits.manage can edit templates its holder created; scoping ISMS "
         "documents needs ISMS read access."
     ),
-    "DELETE /v1/questions/{thread_id}": "The question's target must be visible to the account.",
-    "POST /v1/questions/{thread_id}/posts": "The question's author can reply as well as administrators.",
-    "POST /v1/questions/entities/{entity_type}/{entity_id}": (
-        "The target record must be readable; the check uses a risk, so risk.read applies."
+    "DELETE /v1/comments/{thread_id}": (
+        "The thread's record must be readable by the account; the check uses an "
+        "event's thread, so events.read applies."
     ),
-    "GET /v1/questions/entities/{entity_type}/{entity_id}": "As above, for reading questions.",
+    "POST /v1/comments/{thread_id}/posts": (
+        "The thread's author and the record's responders reply: administrators, "
+        "the managers of the record's area and the people tied to the record (a "
+        "risk's owners, a story's author). The check uses an event's thread, "
+        "which administrators answer."
+    ),
+    "POST /v1/comments/entities/{entity_type}/{entity_id}": (
+        "The record must be readable by the account, as on its own page; the check "
+        "uses a risk, so risk.read applies."
+    ),
+    "GET /v1/comments/entities/{entity_type}/{entity_id}": "As above, for reading threads.",
+    "POST /v1/comments/entities/{entity_type}/{entity_id}/mark-seen": "As above.",
+    "GET /v1/comments": (
+        "Lists the threads the account follows on records it can read: those it "
+        "started or posted in, and those on records it responds to."
+    ),
+    "GET /v1/comments/summary": "As above, counted.",
     "GET /v1/isms/bookstack-sections/{section_id}/snapshot": (
         "Audit readers can also download snapshots sampled into an audit."
     ),
@@ -219,9 +234,6 @@ OBJECT_RULES = {
     "PATCH /v1/stories/{story_id}/items/{item_id}": "As above, for the story's own items.",
     "DELETE /v1/stories/{story_id}/items/{item_id}": "As above.",
     "PUT /v1/stories/{story_id}/layout": "As above; positions and links name the story's own items.",
-    "DELETE /v1/stories/{story_id}/comments/{comment_id}": (
-        "The comment's author can delete it; stories.admin can delete any comment."
-    ),
     "GET /v1/stats/controls": "Evidence counts need events.read.",
     "GET /v1/quizzes/{quiz_id}": "quiz.read sees the questions without their answers.",
     "GET /v1/quizzes/{quiz_id}/results": (
@@ -286,7 +298,6 @@ OUTSIDE_SCHEMA = {
     "GET /v1/docs",
     "GET /v1/docs/oauth2-redirect",
     "GET /v1/redoc",
-    "WEBSOCKET /ws/notifications",
 }
 
 POLICY = {
@@ -418,9 +429,6 @@ POLICY = {
     "PUT /v1/admin/features": ADMIN,
     "GET /v1/admin/permissions": ADMIN,
     "POST /v1/admin/permissions": ADMIN,
-    "GET /v1/admin/questions": ADMIN,
-    "GET /v1/admin/questions/summary": ADMIN,
-    "PATCH /v1/admin/questions/{thread_id}": ADMIN,
     "POST /v1/admin/remap/run": ADMIN,
     "GET /v1/admin/rule-backfills": ADMIN,
     "GET /v1/admin/rule-backfills/{job_id}": ADMIN,
@@ -483,9 +491,6 @@ POLICY = {
     "DELETE /v1/events/{event_id}/incidents/{incident_id}": all_of(
         "incident.delete", "events.read"
     ),
-    "GET /v1/events/{event_id}/questions": EVENTS_READ,
-    "POST /v1/events/{event_id}/questions": all_of("question.create", "events.read"),
-    "POST /v1/events/{event_id}/questions/mark-seen": EVENTS_READ,
     # --- Frameworks, controls and other reads --------------------------------------
     "GET /v1/artifacts/{artifact_id}/download": EVENTS_READ,
     "GET /v1/artifacts/{artifact_id}/preview": EVENTS_READ,
@@ -537,9 +542,6 @@ POLICY = {
     "PATCH /v1/stories/{story_id}/items/{item_id}": STORIES_MANAGE,
     "DELETE /v1/stories/{story_id}/items/{item_id}": STORIES_MANAGE,
     "PUT /v1/stories/{story_id}/layout": STORIES_MANAGE,
-    "GET /v1/stories/{story_id}/comments": STORIES_READ,
-    "POST /v1/stories/{story_id}/comments": STORIES_READ,
-    "DELETE /v1/stories/{story_id}/comments/{comment_id}": STORIES_READ,
     "GET /v1/stats/summary": SIGNED_IN,
     # --- Quizzes -------------------------------------------------------------------
     "GET /v1/quizzes": QUIZ_READ,
@@ -589,8 +591,6 @@ POLICY = {
     "DELETE /v1/isms/documents/{document_id}": ISMS_MANAGE,
     "GET /v1/isms/documents/{document_id}": ISMS_READ,
     "PATCH /v1/isms/documents/{document_id}": ISMS_MANAGE,
-    "GET /v1/isms/documents/{document_id}/comments": ISMS_READ,
-    "POST /v1/isms/documents/{document_id}/comments": ISMS_MANAGE,
     "GET /v1/isms/documents/{document_id}/file": ISMS_READ,
     "POST /v1/isms/documents/{document_id}/file": ISMS_MANAGE,
     "GET /v1/isms/documents/{document_id}/revisions": ISMS_READ,
@@ -702,14 +702,17 @@ POLICY = {
     "PATCH /v1/pestle/items/{item_id}/controls": PESTLE_MANAGE,
     "GET /v1/pestle/meta": PESTLE_READ,
     "GET /v1/pestle/visualisations": PESTLE_READ,
-    # --- Questions -----------------------------------------------------------------
-    "GET /v1/questions/entities/{entity_type}/{entity_id}": RISK_READ,
-    "POST /v1/questions/entities/{entity_type}/{entity_id}": either(
-        {"question.create", "risk.read"}, {"question.create", "risk.manage"}
+    # --- Comments ------------------------------------------------------------------
+    "GET /v1/comments": SIGNED_IN,
+    "GET /v1/comments/summary": SIGNED_IN,
+    "POST /v1/comments/mark-all-seen": SIGNED_IN,
+    "GET /v1/comments/entities/{entity_type}/{entity_id}": RISK_READ,
+    "POST /v1/comments/entities/{entity_type}/{entity_id}": either(
+        {"comment.create", "risk.read"}, {"comment.create", "risk.manage"}
     ),
-    "POST /v1/questions/entities/{entity_type}/{entity_id}/mark-seen": RISK_READ,
-    "DELETE /v1/questions/{thread_id}": all_of("question.delete", "events.read"),
-    "POST /v1/questions/{thread_id}/posts": ADMIN,
+    "POST /v1/comments/entities/{entity_type}/{entity_id}/mark-seen": RISK_READ,
+    "DELETE /v1/comments/{thread_id}": all_of("comment.delete", "events.read"),
+    "POST /v1/comments/{thread_id}/posts": ADMIN,
     # --- Risks ---------------------------------------------------------------------
     "GET /v1/risks": RISK_READ,
     "POST /v1/risks": RISK_MANAGE,
@@ -766,8 +769,6 @@ POLICY = {
     "POST /v1/me/password": SIGNED_IN,
     "GET /v1/me/preferences": SIGNED_IN,
     "PATCH /v1/me/preferences": SIGNED_IN,
-    "GET /v1/me/questions": SIGNED_IN,
-    "GET /v1/me/questions/summary": SIGNED_IN,
     "GET /v1/me/quizzes": SIGNED_IN,
     "POST /v1/me/quizzes/rounds/{round_id}/attempt": SIGNED_IN,
     "GET /v1/me/quizzes/attempts/{attempt_id}": SIGNED_IN,

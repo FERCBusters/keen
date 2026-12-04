@@ -9,12 +9,12 @@ security model in SECURITY.md:
 | Module | Checks |
 | --- | --- |
 | `test_01_surface.py` | Every API operation in the OpenAPI schema needs a session unless it is a reviewed public route; API documentation needs a session; pages need sign-in; administrator pages are hidden; response headers, CSP and caching; encoded and dotted path variants; unusual methods; oversized bodies; server version disclosure |
-| `test_02_sessions_csrf.py` | Session cookie attributes, fresh session IDs, failed sign-in parity, logout revocation, CSRF token and Origin enforcement, cross-site sign-in, form posts without JavaScript, WebSocket Origin and session checks |
-| `test_03_authorisation.py` | A read matrix and a write-denial matrix across roles, aggregate evidence withholding, self-escalation attempts, the risk-owner role boundary, audit ownership and question permissions |
+| `test_02_sessions_csrf.py` | Session cookie attributes, fresh session IDs, failed sign-in parity, logout revocation, CSRF token and Origin enforcement, cross-site sign-in, form posts without JavaScript, and the absence of a WebSocket endpoint |
+| `test_03_authorisation.py` | A read matrix and a write-denial matrix across roles, aggregate evidence withholding, self-escalation attempts, the risk-owner role boundary, audit ownership and comment permissions |
 | `test_04_browser_rendering.py` | Seeded hostile text on detail and list pages, as an administrator and as read-only roles, in Chromium with the production CSP: injected elements, script execution, unsafe links and CSP violations. Diary links are tested one by one |
 | `test_05_redirects.py` | Post-sign-in destinations, SSO start and MFA pages with hostile `next` values, API redirect locations |
 | `test_06_fuzz.py` | Query and path parameter fuzzing from the OpenAPI schema, malformed and deeply nested JSON, wrong JSON types on create operations, chart window budgets. A server error or a slow response is a finding |
-| `test_07_uploads_downloads.py` | Hostile uploads (HTML, SVG, spoofed images, header-injection and traversal names) come back as sanitised attachments; question attachments are validated and kept out of evidence; control characters in form text |
+| `test_07_uploads_downloads.py` | Hostile uploads (HTML, SVG, spoofed images, header-injection and traversal names) come back as sanitised attachments; comment attachments are validated and kept out of evidence; control characters in form text |
 | `test_08_concurrency.py` | Simultaneous requests against single-use TOTP codes, MFA completion and enrolment limits; concurrent sign-ins and per-session logout |
 | `test_09_access_policy.py` | Every API operation has a rule in `access_policy.py`; one probe account, whose permissions change between groups of requests, checks that each rule's permitted sets can read and that the largest refused sets cannot read or write. An account without permissions must see no seeded record anywhere |
 
@@ -72,7 +72,7 @@ process listings or reports.
 | `KEEN_E2E_ADMIN_USERNAME`, `KEEN_E2E_ADMIN_PASSWORD` | A local administrator account created for testing |
 | `KEEN_E2E_ADMIN_TOTP_SECRET` | The administrator's authenticator secret, when MFA is required |
 | `KEEN_E2E_ALLOW_WRITES=1` | Create synthetic users, records, uploads and an enrolment profile |
-| `KEEN_E2E_ALLOW_EVIDENCE_WRITES=1` | Also create a synthetic diary event for question, link and event-page checks. Evidence has no delete route, so this event remains, labelled with the run ID |
+| `KEEN_E2E_ALLOW_EVIDENCE_WRITES=1` | Also create a synthetic diary event for comment, link and event-page checks. Evidence has no delete route, so this event remains, labelled with the run ID |
 | `KEEN_E2E_CA_FILE` | CA bundle for a private certificate authority; hostname verification stays on |
 | `KEEN_E2E_BROWSER_TRUST_CERT` | PEM certificate for a lab installation: the browser accepts this one key and still rejects other certificate errors |
 | `KEEN_E2E_BROWSER_EXECUTABLE` | Chromium executable, when not using Playwright's download |

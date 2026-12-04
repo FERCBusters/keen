@@ -99,11 +99,22 @@ def test_admin_only_csrf_versions_and_preserved_settings(keen):
     [
         ({"risks": False}, "/v1/risks", "GET"),
         ({"risks": False}, "/v1/risks/mitigator/analyse", "POST"),
-        ({"questions": False}, "/v1/me/questions", "GET"),
+        ({"comments": False}, "/v1/comments", "GET"),
+        ({"comments": False}, "/v1/comments/summary", "GET"),
         (
-            {"questions": False},
-            "/v1/events/00000000-0000-0000-0000-000000000001/questions",
+            {"comments": False},
+            "/v1/comments/entities/event/00000000-0000-0000-0000-000000000001",
             "POST",
+        ),
+        (
+            {"evidence": False},
+            "/v1/comments/entities/event/00000000-0000-0000-0000-000000000001",
+            "GET",
+        ),
+        (
+            {"swot": False},
+            "/v1/comments/entities/isms_swot/00000000-0000-0000-0000-000000000001",
+            "GET",
         ),
         ({"audits": False}, "/v1/audits", "GET"),
         ({"swot": False}, "/v1/isms/swot", "GET"),
@@ -136,10 +147,8 @@ def test_disabled_routes_refuse_even_admins(keen, changes, path, method):
 def test_revision_cache_invalidates_between_sessions(contract_db):
     engine = contract_db.get_bind()
     with Session(engine) as other:
-        assert features.state(other).enabled("questions")
-    row = ManagedConfiguration(
-        name="features", version=1, document={"questions": False}
-    )
+        assert features.state(other).enabled("comments")
+    row = ManagedConfiguration(name="features", version=1, document={"comments": False})
     contract_db.add(row)
     contract_db.commit()
     statements = []
@@ -150,11 +159,11 @@ def test_revision_cache_invalidates_between_sessions(contract_db):
     event.listen(engine, "before_cursor_execute", count)
     try:
         with Session(engine) as other:
-            assert not features.state(other).enabled("questions")
+            assert not features.state(other).enabled("comments")
         statements.clear()
         with Session(engine) as other:
-            assert not features.state(other).enabled("questions")
-            assert not features.state(other).enabled("questions")
+            assert not features.state(other).enabled("comments")
+            assert not features.state(other).enabled("comments")
         locks = [sql for sql in statements if "pg_advisory_xact_lock_shared" in sql]
         queries = [sql for sql in statements if sql not in locks]
         assert len(locks) == 1
@@ -163,22 +172,23 @@ def test_revision_cache_invalidates_between_sessions(contract_db):
         assert "managed_configurations.document" not in queries[0]
     finally:
         event.remove(engine, "before_cursor_execute", count)
-    row.document = {"questions": True}
+    row.document = {"comments": True}
     row.version = 2
     contract_db.commit()
     with Session(engine) as other:
-        assert features.state(other).enabled("questions")
+        assert features.state(other).enabled("comments")
 
 
 def test_route_policy_uses_owner_and_resolved_parameters():
     def endpoint():
         pass
 
-    endpoint.__module__ = "app.api.routes.questions"
+    endpoint.__module__ = "app.api.routes.comments"
     route = SimpleNamespace(
-        endpoint=endpoint, path="/v1/questions/entities/{entity_type}/{entity_id}"
+        endpoint=endpoint, path="/v1/comments/entities/{entity_type}/{entity_id}"
     )
-    assert requirements(route, {"entity_type": "isms_swot"}) == {"questions", "swot"}
+    assert requirements(route, {"entity_type": "isms_swot"}) == {"comments", "swot"}
+    assert requirements(route, {"entity_type": "isms_person"}) == {"comments", "people"}
     endpoint.__module__ = "app.api.routes.features"
     route.path = "/v1/admin/features"
     assert not requirements(route)
@@ -293,7 +303,7 @@ def test_concurrent_initial_saves_have_one_winner(contract_postgres_engine):
 
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
-            assert sorted(pool.map(save, ["swot", "questions"])) == [1, 409]
+            assert sorted(pool.map(save, ["swot", "comments"])) == [1, 409]
         with Session(engine) as db:
             assert db.get(ManagedConfiguration, "features").version == 1
             assert (

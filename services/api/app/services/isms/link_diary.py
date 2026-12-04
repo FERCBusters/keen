@@ -24,10 +24,10 @@ from sqlalchemy.orm import Session
 
 from app.db.models import (
     Artifact,
+    CommentThread,
     ControlItem,
     Event,
     EventIncident,
-    EventQuestionThread,
     FrameworkClause,
     IsmsEntityClauseLink,
     IsmsEntityControlLink,
@@ -496,7 +496,7 @@ def remove_entity_link_diary(
     """Withdraw the automatic diary entry of a deleted record.
 
     The automatic mappings always go. The entry itself stays when an
-    administrator has edited it, a question thread or incident record refers
+    administrator has edited it, a comment thread or incident record refers
     to it, or an audit hold or another record references it.
     """
 
@@ -518,8 +518,11 @@ def _remove(db: Session, entity_type: str, entity_id: uuid.UUID) -> None:
     db.flush()
     db.expire(event, ["mappings"])
     discussed = (
-        db.query(EventQuestionThread.id)
-        .filter(EventQuestionThread.event_id == event.id)
+        db.query(CommentThread.id)
+        .filter(
+            CommentThread.target_type == "event",
+            CommentThread.target_id == event.id,
+        )
         .first()
         is not None
         or db.query(EventIncident.id).filter(EventIncident.event_id == event.id).first()

@@ -189,34 +189,34 @@ test('changelog loader reports an API failure in its tab without the error text'
   }
 });
 
-test('the bell lists notifications, questions, and suggested rules for administrators', async () => {
+test('the bell lists notifications, comments, and suggested rules for administrators', async () => {
   const features = (enabled) => ({ features: { enabled } });
   // The items come from the page realm; compare plain copies.
   const labels = (me) => Array.from(a.bellItems(me), (item) => item.label);
-  assert.deepEqual(labels({ is_admin: true }), ['Notifications', 'Questions', 'Suggested rules']);
-  assert.deepEqual(labels({ is_admin: false }), ['Notifications', 'Questions']);
-  assert.deepEqual(labels({ is_admin: true, ...features({ questions: false }) }), [
+  assert.deepEqual(labels({ is_admin: true }), ['Notifications', 'Comments', 'Suggested rules']);
+  assert.deepEqual(labels({ is_admin: false }), ['Notifications', 'Comments']);
+  assert.deepEqual(labels({ is_admin: true, ...features({ comments: false }) }), [
     'Notifications',
     'Suggested rules',
   ]);
   assert.deepEqual(labels({ is_admin: true, ...features({ evidence: false }) }), [
     'Notifications',
-    'Questions',
+    'Comments',
   ]);
   // Everyone keeps their inbox, whichever features are switched off.
-  assert.deepEqual(labels(features({ questions: false })), ['Notifications']);
-  const [inbox, questions, suggested] = a.bellItems({ is_admin: true });
+  assert.deepEqual(labels(features({ comments: false })), ['Notifications']);
+  const [inbox, comments, suggested] = a.bellItems({ is_admin: true });
   assert.equal(inbox.href, '/notifications.html');
   assert.equal(inbox.summaryEndpoint, '/api/v1/me/inbox/summary');
   assert.equal(inbox.countKey, 'unread_count');
-  assert.equal(questions.summaryEndpoint, '/api/v1/admin/questions/summary');
-  assert.equal(questions.countKey, 'open_count');
-  assert.equal(questions.ws, true);
+  assert.equal(comments.href, '/comments.html');
+  assert.equal(comments.summaryEndpoint, '/api/v1/comments/summary');
+  assert.equal(comments.countKey, 'unread_count');
   assert.equal(suggested.href, '/admin.html#rule-suggestions');
   assert.equal(suggested.summaryEndpoint, '/api/v1/admin/rule-suggestions/summary');
+  // Everyone's count is of the threads they follow.
   const [, reader] = a.bellItems({ is_admin: false });
-  assert.equal(reader.summaryEndpoint, '/api/v1/me/questions/summary');
-  assert.equal(reader.countKey, 'unread_count');
+  assert.equal(reader.summaryEndpoint, '/api/v1/comments/summary');
 });
 
 for (const [defaults, menu] of [
@@ -240,9 +240,11 @@ for (const [defaults, menu] of [
     try {
       await u.api.initNavbar();
       assert.equal(passed.items === u.api.bellItems, menu);
-      assert.equal(passed.title, menu ? 'Notifications' : undefined);
-      assert.equal(passed.summaryEndpoint({ is_admin: true }), '/api/v1/admin/questions/summary');
-      assert.equal(passed.summaryEndpoint({ features: { enabled: { questions: false } } }), '');
+      assert.equal(passed.title, menu ? 'Notifications' : 'Comments');
+      assert.equal(passed.href, '/comments.html');
+      assert.equal(passed.countKey, 'unread_count');
+      assert.equal(passed.summaryEndpoint({ is_admin: true }), '/api/v1/comments/summary');
+      assert.equal(passed.summaryEndpoint({ features: { enabled: { comments: false } } }), '');
     } finally {
       u.close();
     }

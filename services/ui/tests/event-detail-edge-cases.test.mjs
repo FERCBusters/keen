@@ -76,7 +76,7 @@ async function eventPage(t, options = {}) {
         if (options.eventFail) throw new Error('Event offline');
         return apiEvent(options.event);
       }
-      if (p === '/api/v1/events/e1/questions') return { threads: [] };
+      if (p === '/api/v1/comments/entities/event/e1') return { threads: [] };
       if (p === '/api/v1/events/e1/control-suggestions')
         return { framework: 'A', items: options.suggestions ?? [] };
       if (p === '/api/v1/stories/related/event/e1') return { items: options.stories ?? [] };
@@ -125,7 +125,7 @@ test('a tab named in the address stays closed while it is hidden or tabs cannot 
   assert.equal(ui.el('eventIncidentsTab').closest('li').hidden, true);
   assert.deepEqual(shown, []);
   // Without the tab script the page still loads the snapshot.
-  const without = await eventPage(t, { query: '&id=e1&tab=questions' });
+  const without = await eventPage(t, { query: '&id=e1&tab=comments' });
   assert.equal(without.ui.el('summary').textContent, 'Deploy');
   assert.equal(without.ui.el('status').textContent, '');
 });

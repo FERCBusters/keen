@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import app.services.artifacts as artifacts_operations
-import app.services.questions as questions_operations
 import fakeredis
 import mosp.services.login as login_operations
 import pytest
@@ -16,7 +15,6 @@ import regex as regex_engine
 from app.core.config import settings
 from app.ingest import bookstack
 from fastapi.testclient import TestClient
-from mosp.realtime import sockets
 from mosp.security import csrf, oidc, regex, sessions
 from mosp.security.auth import cookie_name as session_cookie_name
 from mosp.security.route_policy import is_public_request, policy
@@ -271,9 +269,7 @@ def test_public_exemptions_name_exact_methods_and_routes(path, method, public):
         ("https://keen.example\\@evil.example", False),
     ],
 )
-def test_origin_boundary_for_self_hosted_http_and_websockets(
-    monkeypatch, origin, allowed
-):
+def test_origin_boundary_for_self_hosted_requests(monkeypatch, origin, allowed):
     monkeypatch.setattr(settings, "public_base_url", "https://keen.example")
     monkeypatch.setattr(settings, "hosted_mode", False)
     assert (
@@ -407,53 +403,6 @@ def test_production_body_rejection_has_headers(production_client):
     )
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-content-type-options"] == "nosniff"
-
-
-def test_websocket_snapshot_releases_database(production_client, monkeypatch):
-    from app.db import session as database
-    from app.services.questions import _notification_snapshot
-    from mosp import middleware as mosp_middleware
-
-    client, redis, admin, reader = production_client
-    original = mosp_middleware.SessionLocal
-    closed = []
-
-    def factory():
-        session = original()
-        close = session.close
-
-        def closing():
-            closed.append(True)
-            close()
-
-        session.close = closing
-        return session
-
-    monkeypatch.setattr(database, "SessionLocal", factory)
-    sid = sessions.create_session(redis, user_id=str(reader.id), ttl_seconds=300)
-    result = _notification_snapshot({}, {session_cookie_name(): sid}, counts=True)
-    assert result[0][0] == str(reader.id) and closed == [True]
-    sessions.delete_session(redis, sid)
-    assert _notification_snapshot({}, {session_cookie_name(): sid}) is None
-    assert len(closed) == 2
-
-
-def test_notification_connection_limits_and_cleanup():
-    from mosp.realtime.notifications import NotificationHub
-
-    async def run():
-        hub = NotificationHub()
-        sockets = [Mock() for _ in range(6)]
-        for sock in sockets[:5]:
-            assert await hub.connect(sock, user_id="one", is_admin=False) is True
-        assert await hub.connect(sockets[5], user_id="one", is_admin=False) is False
-        await hub.disconnect(sockets[0])
-        assert await hub.connect(sockets[5], user_id="one", is_admin=False) is True
-        for sock in sockets:
-            await hub.disconnect(sock)
-        assert (hub._user_sockets, hub._admin_sockets) == ({}, set())
-
-    asyncio.run(run())
 
 
 def test_oauth_client_closed_on_failed_exchange(monkeypatch):
@@ -610,7 +559,7 @@ def test_pdf_preview_concurrency_is_bounded_and_slots_survive_failure(monkeypatc
 
 def test_notification_webhook_does_not_buffer_hostile_response():
     import httpx2 as httpx
-    from app.outbound.question_webhooks import _post_json
+    from app.outbound.comment_webhooks import _post_json
 
     class HostileStream(httpx.SyncByteStream):
         closed = False
@@ -661,44 +610,6 @@ def test_ui_pages_compatible_with_external_scripts_only_policy():
     assert "script-src 'self';" in policy
     assert "'unsafe-eval'" not in policy
     assert "object-src 'none'" in policy
-
-
-def test_websocket_rejects_cross_origin_before_database(production_client, monkeypatch):
-    from app.api.routes import questions
-    from starlette.websockets import WebSocketDisconnect
-
-    client, *_ = production_client
-    snapshot = Mock()
-    monkeypatch.setattr(questions, "_notification_snapshot", snapshot)
-    with pytest.raises(WebSocketDisconnect) as closed:
-        with client.websocket_connect(
-            "/ws/notifications", headers={"Origin": "https://evil.example"}
-        ):
-            pass
-    assert (closed.value.code, closed.value.reason) == (1008, "Origin not allowed")
-    snapshot.assert_not_called()
-
-
-def test_live_websocket_closes_after_logout(production_client, monkeypatch):
-    from app.db import session as database
-    from mosp import middleware as mosp_middleware
-    from starlette.websockets import WebSocketDisconnect
-
-    client, redis, admin, reader = production_client
-    monkeypatch.setattr(database, "SessionLocal", mosp_middleware.SessionLocal)
-    monkeypatch.setattr(sockets, "RECHECK_SECONDS", 0.01)
-    sid = sessions.create_session(redis, user_id=str(reader.id), ttl_seconds=300)
-    client.cookies.set(session_cookie_name(), sid)
-    with client.websocket_connect(
-        "/ws/notifications", headers={"Origin": "https://keen.example"}
-    ) as socket:
-        assert socket.receive_json()["type"] == "questions.unread_replies_count"
-        sessions.delete_session(redis, sid)
-        with pytest.raises(WebSocketDisconnect) as closed:
-            for _ in range(10):
-                socket.receive_json()
-    assert (closed.value.code, closed.value.reason) == (1008, "")
-    assert sockets.notification_hub._user_sockets == {}
 
 
 def test_production_mfa_requires_verified_current_security_version(
@@ -1142,7 +1053,7 @@ def test_logout_requires_intent_and_get_never_revokes(
     [
         ("/v1/me/saved-searches", "POST"),
         ("/v1/me/saved-searches/00000000-0000-0000-0000-000000000001", "DELETE"),
-        ("/v1/questions/entities/risk/00000000-0000-0000-0000-000000000001", "POST"),
+        ("/v1/comments/entities/risk/00000000-0000-0000-0000-000000000001", "POST"),
         ("/v1/pestle/items", "POST"),
         ("/v1/pestle/items/00000000-0000-0000-0000-000000000001", "PATCH"),
     ],
@@ -1200,13 +1111,13 @@ def test_permission_owned_mutations_keep_csrf_and_route_permissions(
                 headers=headers,
             )
             assert (response.status_code, response.json()) == (200, {"ok": True})
-        elif "/questions/" in path:
+        elif "/comments/" in path:
             refused = client.request(
                 method, path, json={"body": "fixture"}, headers=headers
             )
             assert (refused.status_code, refused.json()) == (
                 403,
-                {"detail": "question.create permission required"},
+                {"detail": "comment.create permission required"},
             )
         else:
             # A self-service write reaches its adapter (validation or missing object
@@ -1236,9 +1147,10 @@ def test_permission_owned_mutations_keep_csrf_and_route_permissions(
 @pytest.mark.parametrize(
     "path,method",
     [
-        ("/v1/events/event-id/questions/new-admin-action", "POST"),
+        ("/v1/comments/thread-id/posts/new-admin-action", "POST"),
         ("/v1/pestle/items/new-admin-action/extra", "PATCH"),
-        ("/v1/questions/entities/risk/id/delete", "POST"),
+        ("/v1/comments/entities/risk/id/delete", "POST"),
+        ("/v1/comments/mark-all-seen/extra", "POST"),
         ("/v1/pestle/items", "PUT"),
     ],
 )
@@ -1249,16 +1161,16 @@ def test_permission_write_inventory_does_not_exempt_neighbour_paths(path, method
     assert not is_public_request(request(path, method))
 
 
-def test_question_attachment_rejection_rolls_back_http_operation(
+def test_comment_attachment_rejection_rolls_back_http_operation(
     production_client, contract_db, monkeypatch, tmp_path
 ):
     from datetime import datetime
 
     from app import main
     from app.db.models import (
+        CommentPost,
+        CommentThread,
         Event,
-        EventQuestionPost,
-        EventQuestionThread,
         Permission,
         user_permissions,
     )
@@ -1274,7 +1186,7 @@ def test_question_attachment_rejection_rolls_back_http_operation(
         summary="fixture",
     )
     contract_db.add(event)
-    for code in ("events.read", "question.create"):
+    for code in ("events.read", "comment.create"):
         permission = Permission(code=code, description="fixture")
         contract_db.add(permission)
         contract_db.flush()
@@ -1296,17 +1208,16 @@ def test_question_attachment_rejection_rolls_back_http_operation(
     main.app.dependency_overrides[get_db] = db_session
     monkeypatch.setattr(settings, "artifact_storage_backend", "local")
     monkeypatch.setattr(settings, "artifact_local_dir", str(tmp_path))
-    monkeypatch.setattr(questions_operations._Notices, "publish", AsyncMock())
-    monkeypatch.setattr(tasks.send_question_webhooks_task, "delay", Mock())
+    monkeypatch.setattr(tasks.send_comment_webhooks_task, "delay", Mock())
     sid = sessions.create_session(redis, user_id=str(reader.id), ttl_seconds=300)
     client.cookies.set(session_cookie_name(), sid)
     client.cookies.set(csrf.csrf_cookie_name(), "synthetic-token")
     headers = {"Origin": "https://keen.example", "X-CSRF-Token": "synthetic-token"}
-    path = f"/v1/questions/entities/event/{event.id}"
+    path = f"/v1/comments/entities/event/{event.id}"
     try:
         response = client.post(
             path,
-            data={"body": "Question"},
+            data={"body": "Comment"},
             files={"attachments": ("bad.pdf", b"not a PDF", "application/pdf")},
             headers=headers,
         )
@@ -1316,20 +1227,20 @@ def test_question_attachment_rejection_rolls_back_http_operation(
                 "detail": "Invalid file type: file content does not match declared content-type"
             },
         )
-        assert contract_db.query(EventQuestionThread).count() == 0
-        assert contract_db.query(EventQuestionPost).count() == 0
+        assert contract_db.query(CommentThread).count() == 0
+        assert contract_db.query(CommentPost).count() == 0
         assert not list(tmp_path.rglob("*.pdf"))
         response = client.post(
             path,
-            data={"body": "Question"},
+            data={"body": "Comment"},
             files={
                 "attachments": ("good.pdf", b"%PDF-1.7\nfixture", "application/pdf")
             },
             headers=headers,
         )
         assert response.status_code == 200, response.text
-        assert contract_db.query(EventQuestionThread).count() == 1
-        assert contract_db.query(EventQuestionPost).count() == 1
+        assert contract_db.query(CommentThread).count() == 1
+        assert contract_db.query(CommentPost).count() == 1
         assert len(list(tmp_path.rglob("*.pdf"))) == 1
     finally:
         main.app.dependency_overrides.pop(get_db, None)
@@ -1525,114 +1436,21 @@ def test_retention_overrides_keep_admin_and_csrf_boundary(
 ORIGIN = {"Origin": "https://keen.example"}
 
 
-def _notification_client(production_client, monkeypatch, *, recheck=0.01):
-    from app.db import session as database
-    from mosp import middleware as mosp_middleware
+def test_no_websocket_is_served_even_to_a_signed_in_account(production_client):
+    """Keen serves no WebSocket: the bell polls over HTTP, so the retired
+    notification socket stays closed to every caller."""
+    from starlette.websockets import WebSocketDisconnect
 
-    client, redis, admin, reader = production_client
-    monkeypatch.setattr(database, "SessionLocal", mosp_middleware.SessionLocal)
-    monkeypatch.setattr(sockets, "RECHECK_SECONDS", recheck)
+    client, redis, _, reader = production_client
     sid = sessions.create_session(redis, user_id=str(reader.id), ttl_seconds=300)
     client.cookies.set(session_cookie_name(), sid)
-    return client, reader
-
-
-def test_websocket_without_a_session_is_refused(production_client, monkeypatch):
-    from app.db import session as database
-    from mosp import middleware as mosp_middleware
-    from starlette.websockets import WebSocketDisconnect
-
-    client, *_ = production_client
-    monkeypatch.setattr(database, "SessionLocal", mosp_middleware.SessionLocal)
-
-    with pytest.raises(WebSocketDisconnect) as closed:
-        with client.websocket_connect("/ws/notifications", headers=ORIGIN):
-            pass
-
-    assert (closed.value.code, closed.value.reason) == (1008, "")
-
-
-def test_each_user_has_a_bounded_number_of_notification_sockets(
-    production_client, monkeypatch
-):
-    from contextlib import ExitStack
-
-    from starlette.websockets import WebSocketDisconnect
-
-    client, reader = _notification_client(production_client, monkeypatch, recheck=60)
-    with ExitStack() as stack:
-        for _ in range(5):
-            socket = stack.enter_context(
-                client.websocket_connect("/ws/notifications", headers=ORIGIN)
-            )
-            assert socket.receive_json()["type"] == "questions.unread_replies_count"
-        with pytest.raises(WebSocketDisconnect) as refused:
-            with client.websocket_connect("/ws/notifications", headers=ORIGIN):
+    for path in ("/ws/notifications", "/v1/ws/notifications"):
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect(path, headers=ORIGIN):
                 pass
-        assert (refused.value.code, refused.value.reason) == (
-            1008,
-            "Too many notification connections",
-        )
-        assert len(sockets.notification_hub._user_sockets[str(reader.id)]) == 5
-    assert sockets.notification_hub._user_sockets == {}
-
-
-def test_live_websockets_are_pinged_until_the_users_access_changes(
-    production_client, monkeypatch, contract_db
-):
-    from starlette.websockets import WebSocketDisconnect
-
-    client, reader = _notification_client(production_client, monkeypatch)
-    with client.websocket_connect("/ws/notifications", headers=ORIGIN) as socket:
-        assert socket.receive_json()["type"] == "questions.unread_replies_count"
-        # Each revalidation that finds the same access sends a keepalive.
-        assert socket.receive_json() == {"type": "ping"}
-        reader.authz_version = (reader.authz_version or 0) + 1
-        contract_db.commit()
-        with pytest.raises(WebSocketDisconnect) as closed:
-            for _ in range(50):
-                assert socket.receive_json() == {"type": "ping"}
-    assert (closed.value.code, closed.value.reason) == (1008, "")
-    assert sockets.notification_hub._user_sockets == {}
-
-
-def test_oversized_websocket_messages_close_the_connection(
-    production_client, monkeypatch
-):
-    from starlette.websockets import WebSocketDisconnect
-
-    client, _ = _notification_client(production_client, monkeypatch, recheck=60)
-    with client.websocket_connect("/ws/notifications", headers=ORIGIN) as socket:
-        socket.receive_json()
-        socket.send_text("x" * 1024)
-        socket.send_text("x" * 1025)
-        with pytest.raises(WebSocketDisconnect) as closed:
-            socket.receive_json()
-    assert (closed.value.code, closed.value.reason) == (1008, "")
-    assert sockets.notification_hub._user_sockets == {}
-
-
-def test_websocket_handshakes_are_bounded_per_address(production_client, monkeypatch):
-    from app.api.routes import questions
-    from starlette.websockets import WebSocketDisconnect
-
-    client, *_ = production_client
-    snapshot = Mock(return_value=None)
-    monkeypatch.setattr(questions, "_notification_snapshot", snapshot)
-    monkeypatch.setattr(sockets, "HANDSHAKES_PER_MINUTE", 2)
-    reasons = []
-    for _ in range(3):
-        with pytest.raises(WebSocketDisconnect) as closed:
-            with client.websocket_connect("/ws/notifications", headers=ORIGIN):
-                pass
-        reasons.append((closed.value.code, closed.value.reason))
-    # The third attempt is refused before any session or database work.
-    assert reasons == [
-        (1008, ""),
-        (1008, ""),
-        (1008, "Too many connection attempts"),
-    ]
-    assert snapshot.call_count == 2
+    assert not any(
+        getattr(route, "path", "").startswith("/ws") for route in client.app.routes
+    )
 
 
 @pytest.mark.parametrize(

@@ -412,10 +412,19 @@ Each row is a feature area, the service that owns it and its pages. Routes live 
 | ISMS records | `services/isms/` (objectives, documents, meetings, assets, organisation, effectiveness, SWOT, legal register) | `isms.html` and the `isms-*.html` pages, `swot.html`, `legal-register.html` |
 | Audits | `services/audits/` | `audits.html`, `audit.html`, `audit-wizard.html` |
 | People, vendors, quizzes | `services/people.py`, `assurance.py`, `services/quizzes/` | `assurance.html`, `person.html`, `vendor.html`, `quizzes.html` |
-| Questions and stories | `services/questions.py`, `stories.py` | `questions.html`, `stories.html`, `story.html` |
+| Comments and stories | `services/comments/`, `stories.py` | `comments.html`, `pages/comment-threads.js`, `stories.html`, `story.html` |
 | Graphs | `services/graph.py`, `stats.py` | The Visualisations tab of several pages |
 | Administration | `services/admin.py`, `managed_configurations.py`, `users.py` | `admin.html` |
 | Accounts and sign-in | `services/login.py`, `me.py`, `mfa_management.py` | `login.html`, `mfa.html`, `account.html` |
+
+### Comments on records
+
+Comment threads live in one set of tables (`comment_threads`, `comment_posts`, `comment_post_attachments`, `comment_reads`) and name their record by `target_type` and `target_id`. `services/comments/targets.py` lists the record types that take comments. Each entry names the model, the feature switch, the page that shows the record, and paired rules for who reads the record and who answers for it, once for a loaded row and once as a SQL condition for lists and counts; a contract test holds each pair in step. To give another record type a Comments tab:
+
+1. Add a `Target` to `TARGETS` with both forms of each rule.
+2. Add a migration that installs the `comment_threads_cleanup` trigger on the record's table, so deleting a record deletes its threads, and add the type to the migration's list of targets.
+3. Mount the panel from `pages/comment-threads.js` in a **Comments** tab on the record's page, and fixture its request in the page's tests.
+4. Describe the new tab in the Help, and run `bash build-help-index.sh`.
 
 ### The three kinds of risk
 

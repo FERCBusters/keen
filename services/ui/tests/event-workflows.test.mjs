@@ -113,13 +113,17 @@ async function eventPage(t, options = {}) {
         if (options.eventFail) throw new Error('Event <b>offline</b>');
         return structuredClone(state.event);
       }
-      if (p === '/api/v1/events/e1/questions') {
-        if (options.questionsFail) throw new Error('<b>Q offline</b>');
+      if (p === '/api/v1/comments/entities/event/e1') {
+        if (options.commentsFail) throw new Error('<b>Q offline</b>');
         return {
+          can_comment: true,
+          can_delete: !!options.me?.is_admin || !options.me,
+          attachments: true,
           threads: state.threads ?? [
             {
               id: 't1',
-              status: 'answered',
+              unread: true,
+              can_reply: true,
               created_by_user_id: 'u-erin',
               created_by_username: 'erin',
               posts: [
@@ -136,7 +140,7 @@ async function eventPage(t, options = {}) {
             },
             {
               id: 't2',
-              status: 'reviewing',
+              can_reply: !!options.me?.is_admin || !options.me,
               created_by_user_id: 'u-zed',
               created_by_username: 'zed',
               posts: [],
@@ -452,83 +456,63 @@ test('sampling explains missing or unavailable audits', async (t) => {
   assert.equal(noSamples.ui.el('auditSamplesCard').style.display, 'none');
 });
 
-// The question panel is shared by every record that takes questions; the
-// event page adds attachments, the tab count and opening a linked thread.
-const submitAsk = (ui) =>
+// The comment panel is shared by every record (comment-thread-panel.test.mjs);
+// the event page adds attachments, the tab count and opening a linked thread.
+const submitComment = (ui) =>
   ui
-    .el('questions')
-    .querySelector('[data-question-ask]')
+    .el('comments')
+    .querySelector('[data-comment-start]')
     .dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
 
-test('event questions render attachments safely and support ask, reply, status and delete', async (t) => {
+test('event comments take attachments and count on the tab', async (t) => {
   const prompts = [];
   const { ui, state } = await eventPage(t, {
     confirm: (asked) => (prompts.push(asked), true),
   });
-  const q = ui.el('questions');
-  assert.equal(q.querySelector('img'), null);
-  assert.equal(q.querySelector('b'), null);
-  // Line breaks survive; markup is shown as text.
-  assert.match(ui.el('thread-t1').innerHTML, /Why\?<br>&lt;img src=x&gt;/);
-  assert.match(ui.el('thread-t2').textContent, /No posts yet\./);
-  assert.equal(ui.el('eventQuestionsCount').textContent, '2');
-  // Administrators leave unread replies for the author.
+  const panel = ui.el('comments');
+  assert.equal(panel.querySelector('img'), null);
+  assert.equal(panel.querySelector('b'), null);
+  assert.match(ui.el('thread-t1').textContent, /Why\?\n<img src=x>/);
+  assert.equal(ui.el('eventCommentsCount').textContent, '2');
+  // The Comments tab is closed, so nothing is marked read.
   assert.ok(!state.posted.some((p) => p.path.endsWith('/mark-seen')));
-  const attachments = [...q.querySelectorAll('.question-attachments a')];
+  const attachments = [...panel.querySelectorAll('.question-attachments a')];
   assert.deepEqual(
     attachments.map((a) => a.getAttribute('href')),
     ['/api/v1/artifacts/q1/download', '/api/v1/artifacts/q2/download'],
   );
-  assert.match(attachments[0].textContent, /<b>log<\/b>\.txt/);
-  assert.match(attachments[1].textContent, /attachment-abcdef12/);
-  // Ask a new question with an attachment.
-  const ask = q.querySelector('[data-question-ask]');
-  assert.equal(ask.hidden, false);
-  assert.equal(ui.el('questionBody').placeholder, 'e.g. What was this about?');
-  submitAsk(ui);
-  assert.equal(ui.el('status').textContent, 'Please enter a question');
-  ui.el('questionBody').value = ' Is this complete? ';
-  Object.defineProperty(ask.elements.attachments, 'files', {
+  const form = panel.querySelector('[data-comment-start]');
+  assert.equal(ui.el('commentBody').placeholder, 'e.g. What was this about?');
+  assert.equal(form.elements.attachments.hidden, false);
+  ui.el('commentBody').value = ' Is this complete? ';
+  Object.defineProperty(form.elements.attachments, 'files', {
     value: [new File(['a'], 'a.txt')],
     configurable: true,
   });
-  submitAsk(ui);
-  await settle(() => ui.el('status').textContent === 'Question submitted');
-  const asked = state.posted.find((p) => p.path === '/api/v1/events/e1/questions').body;
-  assert.equal(asked.get('body'), 'Is this complete?');
-  assert.equal(asked.getAll('attachments')[0].name, 'a.txt');
-  // Reply, change status, delete.
-  const replyButton = () => ui.el('thread-t1').querySelector('[data-question-action="reply"]');
-  replyButton().click();
-  assert.equal(ui.el('status').textContent, 'Please enter a reply');
-  ui.el('questionReply-t1').value = 'Yes';
-  replyButton().click();
+  submitComment(ui);
+  await settle(() => ui.el('status').textContent === 'Comment posted');
+  const posted = state.posted.find((p) => p.path === '/api/v1/comments/entities/event/e1').body;
+  assert.equal(posted.get('body'), 'Is this complete?');
+  assert.equal(posted.getAll('attachments')[0].name, 'a.txt');
+  ui.el('commentReply-t1').value = 'Yes';
+  ui.el('thread-t1').querySelector('[data-comment-action="reply"]').click();
   await settle(() => ui.el('status').textContent === 'Reply sent');
-  assert.equal(
-    state.posted.find((p) => p.path === '/api/v1/questions/t1/posts').body.get('body'),
-    'Yes',
-  );
-  const select = ui.el('thread-t2').querySelector('[data-question-action="status"]');
-  select.value = 'answered';
-  select.dispatchEvent(new ui.window.Event('change', { bubbles: true }));
-  await settle(() => state.patched.length === 1);
-  assert.deepEqual(state.patched[0], {
-    path: '/api/v1/admin/questions/t2',
-    body: { status: 'answered' },
+  assert.deepEqual(state.posted.find((p) => p.path === '/api/v1/comments/t1/posts').body, {
+    body: 'Yes',
   });
-  ui.el('thread-t2').querySelector('[data-question-action="delete"]').click();
-  await settle(() => ui.el('status').textContent === 'Question deleted');
-  assert.deepEqual(state.removed, ['/api/v1/questions/t2']);
+  ui.el('thread-t2').querySelector('[data-comment-action="delete"]').click();
+  await settle(() => ui.el('status').textContent === 'Comment thread deleted');
+  assert.deepEqual(state.removed, ['/api/v1/comments/t2']);
   assert.deepEqual(
     prompts.map((p) => p.title),
-    ['Delete question thread'],
+    ['Delete comment thread'],
   );
 });
 
-test('question authors reply, mark threads seen and focus a linked thread', async (t) => {
+test('a linked comment thread opens the Comments tab and is focused', async (t) => {
   const shown = [];
-  const { ui, state } = await eventPage(t, {
-    me: { can_view_events: true, can_create_questions: true, user: 'erin', user_id: 'u-erin' },
+  const { ui } = await eventPage(t, {
+    me: { can_view_events: true, user: 'erin', user_id: 'u-erin' },
     query: '&id=e1&thread=t1',
     setup(window) {
       window.bootstrap = {
@@ -537,21 +521,17 @@ test('question authors reply, mark threads seen and focus a linked thread', asyn
       };
     },
   });
-  await settle(() => state.posted.some((p) => p.path === '/api/v1/events/e1/questions/mark-seen'));
+  await settle(() => shown.length > 0);
   assert.ok(ui.el('thread-t1').classList.contains('question-thread-focus'));
-  // A linked thread opens the Questions tab.
-  assert.deepEqual(shown, ['eventQuestionsTab']);
-  assert.ok(ui.document.getElementById('questionReply-t1'));
-  assert.equal(ui.document.getElementById('questionReply-t2'), null);
-  assert.match(ui.el('thread-t2').textContent, /Only admins or the original author can reply\./);
-  assert.equal(ui.document.querySelector('[data-question-action="status"]'), null);
-  assert.equal(ui.document.querySelector('[data-question-action="delete"]'), null);
-  assert.equal(ui.el('questions').querySelector('[data-question-ask]').hidden, false);
+  assert.deepEqual(shown, ['eventCommentsTab']);
+  assert.ok(ui.document.getElementById('commentReply-t1'));
+  assert.equal(ui.document.getElementById('commentReply-t2'), null);
+  assert.equal(ui.document.querySelector('[data-comment-action="delete"]'), null);
 });
 
 test('a tab named in the address opens; unknown or inherited names keep the snapshot', async (t) => {
   for (const [name, expected] of [
-    ['questions', 'eventQuestionsTab'],
+    ['comments', 'eventCommentsTab'],
     ['constructor', 'eventSnapshotTab'],
     ['__proto__', 'eventSnapshotTab'],
   ]) {
@@ -571,40 +551,17 @@ test('a tab named in the address opens; unknown or inherited names keep the snap
   }
 });
 
-test('question failures are contained in the questions panel', async (t) => {
-  const failed = await eventPage(t, { questionsFail: true });
-  assert.match(failed.ui.el('questions').textContent, /Failed to load questions/);
-  assert.equal(failed.ui.el('questions').querySelector('b'), null);
-  const empty = await eventPage(t, {
-    threads: [],
-    postFail: true,
-    patchFail: true,
-    deleteFail: true,
-  });
-  assert.match(empty.ui.el('questions').textContent, /No questions yet\./);
-  empty.ui.el('questionBody').value = 'Q';
-  submitAsk(empty.ui);
+test('comment failures are contained in the comments panel', async (t) => {
+  const failed = await eventPage(t, { commentsFail: true });
+  assert.match(failed.ui.el('comments').textContent, /Failed to load comments/);
+  assert.equal(failed.ui.el('comments').querySelector('b'), null);
+  const empty = await eventPage(t, { threads: [], postFail: true });
+  assert.match(empty.ui.el('comments').textContent, /No comments yet\./);
+  empty.ui.el('commentBody').value = 'Q';
+  submitComment(empty.ui);
   await settle(() => empty.ui.el('status').textContent === 'Post refused');
-  // The form keeps the question for another try.
-  assert.equal(empty.ui.el('questionBody').value, 'Q');
-  const askButton = empty.ui.el('questions').querySelector('[data-question-ask] [type="submit"]');
-  assert.equal(askButton.disabled, false);
-  assert.equal(askButton.textContent, 'Ask question');
-  const actions = await eventPage(t, { postFail: true, patchFail: true, deleteFail: true });
-  actions.ui.el('questionReply-t1').value = 'R';
-  const reply = actions.ui.el('thread-t1').querySelector('[data-question-action="reply"]');
-  reply.click();
-  await settle(() => actions.ui.el('status').textContent === 'Post refused');
-  assert.equal(reply.disabled, false);
-  assert.equal(reply.textContent, 'Send reply');
-  const sel = actions.ui.el('questions').querySelector('[data-question-action="status"]');
-  sel.value = 'reviewing';
-  sel.dispatchEvent(new actions.ui.window.Event('change', { bubbles: true }));
-  await settle(() => actions.ui.el('status').textContent === 'Patch refused');
-  const remove = actions.ui.el('questions').querySelector('[data-question-action="delete"]');
-  remove.click();
-  await settle(() => actions.ui.el('status').textContent === 'Delete refused');
-  assert.equal(remove.disabled, false);
+  // The form keeps the comment for another try.
+  assert.equal(empty.ui.el('commentBody').value, 'Q');
 });
 
 test('an incident is created from the event with sanitised plain text', async (t) => {
@@ -744,14 +701,6 @@ test('the diary editor falls back to the stored summary and JSON details', async
   assert.equal(plain.ui.el('editDiaryDetails').value, '');
 });
 
-test('a thread that is neither answered nor reviewing is shown as unanswered', async (t) => {
-  const { ui } = await eventPage(t, {
-    threads: [{ id: 't9', status: 'open', created_by_username: 'erin', posts: [] }],
-  });
-  const badge = ui.el('thread-t9').querySelector('.badge.text-bg-secondary');
-  assert.equal(badge.textContent, 'unanswered');
-});
-
 test('the print view loads the viewer directly, masks the page and prints once', async (t) => {
   let prints = 0;
   const { ui, state } = await eventPage(t, {
@@ -764,7 +713,7 @@ test('the print view loads the viewer directly, masks the page and prints once',
   });
   assert.ok(ui.document.body.classList.contains('print-view'));
   assert.ok(ui.calls.some((c) => c.method === 'GET' && c.url === '/api/v1/me'));
-  // The print window never marks questions seen on the viewer's behalf.
+  // The print window never marks comments seen on the viewer's behalf.
   assert.ok(!state.posted.some((p) => p.path.endsWith('/mark-seen')));
   await settle(() => prints === 1);
   assert.match(ui.document.title, /^Keen Event - e1/);

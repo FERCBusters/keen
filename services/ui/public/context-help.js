@@ -34,7 +34,7 @@ const topics = {
     'Review evidence',
     'using-events.html',
     "Check the event's source connection, timestamp, structured fields and artifacts. Control mappings show where the event contributes evidence. Suggested controls match the event's wording against the catalogue; they are proposals for review, nothing is mapped until a rule is saved.",
-    'Create a mapping rule from an event, or tick suggested controls and propose a rule with them. Sample the event into an audit, download a PDF or artifact ZIP, or ask a question. The guide explains each action.',
+    'Create a mapping rule from an event, or tick suggested controls and propose a rule with them. Sample the event into an audit, download a PDF or artifact ZIP, or comment on it. The guide explains each action.',
   ],
   sourceInsights: [
     'Source activity insights',
@@ -82,7 +82,7 @@ const topics = {
     'SWOT analysis and objective planning',
     'using-swot.html',
     'Record context, significance and responses, then link framework controls, clauses and related records.',
-    'Use quadrants, status boards and timelines to review the work. The guide explains hierarchy, questions and audit sampling.',
+    'Use quadrants, status boards and timelines to review the work. The guide explains hierarchy, comments and audit sampling.',
   ],
   legalRegister: [
     'Legal register',
@@ -162,23 +162,17 @@ const topics = {
     "A story's author assigns it the controls and clauses it is about, in the framework selected in the navigation bar. They sit beside the controls the story's events map to.",
     'If you can edit the story, type a control number or part of a title to search and add, or tick what applies in the list, then Save controls and clauses. Each control and clause lists the story back on its own page.',
   ],
-  storyComments: [
-    'Story comments and review',
-    'using-events.html#share-the-story',
-    'Comments let reviewers discuss a story without changing it. Questions and the changelog record who asked, answered and edited what.',
-    'Share the story link with people who can read its events. The guide explains what withheld items mean for readers with narrower access.',
-  ],
   visualisations: [
     'Visualisations',
     'using-operations.html#visualisation-tabs',
     'The Visualisations tab charts the records you have filtered on this page. Histogram windows can open the matching events or start a story from them.',
     'Set your filters first; the charts follow them. The guide explains each chart and how to read the counts.',
   ],
-  questions: [
-    'Questions and incidents',
-    'using-events.html#questions-and-incidents',
-    'A question asks a colleague about a record and keeps the answer with it. An incident is declared from evidence and tracked to closure.',
-    'Ask from the record itself so the thread stays attached. The guide covers notifications and who can see each thread.',
+  comments: [
+    'Comments and incidents',
+    'using-events.html#comments-and-incidents',
+    'A comment starts a discussion about a record and keeps it with the record. An incident is declared from evidence and tracked to closure.',
+    'Comment from the record itself so the thread stays attached. The guide covers who is notified, who can reply and who can see each thread.',
   ],
   changelog: [
     'Changelog',
@@ -314,7 +308,7 @@ const sourceGuides = {
 const pages = {
   home: 'start',
   events: 'events',
-  questions: 'questions',
+  comments: 'comments',
   stories: 'stories',
   map: 'map',
   sources: 'sources',
@@ -349,7 +343,6 @@ const tabs = {
   flowTab: 'storyFlow',
   frameworkTab: 'storyFramework',
   visualisationTab: 'swot',
-  commentsTab: 'storyComments',
   swotTab: 'swot',
   objectivesTab: 'objectives',
   documentsTab: 'documents',
@@ -361,7 +354,8 @@ const tabs = {
   soaTab: 'soa',
   sourceEffectivenessTab: 'measures',
   'security-tab': 'accountSecurity',
-  'my-questions-tab': 'questions',
+  'my-comments-tab': 'comments',
+  'tab-comments': 'comments',
   'my-audits-tab': 'audits',
   'my-risks-tab': 'risks',
   'my-isms-objectives-tab': 'objectives',
@@ -396,8 +390,8 @@ const tabEndings = [
   ['VisualisationsTab', 'visualisations'],
   ['ChangelogTab', 'changelog'],
   ['changelogTab', 'changelog'],
-  ['QuestionsTab', 'questions'],
-  ['questionsTab', 'questions'],
+  ['CommentsTab', 'comments'],
+  ['commentsTab', 'comments'],
 ];
 function activeTabTopic() {
   const tab = document.querySelector(

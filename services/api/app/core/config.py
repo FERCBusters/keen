@@ -674,35 +674,37 @@ class Settings(MospSettings):
     ingestion_allowed_cidrs: str = Field(default="")
 
     # -----------------------------------------------------------------------------
-    # Outbound question notifications (webhooks)
+    # Outbound comment notifications (webhooks)
     # -----------------------------------------------------------------------------
     # Comma / whitespace separated lists of webhook URLs.
-    # When set, Keen will POST a message when a user asks a question on an event.
-    question_webhook_slack_urls: str = Field(default="")
-    question_webhook_teams_urls: str = Field(default="")
-    question_webhook_google_chat_urls: str = Field(default="")
-    question_webhook_generic_urls: str = Field(default="")
+    # When set, Keen POSTs a message when someone starts a comment thread on a
+    # record.
+    comment_webhook_slack_urls: str = Field(default="")
+    comment_webhook_teams_urls: str = Field(default="")
+    comment_webhook_google_chat_urls: str = Field(default="")
+    comment_webhook_generic_urls: str = Field(default="")
 
-    # Reply notifications (when someone replies on an existing question thread).
-    # If the *_reply_* URL lists are empty and use_question_urls_if_reply_empty=true,
-    # Keen will fall back to the corresponding KEEN_QUESTION_WEBHOOK_* URLs.
-    question_reply_webhook_slack_urls: str = Field(default="")
-    question_reply_webhook_teams_urls: str = Field(default="")
-    question_reply_webhook_google_chat_urls: str = Field(default="")
-    question_reply_webhook_generic_urls: str = Field(default="")
-    question_reply_webhook_use_question_urls_if_empty: bool = Field(default=True)
+    # Reply notifications (when someone replies on an existing comment thread).
+    # If the *_reply_* URL lists are empty and
+    # comment_reply_webhook_use_comment_urls_if_empty is true, Keen falls back
+    # to the corresponding KEEN_COMMENT_WEBHOOK_* URLs.
+    comment_reply_webhook_slack_urls: str = Field(default="")
+    comment_reply_webhook_teams_urls: str = Field(default="")
+    comment_reply_webhook_google_chat_urls: str = Field(default="")
+    comment_reply_webhook_generic_urls: str = Field(default="")
+    comment_reply_webhook_use_comment_urls_if_empty: bool = Field(default=True)
 
     # Optional extra headers (JSON object) added to the *generic* webhook.
     # Example: {"Authorization": "Bearer ...", "X-Tenant": "acme"}
-    question_webhook_generic_headers_json: str = Field(default="")
+    comment_webhook_generic_headers_json: str = Field(default="")
 
     # Optional signing secret for the generic webhook. When set, each delivery
     # carries X-Keen-Timestamp (Unix seconds) and X-Keen-Signature:
     #   v1=<hex HMAC-SHA256 of "<timestamp>.<body>">
-    question_webhook_signing_secret: str = Field(default="")
+    comment_webhook_signing_secret: str = Field(default="")
 
     # HTTP timeout for outbound webhook requests.
-    question_webhook_timeout_seconds: float = Field(default=6.0)
+    comment_webhook_timeout_seconds: float = Field(default=6.0)
 
     # -----------------------------------------------------------------------------
     # Outbound incident creation webhook

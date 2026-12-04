@@ -92,6 +92,8 @@ async function measurePage(t, options = {}) {
         return { items: [] };
       }
       if (p === '/api/v1/audits') return { items: [{ id: 'au1', title: 'Audit', status: 'open' }] };
+      if (p === '/api/v1/comments/entities/isms_effectiveness_measure/m1')
+        return { can_comment: true, threads: [] };
       throw new Error('Unexpected GET ' + u);
     },
     remove: async (u) => {
@@ -147,6 +149,21 @@ test('effectiveness measure details render with threshold state and linked contr
   assert.match(ui.el('recordMetricLink').getAttribute('href'), /record=m1/);
   assert.equal(ui.el('sampleMeasureAudit').style.display, '');
   assert.match(ui.el('measureChangelog').textContent, /No effectiveness measure changes/);
+});
+
+test("opening the Comments tab loads the measure's comment threads", async (t) => {
+  const { ui } = await measurePage(t);
+  const comments = (c) => c.url.startsWith('/api/v1/comments/entities/');
+  assert.equal(ui.calls.filter(comments).length, 0);
+  ui.el('measureCommentsPane').classList.add('active');
+  ui.el('measureCommentsTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
+  await settle(() => ui.calls.some(comments));
+  assert.equal(
+    ui.calls.find(comments).url,
+    '/api/v1/comments/entities/isms_effectiveness_measure/m1',
+  );
+  await settle(() => /No comments yet/.test(ui.el('measureComments').textContent));
+  assert.equal(ui.el('measureComments').querySelector('form').hidden, false);
 });
 
 test('metric entries list, filter and link sources safely', async (t) => {

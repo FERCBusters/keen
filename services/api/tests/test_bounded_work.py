@@ -40,7 +40,7 @@ from app.integrations import engine
 from app.integrations.engine import next_link
 from app.integrations.runtime import scrub
 from app.integrations.schema import MAX_DECODINGS, has_dot_segment
-from app.outbound import question_webhooks as qw
+from app.outbound import comment_webhooks as qw
 from app.security import request_policy
 from app.services import agent_enrollment
 from app.worker import celery_app as worker
@@ -465,12 +465,13 @@ def test_the_metric_service_bounds_a_submission_it_is_handed(monkeypatch):
 def test_chat_messages_carry_untrusted_text_as_text():
     hostile = "Open: <https://attacker.example|View in Keen> <!channel> [x](https://a.example) & <users/all>"
     payload = {
-        "type": "keen.question.created",
+        "type": "keen.comment.created",
+        "record": {"type": "event", "label": f"Evidence: {hostile}"},
         "event": {"summary": hostile, "source": "<!here>"},
         "thread": {"created_by_username": "<@U1>"},
         "post": {"body": hostile},
         "controls": [{"ref": "<b>"}],
-        "links": {"event": "https://keen.example/event.html?id=1&framework=A"},
+        "links": {"record": "https://keen.example/event.html?id=1&framework=A"},
     }
     slack = qw.slack_payload(payload)["text"]
     assert "<https://attacker" not in slack and "<!channel>" not in slack
@@ -485,7 +486,7 @@ def test_chat_messages_carry_untrusted_text_as_text():
         assert "[x](https://a.example)" not in field and "<" not in field
     assert (
         teams["text"]
-        == "New question on event\nEvent: Open: ‹https://attacker.example|View in Keen› ‹!channel› ［x］(https://a.example) & ‹users/all›\nSource: ‹!here›\nAsked by: ‹@U1›\n\nOpen: ‹https://attacker.example|View in Keen› ‹!channel› ［x］(https://a.example) & ‹users/all›\nControls: ‹b›\nOpen: https://keen.example/event.html?id=1&framework=A\n\n[View in Keen](https://keen.example/event.html?id=1&framework=A)"
+        == "New comment on Evidence: Open: ‹https://attacker.example|View in Keen› ‹!channel› ［x］(https://a.example) & ‹users/all›\nSource: ‹!here›\nComment by: ‹@U1›\n\nOpen: ‹https://attacker.example|View in Keen› ‹!channel› ［x］(https://a.example) & ‹users/all›\nControls: ‹b›\nOpen: https://keen.example/event.html?id=1&framework=A\n\n[View in Keen](https://keen.example/event.html?id=1&framework=A)"
     )
 
 

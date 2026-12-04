@@ -6,7 +6,7 @@ These design notes describe how Keen implements the guarantees in [SECURITY.md](
 
 Artifacts have recorded SHA-256 checksums and backend-specific storage controls. Each attempt to store an object writes under its own key, and local and hosted storage refuse to replace an existing object. Objects written by a transaction that does not commit are queued for the retention worker, which waits an hour and then deletes an object only when no record references it. An object can remain unreferenced until an operator removes it when its process is killed after storing it, or when the database is unavailable as its transaction ends.
 
-Files attached to questions stay with their question threads; event views and evidence exports present only collected evidence artifacts. Checksums support integrity verification. Immutability and retention guarantees depend on storage permissions, versioning and retention configuration. Someone controlling both records and storage can alter the evidence and its recorded checksum.
+Files attached to comments stay with their comment threads, and only comments on evidence take attachments; event views and evidence exports present only collected evidence artifacts. Checksums support integrity verification. Immutability and retention guarantees depend on storage permissions, versioning and retention configuration. Someone controlling both records and storage can alter the evidence and its recorded checksum.
 
 ## Images and build supply chain
 
