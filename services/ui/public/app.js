@@ -188,7 +188,9 @@ function _patchIsmsNavDropdown() {
 const ACTIVITY_PAGES = ['/events.html', '/sources.html', '/stories.html', '/incidents.html'];
 
 function _groupActivityNav(me) {
-  const top = [...document.querySelectorAll('#navbar ul.navbar-nav > li > a.nav-link')];
+  const top = [
+    ...document.querySelectorAll('#navbar ul.navbar-nav > li > a.nav-link:not(.dropdown-toggle)'),
+  ];
   const links = ACTIVITY_PAGES.flatMap((page) =>
     top.filter((a) => new URL(a.href, window.location.origin).pathname === page),
   );
@@ -262,6 +264,56 @@ function _groupAccountNav() {
   );
 }
 
+function _addHelpNavItem() {
+  const navRoot = document.getElementById('navbar');
+  if (navRoot && !navRoot.querySelector('[data-keen-documentation]')) {
+    const list = navRoot.querySelector('.navbar-nav');
+    const link = document.createElement('a');
+    link.href = '/help/';
+    link.textContent = 'Help';
+    link.dataset.helpTopic = 'page';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.className = 'nav-link';
+    link.dataset.keenDocumentation = '1';
+    if (list) {
+      const item = document.createElement('li');
+      item.className = 'nav-item';
+      item.append(link);
+      list.append(item);
+    } else navRoot.append(link);
+  }
+}
+
+// Turns the design system's navbar into Keen's. Each step changes the navbar
+// once, so shaping it again leaves it as it is.
+function _shapeNavbar(me) {
+  _addHelpNavItem();
+  _removeHomeNavItem();
+  _groupActivityNav(me);
+  _patchRiskNavDropdown();
+  _patchIsmsNavDropdown();
+  _groupAccountNav();
+  applyFeatures(me);
+}
+
+// The design system renders the navbar and then waits on the framework
+// catalogue, saved searches and the bell before initNavbar returns. Shaping
+// the navbar as soon as it is rendered, before the browser paints, keeps the
+// links the menus gather from showing on their own while it waits.
+function _shapeNavbarOnRender() {
+  const mount = document.getElementById('navbar');
+  if (!mount) return null;
+  const observer = new window.MutationObserver(() => {
+    if (!window.mospMe) return;
+    observer.disconnect();
+    _shapeNavbar(window.mospMe);
+  });
+  observer.observe(mount, { childList: true });
+  return observer;
+}
+
 function _removeHomeNavItem() {
   const navRoot = document.getElementById('navbar');
   if (!navRoot || navRoot.dataset.homeRemoved === '1') return;
@@ -313,7 +365,9 @@ export async function refreshFrameworkNavigation(savedCatalog = null, cfgOverrid
     } catch {}
     for (const link of navRoot?.querySelectorAll('a[href]') || []) {
       const target = new URL(link.href, location.origin);
+      // A menu toggle's "#" names the page itself, not a page to switch.
       if (
+        link.getAttribute('href').startsWith('#') ||
         target.origin !== location.origin ||
         (!link.hasAttribute('data-nav-fw') && !target.searchParams.has('framework'))
       )
@@ -542,6 +596,7 @@ async function initialiseNavbar(...args) {
   // A design system with bell menus lists `items` among its bell defaults; an
   // older one keeps the single comments bell that summaryEndpoint describes.
   const menus = Object.prototype.hasOwnProperty.call(cfg.bell || {}, 'items');
+  const shaping = _shapeNavbarOnRender();
   const me = await _mospInitNavbar({
     ...cfg,
     links: withChatLink(
@@ -588,36 +643,16 @@ async function initialiseNavbar(...args) {
       { capture: true },
     );
   }
-  const navRoot = document.getElementById('navbar');
-  if (navRoot && !navRoot.querySelector('[data-keen-documentation]')) {
-    const list = navRoot.querySelector('.navbar-nav');
-    const link = document.createElement('a');
-    link.href = '/help/';
-    link.textContent = 'Help';
-    link.dataset.helpTopic = 'page';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.setAttribute('aria-haspopup', 'dialog');
-    link.className = 'nav-link';
-    link.dataset.keenDocumentation = '1';
-    if (list) {
-      const item = document.createElement('li');
-      item.className = 'nav-item';
-      item.append(link);
-      list.append(item);
-    } else navRoot.append(link);
-  }
+  // A design system that renders the navbar without publishing its account
+  // first leaves the navbar to be shaped here.
+  shaping?.disconnect();
+  _shapeNavbar(me);
   try {
     await refreshFrameworkNavigation(getLoadedFrameworkCatalog(), cfg);
   } catch {
     // Optional navigation stays hidden when the catalogue cannot be checked:
     // refreshFrameworkNavigation hides the Clauses links before it reads it.
   }
-  _removeHomeNavItem();
-  _groupActivityNav(me);
-  _patchRiskNavDropdown();
-  _patchIsmsNavDropdown();
-  _groupAccountNav();
   _collapseFilterSectionsByDefault();
   setTimeout(_collapseFilterSectionsByDefault, 0);
   applyFeatures(me);

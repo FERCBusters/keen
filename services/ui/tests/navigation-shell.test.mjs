@@ -37,6 +37,7 @@ async function shell(
   {
     links = LINKS,
     account = true,
+    publishesMe = false,
     catalog = CATALOG,
     catalogRequest,
     me = { is_admin: true, user: 'admin' },
@@ -78,7 +79,12 @@ async function shell(
       apiPost: apiPost ?? (async () => ({})),
       initNavbar: async (config) => {
         seen.config = config;
+        // The design system publishes the account, renders the navbar, then
+        // waits on its own requests before it returns.
+        if (publishesMe) win.mospMe = me;
         win.document.getElementById('navbar').innerHTML = navbarHtml(links, account);
+        await new Promise((resolve) => win.setTimeout(resolve, 0));
+        seen.whileWaiting = win.document.getElementById('navbar').innerHTML;
         return me;
       },
       ...vendor,
@@ -268,6 +274,43 @@ test('Settings and Logout are one Account menu, keeping the sign-out button', as
   const bare = await shell(t, { account: false });
   assert.equal(bare.nav.querySelector('#navAccount'), null);
   assert.equal(bare.nav.querySelector('#navLogout').className, 'btn btn-sm btn-outline-light');
+});
+
+test('the navbar takes its menus as soon as it is rendered, not when initNavbar returns', async (t) => {
+  const links = [...LINKS, ['Home', '/index.html'], ['Stories', '/stories.html?framework=A']];
+  const early = await shell(t, { links, publishesMe: true });
+  // Nothing the menus gather is ever painted on its own.
+  const waiting = early.document.createElement('div');
+  waiting.innerHTML = early.seen.whileWaiting;
+  const top = [...waiting.querySelectorAll('ul.navbar-nav > li > a')].map((a) =>
+    a.textContent.trim(),
+  );
+  assert.deepEqual(top, ['Controls', 'Clauses', 'Activity', 'Risks', 'ISMS', 'Audits', 'Help']);
+  assert.ok(waiting.querySelector('[aria-labelledby="navAccount"] #navLogout'));
+  // Shaping again once initNavbar returns leaves the navbar as it was.
+  for (const part of ['ul.navbar-nav', '.mosp-nav-actions']) {
+    assert.equal(early.nav.querySelector(part).outerHTML, waiting.querySelector(part).outerHTML);
+  }
+  assert.equal(early.nav.querySelectorAll('#activityDropdown, #navAccount').length, 2);
+  // Reconciling a retired framework afterwards leaves the menu toggles alone.
+  const retired = await shell(t, {
+    links: links.map(([label, href]) => [label, href.replace('framework=A', 'framework=OLD')]),
+    url: 'https://keen.example/events.html?framework=OLD',
+    publishesMe: true,
+  });
+  assert.equal(retired.window.location.search, '?framework=A');
+  assert.deepEqual(retired.topLevel(), top);
+  for (const id of ['activityDropdown', 'riskAssessmentsDropdown', 'ismsDropdown']) {
+    assert.equal(retired.nav.querySelector(`#${id}`).getAttribute('href'), '#');
+  }
+  assert.deepEqual(retired.menu('activityDropdown'), [
+    ['Events', '/events.html?framework=A'],
+    ['Stories', '/stories.html?framework=A'],
+  ]);
+  // A design system that does not publish the account first is shaped when it returns.
+  const late = await shell(t, { links });
+  assert.doesNotMatch(late.seen.whileWaiting, /activityDropdown/);
+  assert.deepEqual(late.topLevel(), top);
 });
 
 test('the Home link to the explorer is removed and other Home pages stay', async (t) => {
