@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from app.services import attachments
 from app.services.audits import reports
 from app.services.comments import threads
 from app.services.isms import documents
@@ -40,7 +41,7 @@ def test_oversized_report_does_not_write_storage_or_metadata(
 
 
 def test_later_oversized_comment_attachment_prevents_all_storage_writes(monkeypatch):
-    monkeypatch.setattr(threads, "MAX_ATTACHMENT_BYTES", 16)
+    monkeypatch.setattr(attachments, "MAX_ATTACHMENT_BYTES", 16)
     uploads = [
         UploadFile(io.BytesIO(b"%PDF-1.7\n"), filename="ok.pdf"),
         UploadFile(io.BytesIO(b"%PDF-1.7\n" + b"x" * 40), filename="large.pdf"),

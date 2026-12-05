@@ -109,16 +109,27 @@
 
     <div id="selectionBar" class="alert alert-primary d-flex flex-wrap gap-2 align-items-center py-2 no-print" role="region" aria-label="Selected events" aria-live="polite" hidden>
       <strong data-selection-count>0 selected</strong>
-      <input class="form-control form-control-sm" data-story-title aria-label="Story title" maxlength="256" placeholder="Story title" style="width:16rem;">
-      <button class="btn btn-sm btn-primary" type="button" data-create-story><i class="bi bi-journal-plus me-1" aria-hidden="true"></i>Create story</button>
-      <span class="small-muted">or</span>
-      <select class="form-select form-select-sm" data-story-target aria-label="Add to an existing story" style="width:16rem;"><option value="">Choose a story</option></select>
-      <button class="btn btn-sm btn-outline-primary" type="button" data-add-to-story>Add to story</button>
+      <div class="d-flex flex-wrap gap-2 align-items-center" data-story-actions hidden>
+        <input class="form-control form-control-sm" data-story-title aria-label="Story title" maxlength="256" placeholder="Story title" style="width:16rem;">
+        <button class="btn btn-sm btn-primary" type="button" data-create-story><i class="bi bi-journal-plus me-1" aria-hidden="true"></i>Create story</button>
+        <span class="small-muted">or</span>
+        <select class="form-select form-select-sm" data-story-target aria-label="Add to an existing story" style="width:16rem;"><option value="">Choose a story</option></select>
+        <button class="btn btn-sm btn-outline-primary" type="button" data-add-to-story>Add to story</button>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center" data-incident-actions hidden>
+        <input class="form-control form-control-sm" data-incident-title aria-label="Incident title" maxlength="256" placeholder="Incident title" style="width:16rem;">
+        <button class="btn btn-sm btn-warning" type="button" data-start-incident><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Start incident</button>
+        <span class="small-muted">or</span>
+        <select class="form-select form-select-sm" data-incident-target aria-label="Add to an open incident" style="width:16rem;"><option value="">Choose an incident</option></select>
+        <button class="btn btn-sm btn-outline-warning" type="button" data-add-to-incident>Add to incident</button>
+      </div>
       <button class="btn btn-sm btn-outline-secondary ms-auto" type="button" data-clear-selection>Clear selection</button>
     </div>
     <div id="rowMenu" class="dropdown-menu show position-absolute shadow" role="menu" hidden>
-      <button class="dropdown-item" type="button" role="menuitem" data-menu-action="create">Create story from <span data-selection-count>1</span> selected</button>
-      <button class="dropdown-item" type="button" role="menuitem" data-menu-action="add">Add selected to a story</button>
+      <button class="dropdown-item" type="button" role="menuitem" data-menu-action="create" data-story-actions hidden>Create story from <span data-selection-count>1</span> selected</button>
+      <button class="dropdown-item" type="button" role="menuitem" data-menu-action="add" data-story-actions hidden>Add selected to a story</button>
+      <button class="dropdown-item" type="button" role="menuitem" data-menu-action="start-incident" data-incident-actions hidden>Start an incident from <span data-selection-count>1</span> selected</button>
+      <button class="dropdown-item" type="button" role="menuitem" data-menu-action="add-incident" data-incident-actions hidden>Add selected to an incident</button>
       <button class="dropdown-item" type="button" role="menuitem" data-menu-action="clear">Clear selection</button>
     </div>
 

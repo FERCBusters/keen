@@ -586,6 +586,175 @@ async def search_evidence(
     return await _shape(listing, answer, evidence)
 
 
+# --- Incidents and stories ----------------------------------------------------
+
+_INCIDENT_FIELDS = (
+    "id",
+    "title",
+    "status",
+    "version",
+    "coordinator",
+    "smes",
+    "others",
+    "event_count",
+    "story_count",
+    "created_at",
+    "updated_at",
+)
+
+
+def _incident(item: dict) -> dict:
+    return compact({key: item.get(key) for key in _INCIDENT_FIELDS})
+
+
+def _gathered_event(item: dict) -> dict:
+    """An event an incident or story gathers: its summary and system came
+    from the system that reported it, so they are set apart."""
+    if item.get("withheld"):
+        return {"withheld": True}
+    out = compact(
+        {
+            key: item.get(key)
+            for key in ("id", "entity_id", "kind", "source", "timestamp", "controls")
+        }
+    )
+    out["untrusted"] = compact(
+        {"summary": item.get("title"), "system": item.get("system")}
+    )
+    return out
+
+
+def incident_detail(detail: dict) -> dict:
+    """An incident as a model reads it: notes as text, the events it gathers
+    with their collected text set apart, and its files by name."""
+    out = compact(
+        {
+            key: detail.get(key)
+            for key in (
+                *_INCIDENT_FIELDS,
+                "created_by",
+                "framework",
+                "stories",
+                "relationships",
+                "links",
+                "controls",
+                "clauses",
+            )
+        }
+    )
+    out["notes"] = html_text(detail.get("notes") or "")
+    out["events"] = [_gathered_event(item) for item in detail.get("events", [])]
+    out["attachments"] = [
+        compact(
+            {
+                key: item.get(key)
+                for key in ("id", "filename", "content_type", "size_bytes")
+            }
+        )
+        for item in detail.get("attachments", [])
+    ]
+    return fit(compact(out))
+
+
+async def list_incidents(
+    q: Query = "",
+    status: Annotated[
+        str | None,
+        Field(pattern="^(new|in_progress|pending_review|waiting|resolved)$"),
+    ] = None,
+    limit: Limit200 = 50,
+    offset: Offset = 0,
+) -> dict:
+    """List incidents, most recently updated first: each one's status, its
+    coordinator, subject-matter experts and others, and how many events and
+    stories it gathers."""
+    _needs("incident.read")
+    answer = await _get("/v1/incidents", q=q, status=status, limit=limit, offset=offset)
+    return await _shape(listing, answer, _incident)
+
+
+async def get_incident(incident_id: Identifier, framework: Framework = None) -> dict:
+    """One incident in full: its notes, people, links, the events and stories
+    it gathers, the documents, assets and risks it relates to, its controls
+    and clauses, and the names of its attached files. Records this connection
+    cannot read are shown as withheld or left out."""
+    _needs("incident.read")
+    answer = await _get(
+        f"/v1/incidents/{incident_id}", framework=await _framework(framework)
+    )
+    return await _shape(incident_detail, answer)
+
+
+_STORY_FIELDS = (
+    "id",
+    "title",
+    "summary",
+    "status",
+    "version",
+    "created_by",
+    "item_count",
+    "can_edit",
+    "created_at",
+    "updated_at",
+)
+
+
+def _story(item: dict) -> dict:
+    return compact({key: item.get(key) for key in _STORY_FIELDS})
+
+
+def _story_item(item: dict) -> dict:
+    """One item of a story; an event's collected text is set apart."""
+    if item.get("withheld"):
+        return {"id": item.get("id"), "kind": item.get("kind"), "withheld": True}
+    own = compact({key: item.get(key) for key in ("label", "note", "occurred_at")})
+    if item.get("kind") == "event":
+        return {**_gathered_event(item), **own}
+    keys = ("id", "kind", "entity_id", "title")
+    return {**compact({key: item.get(key) for key in keys}), **own}
+
+
+def story_detail(detail: dict) -> dict:
+    """A story as a model reads it: its items in order, the events among them
+    with their collected text set apart, the links between items, and the
+    controls and clauses assigned to it."""
+    out = compact(
+        {
+            key: detail.get(key)
+            for key in (*_STORY_FIELDS, "framework", "links", "controls")
+        }
+    )
+    out["items"] = [_story_item(item) for item in detail.get("items", [])]
+    out["assigned_controls"] = compact(detail.get("linked_controls"))
+    out["assigned_clauses"] = compact(detail.get("linked_clauses"))
+    return fit(compact(out))
+
+
+async def list_stories(
+    q: Query = "",
+    status: Annotated[str | None, Field(pattern="^(open|closed)$")] = None,
+    limit: Limit200 = 50,
+    offset: Offset = 0,
+) -> dict:
+    """List stories, most recently updated first: curated sets of events,
+    records and notes that explain what happened, with their status, author
+    and number of items, and whether this connection may edit each."""
+    _needs("stories.read")
+    answer = await _get("/v1/stories", q=q, status=status, limit=limit, offset=offset)
+    return await _shape(listing, answer, _story)
+
+
+async def get_story(story_id: Identifier, framework: Framework = None) -> dict:
+    """One story in full: its summary, its items in order (events, records and
+    notes), the links between them, and its controls and clauses. Items this
+    connection cannot read are shown as withheld."""
+    _needs("stories.read")
+    answer = await _get(
+        f"/v1/stories/{story_id}", framework=await _framework(framework)
+    )
+    return await _shape(story_detail, answer)
+
+
 TOOLS = (
     keen_overview,
     list_controls,
@@ -603,6 +772,10 @@ TOOLS = (
     list_assets,
     list_pestle_items,
     search_evidence,
+    list_incidents,
+    get_incident,
+    list_stories,
+    get_story,
 )
 
 

@@ -1,10 +1,11 @@
 // One incident: its notes, people and links, the records it gathers and
-// relates to, its controls and clauses, and its changelog.
+// relates to, its attachments, its controls and clauses, and its changelog.
 import {
   errorText,
   initNavbar,
   apiGet,
   apiPost,
+  apiPostForm,
   apiPatch,
   apiDelete,
   confirmAction,
@@ -20,6 +21,7 @@ import {
   syncRichTextEditor,
   renderRichTextContent,
   safeExternalHref,
+  icon,
 } from '/app.js';
 import { chosenIds, controlsOnly, fillCatalogueSelect } from '/pages/catalogue-options.js';
 import { statusBadge } from '/pages/incident-related.js';
@@ -235,6 +237,109 @@ $('candidates').addEventListener('click', async (ev) => {
   }
 });
 
+// --- Attachments ---------------------------------------------------------------
+
+// The most files one upload takes; the server checks it too.
+const MAX_FILES = 10;
+
+function sizeText(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
+function attachmentNode(file) {
+  // A download link only to a path on this Keen; the name is shown as text.
+  const href = localPath(file.download_url);
+  const name = file.filename || 'attachment';
+  return node(
+    'li',
+    { class: 'list-group-item d-flex justify-content-between align-items-center gap-2' },
+    node(
+      'div',
+      { class: 'text-break' },
+      href
+        ? node('a', { class: 'mono', href }, icon('bi-paperclip'), ` ${name}`)
+        : node('span', { class: 'mono' }, name),
+      node(
+        'div',
+        { class: 'small-muted' },
+        `${sizeText(file.size_bytes)} · added by ${file.uploaded_by || 'a removed account'} · ${fmtTs(file.uploaded_at)}`,
+      ),
+    ),
+    incident.can_edit
+      ? node(
+          'button',
+          {
+            class: 'btn btn-sm btn-outline-danger',
+            type: 'button',
+            'data-remove-attachment': file.id,
+            'data-attachment-name': name,
+            'aria-label': `Remove ${name}`,
+          },
+          'Remove',
+        )
+      : null,
+  );
+}
+
+function renderAttachments() {
+  const files = incident.attachments;
+  $('attachmentList').replaceChildren(
+    files.length
+      ? node('ul', { class: 'list-group' }, ...files.map(attachmentNode))
+      : node('p', { class: 'small-muted mb-0' }, 'No files attached.'),
+  );
+  $('attachmentCount').textContent = files.length ? String(files.length) : '';
+  $('attachmentForm').hidden = !incident.can_edit;
+}
+
+$('attachmentForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const chosen = [...$('attachmentFiles').files];
+  if (!chosen.length) return;
+  if (chosen.length > MAX_FILES) {
+    fail(new Error(`Attach up to ${MAX_FILES} files at a time.`));
+    return;
+  }
+  const data = new FormData();
+  for (const file of chosen) data.append('attachments', file, file.name);
+  $('attachSubmit').disabled = true;
+  try {
+    apply(await apiPostForm(`${base}/attachments?${fw}`, data));
+    $('attachmentFiles').value = '';
+    toast($('status'), chosen.length === 1 ? 'File attached.' : 'Files attached.', 'success');
+  } catch (error) {
+    fail(error);
+  } finally {
+    $('attachSubmit').disabled = false;
+  }
+});
+
+$('attachmentList').addEventListener('click', async (ev) => {
+  const button = ev.target.closest('[data-remove-attachment]');
+  if (!button) return;
+  if (
+    !(await confirmAction({
+      title: 'Remove this file',
+      message: `Remove “${button.dataset.attachmentName}” from this incident? The file is deleted.`,
+      confirmLabel: 'Remove',
+      danger: true,
+    }))
+  )
+    return;
+  try {
+    apply(
+      await apiDelete(
+        `${base}/attachments/${encodeURIComponent(button.dataset.removeAttachment)}?${fw}`,
+      ),
+    );
+    toast($('status'), 'File removed.', 'success');
+  } catch (error) {
+    fail(error);
+  }
+});
+
 // --- Controls and clauses ------------------------------------------------------
 
 const PICKERS = { controls: 'incidentControls', clauses: 'incidentClauses' };
@@ -443,7 +548,7 @@ $('deleteIncident').addEventListener('click', async () => {
     !(await confirmAction({
       title: 'Delete this incident',
       message:
-        'Delete this incident? Its events, stories and records stay where they are; the incident, its notes and its links are removed.',
+        'Delete this incident? Its events, stories and records stay where they are; the incident, its notes, links and attached files are removed.',
       confirmLabel: 'Delete',
       danger: true,
     }))
@@ -463,6 +568,7 @@ function apply(next) {
   incident = next;
   renderDetails();
   renderRecords();
+  renderAttachments();
   renderFramework();
   loadEntityChangelog($('changelog'), `${base}/changelog?limit=100`, {
     empty: 'No changes have been recorded yet.',

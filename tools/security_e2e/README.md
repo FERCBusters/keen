@@ -14,7 +14,7 @@ security model in SECURITY.md:
 | `test_04_browser_rendering.py` | Seeded hostile text on detail and list pages, as an administrator and as read-only roles, in Chromium with the production CSP: injected elements, script execution, unsafe links and CSP violations. Diary links are tested one by one |
 | `test_05_redirects.py` | Post-sign-in destinations, SSO start and MFA pages with hostile `next` values, API redirect locations |
 | `test_06_fuzz.py` | Query and path parameter fuzzing from the OpenAPI schema, malformed and deeply nested JSON, wrong JSON types on create operations, chart window budgets. A server error or a slow response is a finding |
-| `test_07_uploads_downloads.py` | Hostile uploads (HTML, SVG, spoofed images, header-injection and traversal names) come back as sanitised attachments; comment attachments are validated and kept out of evidence; control characters in form text |
+| `test_07_uploads_downloads.py` | Hostile uploads (HTML, SVG, spoofed images, header-injection and traversal names) come back as sanitised attachments; comment and incident attachments are validated by content, and comment attachments kept out of evidence; control characters in form text |
 | `test_08_concurrency.py` | Simultaneous requests against single-use TOTP codes, MFA completion and enrolment limits; concurrent sign-ins and per-session logout |
 | `test_09_access_policy.py` | Every API operation has a rule in `access_policy.py`; one probe account, whose permissions change between groups of requests, checks that each rule's permitted sets can read and that the largest refused sets cannot read or write. An account without permissions must see no seeded record anywhere |
 

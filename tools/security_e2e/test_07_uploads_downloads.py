@@ -92,6 +92,38 @@ def test_comment_attachments_validate_content(accounts, seed, evidence_writes):
     )
 
 
+def test_incident_attachments_validate_content_and_download_inert(admin, cleanup):
+    created = admin.post("/api/v1/incidents", json={"title": "e2e attachments"})
+    if created.status_code == 404:
+        pytest.skip("Incidents are switched off")
+    assert created.status_code == 200, created.status_code
+    incident = created.json()
+    base = f"/api/v1/incidents/{incident['id']}"
+    cleanup.add(f"{base}?expected_version={incident['version']}")
+    spoofed = admin.post(
+        f"{base}/attachments",
+        files={
+            "attachments": ("x.png", b"<html><script>alert(1)</script>", "image/png")
+        },
+    )
+    assert spoofed.status_code == 400, spoofed.status_code
+    findings = []
+    for name, data, content_type in HOSTILE_FILES:
+        upload = admin.post(
+            f"{base}/attachments", files={"attachments": (name, data, content_type)}
+        )
+        if upload.status_code >= 500:
+            findings.append((name, "upload", upload.status_code))
+            continue
+        if upload.status_code not in (200, 201):
+            continue
+        for attachment in upload.json()["attachments"]:
+            problems = _check_download(admin.get(attachment["download_url"]))
+            if problems:
+                findings.append((attachment["id"], problems))
+    assert not findings, findings
+
+
 def test_uploaded_files_cannot_be_framed_or_rendered_inline(
     page_as, admin, seed, target
 ):

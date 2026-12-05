@@ -1,19 +1,37 @@
-// Selecting events on the Events page to start a story or add to one. The
-// selection survives paging and filtering until it is cleared or used.
-import { errorText, apiGet, apiPost, esc, toast, withFramework } from '/app.js';
+// Selecting events on the Events page to start a story or an incident with
+// them, or to add them to one. Story authors see the story actions and
+// incident managers the incident actions. The selection survives paging and
+// filtering until it is cleared or used.
+import { errorText, apiGet, apiPost, esc, node, toast, withFramework } from '/app.js';
 import { featureEnabled } from '/pages/feature-availability.js';
+import { canManageIncidents, incidentHref } from '/pages/incident-related.js';
 
+// A story holds up to 200 events and an incident 500, so one selection fits
+// either.
 export const MAX_SELECTED = 200;
 
 export function createEventSelection({ me, framework, tbody, bar, menu, statusEl }) {
-  const enabled = Boolean(
+  const stories = Boolean(
     featureEnabled(me, 'stories') && (me?.is_admin || me?.can_manage_stories),
   );
+  const incidents = canManageIncidents(me);
+  const enabled = stories || incidents;
   const selected = new Map(); // event id -> summary
   const count = bar?.querySelector('[data-selection-count]');
   const titleInput = bar?.querySelector('[data-story-title]');
   const targetSelect = bar?.querySelector('[data-story-target]');
-  let storiesLoaded = false;
+  const incidentTitle = bar?.querySelector('[data-incident-title]');
+  const incidentTarget = bar?.querySelector('[data-incident-target]');
+  // Each chooser's list is read once, however often it is opened; a failed
+  // read is tried again on the next.
+  let storiesLoading = null;
+  let incidentsLoading = null;
+
+  // Each group of actions shows only to those who may use it.
+  for (const host of [bar, menu].filter(Boolean)) {
+    for (const el of host.querySelectorAll('[data-story-actions]')) el.hidden = !stories;
+    for (const el of host.querySelectorAll('[data-incident-actions]')) el.hidden = !incidents;
+  }
 
   function storyUrl(id) {
     return withFramework(`/story.html?id=${encodeURIComponent(id)}`, framework);
@@ -45,7 +63,7 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
       if (selected.size >= MAX_SELECTED && !selected.has(id)) {
         toast(
           statusEl,
-          `A story holds up to ${MAX_SELECTED} events; the selection is full.`,
+          `Up to ${MAX_SELECTED} events can be selected at once; the selection is full.`,
           'warning',
         );
         return;
@@ -60,8 +78,20 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
     render();
   }
 
-  function items() {
-    return [...selected.keys()].map((id) => ({ kind: 'event', entity_id: id }));
+  function items(ids = [...selected.keys()]) {
+    return ids.map((id) => ({ kind: 'event', entity_id: id }));
+  }
+
+  // Take what was sent out of the selection; events ticked meanwhile stay.
+  function sent(ids) {
+    for (const id of ids) selected.delete(id);
+    render();
+  }
+
+  // A link to what the selection was added to, after the status message.
+  function openLink(href, label) {
+    const link = node('a', { href, class: 'ms-2' }, label);
+    statusEl?.append(link);
   }
 
   // The bar holding Create story shows only while events are selected, and its
@@ -80,8 +110,7 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
     }
   }
 
-  async function loadStories() {
-    if (!targetSelect || storiesLoaded) return;
+  async function readStories() {
     try {
       const data = await apiGet('/api/v1/stories?status=open&limit=200');
       const own = data.items.filter((story) => story.can_edit);
@@ -90,30 +119,99 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
         own
           .map((story) => `<option value="${esc(story.id)}">${esc(story.title)}</option>`)
           .join('');
-      storiesLoaded = true;
     } catch (error) {
+      storiesLoading = null;
       toast(statusEl, `Failed to list stories: ${errorText(error)}`, 'danger');
     }
+  }
+
+  function loadStories() {
+    if (targetSelect) storiesLoading ||= readStories();
   }
 
   async function addToStory() {
     const id = targetSelect?.value;
     if (!id || !selected.size) return;
+    const ids = [...selected.keys()];
     try {
       const story = await apiGet(`/api/v1/stories/${encodeURIComponent(id)}`);
       const saved = await apiPost(
         `/api/v1/stories/${encodeURIComponent(id)}/items?framework=${encodeURIComponent(framework)}`,
-        { items: items(), expected_version: story.version },
+        { items: items(ids), expected_version: story.version },
       );
-      clear();
+      sent(ids);
       toast(statusEl, `Added to the story “${saved.title}”.`, 'success');
-      const link = document.createElement('a');
-      link.href = storyUrl(saved.id);
-      link.textContent = 'Open the story';
-      link.className = 'ms-2';
-      statusEl?.append(link);
+      openLink(storyUrl(saved.id), 'Open the story');
     } catch (error) {
       toast(statusEl, `Failed to add to the story: ${errorText(error)}`, 'danger');
+    }
+  }
+
+  // An incident starts with the selected events and the title its manager
+  // gives it: the events' own text, which their sources wrote, never names it.
+  async function startIncident() {
+    const title = incidentTitle.value.trim();
+    if (!title) {
+      toast(statusEl, 'Give the incident a title to start it.', 'warning');
+      incidentTitle.focus();
+      return;
+    }
+    try {
+      const incident = await apiPost(
+        `/api/v1/incidents?framework=${encodeURIComponent(framework)}`,
+        { title, event_ids: [...selected.keys()] },
+      );
+      clear();
+      location.assign(incidentHref(incident, framework));
+    } catch (error) {
+      toast(statusEl, `Failed to start the incident: ${errorText(error)}`, 'danger');
+    }
+  }
+
+  // The chooser offers the incidents that still need attention, as an
+  // event's own Incidents tab does.
+  async function readIncidents() {
+    try {
+      const data = await apiGet('/api/v1/incidents?limit=200');
+      const open = data.items.filter((incident) => incident.status !== 'resolved');
+      // Titles can repeat, so each says its status too.
+      incidentTarget.replaceChildren(
+        node('option', { value: '' }, open.length ? 'Choose an incident' : 'No open incidents'),
+        ...open.map((incident) =>
+          node(
+            'option',
+            { value: incident.id },
+            `${incident.title} (${incident.status_label || incident.status})`,
+          ),
+        ),
+      );
+    } catch (error) {
+      incidentsLoading = null;
+      toast(statusEl, `Failed to list incidents: ${errorText(error)}`, 'danger');
+    }
+  }
+
+  function loadIncidents() {
+    if (incidentTarget) incidentsLoading ||= readIncidents();
+  }
+
+  async function addToIncident() {
+    const id = incidentTarget?.value;
+    if (!id || !selected.size) return;
+    const ids = [...selected.keys()];
+    try {
+      // The incident as it is now: adding keeps what it holds, and the
+      // version guards against a save made in between.
+      const incident = await apiGet(`/api/v1/incidents/${encodeURIComponent(id)}`);
+      const saved = await apiPost(
+        `/api/v1/incidents/${encodeURIComponent(id)}/records?framework=${encodeURIComponent(framework)}`,
+        { records: items(ids), expected_version: incident.version },
+      );
+      sent(ids);
+      toast(statusEl, `Added to the incident “${saved.title}”.`, 'success');
+      openLink(incidentHref(saved, framework), 'Open the incident');
+    } catch (error) {
+      toast(statusEl, `Failed to add to the incident: ${errorText(error)}`, 'danger');
     }
   }
 
@@ -125,12 +223,34 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
     ev.preventDefault();
     const id = row.dataset.eventId;
     if (!selected.has(id)) toggle(id, row.querySelector('[data-event-summary]')?.textContent, true);
-    menu.querySelector('[data-selection-count]').textContent = String(selected.size);
+    for (const el of menu.querySelectorAll('[data-selection-count]'))
+      el.textContent = String(selected.size);
     menu.hidden = false;
     menu.style.left = `${ev.pageX}px`;
     menu.style.top = `${ev.pageY}px`;
-    menu.querySelector('button')?.focus();
+    menu.querySelector('button:not([hidden])')?.focus();
   }
+
+  // What each menu action does: most move to the bar's field for it.
+  const ACTIONS = {
+    create: () => {
+      bar?.scrollIntoView({ block: 'nearest' });
+      titleInput?.focus();
+    },
+    add: () => {
+      loadStories();
+      targetSelect?.focus();
+    },
+    'start-incident': () => {
+      bar?.scrollIntoView({ block: 'nearest' });
+      incidentTitle?.focus();
+    },
+    'add-incident': () => {
+      loadIncidents();
+      incidentTarget?.focus();
+    },
+    clear,
+  };
 
   if (enabled) {
     tbody.addEventListener('change', (ev) => {
@@ -152,21 +272,34 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
         toggle(box.value, row?.querySelector('[data-event-summary]')?.textContent, on);
       }
     });
-    bar?.querySelector('[data-create-story]')?.addEventListener('click', createStory);
     bar?.querySelector('[data-clear-selection]')?.addEventListener('click', clear);
-    bar?.querySelector('[data-add-to-story]')?.addEventListener('click', addToStory);
-    targetSelect?.addEventListener('focus', loadStories);
+    // A button is held while its request runs, so a second click sends nothing.
+    const act = (selector, work) => {
+      const button = bar?.querySelector(selector);
+      button?.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+          await work();
+        } finally {
+          button.disabled = false;
+        }
+      });
+    };
+    if (stories) {
+      act('[data-create-story]', createStory);
+      act('[data-add-to-story]', addToStory);
+      targetSelect?.addEventListener('focus', loadStories);
+    }
+    if (incidents) {
+      act('[data-start-incident]', startIncident);
+      act('[data-add-to-incident]', addToIncident);
+      incidentTarget?.addEventListener('focus', loadIncidents);
+    }
     menu?.addEventListener('click', (ev) => {
       const action = ev.target.closest('[data-menu-action]')?.dataset.menuAction;
-      if (!action) return;
+      if (!Object.hasOwn(ACTIONS, action)) return;
       hideMenu();
-      if (action === 'create') {
-        bar?.scrollIntoView({ block: 'nearest' });
-        titleInput?.focus();
-      } else if (action === 'add') {
-        loadStories();
-        targetSelect?.focus();
-      } else if (action === 'clear') clear();
+      ACTIONS[action]();
     });
     document.addEventListener('click', (ev) => {
       if (menu && !menu.hidden && !menu.contains(ev.target)) hideMenu();

@@ -42,7 +42,14 @@ def test_secrets_are_random_prefixed_and_checked_by_shape():
 
 
 def test_scopes_never_exceed_what_the_account_can_read():
-    reads = ["isms.read", "risk.read", "pestle.read", "events.read"]
+    reads = [
+        "isms.read",
+        "risk.read",
+        "pestle.read",
+        "events.read",
+        "incident.read",
+        "stories.read",
+    ]
     assert grantable_scopes({"*"}, write=False) == reads
     assert grantable_scopes(set(), write=False) == []
     # Keen lets risk readers read the ISMS registers too, but a connection
@@ -55,6 +62,12 @@ def test_scopes_never_exceed_what_the_account_can_read():
     assert grantable_scopes({"events.read", "quiz.read"}, write=False) == [
         "events.read"
     ]
+    # Managing incidents or stories reads them; deleting incidents does not.
+    assert grantable_scopes({"incident.manage", "incident.delete"}, write=False) == [
+        "incident.read"
+    ]
+    assert grantable_scopes({"incident.delete"}, write=False) == []
+    assert grantable_scopes({"stories.admin"}, write=False) == ["stories.read"]
     assert (
         granted_scopes(
             ["events.read", "risk.read", "isms.manage", "unknown"],
@@ -71,7 +84,14 @@ def test_scopes_never_exceed_what_the_account_can_read():
 def test_change_scopes_need_the_switch_and_that_domains_manage_permission():
     assert grantable_scopes({"*"}, write=True) == list(SCOPES)
     # Readers are offered no change scope, whatever the switch says.
-    readers = {"isms.read", "risk.read", "pestle.read", "events.read"}
+    readers = {
+        "isms.read",
+        "risk.read",
+        "pestle.read",
+        "events.read",
+        "incident.read",
+        "stories.read",
+    }
     assert grantable_scopes(readers, write=True) == sorted(
         readers, key=list(SCOPES).index
     )
@@ -83,6 +103,17 @@ def test_change_scopes_need_the_switch_and_that_domains_manage_permission():
     assert grantable_scopes({"isms.manage"}, write=True) == [
         "isms.read",
         "isms.manage",
+    ]
+    assert grantable_scopes({"incident.read"}, write=True) == ["incident.read"]
+    assert grantable_scopes({"incident.manage"}, write=True) == [
+        "incident.read",
+        "incident.manage",
+    ]
+    # stories.admin is offered the change scope that edits a person's own
+    # stories; no scope edits every story.
+    assert grantable_scopes({"stories.admin"}, write=True) == [
+        "stories.read",
+        "stories.manage",
     ]
     # Mapping rules: administrators only, whatever codes an account holds.
     every_code = {code for _, codes in SCOPES.values() for code in codes}
@@ -127,6 +158,8 @@ def test_inner_routes_exist_and_change_nothing_they_should_not():
         "isms.manage": "/v1/isms/",
         "risk.manage": "/v1/risks",
         "pestle.manage": "/v1/pestle/",
+        "incident.manage": "/v1/incidents",
+        "stories.manage": "/v1/stories",
         "rules.write": "/v1/admin/",
     }
     for (method, path), scope in mcp_tokens.INNER_ROUTES.items():
@@ -175,6 +208,7 @@ def test_a_scope_never_admits_what_the_accounts_offered_it_cannot_read():
         "risk.read": policy.RISK_READ,
         "pestle.read": policy.PESTLE_READ,
         "events.read": policy.EVENTS_READ,
+        "stories.read": policy.STORIES_READ,
     }.items():
         domain = {
             next(iter(s))

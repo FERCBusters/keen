@@ -1,18 +1,24 @@
 """Incident HTTP adapters; all routes use the application's protected middleware.
 
 Each operation checks its permissions itself (``app.services.incidents``): the
-people named on an incident read it without ``incident.read``.
+people named on an incident read it without ``incident.read``. The route
+policy refuses writes from accounts holding neither incident.manage nor
+incident.delete before a body is read.
 """
 
 from fastapi import Depends, Query, Request
+from fastapi.responses import StreamingResponse
 from mosp.api.context import change_context
 from mosp.api.routing import Router
+from mosp.api.uploads import upload_inputs
 from mosp.security.auth import require_authenticated
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.db.session import get_db
 from app.services import incidents as service
+from app.storage.filenames import attachment_media_type
 
 router = Router()
 
@@ -147,6 +153,70 @@ def add_records(
     return service.add_records(
         incident_id=incident_id,
         payload=payload,
+        framework=framework,
+        user=user,
+        db=db,
+        context=change_context(request),
+    )
+
+
+@router.post("/v1/incidents/{incident_id}/attachments")
+async def add_attachments(
+    incident_id: str,
+    request: Request,
+    framework: str = settings.default_framework_slug,
+    db: Session = Depends(get_db),
+):
+    """Attach the form's ``attachments`` files to the incident."""
+    user = require_authenticated(request)
+    # Only incident managers' forms are read: incident.delete passes the
+    # route policy's gate for writes under /v1/incidents.
+    await run_in_threadpool(service.require_manage, db, user)
+    form = await request.form()
+    files = upload_inputs(form.getlist("attachments"))
+    context = change_context(request)
+    # Reading, checking and storing the files runs in the thread pool.
+    return await run_in_threadpool(
+        lambda: service.add_attachments(
+            incident_id=incident_id,
+            files=files,
+            framework=framework,
+            user=user,
+            db=db,
+            context=context,
+        )
+    )
+
+
+@router.get("/v1/incidents/{incident_id}/attachments/{attachment_id}/download")
+def download_attachment(
+    incident_id: str,
+    attachment_id: str,
+    user=Depends(require_authenticated),
+    db: Session = Depends(get_db),
+):
+    result = service.download_attachment(
+        incident_id=incident_id, attachment_id=attachment_id, user=user, db=db
+    )
+    return StreamingResponse(
+        result.content,
+        media_type=attachment_media_type(result.content_type),
+        headers=result.attributes,
+    )
+
+
+@router.delete("/v1/incidents/{incident_id}/attachments/{attachment_id}")
+def remove_attachment(
+    incident_id: str,
+    attachment_id: str,
+    request: Request,
+    framework: str = settings.default_framework_slug,
+    user=Depends(require_authenticated),
+    db: Session = Depends(get_db),
+):
+    return service.remove_attachment(
+        incident_id=incident_id,
+        attachment_id=attachment_id,
         framework=framework,
         user=user,
         db=db,

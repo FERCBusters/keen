@@ -90,6 +90,18 @@ SCOPES: dict[str, tuple[str, frozenset[str]]] = {
         "Evidence events and the coverage counts built from them",
         frozenset({"events.read"}),
     ),
+    # Read by permission alone: the people named on an incident read it in
+    # Keen without one, and a connection never reads by being named.
+    "incident.read": (
+        "Incidents: their notes, status, people and attached files' names, and "
+        "the events, stories and records they gather that the other scopes read",
+        frozenset({"incident.read", "incident.manage"}),
+    ),
+    "stories.read": (
+        "Stories: the events, records and notes each brings together, as far "
+        "as the other scopes read them",
+        frozenset({"stories.read", "stories.manage", "stories.admin"}),
+    ),
     # Change scopes: each adds and updates records of its domain, never
     # deletes them, and is granted only by that domain's manage permission.
     "isms.manage": (
@@ -106,6 +118,18 @@ SCOPES: dict[str, tuple[str, frozenset[str]]] = {
         "Add and update PESTLE(E) items",
         frozenset({"pestle.manage"}),
     ),
+    "incident.manage": (
+        "Start and update incidents, name the people working on them, and add "
+        "events, stories and records the other scopes read to them",
+        frozenset({"incident.manage"}),
+    ),
+    # stories.admin edits every story in Keen; a connection edits the stories
+    # its person created, as stories.manage does.
+    "stories.manage": (
+        "Start stories and update the stories you created, adding events, "
+        "records and notes the other scopes read to them",
+        frozenset({"stories.manage", "stories.admin"}),
+    ),
     # Mapping rules belong to administrators, whom no permission code names:
     # only an administrator ("*") may grant this scope.
     "rules.write": (
@@ -120,6 +144,8 @@ WRITE_SCOPES: dict[str, str] = {
     "isms.manage": "isms.read",
     "risk.manage": "risk.read",
     "pestle.manage": "pestle.read",
+    "incident.manage": "incident.read",
+    "stories.manage": "stories.read",
     "rules.write": "events.read",
 }
 # Scopes that act with the administrator role, on the routes they open and no
@@ -155,6 +181,10 @@ INNER_ROUTES: dict[tuple[str, str], str | None] = {
     ("GET", "/v1/isms/assets"): None,
     ("GET", "/v1/pestle/items"): None,
     ("GET", "/v1/events"): None,
+    ("GET", "/v1/incidents"): None,
+    ("GET", "/v1/incidents/{incident_id:uuid}"): None,
+    ("GET", "/v1/stories"): None,
+    ("GET", "/v1/stories/{story_id:uuid}"): None,
     # Read before a change: the choices a record can name, and the records a
     # whole-record update starts from.
     ("GET", "/v1/isms/meta"): None,
@@ -166,6 +196,7 @@ INNER_ROUTES: dict[tuple[str, str], str | None] = {
     ("GET", "/v1/pestle/meta"): None,
     ("GET", "/v1/pestle/items/{item_id:uuid}"): None,
     ("GET", "/v1/risks/categories"): None,
+    ("GET", "/v1/incidents/meta"): None,
     # Changes to ISMS records.
     ("POST", "/v1/isms/documents"): _ISMS,
     ("PATCH", "/v1/isms/documents/{document_id:uuid}"): _ISMS,
@@ -200,6 +231,13 @@ INNER_ROUTES: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/risks/import"): "risk.manage",
     ("POST", "/v1/pestle/items"): "pestle.manage",
     ("PATCH", "/v1/pestle/items/{item_id:uuid}"): "pestle.manage",
+    # Changes to incidents and stories, and the records they gather.
+    ("POST", "/v1/incidents"): "incident.manage",
+    ("PATCH", "/v1/incidents/{incident_id:uuid}"): "incident.manage",
+    ("POST", "/v1/incidents/{incident_id:uuid}/records"): "incident.manage",
+    ("POST", "/v1/stories"): "stories.manage",
+    ("PATCH", "/v1/stories/{story_id:uuid}"): "stories.manage",
+    ("POST", "/v1/stories/{story_id:uuid}/items"): "stories.manage",
     # Mapping rules, as an administrator: what sources and fields exist, the
     # current rules, a preview against collected evidence, and a new rule.
     ("GET", "/v1/admin/evidence-event-samples"): "rules.write",

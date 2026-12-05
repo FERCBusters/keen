@@ -256,6 +256,12 @@ OBJECT_RULES = {
         "Each event, story or record linked needs read access to it."
     ),
     "POST /v1/incidents/{incident_id}/records": "As above.",
+    "GET /v1/incidents/{incident_id}/attachments/{attachment_id}/download": (
+        "As reading the incident; the file must be one of that incident's."
+    ),
+    "DELETE /v1/incidents/{incident_id}/attachments/{attachment_id}": (
+        "The file must be one of that incident's."
+    ),
     "GET /v1/stats/controls": "Evidence counts need events.read.",
     "GET /v1/quizzes/{quiz_id}": "quiz.read sees the questions without their answers.",
     "GET /v1/quizzes/{quiz_id}/results": (
@@ -570,6 +576,9 @@ POLICY = {
     "DELETE /v1/incidents/{incident_id}": INCIDENT_DELETE,
     "GET /v1/incidents/{incident_id}/changelog": SIGNED_IN,
     "POST /v1/incidents/{incident_id}/records": INCIDENT_MANAGE,
+    "POST /v1/incidents/{incident_id}/attachments": INCIDENT_MANAGE,
+    "GET /v1/incidents/{incident_id}/attachments/{attachment_id}/download": SIGNED_IN,
+    "DELETE /v1/incidents/{incident_id}/attachments/{attachment_id}": INCIDENT_MANAGE,
     "GET /v1/stats/summary": SIGNED_IN,
     # --- Quizzes -------------------------------------------------------------------
     "GET /v1/quizzes": QUIZ_READ,

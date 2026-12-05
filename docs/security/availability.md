@@ -4,7 +4,7 @@ These design notes describe how Keen implements the guarantees in [SECURITY.md](
 
 ## Requests
 
-Request bodies are bounded before parsing, including chunked bodies: to 40 MiB in general, and to 100 MiB for ISMS document files and audit final reports, which are hashed and stored from the request's temporary file in bounded chunks. The application parses at most 2 MiB of JSON from a request, whatever content type it declares, or 40 MiB from an administration request under `/v1/admin/`; webhooks and agents read their bodies under their own limits. A request's body, up to its route's limit, is read before its credentials are checked, so nginx's `client_max_body_size` and connection limits also bound what unauthenticated clients can send.
+Request bodies are bounded before parsing, including chunked bodies: to 40 MiB in general, which bounds a request of comment or incident attachments as a whole, and to 100 MiB for ISMS document files and audit final reports, which are hashed and stored from the request's temporary file in bounded chunks. The application parses at most 2 MiB of JSON from a request, whatever content type it declares, or 40 MiB from an administration request under `/v1/admin/`; webhooks and agents read their bodies under their own limits. A request's body, up to its route's limit, is read before its credentials are checked, so nginx's `client_max_body_size` and connection limits also bound what unauthenticated clients can send.
 
 The supplied nginx reads a request's whole header within its 60-second default and buffers the body before passing it on, and the API reads any body within 30 seconds, so a client that sends its headers or body a byte at a time holds no API worker.
 

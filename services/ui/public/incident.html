@@ -51,6 +51,7 @@
     <ul class="nav nav-tabs mb-3" role="tablist">
       <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#detailsPane" type="button" role="tab" id="incidentDetailsTab">Details</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#recordsPane" type="button" role="tab" id="incidentRecordsTab">Linked records <span id="recordCount" class="badge text-bg-light"></span></button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#attachmentsPane" type="button" role="tab" id="incidentAttachmentsTab">Attachments <span id="attachmentCount" class="badge text-bg-light"></span></button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#frameworkPane" type="button" role="tab" id="incidentFrameworkTab">Controls and clauses <span id="frameworkCount" class="badge text-bg-light"></span></button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#changelogPane" type="button" role="tab" id="incidentChangelogTab">Changelog</button></li>
     </ul>
@@ -86,6 +87,16 @@
           </form>
           <ul id="candidates" class="list-group mt-3" hidden></ul>
         </section>
+      </section>
+      <section class="tab-pane fade" id="attachmentsPane" role="tabpanel">
+        <p class="small-muted">Files kept with this incident, such as screenshots, exported logs or a supplier's report. Everyone who can open the incident can download them.</p>
+        <div id="attachmentList" class="mb-3"></div>
+        <form id="attachmentForm" class="card card-body" hidden>
+          <label for="attachmentFiles" class="form-label">Attach files</label>
+          <input id="attachmentFiles" class="form-control" type="file" name="attachments" multiple required>
+          <div class="form-text">Up to 10 files at a time, each up to 40 MiB: PDF, PNG, JPEG or GIF images, Word, Excel and PowerPoint documents, ZIP archives, and text, CSV, JSON, XML, YAML or HTML files. A file is refused when its content does not match its type.</div>
+          <div><button class="btn btn-primary mt-2" type="submit" id="attachSubmit">Attach</button></div>
+        </form>
       </section>
       <section class="tab-pane fade" id="frameworkPane" role="tabpanel">
         <p class="small-muted">The controls and clauses of the selected framework this incident bears on.</p>

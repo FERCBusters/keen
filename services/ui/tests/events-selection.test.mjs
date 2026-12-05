@@ -1,4 +1,5 @@
-// Selecting events on the Events page to create a story or add to one.
+// Selecting events on the Events page to create a story or an incident, or add
+// to one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -13,7 +14,7 @@ const EVENTS = [
 
 async function events(
   t,
-  { me, post, globals, stories = [], items = EVENTS, sorting = false } = {},
+  { me, post, globals, stories = [], incidents = [], items = EVENTS, sorting = false } = {},
 ) {
   let win;
   const calls = { get: [], post: [] };
@@ -38,6 +39,11 @@ async function events(
         return { items: stories };
       }
       if (u.pathname === '/api/v1/stories/s1') return { id: 's1', version: 7 };
+      if (u.pathname === '/api/v1/incidents') {
+        if (incidents === null) throw new Error('Incidents offline');
+        return { items: incidents };
+      }
+      if (u.pathname === '/api/v1/incidents/i1') return { id: 'i1', title: 'Outage', version: 3 };
       throw new Error('Unexpected GET ' + u);
     },
     post:
@@ -221,7 +227,7 @@ test('the selection stops at the number of events a story holds', async (t) => {
   );
   assert.equal(
     ui.el('status').textContent,
-    'A story holds up to 200 events; the selection is full.',
+    'Up to 200 events can be selected at once; the selection is full.',
   );
   assert.equal(ui.document.querySelectorAll('#rows [data-select-event]:checked').length, 200);
 });
@@ -264,6 +270,205 @@ test('story failures are reported and the selection is kept for another try', as
     ui.el('selectionBar').querySelector('[data-selection-count]').textContent,
     '2 selected',
   );
+});
+
+const shown = (root, selector) =>
+  [...root.querySelectorAll(selector)].map((el) => (el.hidden ? 'hidden' : 'shown'));
+
+test('a story author sees the story actions and no incident actions', async (t) => {
+  const { ui, check } = await events(t, { me: { can_manage_stories: true } });
+  check('e1');
+  assert.deepEqual(shown(ui.el('selectionBar'), '[data-story-actions]'), ['shown']);
+  assert.deepEqual(shown(ui.el('selectionBar'), '[data-incident-actions]'), ['hidden']);
+  assert.deepEqual(shown(ui.el('rowMenu'), '[data-incident-actions]'), ['hidden', 'hidden']);
+});
+
+test('an incident manager starts an incident with the selected events', async (t) => {
+  const assigned = [];
+  const { ui, calls, boxes, check } = await events(t, {
+    // Incidents need the reading right that comes with managing them.
+    me: { can_view_incidents: true, can_manage_incidents: true },
+    globals: {
+      location: {
+        origin: 'https://keen.example',
+        href: 'https://keen.example/events.html?framework=A',
+        search: '?framework=A',
+        assign: (u) => assigned.push(u),
+      },
+    },
+  });
+  assert.equal(ui.el('selectHeader').hidden, false);
+  assert.equal(boxes().length, 2);
+  const bar = ui.el('selectionBar');
+  assert.deepEqual(shown(bar, '[data-story-actions]'), ['hidden']);
+  assert.deepEqual(shown(bar, '[data-incident-actions]'), ['shown']);
+  assert.deepEqual(shown(ui.el('rowMenu'), '[data-story-actions]'), ['hidden', 'hidden']);
+  assert.deepEqual(shown(ui.el('rowMenu'), '[data-incident-actions]'), ['shown', 'shown']);
+  check('e1');
+  check('e2');
+  const title = bar.querySelector('[data-incident-title]');
+  // An event's summary, which its source wrote, never names the incident.
+  assert.equal(title.placeholder, 'Incident title');
+  // The right-click menu offers the incident actions and moves to the title.
+  const row = ui.document.querySelector('#rows tr[data-event-id="e1"]');
+  row.dispatchEvent(new ui.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  assert.deepEqual(
+    [...ui.el('rowMenu').querySelectorAll('[data-selection-count]')].map((el) => el.textContent),
+    ['2', '2'],
+  );
+  assert.equal(ui.document.activeElement.dataset.menuAction, 'start-incident');
+  ui.el('rowMenu').querySelector('[data-menu-action="start-incident"]').click();
+  assert.equal(ui.el('rowMenu').hidden, true);
+  assert.equal(ui.document.activeElement, title);
+
+  // Without a title, nothing is sent and the title field is asked for.
+  const start = bar.querySelector('[data-start-incident]');
+  start.click();
+  await settle(() => ui.el('status').textContent.startsWith('Give the incident'));
+  assert.deepEqual(calls.post, []);
+  assert.equal(ui.document.activeElement, title);
+  title.value = '  Release outage ';
+  start.click();
+  // The button is held while the request runs, so a second click sends nothing.
+  assert.equal(start.disabled, true);
+  start.click();
+  await settle(() => assigned.length === 1);
+  assert.deepEqual(plain(calls.post), [
+    ['/api/v1/incidents?framework=A', { title: 'Release outage', event_ids: ['e1', 'e2'] }],
+  ]);
+  assert.equal(start.disabled, false);
+  assert.deepEqual(assigned, ['/incident.html?id=new&framework=A']);
+  assert.equal(bar.hidden, true);
+});
+
+test('selected events join an open incident at its current version', async (t) => {
+  const { ui, calls, check } = await events(t, {
+    me: { is_admin: true },
+    incidents: [
+      {
+        id: 'i1',
+        title: 'Outage <b>now</b>',
+        status: 'in_progress',
+        status_label: 'In progress',
+        version: 1,
+      },
+      { id: 'i2', title: 'Old', status: 'resolved', version: 5 },
+      // A status without its label is shown by its code.
+      { id: 'i3', title: 'Bare', status: 'waiting', version: 2 },
+    ],
+    post: async (u, body) => {
+      calls.post.push([u.pathname + u.search, body]);
+      return { id: 'i1', title: 'Outage <b>now</b>' };
+    },
+  });
+  // Administrators hold both kinds of action.
+  assert.deepEqual(shown(ui.el('selectionBar'), '[data-story-actions]'), ['shown']);
+  assert.deepEqual(shown(ui.el('selectionBar'), '[data-incident-actions]'), ['shown']);
+  const row = ui.document.querySelector('#rows tr[data-event-id="e2"]');
+  row.dispatchEvent(new ui.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  ui.el('rowMenu').querySelector('[data-menu-action="add-incident"]').click();
+  const target = ui.el('selectionBar').querySelector('[data-incident-target]');
+  await settle(() => target.options.length === 3);
+  // Resolved incidents are left out, titles are text, and each says its
+  // status, since titles can repeat.
+  assert.deepEqual(
+    [...target.options].map((o) => [o.value, o.textContent]),
+    [
+      ['', 'Choose an incident'],
+      ['i1', 'Outage <b>now</b> (In progress)'],
+      ['i3', 'Bare (waiting)'],
+    ],
+  );
+  assert.equal(target.querySelector('b'), null);
+  assert.equal(ui.document.activeElement, target);
+  // Focusing the chooser again reads the list once.
+  target.dispatchEvent(new ui.window.Event('focus'));
+  // Adding without a choice sends nothing.
+  const add = ui.el('selectionBar').querySelector('[data-add-to-incident]');
+  add.click();
+  await settle(() => !add.disabled);
+  check('e1');
+  target.value = 'i1';
+  add.click();
+  // What is sent is the selection when the button was pressed.
+  check('e2', false);
+  await settle(() => calls.post.length === 1);
+  assert.equal(calls.get.filter((u) => u.startsWith('/api/v1/incidents?')).length, 1);
+  assert.deepEqual(plain(calls.post[0]), [
+    '/api/v1/incidents/i1/records?framework=A',
+    {
+      records: [
+        { kind: 'event', entity_id: 'e2' },
+        { kind: 'event', entity_id: 'e1' },
+      ],
+      // The version read just before the change, not the list's.
+      expected_version: 3,
+    },
+  ]);
+  await settle(() => ui.el('status').textContent.startsWith('Added to the incident'));
+  assert.equal(ui.el('status').querySelector('b'), null);
+  assert.equal(
+    ui.el('status').querySelector('a').getAttribute('href'),
+    '/incident.html?id=i1&framework=A',
+  );
+  assert.equal(ui.el('selectionBar').hidden, true);
+  assert.equal(ui.document.querySelector('#rows [data-select-event]:checked'), null);
+});
+
+test('incident failures are reported and the selection is kept for another try', async (t) => {
+  const { ui, check } = await events(t, {
+    me: { can_view_incidents: true, can_manage_incidents: true },
+    incidents: null,
+    post: async () => {
+      throw new Error('Incidents offline');
+    },
+  });
+  check('e1');
+  const bar = ui.el('selectionBar');
+  bar.querySelector('[data-incident-title]').value = 'Release outage';
+  bar.querySelector('[data-start-incident]').click();
+  await settle(() => ui.el('status').textContent.startsWith('Failed to start'));
+  assert.equal(ui.el('status').textContent, 'Failed to start the incident: Incidents offline');
+  assert.equal(bar.hidden, false);
+
+  const target = bar.querySelector('[data-incident-target]');
+  target.dispatchEvent(new ui.window.Event('focus'));
+  await settle(() => ui.el('status').textContent.startsWith('Failed to list incidents'));
+  assert.equal(target.options.length, 1);
+
+  target.add(new ui.window.Option('Outage', 'i1'));
+  target.value = 'i1';
+  bar.querySelector('[data-add-to-incident]').click();
+  await settle(() => ui.el('status').textContent.startsWith('Failed to add to the incident'));
+  assert.equal(ui.el('status').textContent, 'Failed to add to the incident: Incidents offline');
+  assert.equal(bar.querySelector('[data-selection-count]').textContent, '1 selected');
+});
+
+test('an incident chooser with nothing open says so', async (t) => {
+  const { ui, check } = await events(t, {
+    me: { can_view_incidents: true, can_manage_incidents: true },
+    incidents: [{ id: 'i2', title: 'Old', status: 'resolved', version: 5 }],
+  });
+  check('e1');
+  const target = ui.el('selectionBar').querySelector('[data-incident-target]');
+  target.dispatchEvent(new ui.window.Event('focus'));
+  await settle(() => target.options[0].textContent === 'No open incidents');
+  assert.equal(target.options.length, 1);
+});
+
+test('incident actions follow the incidents feature and the right to manage them', async (t) => {
+  for (const me of [
+    { can_view_incidents: true },
+    {
+      can_view_incidents: true,
+      can_manage_incidents: true,
+      features: { enabled: { incidents: false } },
+    },
+  ]) {
+    const { ui, boxes } = await events(t, { me });
+    assert.equal(boxes().length, 0, JSON.stringify(me));
+    assert.equal(ui.el('selectHeader').hidden, true);
+  }
 });
 
 test('a hidden selection bar stays hidden despite its Bootstrap display class', async () => {

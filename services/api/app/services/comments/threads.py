@@ -11,17 +11,16 @@ is unread for them while its latest post is newer than their reading of it:
 their own post or a visit to the record's Comments tab reads it, and "Mark
 all as read" reads every thread at once.
 
-Posts on evidence threads may carry attachments, stored as artifacts of the
-event, so they are read and downloaded with the event's own access.
+Posts on evidence threads may carry attachments, checked by the shared rules
+in ``app.services.attachments`` and stored as artifacts of the event, so they
+are read and downloaded with the event's own access.
 """
 
 from __future__ import annotations
 
 import os
-import tempfile
 import uuid
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 from mosp.core.datetime_utils import utc_now_naive
@@ -46,6 +45,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import track_unpublished_object
+from app.services.attachments import checked_attachments
 from app.services.events import COMMENT_ATTACHMENT_KIND
 from app.services.features import state as feature_state
 from app.storage.filenames import safe_download_ext
@@ -68,8 +68,6 @@ MAX_BODY_CHARS = 10000
 # a record's Comments tab reads a bounded amount.
 MAX_THREADS_PER_RECORD = 100
 MAX_POSTS_PER_THREAD = 100
-MAX_ATTACHMENTS = 10
-MAX_ATTACHMENT_BYTES = 40 * 1024 * 1024
 # A list shows this many of the latest threads; a count stops here.
 LIST_LIMIT = 200
 COUNT_LIMIT = 1000
@@ -417,48 +415,30 @@ def _store_attachments(
     captured_by: str,
 ) -> list[uuid.UUID]:
     """Store a post's files as artifacts of the event, all or none."""
-    if len(files) > MAX_ATTACHMENTS:
-        raise DomainError(400, f"At most {MAX_ATTACHMENTS} attachments are allowed")
     now = _now()
     out: list[uuid.UUID] = []
-    # Every file is checked before any is stored, one at a time on disk so the
-    # batch is never held in memory together.
-    with tempfile.TemporaryDirectory(prefix="keen_comment_") as temporary:
-        staged = []
-        for index, upload in enumerate(files):
-            data = upload.read(MAX_ATTACHMENT_BYTES + 1)
-            if len(data) > MAX_ATTACHMENT_BYTES:
-                raise DomainError(413, "Comment attachment is too large")
-            if not data:
-                continue
-            if not valid_file_magic(data, upload.content_type, upload.filename):
-                raise DomainError(
-                    400,
-                    "Invalid file type: file content does not match declared content-type",
-                )
-            path = Path(temporary) / str(index)
-            path.write_bytes(data)
-            staged.append((path, upload.filename, upload.content_type))
-            del data
-        for path, filename, content_type in staged:
-            ext = safe_download_ext(os.path.splitext(filename)[1])
+    with checked_attachments(
+        files, prefix="keen_comment_", noun="Comment attachment"
+    ) as staged:
+        for file in staged:
+            ext = safe_download_ext(os.path.splitext(file.filename)[1])
             key = (
                 f"comments/{now:%Y-%m-%d}/{event_id}/{thread_id}/{post_id}/"
                 f"{uuid.uuid4()}{ext}"
             )
-            stored = put_bytes(key, path.read_bytes(), content_type)
+            stored = put_bytes(key, file.path.read_bytes(), file.content_type)
             track_unpublished_object(db, stored.uri)
             artifact = Artifact(
                 event_id=event_id,
                 kind=COMMENT_ATTACHMENT_KIND,
                 storage_uri=stored.uri,
                 sha256=stored.sha256,
-                content_type=content_type,
+                content_type=file.content_type,
                 size_bytes=stored.size_bytes,
                 captured_at=now,
                 captured_by=captured_by,
                 meta={
-                    "filename": filename,
+                    "filename": file.filename,
                     "thread_id": str(thread_id),
                     "post_id": str(post_id),
                 },
@@ -692,81 +672,3 @@ def mark_all_seen(*, context: ChangeContext, db: Session) -> dict:
     )
     db.commit()
     return {"unread_count": 0}
-
-
-# --- Attachment types ---------------------------------------------------------------
-
-# Each allowed type with its leading bytes, or None for text checked as UTF-8.
-_SIGNATURES: tuple[tuple[bytes | None, frozenset[str], frozenset[str]], ...] = (
-    (b"%PDF-", frozenset({"application/pdf"}), frozenset({".pdf"})),
-    (b"\x89PNG\r\n\x1a\n", frozenset({"image/png"}), frozenset({".png"})),
-    (
-        b"\xff\xd8\xff",
-        frozenset({"image/jpeg", "image/jpg"}),
-        frozenset({".jpg", ".jpeg"}),
-    ),
-    (b"GIF87a", frozenset({"image/gif"}), frozenset({".gif"})),
-    (b"GIF89a", frozenset({"image/gif"}), frozenset({".gif"})),
-    (
-        b"PK\x03\x04",
-        frozenset(
-            {
-                "application/zip",
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            }
-        ),
-        frozenset({".zip", ".docx", ".xlsx", ".pptx"}),
-    ),
-    (
-        b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",
-        frozenset(
-            {
-                "application/msword",
-                "application/vnd.ms-word.document.82",
-                "application/vnd.ms-excel",
-            }
-        ),
-        frozenset({".doc", ".xls"}),
-    ),
-    (
-        None,
-        frozenset({"text/plain", "text/csv", "text/xml", "application/json"}),
-        frozenset({".txt", ".csv", ".xml", ".json", ".yml", ".yaml"}),
-    ),
-    (None, frozenset({"text/html"}), frozenset({".html", ".htm"})),
-)
-
-
-def valid_file_magic(data: bytes, content_type: str, filename: str) -> bool:
-    """Whether a file's content is of the type it declares.
-
-    A file declared only as ``application/octet-stream`` (or with no type) is
-    judged by its extension instead. Text types need UTF-8 text, or an
-    extension of the type.
-    """
-    if len(data) < 4:
-        return False
-    ext = os.path.splitext(filename)[1].lower()
-
-    def matches(magic: bytes | None, exts: frozenset[str]) -> bool:
-        if magic is not None:
-            return data.startswith(magic)
-        try:
-            data[:1024].decode("utf-8")
-            return True
-        except UnicodeDecodeError:
-            return ext in exts
-
-    if any(
-        content_type in types and matches(magic, exts)
-        for magic, types, exts in _SIGNATURES
-    ):
-        return True
-    if content_type in ("", "application/octet-stream"):
-        return any(
-            ext in exts and (magic is None or data.startswith(magic))
-            for magic, _types, exts in _SIGNATURES
-        )
-    return False

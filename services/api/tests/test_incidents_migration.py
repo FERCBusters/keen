@@ -166,3 +166,50 @@ def test_an_installation_with_its_own_groups_keeps_them():
         conn.commit()
         command.downgrade(config, BEFORE)
         assert _group_codes(conn, "External auditors") == before
+
+
+def test_attachments_join_incidents_and_their_objects_outlive_a_downgrade():
+    with release(AFTER) as (conn, config):
+        command.upgrade(config, "0070_incident_attachments")
+        author = _user(conn, "responder")
+        incident = uuid.uuid4()
+        conn.execute(
+            text(
+                "INSERT INTO incidents (id, title, status, notes, version,"
+                " created_by_user_id, created_at, updated_at)"
+                " VALUES (:id, 'Outage', 'new', '', 1, :u, :t, :t)"
+            ),
+            {"id": incident, "u": author, "t": T0},
+        )
+        uri = "local://local/incidents/fixture.pdf"
+        conn.execute(
+            text(
+                "INSERT INTO incident_attachments (id, incident_id, filename,"
+                " content_type, size_bytes, sha256, storage_uri,"
+                " uploaded_by_user_id, uploaded_at)"
+                " VALUES (:id, :incident, 'report.pdf', 'application/pdf', 8,"
+                " :sha, :uri, :u, :t)"
+            ),
+            {
+                "id": uuid.uuid4(),
+                "incident": incident,
+                "sha": "0" * 64,
+                "uri": uri,
+                "u": author,
+                "t": T0,
+            },
+        )
+        # An account's removal keeps the file; the uploader is forgotten.
+        conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": author})
+        assert _scalars(
+            conn, "SELECT uploaded_by_user_id FROM incident_attachments"
+        ) == [None]
+        conn.commit()
+
+        command.downgrade(config, AFTER)
+        assert _scalars(conn, "SELECT to_regclass('incident_attachments')") == [None]
+        # The stored object waits for the retention worker, which deletes it
+        # once nothing references it.
+        assert _scalars(conn, "SELECT storage_uri FROM evidence_object_cleanup") == [
+            uri
+        ]

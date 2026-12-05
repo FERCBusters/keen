@@ -20,7 +20,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db.models import (
     ControlItem,
+    Event,
     FrameworkClause,
+    Incident,
     IsmsAccessControlMatrixEntry,
     IsmsDocument,
     IsmsDocumentFolder,
@@ -41,12 +43,15 @@ from app.db.models import (
     RiskAssetSubcategory,
     RiskCategory,
     RiskLibraryEntry,
+    Story,
     User,
 )
+from app.services import incidents
 from app.services.client_names import fold
 from app.services.isms.access import can_read_isms
 from app.services.pestle import can_read_pestle
 from app.services.risks import can_read_risks, risk_display
+from app.services.stories import can_read_stories, readable_events
 
 # The most ids one change may name; a change naming more is not offered.
 MAX_IDS = 1_000
@@ -62,6 +67,13 @@ def _registers(db: Session, user: User) -> bool:
     """Who reads accounts and categories as the registers name them: the
     risk and ISMS readers whose changes name accounts, owners and categories."""
     return can_read_risks(db, user) or can_read_isms(db, user)
+
+
+def _accounts(db: Session, user: User) -> bool:
+    """Who reads Keen accounts by name: the registers' readers, and the
+    incident managers whose changes name the people on an incident, as the
+    incident form lists them."""
+    return _registers(db, user) or incidents.can_manage(db, user)
 
 
 # How free text is put in a label: clipped to a size for the person to read,
@@ -166,9 +178,23 @@ def _field(name: str) -> Callable[[Any, Clip], str]:
     return lambda row, clip: _plain(getattr(row, name), clip)
 
 
+def _titled(row: Incident | Story, clip: Clip) -> str:
+    """An incident or story by its title and status: titles repeat."""
+    return f"{_quoted(row.title, clip)} ({row.status})"
+
+
+def _event(row: Event, clip: Clip) -> str:
+    """An event by its summary, source and time. The summary came from the
+    system that reported it, so it is quoted like any free text."""
+    return (
+        f"{_quoted(row.summary, clip)} from {_quoted(row.source, clip)} "
+        f"at {row.timestamp.isoformat()}"
+    )
+
+
 # What each kind of record is called, how it is shown and who may read it.
 _KINDS: tuple[tuple[str, Any, Callable[[Any, Clip], str], Callable[..., bool]], ...] = (
-    ("Keen account", User, lambda row, clip: _account(row, clip), _registers),
+    ("Keen account", User, lambda row, clip: _account(row, clip), _accounts),
     ("Control", ControlItem, _ref, _anyone),
     ("Clause", FrameworkClause, _ref, _anyone),
     ("Risk category", RiskCategory, _field("name"), _registers),
@@ -210,6 +236,8 @@ _KINDS: tuple[tuple[str, Any, Callable[[Any, Clip], str], Callable[..., bool]], 
         _field("task_action"),
         can_read_isms,
     ),
+    ("Incident", Incident, _titled, incidents.can_read_all),
+    ("Story", Story, _titled, can_read_stories),
 )
 
 
@@ -365,6 +393,13 @@ def checked(
                 if holders not in whole:
                     whole[holders] = _node(row.owner_role, _whole)
             left.discard(row.id)
+    if left and user is not None:
+        # Each event as its reader may read it, a diary entry by its own
+        # visibility; events are many, so no label is compared with every other.
+        for event in readable_events(db, user, left):
+            shown[str(event.id)] = f"Event: {_event(event, _clipped)}"
+            whole[str(event.id)] = f"Event: {_event(event, _whole)}"
+            left.discard(event.id)
     for missing in left:
         shown[str(missing)] = whole[str(missing)] = UNKNOWN
     for spelled, id_ in spellings.items():

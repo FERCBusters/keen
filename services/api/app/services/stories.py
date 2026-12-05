@@ -272,18 +272,33 @@ def _naive(value: datetime | None) -> datetime | None:
 # --- Item resolution ----------------------------------------------------------
 
 
-def readable_event(db: Session, user: User, entity_id) -> Event | None:
-    """The event, when evidence is enabled and ``user`` may read it."""
+def _reads_events(db: Session, user: User) -> bool:
     from app.services.features import state
 
-    if not state(db).enabled("evidence") or not has_permission(db, user, "events.read"):
+    return state(db).enabled("evidence") and has_permission(db, user, "events.read")
+
+
+def _visible_event(db: Session, user: User, row: Event) -> bool:
+    return (row.source or "") != "diary" or is_diary_event_visible(db, user, row.id)
+
+
+def readable_event(db: Session, user: User, entity_id) -> Event | None:
+    """The event, when evidence is enabled and ``user`` may read it."""
+    if not _reads_events(db, user):
         return None
     row = db.get(Event, entity_id)
-    if row is None:
-        return None
-    if (row.source or "") == "diary" and not is_diary_event_visible(db, user, row.id):
+    if row is None or not _visible_event(db, user, row):
         return None
     return row
+
+
+def readable_events(db: Session, user: User, ids) -> list[Event]:
+    """The events among ``ids`` that ``user`` may read, by the rule
+    ``readable_event`` applies to one, read together."""
+    if not _reads_events(db, user):
+        return []
+    rows = db.query(Event).filter(Event.id.in_(ids)).all()
+    return [row for row in rows if _visible_event(db, user, row)]
 
 
 def _resolve(db: Session, user: User, kind: str, entity_id):

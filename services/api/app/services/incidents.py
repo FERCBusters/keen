@@ -14,7 +14,13 @@ Permissions:
 
 The people named on an incident read that incident, from the Incidents page,
 whatever their permissions; only ``incident.manage`` names them, and it
-reads every incident already.
+reads every incident already. That access stays with the signed-in account:
+an MCP connection reads incidents with the ``incident.read`` scope alone.
+
+Files attached to an incident are checked by the shared attachment rules
+(``app.services.attachments``), read and downloaded by the incident's readers,
+and added or removed with ``incident.manage``. Removing one, or the incident,
+queues its stored object for the retention worker.
 
 An incident is a container, so a reader sees each event, story and related
 record only when they can read it themselves: events need ``events.read`` and
@@ -29,6 +35,7 @@ the incident sees them.
 
 from __future__ import annotations
 
+import os
 import uuid
 from typing import Annotated, Any, Literal
 
@@ -39,8 +46,9 @@ from mosp.security.permissions import has_permission
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
+from mosp.services.uploads import Upload
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import exists, func
+from sqlalchemy import exists, false, func
 from sqlalchemy.orm import Session, contains_eager
 
 from app.core.record_reference import reference
@@ -51,6 +59,7 @@ from app.db.models import (
     ControlItem,
     FrameworkClause,
     Incident,
+    IncidentAttachment,
     IncidentClauseLink,
     IncidentControlLink,
     IncidentEvent,
@@ -61,12 +70,15 @@ from app.db.models import (
     Story,
     User,
 )
+from app.db.session import track_unpublished_object
 from app.security.links import external_url as validate_external_url
+from app.services.attachments import checked_attachments
 from app.services.audits.validation import clean_rich_text
 from app.services.entity_changelog import (
     list_entity_changelogs,
     record_entity_changelog,
 )
+from app.services.exports import Export
 from app.services.framework_assignments import (
     MAX_ASSIGNED,
     Assignments,
@@ -84,6 +96,18 @@ from app.services.isms.related_records import (
     target_summary,
 )
 from app.services.stories import can_read_stories, readable_event
+from app.storage.filenames import (
+    content_disposition_attachment,
+    kept_filename,
+    safe_download_ext,
+)
+from app.storage.s3 import (
+    StoredObject,
+    get_object_stream,
+    iter_stream,
+    parse_s3_uri,
+    put_file,
+)
 
 ENTITY = "incident"
 STATUSES = INCIDENT_STATUSES
@@ -122,6 +146,8 @@ MAX_PEOPLE = 100
 NOTES_MAX = 100000
 # The incidents listed on one record's page.
 MAX_RELATED = 200
+# The files one incident keeps; each request adds at most MAX_ATTACHMENTS.
+MAX_INCIDENT_ATTACHMENTS = 100
 ASSIGNMENTS = Assignments(IncidentControlLink, IncidentClauseLink, "incident_id")
 
 Status = Literal["new", "in_progress", "pending_review", "waiting", "resolved"]
@@ -199,6 +225,12 @@ def can_manage(db: Session, user: User) -> bool:
 
 
 def _participant(db: Session, user: User, incident_id) -> bool:
+    """Whether ``user`` is named on the incident, and reads it for that.
+
+    A connection acts with its scopes alone, never by being named.
+    """
+    if user.scope_limited:
+        return False
     return (
         db.query(IncidentPerson.incident_id)
         .filter_by(incident_id=incident_id, user_id=user.id)
@@ -441,6 +473,177 @@ def _replace_urls(db: Session, row: Incident, links: list[UrlPayload]) -> None:
     db.flush()
 
 
+# --- Attachments ----------------------------------------------------------------
+
+
+def _attachments(db: Session, incident_id) -> list[IncidentAttachment]:
+    return (
+        db.query(IncidentAttachment)
+        .filter(IncidentAttachment.incident_id == incident_id)
+        # Files attached together are listed by name.
+        .order_by(
+            IncidentAttachment.uploaded_at,
+            IncidentAttachment.filename,
+            IncidentAttachment.id,
+        )
+        .limit(MAX_INCIDENT_ATTACHMENTS)
+        .all()
+    )
+
+
+def _attachments_out(db: Session, incident_id) -> list[dict[str, Any]]:
+    rows = _attachments(db, incident_id)
+    if not rows:
+        return []
+    authors = {row.uploaded_by_user_id for row in rows}
+    names: dict[uuid.UUID | None, str] = dict(
+        db.query(User.id, User.username).filter(User.id.in_(authors)).tuples().all()
+    )
+    return [
+        {
+            **reference(row, "filename", "content_type", "size_bytes", "sha256"),
+            "uploaded_by": names.get(row.uploaded_by_user_id),
+            "uploaded_at": iso_or_none(row.uploaded_at),
+            "download_url": (
+                f"/api/v1/incidents/{incident_id}/attachments/{row.id}/download"
+            ),
+        }
+        for row in rows
+    ]
+
+
+def _attachment(db: Session, incident: Incident, attachment_id) -> IncidentAttachment:
+    """One of the incident's files, refused alike when it is missing or another
+    incident's."""
+    aid = try_uuid(str(attachment_id))
+    row = db.get(IncidentAttachment, aid) if aid else None
+    if row is None or row.incident_id != incident.id:
+        raise DomainError(404, "Attachment not found")
+    return row
+
+
+def add_attachments(
+    *,
+    incident_id,
+    files: list[Upload],
+    framework: str,
+    user: User,
+    db: Session,
+    context,
+):
+    """Attach files to an incident, all or none, under the shared rules.
+
+    The files are checked and stored before the incident's row is locked, so
+    no edit of the incident waits on storage; the lock then keeps its count of
+    files within the limit when files arrive together. An object stored for a
+    request that is refused there, or fails, is queued for deletion when its
+    transaction ends. Attaching changes no field a save names, so it needs no
+    version and leaves the version as it was.
+    """
+    require_manage(db, user)
+    target = _incident(db, incident_id).id
+    fw = framework_parameter(framework)
+    # No transaction waits on the storage writes below.
+    db.rollback()
+    now = _utcnow()
+    stored: list[tuple[str, str, StoredObject]] = []
+    with checked_attachments(
+        files, prefix="keen_incident_", noun="Incident attachment"
+    ) as staged:
+        if not staged:
+            raise DomainError(400, "Choose a file to attach")
+        for file in staged:
+            filename = kept_filename(file.filename, "attachment")
+            ext = safe_download_ext(os.path.splitext(filename)[1])
+            key = f"incidents/{target}/{uuid.uuid4()}{ext}"
+            with file.path.open("rb") as content:
+                written = put_file(key, content, file.content_type)
+            track_unpublished_object(db, written.uri)
+            stored.append((filename, file.content_type, written))
+    # The incident may have gone while the files were stored.
+    row = _incident(db, target, lock=True)
+    held = (
+        db.query(func.count(IncidentAttachment.id))
+        .filter(IncidentAttachment.incident_id == row.id)
+        .scalar()
+    )
+    if held + len(stored) > MAX_INCIDENT_ATTACHMENTS:
+        raise DomainError(
+            400, f"An incident holds up to {MAX_INCIDENT_ATTACHMENTS} files"
+        )
+    for filename, content_type, written in stored:
+        db.add(
+            IncidentAttachment(
+                incident_id=row.id,
+                filename=filename,
+                content_type=content_type,
+                size_bytes=written.size_bytes,
+                sha256=written.sha256,
+                storage_uri=written.uri,
+                uploaded_by_user_id=user.id,
+                uploaded_at=now,
+            )
+        )
+    row.updated_at = now
+    _record(
+        db,
+        row,
+        "attachments_added",
+        {"title": row.title},
+        {"title": row.title, "attachments": [name for name, _, _ in stored]},
+        user,
+        context,
+    )
+    db.commit()
+    return output(db, user, row, fw)
+
+
+def download_attachment(*, incident_id, attachment_id, user: User, db: Session):
+    """One of the incident's files, for its readers, as a download."""
+    incident = _readable(db, user, incident_id)
+    row = _attachment(db, incident, attachment_id)
+    try:
+        bucket, key = parse_s3_uri(row.storage_uri)
+        body = get_object_stream(bucket, key)["Body"]
+    except Exception:
+        # The storage error names locations and credentials the reader
+        # should not see.
+        raise DomainError(502, "Failed to fetch the attachment from storage")
+    return Export(
+        iter_stream(body),
+        content_type=row.content_type,
+        attributes={
+            "Content-Disposition": content_disposition_attachment(row.filename),
+            "X-Attachment-SHA256": row.sha256,
+        },
+    )
+
+
+def remove_attachment(
+    *, incident_id, attachment_id, framework: str, user: User, db: Session, context
+):
+    """Remove a file from an incident; its stored object goes with it."""
+    from app.services.evidence_retention import queue_object
+
+    require_manage(db, user)
+    incident = _incident(db, incident_id, lock=True)
+    row = _attachment(db, incident, attachment_id)
+    queue_object(db, row.storage_uri)
+    db.delete(row)
+    incident.updated_at = _utcnow()
+    _record(
+        db,
+        incident,
+        "attachment_removed",
+        {"title": incident.title, "attachment": row.filename},
+        {"title": incident.title},
+        user,
+        context,
+    )
+    db.commit()
+    return output(db, user, incident, framework_parameter(framework))
+
+
 # --- Output ---------------------------------------------------------------------
 
 
@@ -499,6 +702,7 @@ def output(db: Session, user: User, row: Incident, framework: str) -> dict[str, 
         if target is not None:
             out["relationships"].append(target_summary(link.target_type, target))
     out["links"] = [reference(link, "title", "url") for link in _urls(db, row.id)]
+    out["attachments"] = _attachments_out(db, row.id)
     out["controls"], out["clauses"] = assigned(db, ASSIGNMENTS, row.id, framework)
     return out
 
@@ -596,9 +800,13 @@ def _listing(db: Session, rows: list[Incident]) -> list[dict[str, Any]]:
 
 
 def _visible(db: Session, user: User, qry):
-    """Every incident for its readers; for anyone else, those naming them."""
+    """Every incident for its readers; for anyone else, those naming them.
+
+    A connection lists none by being named (``_participant``)."""
     if can_read_all(db, user):
         return qry
+    if user.scope_limited:
+        return qry.filter(false())
     return qry.filter(
         exists().where(
             IncidentPerson.incident_id == Incident.id,
@@ -905,7 +1113,12 @@ def delete_incident(
         user,
         context,
     )
-    # People, records, links, controls and clauses cascade with the incident.
+    from app.services.evidence_retention import queue_object
+
+    # People, records, links, controls, clauses and attachments cascade with
+    # the incident; the attachments' stored objects are queued for deletion.
+    for attachment in db.query(IncidentAttachment).filter_by(incident_id=row.id):
+        queue_object(db, attachment.storage_uri)
     db.delete(row)
     db.commit()
     return {"ok": True}

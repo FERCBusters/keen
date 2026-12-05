@@ -36,6 +36,7 @@ function incident(overrides = {}) {
     ],
     controls: [{ id: 'c1', ref: 'A.5.24', title: 'Planning' }],
     clauses: [],
+    attachments: [],
     can_edit: true,
     can_delete: true,
     ...overrides,
@@ -98,14 +99,18 @@ async function incidentPage(t, options = {}) {
       return structuredClone(state.current);
     },
     post: async (u, body) => {
-      state.posted.push({ path: u.pathname + u.search, body: plain(body) });
+      // A form carries files: record their names.
+      const sent =
+        body instanceof FormData ? { files: body.getAll('attachments').map((f) => f.name) } : body;
+      state.posted.push({ path: u.pathname + u.search, body: plain(sent) });
       if (fail.add) throw new Error('Link refused');
       return structuredClone(state.current);
     },
     remove: async (u) => {
       state.removed.push(u.pathname + u.search);
       if (fail.remove) throw new Error('Delete refused');
-      return { ok: true };
+      // Removing a file answers with the incident; deleting it, with ok.
+      return u.pathname.includes('/attachments/') ? structuredClone(state.current) : { ok: true };
     },
   });
   await settle(() => ui.el('incidentTitle').textContent !== 'Loading');
@@ -486,4 +491,158 @@ test('a page that names no incident says so', async (t) => {
   const { ui } = await incidentPage(t, { query: '' });
   assert.equal(ui.el('incidentTitle').textContent, 'Incident unavailable');
   assert.equal(ui.el('status').textContent, 'Incident not found');
+});
+
+// --- Attachments ---------------------------------------------------------------
+
+const FILES = [
+  {
+    id: 'f1',
+    filename: `report ${HOSTILE}.pdf`,
+    content_type: 'application/pdf',
+    size_bytes: 2048,
+    uploaded_by: 'alice',
+    uploaded_at: '2026-06-02',
+    download_url: '/api/v1/incidents/i1/attachments/f1/download',
+  },
+  {
+    id: 'f2',
+    filename: '',
+    content_type: 'text/plain',
+    size_bytes: 500,
+    uploaded_by: null,
+    uploaded_at: '2026-06-03',
+    // Only a path on this Keen becomes a link.
+    download_url: '//evil.example/steal',
+  },
+  {
+    id: 'f3',
+    filename: 'capture.zip',
+    content_type: 'application/zip',
+    size_bytes: 3 * 1024 * 1024,
+    uploaded_by: 'bob',
+    uploaded_at: '2026-06-04',
+    download_url: 'https://evil.example/x',
+  },
+];
+
+function choose(ui, names) {
+  const input = ui.el('attachmentFiles');
+  const files = names.map((name) => new File(['%PDF-1.7'], name, { type: 'application/pdf' }));
+  Object.defineProperty(input, 'files', { value: files, configurable: true });
+  return input;
+}
+
+test('attachments are listed as text with links only to this Keen', async (t) => {
+  const { ui } = await incidentPage(t, { incident: incident({ attachments: FILES }) });
+  assert.equal(ui.el('attachmentCount').textContent, '3');
+  assert.equal(ui.el('attachmentList').querySelector('img'), null);
+  const items = [...ui.el('attachmentList').querySelectorAll('li')];
+  assert.deepEqual(
+    items.map((li) => li.querySelector('.mono').textContent.trim()),
+    [`report ${HOSTILE}.pdf`, 'attachment', 'capture.zip'],
+  );
+  assert.deepEqual(
+    items.map((li) => li.querySelector('a')?.getAttribute('href') ?? null),
+    ['/api/v1/incidents/i1/attachments/f1/download', null, null],
+  );
+  assert.deepEqual(
+    items.map((li) => li.querySelector('.small-muted').textContent),
+    [
+      '2.0 KiB · added by alice · 2026-06-02',
+      '500 B · added by a removed account · 2026-06-03',
+      '3.0 MiB · added by bob · 2026-06-04',
+    ],
+  );
+  assert.equal(ui.el('attachmentForm').hidden, false);
+  assert.equal(ui.el('attachmentList').querySelectorAll('[data-remove-attachment]').length, 3);
+});
+
+test('readers download files but neither attach nor remove them', async (t) => {
+  const { ui } = await incidentPage(t, {
+    incident: incident({ attachments: FILES.slice(0, 1), can_edit: false }),
+  });
+  assert.equal(ui.el('attachmentForm').hidden, true);
+  assert.equal(ui.el('attachmentList').querySelector('[data-remove-attachment]'), null);
+  const empty = await incidentPage(t, { incident: incident({ can_edit: false }) });
+  assert.equal(empty.ui.el('attachmentList').textContent, 'No files attached.');
+  assert.equal(empty.ui.el('attachmentCount').textContent, '');
+});
+
+test('managers attach files as a form, at most ten at a time', async (t) => {
+  const { ui, state } = await incidentPage(t);
+  // Nothing chosen sends nothing.
+  submit(ui, 'attachmentForm');
+  await settle(() => ui.idle());
+  assert.deepEqual(state.posted, []);
+  // More than ten files are refused before they are sent.
+  choose(
+    ui,
+    Array.from({ length: 11 }, (_, i) => `f${i}.pdf`),
+  );
+  submit(ui, 'attachmentForm');
+  await settle(() => ui.el('status').textContent.includes('Attach up to 10'));
+  assert.deepEqual(state.posted, []);
+
+  state.current = { ...state.current, attachments: FILES.slice(0, 1) };
+  choose(ui, ['report.pdf']);
+  submit(ui, 'attachmentForm');
+  await settle(() => ui.el('status').textContent === 'File attached.');
+  assert.deepEqual(state.posted, [
+    { path: '/api/v1/incidents/i1/attachments?framework=A', body: { files: ['report.pdf'] } },
+  ]);
+  assert.equal(ui.el('attachmentCount').textContent, '1');
+  assert.equal(ui.el('attachSubmit').disabled, false);
+
+  choose(ui, ['a.pdf', 'b.pdf']);
+  submit(ui, 'attachmentForm');
+  await settle(() => ui.el('status').textContent === 'Files attached.');
+  assert.deepEqual(state.posted[1].body, { files: ['a.pdf', 'b.pdf'] });
+});
+
+test('a refused upload is reported and the form can be used again', async (t) => {
+  const { ui, state } = await incidentPage(t, { fail: { add: true } });
+  choose(ui, ['report.pdf']);
+  submit(ui, 'attachmentForm');
+  await settle(() => ui.el('status').textContent === 'Link refused');
+  assert.equal(state.posted.length, 1);
+  assert.equal(ui.el('attachSubmit').disabled, false);
+});
+
+test('removing a file asks first and names it', async (t) => {
+  const answers = [false, true];
+  const { ui, state } = await incidentPage(t, {
+    incident: incident({ attachments: FILES }),
+    confirm: () => answers.shift(),
+  });
+  // A click elsewhere in the list removes nothing.
+  ui.el('attachmentList').querySelector('.small-muted').click();
+  const remove = () =>
+    ui.el('attachmentList').querySelector('[data-remove-attachment="f1"]').click();
+  remove();
+  await settle(() => ui.idle());
+  assert.deepEqual(state.removed, []);
+  assert.match(ui.confirmations[0].message, /^Remove “report <img src=x onerror=alert\(1\)>\.pdf”/);
+  assert.equal(
+    ui
+      .el('attachmentList')
+      .querySelector('[data-remove-attachment="f1"]')
+      .getAttribute('aria-label'),
+    `Remove report ${HOSTILE}.pdf`,
+  );
+  state.current = { ...state.current, attachments: FILES.slice(1) };
+  remove();
+  await settle(() => ui.el('status').textContent === 'File removed.');
+  assert.deepEqual(state.removed, ['/api/v1/incidents/i1/attachments/f1?framework=A']);
+  assert.equal(ui.el('attachmentCount').textContent, '2');
+});
+
+test('a refused removal is reported', async (t) => {
+  const { ui, state } = await incidentPage(t, {
+    incident: incident({ attachments: FILES }),
+    fail: { remove: true },
+  });
+  ui.el('attachmentList').querySelector('[data-remove-attachment="f3"]').click();
+  await settle(() => ui.el('status').textContent === 'Delete refused');
+  assert.deepEqual(state.removed, ['/api/v1/incidents/i1/attachments/f3?framework=A']);
 });

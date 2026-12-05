@@ -641,10 +641,10 @@ test('source events: select all in the sortable header and sort by a column', as
   }
 });
 
-test('source selection obeys Story permissions and feature availability', async (t) => {
+test('source selection obeys story and incident permissions and feature availability', async (t) => {
   for (const me of [
     { can_view_events: true },
-    { is_admin: true, features: { enabled: { stories: false } } },
+    { is_admin: true, features: { enabled: { stories: false, incidents: false } } },
   ]) {
     const ui = await sourcePage(t, { me });
     assert.equal(ui.el('selectHeader').hidden, true);
@@ -654,6 +654,14 @@ test('source selection obeys Story permissions and feature availability', async 
       .dispatchEvent(new ui.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     assert.equal(ui.el('rowMenu').hidden, true);
   }
+  // With stories off, an incident manager still selects events for incidents.
+  const ui = await sourcePage(t, {
+    me: { is_admin: true, features: { enabled: { stories: false } } },
+  });
+  assert.equal(ui.el('selectHeader').hidden, false);
+  const bar = ui.el('selectionBar');
+  assert.equal(bar.querySelector('[data-story-actions]').hidden, true);
+  assert.equal(bar.querySelector('[data-incident-actions]').hidden, false);
 });
 
 test('batched source insights distinguish daily volume from gaps', async (t) => {

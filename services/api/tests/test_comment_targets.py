@@ -42,6 +42,7 @@ from app.db.models import (
     Story,
     User,
 )
+from app.services import attachments
 from app.services.comments import targets, threads
 from app.worker import tasks
 from mosp.core.datetime_utils import utc_now_naive
@@ -1247,7 +1248,7 @@ def test_rejected_attachments_store_nothing(cm, files, status, detail):
 
 def test_attachment_limits_are_inclusive(cm, monkeypatch):
     _, writer = cm.member("comment.create", "events.read")
-    monkeypatch.setattr(threads, "MAX_ATTACHMENT_BYTES", len(PDF) - 1)
+    monkeypatch.setattr(attachments, "MAX_ATTACHMENT_BYTES", len(PDF) - 1)
 
     large = _event_comment(cm, writer, [("report.pdf", PDF, "application/pdf")])
     assert (large.status_code, large.json()["detail"]) == (
@@ -1256,7 +1257,7 @@ def test_attachment_limits_are_inclusive(cm, monkeypatch):
     )
     assert cm.rows(CommentThread) == [] and cm.rows(Artifact) == []
 
-    monkeypatch.setattr(threads, "MAX_ATTACHMENT_BYTES", len(PDF))
+    monkeypatch.setattr(attachments, "MAX_ATTACHMENT_BYTES", len(PDF))
     ten = _event_comment(cm, writer, [("report.pdf", PDF, "application/pdf")] * 10)
     assert ten.status_code == 200, ten.text
     assert len(cm.rows(Artifact, kind="comment_attachment")) == 10

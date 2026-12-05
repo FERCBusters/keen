@@ -3770,6 +3770,34 @@ class IncidentUrl(Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
+class IncidentAttachment(Base):
+    """A file attached to an incident, such as a screenshot or a supplier's
+    report; it is read and downloaded with the incident's own access."""
+
+    __tablename__ = "incident_attachments"
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(128), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Retention's cleanup asks whether a record still references an object.
+    storage_uri: Mapped[str] = mapped_column(String(512), nullable=False, index=True)
+    uploaded_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    uploaded_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False
+    )
+
+
 # --- Quizzes -----------------------------------------------------------------------
 #
 # A quiz is a set of multiple-choice and free-text questions linked to controls
