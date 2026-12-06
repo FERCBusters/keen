@@ -21,8 +21,8 @@ from typing import Any
 from mosp.core.identifiers import try_uuid
 from mosp.services.context import ChangeContext, signed_in_user
 from mosp.services.errors import DomainError
-from sqlalchemy import exists, false, func, or_, select, true
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, exists, false, func, or_, select, true
+from sqlalchemy.orm import QueryableAttribute, Session
 
 from app.db.models import (
     AffectedLink,
@@ -37,6 +37,11 @@ from app.db.models import (
     ControlClauseLink,
     ControlItem,
     FrameworkClause,
+    Incident,
+    IncidentClauseLink,
+    IncidentControlLink,
+    IncidentLink,
+    IncidentStory,
     IsmsDocument,
     IsmsEffectivenessMeasure,
     IsmsEntityClauseLink,
@@ -67,6 +72,7 @@ from app.db.models import (
     StoryItem,
 )
 from app.security.permissions import can_read_events
+from app.services import incidents
 from app.services.audits.access import attends, can_read_audits
 from app.services.event_filters import EventFilters
 from app.services.features import state as feature_state
@@ -130,6 +136,7 @@ KINDS = (
     Kind("meeting", "Meetings", ("meetings",), "/isms-meeting.html?id={id}"),
     Kind("org_node", "Organisation", ("organisation",), "/isms.html?tab=org"),
     Kind("story", "Stories", ("stories",), "/story.html?id={id}"),
+    Kind("incident", "Incidents", ("incidents",), "/incident.html?id={id}"),
     Kind("audit", "Audits", ("audits",), "/audit.html?id={id}"),
     Kind(
         "source",
@@ -177,6 +184,8 @@ class _Graph:
             "pestle_item": can_read_pestle(db, self.user),
             "meeting": True,  # A person reads the meetings they are on.
             "story": can_read_stories(db, self.user),
+            # The people named on an incident read it.
+            "incident": True,
             "audit": True,  # An attendee reads the audits they attend.
             "source": can_read_events(db, self.user),
         }
@@ -262,6 +271,13 @@ class _Graph:
                 Audit.id.in_(select(AuditAttendee.audit_id).where(attends(self.user)))
             )
         return conditions
+
+    def _incidents_read(
+        self, incident_id: QueryableAttribute[uuid.UUID] = Incident.id
+    ) -> ColumnElement[bool]:
+        """The condition for the incidents the reader sees, as their own
+        pages decide it, on the column naming the incident."""
+        return incidents.readable_condition(self.db, self.user, incident_id)
 
     def load_records(self) -> None:
         db, fw = self.db, self.framework
@@ -358,6 +374,15 @@ class _Graph:
             "story", db.query(Story.id, _head(Story.title), Story.status)
         ):
             self.node("story", row.id, row.title, row.status)
+        for row in self._rows(
+            "incident",
+            db.query(Incident.id, _head(Incident.title), Incident.status).filter(
+                self._incidents_read()
+            ),
+        ):
+            self.node(
+                "incident", row.id, row.title, incidents.STATUS_LABELS[row.status]
+            )
         audits = db.query(Audit.id, _head(Audit.title), Audit.audit_type).filter(
             *self._audits_read()
         )
@@ -400,7 +425,8 @@ class _Graph:
         control = ("control", "control_item_id")
         clause = ("clause", "clause_id")
         seen = sorted(self.allowed)
-        # Relationships are read for the audits the reader sees and no others.
+        # Relationships are read for the audits and incidents the reader sees
+        # and no others.
         audits = select(Audit.id).where(*self._audits_read())
         # (rows, one end, the other end, relation), for the tables whose
         # columns say which kinds they join.
@@ -506,6 +532,32 @@ class _Graph:
                 "mapped",
             ),
             (
+                db.query(IncidentControlLink).filter(
+                    IncidentControlLink.framework_slug == fw,
+                    self._incidents_read(IncidentControlLink.incident_id),
+                ),
+                ("incident", "incident_id"),
+                control,
+                "mapped",
+            ),
+            (
+                db.query(IncidentClauseLink).filter(
+                    IncidentClauseLink.framework_slug == fw,
+                    self._incidents_read(IncidentClauseLink.incident_id),
+                ),
+                ("incident", "incident_id"),
+                clause,
+                "mapped",
+            ),
+            (
+                db.query(IncidentStory).filter(
+                    self._incidents_read(IncidentStory.incident_id)
+                ),
+                ("incident", "incident_id"),
+                ("story", "story_id"),
+                "incident",
+            ),
+            (
                 db.query(AuditScopedControl).filter(
                     AuditScopedControl.audit_id.in_(audits)
                 ),
@@ -596,6 +648,18 @@ class _Graph:
             ("", "entity_id"),
             "story",
             b_kind_column="kind",
+        )
+        # The documents, assets and risks an incident relates to; its events
+        # are not records the Map draws, and its people are Keen accounts.
+        self._relate(
+            db.query(IncidentLink).filter(
+                IncidentLink.target_type.in_(seen),
+                self._incidents_read(IncidentLink.incident_id),
+            ),
+            ("incident", "incident_id"),
+            ("", "target_id"),
+            "incident",
+            b_kind_column="target_type",
         )
         # Last, the tables read whole before their rows are sorted into links,
         # so they cannot leave the ones above short.

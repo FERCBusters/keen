@@ -48,8 +48,8 @@ from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
 from mosp.services.uploads import Upload
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import exists, false, func
-from sqlalchemy.orm import Session, contains_eager
+from sqlalchemy import ColumnElement, exists, false, func, true
+from sqlalchemy.orm import QueryableAttribute, Session, contains_eager
 
 from app.core.record_reference import reference
 from app.db.models import (
@@ -246,6 +246,28 @@ def is_on_any(db: Session, user: User) -> bool:
 
 def can_read(db: Session, user: User, row: Incident) -> bool:
     return can_read_all(db, user) or _participant(db, user, row.id)
+
+
+def readable_condition(
+    db: Session, user: User, incident_id: QueryableAttribute[uuid.UUID] = Incident.id
+) -> ColumnElement[bool]:
+    """The incidents ``user`` reads, as SQL, by the rule ``can_read`` applies
+    to one: every incident for its readers; for anyone else, those naming
+    them, and for a connection none by being named (``_participant``). Lists,
+    record pages and the Map all select incidents by it.
+
+    ``incident_id`` is the column naming the incident in the rows filtered:
+    an incident's own id, or a table's that refers to one. The condition is
+    tied to that column, so it never admits a row by another incident's people.
+    """
+    if can_read_all(db, user):
+        return true()
+    if user.scope_limited:
+        return false()
+    return exists().where(
+        IncidentPerson.incident_id == incident_id,
+        IncidentPerson.user_id == user.id,
+    )
 
 
 def can_delete(db: Session, user: User, row: Incident) -> bool:
@@ -799,22 +821,6 @@ def _listing(db: Session, rows: list[Incident]) -> list[dict[str, Any]]:
     ]
 
 
-def _visible(db: Session, user: User, qry):
-    """Every incident for its readers; for anyone else, those naming them.
-
-    A connection lists none by being named (``_participant``)."""
-    if can_read_all(db, user):
-        return qry
-    if user.scope_limited:
-        return qry.filter(false())
-    return qry.filter(
-        exists().where(
-            IncidentPerson.incident_id == Incident.id,
-            IncidentPerson.user_id == user.id,
-        )
-    )
-
-
 def list_incidents(
     *,
     user: User,
@@ -826,7 +832,7 @@ def list_incidents(
     offset: int = 0,
 ):
     # Without incident.read, a person lists the incidents that name them.
-    qry = _visible(db, user, db.query(Incident))
+    qry = db.query(Incident).filter(readable_condition(db, user))
     if status:
         if status not in STATUSES:
             raise DomainError(400, "Unknown status")
@@ -897,7 +903,7 @@ def related_incidents(*, kind: str, entity_id: str, user: User, db: Session):
     if kind not in RELATED_KINDS:
         raise DomainError(400, "Unknown record kind")
     record_id = _record_exists(db, user, kind, entity_id)
-    qry = _visible(db, user, db.query(Incident))
+    qry = db.query(Incident).filter(readable_condition(db, user))
     if kind in RECORD_KINDS:
         model, column, _ = RECORD_TABLES[kind]
         qry = qry.join(model, model.incident_id == Incident.id).filter(

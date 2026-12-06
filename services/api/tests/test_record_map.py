@@ -5,8 +5,10 @@ records they can open, for following the features that are switched on, and
 for the evidence it adds on request.
 """
 
+import re
 import uuid
 from datetime import date, datetime
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -26,6 +28,13 @@ from app.db.models import (
     Event,
     Framework,
     FrameworkClause,
+    Incident,
+    IncidentClauseLink,
+    IncidentControlLink,
+    IncidentEvent,
+    IncidentLink,
+    IncidentPerson,
+    IncidentStory,
     IsmsDocument,
     IsmsEffectivenessMeasure,
     IsmsEntityClauseLink,
@@ -83,9 +92,11 @@ EVERY_KIND = [
     "meeting",
     "org_node",
     "story",
+    "incident",
     "audit",
     "source",
 ]
+MAP_PAGE = Path(__file__).resolve().parents[3] / "services/ui/public/pages/map.js"
 
 
 def _event(db, source, *controls):
@@ -105,6 +116,7 @@ def _event(db, source, *controls):
     db.flush()
     for control in controls:
         db.add(Mapping(event_id=row.id, control_item_id=control.id, method="rule"))
+    return row
 
 
 @pytest.fixture
@@ -333,9 +345,41 @@ def world(keen, monkeypatch):  # noqa: F811 - fixture imported above
     add(AuditAttendee(audit_id=audit.id, person_id=person.id, name="Ada"))
     add(AuditAttendee(audit_id=audit.id, name="A guest"))
 
-    _event(db, "jenkins", logging, change)
+    deploy = _event(db, "jenkins", logging, change)
     _event(db, "jenkins", logging)
     _event(db, "github", unused)
+
+    # An incident relates to records, gathers a story and an event, which the
+    # Map does not draw, and bears on controls and clauses of each framework.
+    responder = keen.user()
+    breach = add(Incident(title="Mailbox breach", status="in_progress"))
+    hidden = add(Incident(title="Board-only incident", status="new"))
+    add(IncidentPerson(incident_id=breach.id, user_id=responder.id, role="sme"))
+    add(IncidentStory(incident_id=breach.id, story_id=story.id))
+    add(IncidentEvent(incident_id=breach.id, event_id=deploy.id))
+    for kind, row in (("document", document), ("risk", risk), ("asset", asset)):
+        add(IncidentLink(incident_id=breach.id, target_type=kind, target_id=row.id))
+    add(IncidentLink(incident_id=breach.id, target_type="risk", target_id=uuid.uuid4()))
+    add(
+        IncidentControlLink(
+            incident_id=breach.id, control_item_id=logging.id, framework_slug="A"
+        )
+    )
+    add(
+        IncidentControlLink(
+            incident_id=breach.id, control_item_id=elsewhere.id, framework_slug="B"
+        )
+    )
+    add(
+        IncidentClauseLink(
+            incident_id=breach.id, clause_id=context.id, framework_slug="A"
+        )
+    )
+    add(
+        IncidentControlLink(
+            incident_id=hidden.id, control_item_id=change.id, framework_slug="A"
+        )
+    )
     db.commit()
     return SimpleNamespace(
         keen=keen,
@@ -354,6 +398,9 @@ def world(keen, monkeypatch):  # noqa: F811 - fixture imported above
         audit=audit,
         closed=closed,
         document=document,
+        responder=responder,
+        breach=breach,
+        hidden=hidden,
     )
 
 
@@ -398,6 +445,7 @@ def test_the_map_relates_every_kind_of_record_without_events(world):
     assert labels(data, "control") == ["A.1", "A.2"]
     assert labels(data, "clause") == ["4.1", "6.1"]
     assert (counts["control"], counts["source"], counts["audit"]) == (2, 0, 2)
+    assert labels(data, "incident") == ["Board-only incident", "Mailbox breach"]
     assert labels(data, "pestle_item") == ["New regulation"]
     assert labels(data, "effectiveness_measure") == ["uptime"]
     # A record with no name of its own takes one from what it is.
@@ -412,6 +460,7 @@ def test_the_map_relates_every_kind_of_record_without_events(world):
         ("Backup policy", "mapped", "4.1", 1),
         ("Backup policy", "mapped", "A.1", 1),
         ("Backup policy", "mapped", "A.2", 1),
+        ("Board-only incident", "mapped", "A.2", 1),
         ("Engineering", "mapped", "A.1", 1),
         ("Internal audit", "attends", "Ada", 1),
         ("Internal audit", "finding", "A.2", 1),
@@ -419,6 +468,12 @@ def test_the_map_relates_every_kind_of_record_without_events(world):
         ("Internal audit", "scope", "A.1", 1),
         ("Internal audit", "scope", "Backup policy", 1),
         ("Internal audit", "scope", "Skilled team", 1),
+        ("Mailbox breach", "incident", "Backup policy", 1),
+        ("Mailbox breach", "incident", "Outage", 1),
+        ("Mailbox breach", "incident", "Outage review", 1),
+        ("Mailbox breach", "incident", "Payroll", 1),
+        ("Mailbox breach", "mapped", "4.1", 1),
+        ("Mailbox breach", "mapped", "A.1", 1),
         ("Meeting minutes", "attends", "Ada", 1),
         ("Meeting minutes", "mapped", "A.1", 1),
         ("Meeting minutes", "refers", "Backup policy", 1),
@@ -461,6 +516,41 @@ def test_the_map_relates_every_kind_of_record_without_events(world):
     }
     assert by_label["Engineering"]["url"] == "/isms.html?tab=org"
     assert by_label["Meeting minutes"]["detail"] == "2026-02-03"
+    assert by_label["Mailbox breach"] == {
+        "id": f"incident:{world.breach.id}",
+        "kind": "incident",
+        "label": "Mailbox breach",
+        "detail": "In progress",
+        "url": f"/incident.html?id={world.breach.id}",
+    }
+
+
+def _page_keys(page: str, name: str) -> set[str]:
+    """The keys of one of the Map page's tables, such as COLOURS."""
+    block = re.search(rf"const {name} = \{{(.*?)\n\}};", page, re.S)
+    assert block, name
+    return set(re.findall(r"^  (\w+):", block.group(1), re.M))
+
+
+def test_the_page_draws_every_kind_and_relation_the_map_serves(world):
+    """Every kind of record has a colour on the page, and every relationship
+    a phrase, so nothing the Map serves is drawn without them."""
+    page = MAP_PAGE.read_text()
+    data = read(world.admin, "&evidence=true")
+    served = {kind["key"] for kind in data["kinds"]}
+    relations_served = {link["relation"] for link in data["links"]}
+    assert served == set(EVERY_KIND)
+    assert served <= _page_keys(page, "COLOURS")
+    assert relations_served <= _page_keys(page, "RELATIONS")
+    # The check finds a kind or relationship the page leaves out.
+    for name, line, key in (
+        ("COLOURS", "  incident: '#ea580c',\n", "incident"),
+        ("RELATIONS", "  incident: ['Includes', 'In incident'],\n", "incident"),
+    ):
+        assert line in page, line
+        left_out = page.replace(line, "")
+        assert key not in _page_keys(left_out, name)
+        assert key in (served | relations_served) - _page_keys(left_out, name)
 
 
 def test_a_long_name_is_shortened_and_a_large_map_keeps_its_hubs(world, monkeypatch):
@@ -520,8 +610,10 @@ def test_each_reader_sees_the_records_they_can_open(world):
         "clause",
         "risk",
         "meeting",
+        "incident",
         "audit",
     ]
+    assert labels(owner, "incident") == []
     assert labels(owner, "risk") == ["Outage"]
     assert labels(owner, "meeting") == ["Meeting minutes"]
     assert labels(owner, "audit") == ["Internal audit"]
@@ -561,6 +653,32 @@ def test_each_reader_sees_the_records_they_can_open(world):
     assert labels(audits, "audit") == ["Closed-door audit", "Internal audit"]
     assert labels(audits, "document") == []
 
+    # The people named on an incident see it, with the catalogue it bears on
+    # and none of the records it relates to that they cannot open.
+    responder = read(keen.client(world.responder))
+    assert labels(responder, "incident") == ["Mailbox breach"]
+    assert relations(responder) == [
+        ("4.1", "applies", "A.1", 1),
+        ("Mailbox breach", "mapped", "4.1", 1),
+        ("Mailbox breach", "mapped", "A.1", 1),
+    ]
+    # An incident reader sees every incident, and of the records each relates
+    # to those their other permissions open.
+    incidents = read(keen.client(keen.user("incident.read", "stories.read")))
+    assert labels(incidents, "incident") == ["Board-only incident", "Mailbox breach"]
+    assert [row for row in relations(incidents) if row[1] == "incident"] == [
+        ("Mailbox breach", "incident", "Outage review", 1)
+    ]
+    # A risk reader reads the ISMS registers too.
+    managers = read(keen.client(keen.user("incident.manage", "risk.read")))
+    assert [row for row in relations(managers) if row[1] == "incident"] == [
+        ("Mailbox breach", "incident", "Backup policy", 1),
+        ("Mailbox breach", "incident", "Outage", 1),
+        ("Mailbox breach", "incident", "Payroll", 1),
+    ]
+    # Deleting incidents alone reads none.
+    assert labels(read(keen.client(keen.user("incident.delete"))), "incident") == []
+
     anonymous = keen.client().get("/v1/map")
     assert (anonymous.status_code, anonymous.json()) == (
         401,
@@ -569,14 +687,24 @@ def test_each_reader_sees_the_records_they_can_open(world):
 
 
 def test_the_map_follows_the_features_that_are_switched_on(world):
-    switch(world.admin, swot=False, controls=False, audits=False)
+    switch(world.admin, swot=False, controls=False, audits=False, incidents=False)
     data = read(world.admin)
     keys = [kind["key"] for kind in data["kinds"]]
-    assert not {"swot", "control", "audit"} & set(keys)
+    assert not {"swot", "control", "audit", "incident"} & set(keys)
     assert "legal_item" in keys
     assert not any(
-        "Skilled team" in row or "A.1" in row or "Internal audit" in row
+        "Skilled team" in row
+        or "A.1" in row
+        or "Internal audit" in row
+        or "Mailbox breach" in row
         for row in relations(data)
+    )
+    refused = world.admin.get(
+        f"/v1/map/neighbours?framework=A&node=incident:{world.breach.id}"
+    )
+    assert (refused.status_code, refused.json()) == (
+        404,
+        {"detail": "Record not available"},
     )
     assert ("Outage", "mitigates", "4.1", 1) in relations(data)
 
@@ -674,14 +802,36 @@ def test_a_records_neighbours_reach_the_catalogue_and_its_evidence(world):
         ["Board"],
         [],
     )
+    # An incident's neighbours are the records it relates to and gathers,
+    # and the controls and clauses it bears on; a story reaches its incidents.
+    breach = near(f"incident:{world.breach.id}")
+    assert sorted(
+        (row[1], row[2]) for row in relations(breach) if row[0] == "Mailbox breach"
+    ) == [
+        ("incident", "Backup policy"),
+        ("incident", "Outage"),
+        ("incident", "Outage review"),
+        ("incident", "Payroll"),
+        ("mapped", "4.1"),
+        ("mapped", "A.1"),
+    ]
+    story = near(f"story:{next(iter(world.db.query(Story.id)))[0]}")
+    assert ("Mailbox breach", "incident", "Outage review", 1) in relations(story)
 
     # A record the reader cannot open is not available, as an unknown one.
     owner = world.keen.client(world.owner)
     assert labels(near(f"risk:{world.risk.id}", owner), "risk") == ["Outage"]
+    responder = world.keen.client(world.responder)
+    assert labels(near(f"incident:{world.breach.id}", responder), "incident") == [
+        "Mailbox breach"
+    ]
     for node, client in (
         (f"risk:{world.unnamed.id}", owner),
         (f"meeting:{world.private.id}", owner),
         (f"audit:{world.closed.id}", owner),
+        (f"incident:{world.breach.id}", owner),
+        (f"incident:{world.hidden.id}", responder),
+        (f"incident:{uuid.uuid4()}", world.admin),
         (f"control:{uuid.uuid4()}", world.admin),
         ("source:nothing", world.admin),
         ("source:jenkins", owner),
@@ -693,6 +843,76 @@ def test_a_records_neighbours_reach_the_catalogue_and_its_evidence(world):
         }
     missing = world.admin.get("/v1/map/neighbours")
     assert missing.status_code == 422
+
+
+def test_the_map_selects_incidents_by_the_rule_their_pages_apply(world):
+    """The SQL condition the Map and the Incidents list select by admits
+    exactly the incidents ``can_read`` admits one at a time, for each kind of
+    reader, connections included."""
+    from app.services import incidents
+
+    def connection(*scopes):
+        """An account named on the hidden incident, acting as a connection."""
+        user = world.keen.user()
+        world.db.add(
+            IncidentPerson(incident_id=world.hidden.id, user_id=user.id, role="other")
+        )
+        world.db.commit()
+        user.scope_limited = True
+        user.effective_permission_codes = set(scopes)
+        return user
+
+    readers = {
+        "admin": (world.keen.user(role="admin"), {world.breach.id, world.hidden.id}),
+        "reader": (
+            world.keen.user("incident.read"),
+            {world.breach.id, world.hidden.id},
+        ),
+        "manager": (
+            world.keen.user("incident.manage"),
+            {world.breach.id, world.hidden.id},
+        ),
+        "named": (world.db.merge(world.responder), {world.breach.id}),
+        "stranger": (world.keen.user("incident.delete"), set()),
+        # A connection reads incidents with its scope, never by being named.
+        "scoped connection": (
+            connection("incident.read"),
+            {world.breach.id, world.hidden.id},
+        ),
+        "named connection": (connection(), set()),
+    }
+    every = world.db.query(Incident).all()
+    for name, (user, expected) in readers.items():
+        selected = {
+            row.id
+            for row in world.db.query(Incident).filter(
+                incidents.readable_condition(world.db, user)
+            )
+        }
+        one_by_one = {
+            row.id for row in every if incidents.can_read(world.db, user, row)
+        }
+        assert selected == one_by_one == expected, name
+
+    # On a table that refers to incidents, the condition is tied to that
+    # table's column: the named reader is admitted to their incident's rows
+    # alone. Left on the incident's own id, it would admit every row to anyone
+    # named on any incident, which is why each caller names its column.
+    named = readers["named"][0]
+
+    def rows(condition):
+        return {
+            row.incident_id
+            for row in world.db.query(IncidentControlLink).filter(condition)
+        }
+
+    assert rows(
+        incidents.readable_condition(world.db, named, IncidentControlLink.incident_id)
+    ) == {world.breach.id}
+    assert rows(incidents.readable_condition(world.db, named)) == {
+        world.breach.id,
+        world.hidden.id,
+    }
 
 
 def test_a_role_makes_its_members_owners_and_a_connection_owns_nothing(world):
@@ -719,6 +939,15 @@ def test_a_role_makes_its_members_owners_and_a_connection_owns_nothing(world):
         context=ChangeContext(actor=owner), framework="A", db=world.db
     )
     assert [node for node in data["nodes"] if node["kind"] == "risk"] == []
+    # Nor does being named on an incident show it one.
+    responder = world.db.merge(world.responder)
+    assert labels(read(world.keen.client(responder)), "incident") == ["Mailbox breach"]
+    responder.scope_limited = True
+    responder.effective_permission_codes = set()
+    data = record_map.overview(
+        context=ChangeContext(actor=responder), framework="A", db=world.db
+    )
+    assert labels(data, "incident") == []
 
 
 def test_the_map_reads_a_bounded_number_of_rows(world, monkeypatch):
@@ -954,7 +1183,14 @@ def test_a_reader_spends_the_allowance_only_on_what_they_can_see(world, monkeypa
     # see are not read, and rows naming such kinds are not asked for.
     reader = world.keen.user()
     graph, statements = read_all(reader)
-    assert graph.allowed == {"control", "clause", "risk", "meeting", "audit"}
+    assert graph.allowed == {
+        "control",
+        "clause",
+        "risk",
+        "meeting",
+        "incident",
+        "audit",
+    }
     for table in (
         "isms_swot_links",
         "isms_legal_item_links",
@@ -1059,6 +1295,11 @@ def test_relationships_are_read_only_for_the_audits_and_risks_a_reader_sees(
         "audit_findings",
         "audit_attendees",
     }
+    incident_tables = {
+        "incident_control_links",
+        "incident_clause_links",
+        "incident_links",
+    }
     everything = rows_read(world.keen.user(role="admin"))
     assert all(everything[table] > 0 for table in audit_tables)
     assert everything["affected_links"] == 3
@@ -1071,6 +1312,24 @@ def test_relationships_are_read_only_for_the_audits_and_risks_a_reader_sees(
     assert {table: stranger.get(table, 0) for table in audit_tables} == dict.fromkeys(
         audit_tables, 0
     )
+    # Likewise for incidents: a reader of every incident reads each one's
+    # relationships, a person named on one that one's, and anyone else none.
+    assert {table: everything[table] for table in incident_tables} == {
+        "incident_control_links": 2,
+        "incident_clause_links": 1,
+        "incident_links": 4,
+    }
+    # Links to kinds the reader does not see (here documents and assets) are
+    # not read either.
+    named = rows_read(world.db.merge(world.responder))
+    assert {table: named.get(table, 0) for table in incident_tables} == {
+        "incident_control_links": 1,
+        "incident_clause_links": 1,
+        "incident_links": 2,
+    }
+    assert {
+        table: stranger.get(table, 0) for table in incident_tables
+    } == dict.fromkeys(incident_tables, 0)
 
     # What a risk or a PESTLE(E) item affects is read for those the reader
     # sees: a reader of the ISMS alone sees people and assets, but no risk of

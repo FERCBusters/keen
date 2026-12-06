@@ -135,6 +135,49 @@ test('the map draws the linked records, coloured by kind, and counts them', asyn
   assert.equal(ui.el('mapMeta').textContent, '6 records and 5 links shown');
 });
 
+test('an incident is drawn in its colour, linked to what it includes and bears on', async (t) => {
+  const BREACH = {
+    ...record('incident', 'i1', `Breach ${HOSTILE}`, 'In progress'),
+    url: '/incident.html?id=i1',
+  };
+  const REVIEW = { ...record('story', 's1', 'Outage review', 'open'), url: '/story.html?id=s1' };
+  const { ui, group, fire, panel, related, kind } = await map(t, {
+    data: overview({
+      nodes: [A1, OUTAGE, POLICY, BREACH, REVIEW],
+      links: [
+        link(BREACH.id, OUTAGE.id, 'incident'),
+        link(BREACH.id, POLICY.id, 'incident'),
+        link(BREACH.id, REVIEW.id, 'incident'),
+        link(BREACH.id, A1.id, 'mapped'),
+      ],
+      kinds: [
+        ...KINDS,
+        { key: 'story', label: 'Stories', count: 0 },
+        { key: 'incident', label: 'Incidents', count: 0 },
+      ],
+    }),
+  });
+  assert.equal(group(BREACH.id).querySelector('circle').getAttribute('fill'), '#ea580c');
+  assert.equal(
+    group(BREACH.id).querySelector('title').textContent,
+    `Incidents · Breach ${HOSTILE} · In progress`,
+  );
+  assert.equal(ui.document.querySelector('#mapCanvas img'), null);
+  assert.match(kind('incident').querySelector('.map-dot').getAttribute('style'), /#ea580c/);
+  fire(group(BREACH.id), 'click');
+  assert.equal(ui.el('mapOpen').getAttribute('href'), '/incident.html?id=i1&framework=A');
+  assert.deepEqual(related(), [
+    ['Backup policy', 'Includes · Policies and processes'],
+    ['Outage', 'Includes · Risks'],
+    ['Outage review', 'Includes · Stories'],
+    ['A.1', 'Mapped to · Controls'],
+  ]);
+  // From what it includes, the link reads the other way.
+  fire(group(REVIEW.id), 'click');
+  assert.deepEqual(related(), [[`Breach ${HOSTILE}`, 'In incident · Incidents']]);
+  assert.equal(panel().querySelector('img'), null);
+});
+
 test('a kind of record is hidden and shown again from the legend', async (t) => {
   const { ui, drawn, kind } = await map(t);
   kind('risk').click();

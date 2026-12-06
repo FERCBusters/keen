@@ -48,6 +48,7 @@ const COLOURS = {
   meeting: '#4f46e5',
   org_node: '#64748b',
   story: '#e11d48',
+  incident: '#ea580c',
   audit: '#ca8a04',
   source: '#475569',
 };
@@ -69,6 +70,7 @@ const RELATIONS = {
   refers: ['Refers to', 'Referred to by'],
   attends: ['Attended by', 'Attends'],
   story: ['Includes', 'In story'],
+  incident: ['Includes', 'In incident'],
   scope: ['In scope', 'In the scope of'],
   finding: ['Finding on', 'Audit finding'],
   evidence: ['Supplies evidence to', 'Evidence from'],
