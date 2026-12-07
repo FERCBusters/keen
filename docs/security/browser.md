@@ -12,6 +12,8 @@ Plain text is escaped before HTML insertion. Rich text is reduced to a formattin
 
 A path the URL parser writes out again, such as a post-login destination or a link carrying the selected framework, is checked again, since resolved dot segments (`/.//host`) can leave it beginning with `//`; SSO sign-in destinations and saved-search URLs also exclude dot segments, including percent-encoded ones. Imported upstream guidance links must be absolute HTTP(S) URLs.
 
+The navigation bar's search dialog runs in the browser and sends no request of its own. It lists the pages the drawn navigation links to, leaving out links inside hidden or feature-hidden elements, the person's saved shortcuts at the addresses the shortcuts menu opens, and, for accounts whose `/me` reports `can_view_events`, a search of Events. A page result keeps its address only when it resolves to a path on Keen that does not begin with `//`; results are written as text, and a query reaches the Events address only as an encoded query value. What the dialog lists is a convenience: each page's API checks its own permissions.
+
 The supplied nginx policy restricts scripts to the installation's own origin and blocks inline scripts, string evaluation and embedded objects. Inline styles remain allowed for the UI.
 
 ## Request paths through the proxy

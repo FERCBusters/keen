@@ -113,6 +113,7 @@ test('the design system receives the Stories and Incidents links for accounts th
       label: 'Stories',
       href: '/stories.html',
       requireAny: ['is_admin', 'can_view_stories'],
+      words: 'narratives timelines activity',
     },
     // Incidents are also for the people named on one.
     {
@@ -120,12 +121,106 @@ test('the design system receives the Stories and Incidents links for accounts th
       label: 'Incidents',
       href: '/incidents.html',
       requireAny: ['is_admin', 'can_view_incidents'],
+      words: 'breaches response activity',
     },
     // The Map names no permission: it shows each person their own records.
-    { key: 'map', label: 'Map', href: '/map.html' },
+    { key: 'map', label: 'Map', href: '/map.html', words: 'graph relationships links' },
     // Chat is for accounts that may use Keen chat while it is enabled.
-    { key: 'chat', label: 'Chat', href: '/chat.html', requireAny: ['can_chat'] },
+    {
+      key: 'chat',
+      label: 'Chat',
+      href: '/chat.html',
+      requireAny: ['can_chat'],
+      words: 'assistant ask',
+    },
   ]);
+});
+
+test('the design system links carry the other names search finds them by', async (t) => {
+  const ui = await shell(t, {
+    vendor: {
+      getUiConfig: (overrides) => ({
+        nav: {},
+        framework: {},
+        auth: {},
+        bell: {},
+        storage: { frameworkKey: 'keen_framework' },
+        links: [
+          { key: 'events', label: 'Events', href: '/events.html' },
+          { key: 'other', label: 'Other', href: '/other.html' },
+        ],
+        ...(overrides || {}),
+      }),
+    },
+  });
+  const links = JSON.parse(JSON.stringify(ui.seen.config.links));
+  assert.deepEqual(links[0], {
+    key: 'events',
+    label: 'Events',
+    href: '/events.html',
+    words: 'evidence logs activity',
+  });
+  // A link Keen gives no other names is passed on as it is.
+  assert.deepEqual(links[1], { key: 'other', label: 'Other', href: '/other.html' });
+});
+
+test('the search dialog is for everyone, finds pages, and offers events only to their readers', async (t) => {
+  const ui = await shell(t, {
+    vendor: {
+      getUiConfig: (overrides) => ({
+        nav: {},
+        framework: {},
+        auth: {},
+        bell: {},
+        storage: { frameworkKey: 'keen_framework' },
+        search: {
+          enabled: true,
+          datalistEndpoint: '/api/v1/me/saved-searches',
+          requireAny: ['is_admin', 'can_view_events'],
+        },
+        ...(overrides || {}),
+      }),
+    },
+  });
+  const search = ui.seen.config.search;
+  // The design system's saved shortcuts stay as they are.
+  assert.equal(search.enabled, true);
+  assert.equal(search.datalistEndpoint, '/api/v1/me/saved-searches');
+  assert.equal(search.results, true);
+  assert.deepEqual(Array.from(search.requireAny), []);
+  assert.equal(search.targetPath, '/events.html');
+  assert.equal(search.targetLabel, 'Search events for “{query}”');
+  // Being an administrator is not enough while evidence is switched off:
+  // /me then reports can_view_events false.
+  assert.deepEqual(Array.from(search.targetRequireAny), ['can_view_events']);
+  // Links the navigation hides, by permission, catalogue or feature, are not offered.
+  assert.equal(search.navigationSkip, '[hidden], [data-feature-hidden]');
+  const reader = { can_view_events: true };
+  const other = { is_admin: true };
+  assert.equal(search.placeholder(reader), 'Search pages, shortcuts or events');
+  assert.equal(search.placeholder(other), 'Search pages and shortcuts');
+  assert.match(search.help(reader), /The last result searches events for your words\.$/);
+  assert.doesNotMatch(search.help(other), /events/);
+  assert.equal(search.help(null), search.help(other));
+  // Without design-system defaults the dialog is configured all the same.
+  assert.equal(ui.api.navSearch(undefined).results, true);
+});
+
+test('Help, Settings and the bell carry the other names search finds them by', async (t) => {
+  const ui = await shell(t);
+  assert.equal(
+    ui.nav.querySelector('[data-keen-documentation]').dataset.searchWords,
+    'documentation handbook guide manual',
+  );
+  assert.match(
+    ui.nav.querySelector('[aria-labelledby="navAccount"] a[href="/account.html"]').dataset
+      .searchWords,
+    /preferences/,
+  );
+  assert.deepEqual(
+    Array.from(ui.api.bellItems({ is_admin: true }), (item) => item.words),
+    ['inbox', 'discussions questions', 'mapping rules suggestions'],
+  );
 });
 
 test('risk and ISMS pages are grouped into menus that keep the framework', async (t) => {
@@ -161,6 +256,29 @@ test('risk and ISMS pages are grouped into menus that keep the framework', async
     ['Minutes of meetings', '/isms.html?tab=meetings&framework=A'],
     ['Statement of Applicability', '/statement-of-applicability.html?framework=A'],
   ]);
+  // Each item names what search finds it by, among them the words people use.
+  const words = (label) =>
+    [...ui.nav.querySelectorAll('.dropdown-menu a')].find((a) => a.textContent.trim() === label)
+      .dataset.searchWords;
+  assert.match(words('PESTLE(E) method'), /\bpestlee\b/);
+  assert.match(words('Policies & processes'), /\bdocuments\b/);
+  assert.match(words('Quizzes'), /\bquiz\b/);
+  assert.match(words('Statement of Applicability'), /\bsoa\b/);
+  assert.ok(
+    [...ui.nav.querySelectorAll('.dropdown-menu a.dropdown-item')]
+      .filter((a) => a.closest('#riskAssessmentsDropdown + ul, #ismsDropdown + ul'))
+      .every((a) => a.dataset.searchWords),
+  );
+  // The menus are built as elements; the Mitigator keeps its icon.
+  const mitigator = ui.nav.querySelector('a[href^="/mitigator.html"]');
+  assert.equal(mitigator.className, 'dropdown-item d-inline-flex align-items-center gap-2');
+  assert.equal(mitigator.querySelector('img').getAttribute('src'), '/keen-mitigator-64.png');
+  assert.equal(mitigator.querySelector('img').getAttribute('alt'), '');
+  assert.equal(ui.nav.querySelectorAll('#ismsDropdown + ul hr.dropdown-divider').length, 1);
+  assert.equal(
+    ui.nav.querySelector('#riskAssessmentsDropdown').getAttribute('aria-expanded'),
+    'false',
+  );
   const help = ui.nav.querySelector('[data-keen-documentation]');
   assert.equal(help.closest('li').className, 'nav-item');
   assert.deepEqual(
@@ -563,4 +681,24 @@ test('a design system from before the picker leaves native lists in place', asyn
   assert.equal(ui.me.user, 'admin', 'the shell still starts');
   // Asking for a redraw is harmless too.
   assert.equal(ui.api.refreshPicker(ui.document.createElement('select')), undefined);
+});
+
+test('a hostile framework in the address stays a value in the menu links', async (t) => {
+  const hostile = '"><img src=x onerror=alert(1)>';
+  const ui = await shell(t, {
+    url: `https://keen.example/controls.html?framework=${encodeURIComponent(hostile)}`,
+    catalog: { items: [{ slug: hostile, name: hostile, has_clauses: true }], default: hostile },
+  });
+  // Only the Mitigator's own icon is an image.
+  assert.deepEqual(
+    [...ui.nav.querySelectorAll('img')].map((img) => img.getAttribute('src')),
+    ['/keen-mitigator-64.png'],
+  );
+  for (const a of ui.nav.querySelectorAll(
+    '#riskAssessmentsDropdown + ul a, #ismsDropdown + ul a',
+  )) {
+    const target = new URL(a.getAttribute('href'), 'https://keen.example');
+    assert.equal(target.origin, 'https://keen.example');
+    assert.equal(target.searchParams.get('framework'), hostile);
+  }
 });

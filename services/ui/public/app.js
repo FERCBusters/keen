@@ -5,6 +5,13 @@ export { confirmAction } from './pages/confirm-modal.js';
 export { unsavedGuard } from './pages/unsaved-guard.js';
 import { initContextHelp } from './help-launcher.js';
 import { localPath } from './pages/navigation-security.js';
+import {
+  HELP_WORDS,
+  ISMS_MENU,
+  LINK_WORDS,
+  RISK_MENU,
+  SETTINGS_WORDS,
+} from './pages/navigation-menus.js';
 export { localPath };
 
 // Design-system helpers this module uses itself; pages reach every
@@ -100,6 +107,43 @@ export function sourceBadgeHtml(source, metaMap, href = null) {
   return _mospSourceBadgeHtml(source, metaMap, target);
 }
 
+// A navbar menu drawn from one of the lists in navigation-menus.js: its
+// toggle and its items, each item carrying the other names the search dialog
+// finds it by and the framework the page shows.
+function _navMenu(id, label, items) {
+  const toggle = node(
+    'a',
+    {
+      class: 'nav-link dropdown-toggle',
+      href: '#',
+      id,
+      role: 'button',
+      'data-bs-toggle': 'dropdown',
+      'aria-expanded': 'false',
+    },
+    label,
+  );
+  const menu = node(
+    'ul',
+    { class: 'dropdown-menu dropdown-menu-end', 'aria-labelledby': id },
+    ...items.map((item) => {
+      if (item.divider) return node('li', {}, node('hr', { class: 'dropdown-divider' }));
+      const link = node('a', {
+        class: 'dropdown-item',
+        href: _withCurrentFramework(item.href),
+        'data-search-words': item.words,
+      });
+      if (item.icon) {
+        link.classList.add('d-inline-flex', 'align-items-center', 'gap-2');
+        link.append(node('img', { src: item.icon, alt: '', class: 'keen-mitigator-icon-sm' }), ' ');
+      }
+      link.append(item.label);
+      return node('li', {}, link);
+    }),
+  );
+  return [toggle, menu];
+}
+
 function _patchRiskNavDropdown() {
   const navRoot = document.getElementById('navbar');
   if (!navRoot || navRoot.dataset.pestleRiskDropdownPatched === '1') return;
@@ -114,16 +158,7 @@ function _patchRiskNavDropdown() {
 
   const li = riskLink.closest('li') || riskLink.parentElement;
   li.classList.add('nav-item', 'dropdown');
-  li.innerHTML = `
-    <a class="nav-link dropdown-toggle" href="#" id="riskAssessmentsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-      Risks
-    </a>
-    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="riskAssessmentsDropdown">
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/risks.html'))}">Risks dashboard</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/risk-wizard.html'))}">Add a risk</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/risks.html?tab=pestle'))}">PESTLE(E) method</a></li>
-      <li><a class="dropdown-item d-inline-flex align-items-center gap-2" href="${esc(_withCurrentFramework('/mitigator.html'))}"><img src="/keen-mitigator-64.png" alt="" class="keen-mitigator-icon-sm"> Keen Mitigator</a></li>
-    </ul>`;
+  li.replaceChildren(..._navMenu('riskAssessmentsDropdown', 'Risks', RISK_MENU));
   navRoot.dataset.pestleRiskDropdownPatched = '1';
 }
 
@@ -150,28 +185,11 @@ function _patchIsmsNavDropdown() {
   });
   const riskLi = riskLink?.closest?.('li');
 
-  const li = document.createElement('li');
-  li.className = 'nav-item dropdown';
-  li.innerHTML = `
-    <a class="nav-link dropdown-toggle" href="#" id="ismsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-      ISMS
-    </a>
-    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="ismsDropdown">
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/isms.html'))}">ISMS overview</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/isms.html?tab=objectives'))}">Objectives</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/swot.html'))}">SWOT analysis</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/legal-register.html'))}">Legal register</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/isms.html?tab=effectiveness'))}">Effectiveness measures</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/quizzes.html'))}">Quizzes</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/isms.html?tab=documents'))}">Policies &amp; processes</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/isms.html?tab=org'))}">Organisation chart</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/isms.html?tab=assets'))}">Asset matrix</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/assurance.html'))}">People &amp; vendors / 3rd parties</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/isms.html?tab=access'))}">Access control matrix</a></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/isms.html?tab=meetings'))}">Minutes of meetings</a></li>
-      <li><hr class="dropdown-divider"></li>
-      <li><a class="dropdown-item" href="${esc(_withCurrentFramework('/statement-of-applicability.html'))}">Statement of Applicability</a></li>
-    </ul>`;
+  const li = node(
+    'li',
+    { class: 'nav-item dropdown' },
+    ..._navMenu('ismsDropdown', 'ISMS', ISMS_MENU),
+  );
 
   if (riskLi?.parentElement) {
     riskLi.insertAdjacentElement('afterend', li);
@@ -256,6 +274,7 @@ function _groupAccountNav() {
   );
   settings.className = 'dropdown-item';
   settings.textContent = 'Settings';
+  settings.dataset.searchWords = SETTINGS_WORDS;
   logout.className = 'dropdown-item';
   menu.append(
     node('li', {}, settings),
@@ -277,6 +296,7 @@ function _addHelpNavItem() {
     link.setAttribute('aria-haspopup', 'dialog');
     link.className = 'nav-link';
     link.dataset.keenDocumentation = '1';
+    link.dataset.searchWords = HELP_WORDS;
     if (list) {
       const item = document.createElement('li');
       item.className = 'nav-item';
@@ -554,6 +574,38 @@ export function withChatLink(links) {
   return list;
 }
 
+// Each link carries the other names the search dialog finds its page by.
+export function withSearchWords(links) {
+  return links.map((link) =>
+    Object.hasOwn(LINK_WORDS, link.key) ? { ...link, words: LINK_WORDS[link.key] } : link,
+  );
+}
+
+// The navbar search dialog is for everyone signed in. It lists the pages the
+// navigation offers this person, read from the navbar as drawn (so a link that
+// permissions or a switched-off feature leave out is never listed), their saved
+// shortcuts, and a search of events for accounts that may read them.
+export function navSearch(search) {
+  const events = (me) => Boolean(me?.can_view_events);
+  return {
+    ...search,
+    results: true,
+    requireAny: [],
+    label: 'Search',
+    placeholder: (me) =>
+      events(me) ? 'Search pages, shortcuts or events' : 'Search pages and shortcuts',
+    help: (me) =>
+      events(me)
+        ? 'Type a page’s name, such as Audits or PESTLE, or a saved shortcut, to open it. The last result searches events for your words.'
+        : 'Type a page’s name, such as Audits or Quizzes, or a saved shortcut, to open it.',
+    targetPath: '/events.html',
+    targetLabel: 'Search events for “{query}”',
+    // can_view_events is false while evidence is switched off, for administrators too.
+    targetRequireAny: ['can_view_events'],
+    navigationSkip: '[hidden], [data-feature-hidden]',
+  };
+}
+
 // The bell's notification kinds: unread comments for everyone, and suggested
 // mapping rules for administrators. Several kinds make the bell a menu.
 export function bellItems(me) {
@@ -563,6 +615,7 @@ export function bellItems(me) {
       label: 'Notifications',
       href: '/notifications.html',
       icon: 'bi-inbox',
+      words: 'inbox',
       summaryEndpoint: '/api/v1/me/inbox/summary',
       countKey: 'unread_count',
     },
@@ -572,6 +625,7 @@ export function bellItems(me) {
       label: 'Comments',
       href: '/comments.html',
       icon: 'bi-chat-left-text',
+      words: 'discussions questions',
       summaryEndpoint: '/api/v1/comments/summary',
       countKey: 'unread_count',
     });
@@ -580,6 +634,7 @@ export function bellItems(me) {
       label: 'Suggested rules',
       href: '/admin.html#rule-suggestions',
       icon: 'bi-lightbulb',
+      words: 'mapping rules suggestions',
       summaryEndpoint: '/api/v1/admin/rule-suggestions/summary',
       countKey: 'open_count',
     });
@@ -599,9 +654,10 @@ async function initialiseNavbar(...args) {
   const shaping = _shapeNavbarOnRender();
   const me = await _mospInitNavbar({
     ...cfg,
-    links: withChatLink(
-      withMapLink(withIncidentsLink(withStoriesLink(withoutDiaryLink(cfg.links)))),
+    links: withSearchWords(
+      withChatLink(withMapLink(withIncidentsLink(withStoriesLink(withoutDiaryLink(cfg.links))))),
     ),
+    search: navSearch(cfg.search),
     auth: { ...cfg.auth, meCacheMs: 0 },
     bell: {
       ...cfg.bell,
