@@ -30,13 +30,15 @@ import {
   effectivenessMetricThresholdBadgeHtml,
   lookupTab,
   assetHref,
+  mountFolderTree,
+  FOLDER_ALL as ALL,
+  FOLDER_UNFILED as UNFILED,
 } from '/app.js';
 
 import { featureEnabled, sectionFeatures } from '/pages/feature-availability.js';
 import { renderBoard, renderTimeline, normalise, statuses, label } from '/pages/planning-views.js';
 import { mountMeasurementExamples } from '/pages/measurement-examples.js';
 import { clauseBadges, controlBadges } from '/pages/isms-detail-common.js';
-import { ALL, UNFILED, mountDocumentFolders } from '/pages/document-folders.js';
 
 const me = await initNavbar();
 const framework = getCurrentFramework();
@@ -118,13 +120,34 @@ function showDocumentMedium() {
   }))
     $(id).hidden = key !== medium;
 }
-// The folder tree beside the documents table; choosing a folder shows the
-// documents filed in it.
-const documentFolderPanel = mountDocumentFolders({
+// The folder tree beside the documents table (the design system's, shared
+// with MIDENA); choosing a folder shows the documents filed in it.
+const DOCUMENT_FOLDERS = '/api/v1/isms/document-folders';
+const documentFolderPanel = mountFolderTree({
   panel: $('docFolderPanel'),
   canManage,
-  status,
-  framework,
+  labels: { tree: 'Document folders', all: 'All documents' },
+  source: {
+    list: async () =>
+      (await apiGet(DOCUMENT_FOLDERS)).map((folder) => ({
+        ...folder,
+        count: folder.document_count,
+      })),
+    create: (body) => apiPost(DOCUMENT_FOLDERS, body),
+    update: (folder, body) =>
+      apiPatch(`${DOCUMENT_FOLDERS}/${encodeURIComponent(folder.id)}`, body),
+    remove: (folder) => apiDelete(`${DOCUMENT_FOLDERS}/${encodeURIComponent(folder.id)}`),
+    file: (doc, folderId) =>
+      apiPatch(
+        `/api/v1/isms/documents/${encodeURIComponent(doc.id)}?framework=${encodeURIComponent(framework)}`,
+        { folder_id: folderId },
+      ),
+  },
+  removeMessage: (folder) =>
+    `Delete the folder “${folder.name}”? Only an empty folder can be deleted; move its documents and folders out first.`,
+  confirm: confirmAction,
+  notify: (message, tone) => toast(status, message, tone),
+  errorText,
   onSelect: () => renderDocuments(),
   onChange: async () => {
     fillDocumentFolderSelect();
@@ -134,7 +157,7 @@ const documentFolderPanel = mountDocumentFolders({
 });
 // Managers drag document rows onto a folder to file them.
 if (canManage) {
-  documentFolderPanel.attachDocumentRows($('documentsRows'));
+  documentFolderPanel.attachItemRows($('documentsRows'));
   $('docFolderHint').textContent =
     'Choose a folder to see what is filed in it. Drag documents and folders onto a folder to move them.';
 }
@@ -1275,7 +1298,13 @@ function documentFolderLine(doc, view) {
 }
 
 function renderDocuments() {
-  documentFolderPanel.setDocuments(data.documents);
+  documentFolderPanel.setItems(
+    data.documents.map((doc) => ({ id: doc.id, name: doc.title, folder_id: doc.folder_id })),
+  );
+  documentFolderPanel.setCounts({
+    all: data.documents.length,
+    unfiled: data.documents.filter((doc) => !doc.folder_id).length,
+  });
   renderDocumentFolderPath();
   const view = documentFolderPanel.selected();
   const items = data.documents.filter((doc) => view === ALL || (doc.folder_id || UNFILED) === view);
@@ -1290,7 +1319,7 @@ function renderDocuments() {
       .map(
         (
           d,
-        ) => `<tr data-isms-row="document"${canManage ? ` draggable="true" data-doc-drag="${esc(d.id)}"` : ''}>
+        ) => `<tr data-isms-row="document"${canManage ? ` draggable="true" data-folder-item="${esc(d.id)}"` : ''}>
     <td class="fw-semibold wrap"><a href="${esc(documentHref(d))}">${esc(d.title)}</a>${documentFolderLine(d, view)}<div class="small">${d.tags.map((tag) => `<span class="badge text-bg-${documentTagColor(tag)} me-1">${esc(tag)}</span>`).join('')}</div></td><td>${esc(d.document_type || '-')}</td><td>${d.content_html ? '<span class="badge text-bg-primary">Written in Keen</span> ' : ''}${diagramBadge(d)}${docLink(d)}</td>
     <td class="wrap small-muted">${esc(shorten(d.description || '', 180) || '-')}</td><td>${controlBadges(d.controls, framework, { tab: '' })}</td><td>${clauseBadges(d.clauses, framework)}</td><td class="small-muted">${esc(fmtTs(d.updated_at))}</td>${actionsHtml('document', d.id)}
   </tr>`,
@@ -2494,7 +2523,7 @@ document.addEventListener('click', async (ev) => {
   const moveDocumentBtn = ev.target.closest?.('[data-doc-move]');
   try {
     if (moveDocumentBtn) {
-      await documentFolderPanel.moveDocument(moveDocumentBtn.dataset.docMove);
+      await documentFolderPanel.moveItem(moveDocumentBtn.dataset.docMove);
       return;
     }
     if (addBtn) {

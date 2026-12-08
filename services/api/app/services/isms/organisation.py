@@ -6,12 +6,12 @@ from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.security.permissions import has_permission
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
+from mosp.services.hierarchy import validate_parent
 from mosp.services.text import clean_text
 from sqlalchemy.orm import Session
 
 from app.db.models import IsmsOrgNode, IsmsOrgNodeUser, QuizAudience, Risk, User
 from app.services.frameworks import framework_parameter
-from app.services.hierarchy import validate_parent
 
 from .common import _by_id_or_404, _record
 from .mutations import _apply_links, _delete_entity_links, _replace_org_node_users

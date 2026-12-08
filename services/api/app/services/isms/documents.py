@@ -11,6 +11,7 @@ from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.security.rich_text import sanitize_rich_text_html
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
+from mosp.services.hierarchy import refuse_sibling_name, validate_parent
 from mosp.services.text import clean_text
 from mosp.services.uploads import upload_size
 from sqlalchemy import func, or_
@@ -26,7 +27,6 @@ from app.db.models import (
 from app.db.session import track_unpublished_object
 from app.security.request_policy import MAX_FILE_UPLOAD
 from app.services.frameworks import framework_parameter
-from app.services.hierarchy import validate_parent
 from app.storage.filenames import kept_filename, safe_download_ext
 from app.storage.s3 import put_file
 
@@ -106,18 +106,7 @@ def _folder_name(
     name = clean_text(
         name, max_len=256, required=True, label="Folder name", single_line=True
     )
-    sibling = db.query(IsmsDocumentFolder.id).filter(
-        func.lower(IsmsDocumentFolder.name) == func.lower(name),
-        IsmsDocumentFolder.parent_id.is_(None)
-        if parent is None
-        else IsmsDocumentFolder.parent_id == parent,
-    )
-    if folder_id is not None:
-        sibling = sibling.filter(IsmsDocumentFolder.id != folder_id)
-    if sibling.first() is not None:
-        raise DomainError(
-            status_code=409, detail="A folder with that name is already here"
-        )
+    refuse_sibling_name(db, IsmsDocumentFolder, name, parent, folder_id)
     return name
 
 

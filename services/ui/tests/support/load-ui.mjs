@@ -4,6 +4,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { relatedCardStandIn } from './related-cards.mjs';
+import { folderTreeStandIn } from './folder-tree.mjs';
 const publicRoot = new URL('../../public/', import.meta.url);
 export async function loadUi(
   path,
@@ -56,6 +57,7 @@ export async function loadUi(
     initNavbar: unsupported,
     initCollapsibleFilterSections: unsupported,
     ...relatedCardStandIn(window),
+    ...folderTreeStandIn(window),
     ...vendor,
   };
   const context = vm.createContext({

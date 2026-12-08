@@ -1852,13 +1852,11 @@ button.keen-filter-pill-chip:focus-visible {
   }
 }
 
-/* Sign-in card: the brand mark mirrors the navbar's icon treatment. */
+/* Sign-in card (the design system's .login-brand-icon): Keen's mark sits on
+   the same white backing as in the navbar. */
 .login-brand-icon {
   background: #fff;
-  border-radius: 6px;
   padding: 3px;
-  box-shadow: 0 1px 4px #0002;
-  flex: 0 0 auto;
 }
 
 /* Framework home overview: inherit colours from the active light/dark theme. */
@@ -2579,76 +2577,6 @@ dialog.keen-confirm [data-message] {
 /* A link to Suggested rules scrolls it into view below the fixed navigation bar. */
 #ec-suggestions {
   scroll-margin-top: calc(var(--ui-nav-height, 3.5rem) + 0.5rem);
-}
-
-/* Document folder tree beside Policies & processes (pages/document-folders.js). */
-@media (min-width: 1200px) {
-  /* Beside the table the tree stays in view while the documents scroll. */
-  .keen-folder-panel {
-    position: sticky;
-    top: calc(var(--ui-nav-height, var(--keen-nav-height, 0px)) + 0.75rem);
-  }
-}
-.keen-folder-tree,
-.keen-folder-group {
-  margin: 0;
-  padding: 0;
-}
-.keen-folder-group {
-  margin-inline-start: 0.85rem;
-  padding-inline-start: 0.35rem;
-  border-inline-start: 1px dashed rgba(var(--keen-accent-rgb), 0.35);
-}
-.keen-folder-tree [role='treeitem'] {
-  outline: none;
-}
-.keen-folder-row {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.4rem;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  cursor: pointer;
-  user-select: none;
-}
-.keen-folder-row:hover {
-  background: var(--bs-tertiary-bg);
-}
-.keen-folder-tree [role='treeitem'][aria-selected='true'] > .keen-folder-row {
-  background: var(--bs-primary-bg-subtle);
-  color: var(--bs-primary-text-emphasis);
-  font-weight: 600;
-}
-.keen-folder-tree [role='treeitem']:focus-visible > .keen-folder-row {
-  box-shadow: 0 0 0 0.2rem rgba(var(--keen-accent-rgb), 0.35);
-}
-.keen-folder-row[draggable='true'] {
-  cursor: grab;
-}
-.keen-folder-row.keen-folder-drop {
-  border-color: var(--keen-accent);
-  background: rgba(var(--keen-accent-rgb), 0.12);
-}
-.keen-folder-toggle {
-  display: inline-flex;
-  justify-content: center;
-  flex: 0 0 1rem;
-  color: var(--bs-secondary-color);
-}
-.keen-folder-icon {
-  color: var(--keen-accent);
-}
-.keen-folder-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.keen-folder-input {
-  padding-block: 0.1rem;
-}
-tr[data-doc-drag] {
-  cursor: grab;
 }
 
 /* The Map: records and the links between them. */
