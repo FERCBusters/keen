@@ -179,6 +179,7 @@ REVIEWED_RECURSION = {
     "mapping/rules.py:_add_label_value": "stops at MAX_DEPTH",
     "mapping/rules.py:_extract_label_values_from_obj": "stops at MAX_DEPTH",
     "security/redaction.py:walk": "stops at MAX_DEPTH",
+    "security/regex.py:_can_be_empty": "patterns written in Keen's code",
     "security/regex.py:_one_character": "patterns written in Keen's code",
     "security/regex.py:check": (
         "supplied patterns are at most 512 characters; code patterns are Keen's own"
