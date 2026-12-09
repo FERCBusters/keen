@@ -280,6 +280,7 @@ def _capabilities(db: Session, user: User, *, is_admin: bool) -> dict[str, bool]
     manage_quizzes = allowed("quiz.manage")
     manage_incidents = allowed("incident.manage")
     read_incidents = manage_incidents or allowed("incident.read")
+    manage_anomalies = allowed("anomaly.manage")
     return {
         "can_view_audits": manage_audits or allowed("audits.read"),
         "can_manage_audits": manage_audits,
@@ -303,6 +304,8 @@ def _capabilities(db: Session, user: User, *, is_admin: bool) -> dict[str, bool]
         "can_view_incidents": read_incidents or incidents.is_on_any(db, user),
         "can_manage_incidents": manage_incidents,
         "can_delete_incidents": allowed("incident.delete"),
+        "can_view_anomalies": manage_anomalies or allowed("anomaly.read"),
+        "can_manage_anomalies": manage_anomalies,
         "can_chat": can_chat(db, user),
     }
 
@@ -322,6 +325,7 @@ _FEATURE_CAPABILITIES = {
         "can_manage_incidents",
         "can_delete_incidents",
     ),
+    "anomalies": ("can_view_anomalies", "can_manage_anomalies"),
 }
 
 

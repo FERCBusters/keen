@@ -1174,7 +1174,7 @@ def test_each_kind_looks_up_its_subjects_by_key(people):
     # subject table (every metric result, for an ISMS reader) on each inbox
     # request; each kind is instead an EXISTS keyed on the item's subject.
     app, _ = people
-    reader = app.user("isms.read", "audits.read")
+    reader = app.user("isms.read", "audits.read", "anomaly.read")
     sql = str(
         inbox._mine(app.db, reader, unread=True).statement.compile(
             compile_kwargs={"literal_binds": True}

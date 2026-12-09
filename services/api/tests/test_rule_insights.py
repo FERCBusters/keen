@@ -15,6 +15,7 @@ from app.db.models import ControlItem, Event, Framework, ManagedConfiguration, M
 from app.mapping.fields import field_matches
 from app.mapping.rules import evaluate_by_framework, parse_rules, rule_rationale
 from app.services import rule_insights as insights
+from app.services.activity_baseline import gap_percentile
 from app.services.mapping_provenance import rule_of_rationale
 from mosp.security.regex import compile_pattern
 from mosp.services.errors import DomainError
@@ -417,7 +418,7 @@ def test_the_window_must_be_between_seven_and_365_days(db):
     ],
 )
 def test_the_usual_longest_gap_is_estimated_from_hourly_counts(hours, expected):
-    assert insights._usual_longest_gap(hours) == expected
+    assert gap_percentile(hours, 0.9) == expected
 
 
 @pytest.mark.parametrize(
@@ -982,3 +983,21 @@ def test_insights_report_the_rules_version_and_window(db):
         "window_start": (NOW - timedelta(days=14)).isoformat(),
         "as_of": NOW.isoformat(),
     }
+
+
+def test_a_rule_silent_at_the_same_hours_of_most_weeks_is_having_its_usual_lull(db):
+    save(db, rule("office"))
+    # Matches each weekday from 09:00 to 16:00 for eight weeks; the clock is
+    # Monday 08:00, after the weekend.
+    monday = datetime(2026, 10, 12, 8, 0)
+    weekdays = [
+        moment
+        for day in range(1, 60)
+        for hour in range(9, 17)
+        if (moment := (monday - timedelta(days=day)).replace(hour=hour)).weekday() < 5
+    ]
+    matched(db, events(db, weekdays), "office")
+    result = status_of(insights.rule_insights(db=db, now=monday, days=90), "office")
+    assert result["status"] == "usual_lull"
+    assert result["message"].startswith("No matches for 2 days 16 hours, as usual")
+    assert "had no matches in 8 of the 8 nearby weeks compared" in result["message"]

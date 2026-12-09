@@ -9,6 +9,7 @@ from mosp.api.routing import Router
 from .admin import router as admin_router
 from .affected import router as affected_router
 from .agents import router as agents_router
+from .anomalies import router as anomalies_router
 from .artifacts import router as artifacts_router
 from .assurance import router as assurance_router
 from .audits import router as audits_router
@@ -161,6 +162,7 @@ router.include_router(sources_router, tags=["Sources"])
 router.include_router(soa_router, tags=["Statement of Applicability"])
 router.include_router(stories_router, tags=["Stories"])
 router.include_router(incidents_router, tags=["Incidents"])
+router.include_router(anomalies_router, tags=["Anomalies"])
 router.include_router(quizzes_router, tags=["Quizzes"])
 router.include_router(stats_router, tags=["Stats"])
 router.include_router(graph_router, tags=["Graph"])

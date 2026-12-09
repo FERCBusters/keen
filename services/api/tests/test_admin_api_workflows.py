@@ -650,6 +650,8 @@ def test_permissions_are_created_once_with_valid_codes(admin):
     assert reserved == {"detail": 'The permission code "*" is reserved'}
     codes = [row["code"] for row in admin.call("GET", "/v1/admin/permissions")]
     assert codes == [
+        "anomaly.manage",
+        "anomaly.read",
         "audits.admin",
         "chat.use",
         "incident.read",

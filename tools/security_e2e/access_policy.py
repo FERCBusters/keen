@@ -45,6 +45,8 @@ PERMISSIONS = (
     "incident.read",
     "incident.manage",
     "incident.delete",
+    "anomaly.read",
+    "anomaly.manage",
     "comment.create",
     "comment.delete",
     "stories.read",
@@ -111,6 +113,9 @@ INCIDENT_MANAGE = any_of("incident.manage")
 INCIDENT_DELETE = either(
     {"incident.delete", "incident.read"}, {"incident.delete", "incident.manage"}
 )
+# anomaly.manage includes anomaly reads.
+ANOMALY_READ = any_of("anomaly.read", "anomaly.manage")
+ANOMALY_MANAGE = any_of("anomaly.manage")
 # quiz.manage includes quiz reads; a person sits the quizzes assigned to them
 # without either permission (OBJECT_RULES).
 QUIZ_READ = any_of("quiz.read", "quiz.manage")
@@ -261,6 +266,13 @@ OBJECT_RULES = {
     ),
     "DELETE /v1/incidents/{incident_id}/attachments/{attachment_id}": (
         "The file must be one of that incident's."
+    ),
+    "POST /v1/anomalies/{anomaly_id}/promote": (
+        "A story also needs stories.manage, an incident incident.manage; events "
+        "are sampled into it only for an author who may read them."
+    ),
+    "PUT /v1/anomalies/watches": (
+        "Only a source Keen holds events from, or already watches."
     ),
     "GET /v1/stats/controls": "Evidence counts need events.read.",
     "GET /v1/quizzes/{quiz_id}": "quiz.read sees the questions without their answers.",
@@ -579,6 +591,12 @@ POLICY = {
     "POST /v1/incidents/{incident_id}/attachments": INCIDENT_MANAGE,
     "GET /v1/incidents/{incident_id}/attachments/{attachment_id}/download": SIGNED_IN,
     "DELETE /v1/incidents/{incident_id}/attachments/{attachment_id}": INCIDENT_MANAGE,
+    "GET /v1/anomalies": ANOMALY_READ,
+    "GET /v1/anomalies/watches": ANOMALY_READ,
+    "PUT /v1/anomalies/watches": ANOMALY_MANAGE,
+    "GET /v1/anomalies/{anomaly_id}": ANOMALY_READ,
+    "POST /v1/anomalies/{anomaly_id}/dismiss": ANOMALY_MANAGE,
+    "POST /v1/anomalies/{anomaly_id}/promote": ANOMALY_MANAGE,
     "GET /v1/stats/summary": SIGNED_IN,
     # --- Quizzes -------------------------------------------------------------------
     "GET /v1/quizzes": QUIZ_READ,

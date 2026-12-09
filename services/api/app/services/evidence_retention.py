@@ -12,7 +12,7 @@ from datetime import timedelta
 from mosp.core.datetime_utils import utc_now_naive as now
 from mosp.core.task_deadline import TIME_LIMITS
 from mosp.core.valkey import get_valkey
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 
 from app.db.session import SessionLocal, queue_stored_objects
 from app.services.control_evidence_stats import clear_stats_caches
@@ -59,8 +59,6 @@ def is_referenced(db, event_id) -> bool:
     Uses the retention predicate's own reference checks, so callers deleting an
     event outside retention keep the same audit and lineage guarantees.
     """
-    from sqlalchemy import bindparam
-
     from app.db.models import Event
 
     statement = text(
@@ -68,6 +66,29 @@ def is_referenced(db, event_id) -> bool:
         f"SELECT 1 FROM events e WHERE e.id = :event_id AND NOT ({UNREFERENCED})"  # noqa: S608
     ).bindparams(bindparam("event_id", type_=Event.__table__.c.id.type))
     return db.execute(statement, {"event_id": event_id}).first() is not None
+
+
+def oldest_deletable(db, source: str, clock):
+    """The time of a source's oldest event at or before ``clock`` that
+    retention may delete, or None when it holds none.
+
+    Source insights and anomaly detection start a source's history here:
+    events retention keeps can outlive the events around them, and the hours
+    between are deleted evidence, not silence. The source and timestamp index
+    reads the events in order and stops at the first one retention may delete.
+    """
+    from app.db.models import Event
+
+    statement = text(
+        # UNPROTECTED is a module constant; the source and clock are bound.
+        "SELECT e.timestamp FROM events e WHERE e.source = :source"  # noqa: S608
+        f" AND e.timestamp <= :clock AND {UNPROTECTED}"
+        " ORDER BY e.timestamp, e.id LIMIT 1"
+    ).bindparams(
+        bindparam("source", type_=Event.__table__.c.source.type),
+        bindparam("clock", type_=Event.__table__.c.timestamp.type),
+    )
+    return db.execute(statement, {"source": source, "clock": clock}).scalar()
 
 
 def lock(db):

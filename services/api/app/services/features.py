@@ -47,6 +47,7 @@ DEFINITIONS = (
     ("comments", "Comments", None),
     ("stories", "Stories", None),
     ("incidents", "Incidents", None),
+    ("anomalies", "Anomaly detection", "sources"),
 )
 KEYS = frozenset(key for key, _, _ in DEFINITIONS)
 ENTITY_FEATURES = {

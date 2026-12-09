@@ -1005,6 +1005,18 @@ def _apply(
 def create_incident(
     *, payload: IncidentPayload, framework: str, user: User, db: Session, context
 ):
+    row = build_incident(
+        payload=payload, framework=framework, user=user, db=db, context=context
+    )
+    db.commit()
+    return output(db, user, row, framework_parameter(framework))
+
+
+def build_incident(
+    *, payload: IncidentPayload, framework: str, user: User, db: Session, context
+) -> Incident:
+    """Create an incident in the caller's transaction, which commits it; a
+    domain operation that opens an incident alongside its own change uses this."""
     require_manage(db, user)
     fw = framework_parameter(framework)
     now = _utcnow()
@@ -1019,8 +1031,7 @@ def create_incident(
     )
     _apply(db, user, row, payload, fw, new=True)
     _record(db, row, "created", None, _history(db, row, fw), user, context)
-    db.commit()
-    return output(db, user, row, fw)
+    return row
 
 
 def update_incident(

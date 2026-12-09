@@ -42,6 +42,15 @@ const insights = {
   typical_gap_seconds: 3600,
   usual_longest_gap_seconds: 7200,
   quiet_threshold_seconds: 14400,
+  baseline_weeks: 16,
+  weeks_compared: 5,
+  weeks_silent: 1,
+  watch: {
+    source: 'github',
+    sensitivity: 'high',
+    muted_until: '2026-05-02T00:00:00Z',
+    evaluated_through: null,
+  },
   message: 'No events for 3 days; the average is 66.67 events per day over this 90-day window.',
   quiet_periods: [
     {
@@ -525,11 +534,16 @@ test('a quiet source shows a notice, marks the Insights tab and explains its rhy
   assert.equal(ui.el('sourceInsightStatus').textContent, 'Quiet');
   assert.match(
     ui.el('sourceInsightsMeta').textContent,
-    /6,000 events in the last 90 days \(gap and summary statistics use the most recent 5,000\)/,
+    /6,000 events in the last 90 days \(repeated summaries use the most recent 5,000\)/,
   );
   const text = ui.el('sourceInsights').textContent;
   assert.match(text, /3 days ago/);
-  assert.match(text, /Median gap: 1 hour; 90% of sampled gaps are at most 2 hours/);
+  assert.match(
+    text,
+    /Median gap: 1 hour; 90% of the gaps in the last 16 weeks are at most 2 hours/,
+  );
+  assert.match(text, /Events at this time in 4 of the 5 nearby weeks compared/);
+  assert.match(text, /high sensitivity; muted until 2026-05-02T00:00:00Z/);
   assert.match(text, /5 in the last 7 days, down 50% on the 7 days before/);
   assert.match(text, /2 days/);
   const bars = ui.el('sourceInsights').querySelectorAll('.source-insight-bar');
@@ -574,10 +588,65 @@ test('active and empty sources show no notice; the window selector reloads insig
   });
   await settle(() => empty.el('sourceInsightStatus'));
   assert.equal(empty.el('sourceInsightStatus').textContent, 'No events');
-  assert.match(empty.el('sourceInsights').textContent, /needs at least 3 events/);
+  assert.match(
+    empty.el('sourceInsights').textContent,
+    /needs at least 3 events in the last 0 weeks/,
+  );
+  assert.match(empty.el('sourceInsights').textContent, /no silence to compare at the moment/);
+  assert.doesNotMatch(empty.el('sourceInsights').textContent, /Anomaly watch/);
   const failed = await sourcePage(t, { fail: { insights: true } });
   await settle(() => failed.el('sourceInsights').textContent.includes('Failed'));
   assert.equal(failed.el('status').style.display, 'none');
+});
+test('a source whose collection fails says so; a usual lull and an unwatched source do not', async (t) => {
+  const failing = await sourcePage(t, {
+    insights: {
+      ...insights,
+      status: 'failing',
+      message: 'No events for 3 days, and every connection of the last run failed.',
+      watch: { ...insights.watch, sensitivity: 'normal', muted_until: null },
+    },
+  });
+  await settle(() => failing.el('sourceInsightStatus'));
+  assert.equal(failing.el('sourceInsightStatus').textContent, 'Collection failing');
+  assert.equal(failing.el('sourceQuietNotice').hidden, false);
+  assert.match(
+    failing.el('sourceQuietMessage').textContent,
+    /^GitHub is not being collected\. No events for 3 days/,
+  );
+  assert.equal(failing.el('sourceInsightsBadge').hidden, false);
+  assert.match(failing.el('sourceInsights').textContent, /normal sensitivity(?!;)/);
+  for (const [status, label] of [
+    ['usual_lull', 'Usual lull'],
+    ['paused', 'Collection paused'],
+    ['disabled', 'Not collected'],
+  ]) {
+    const calm = await sourcePage(t, { insights: { ...insights, status } });
+    await settle(() => calm.el('sourceInsightStatus'));
+    assert.equal(calm.el('sourceInsightStatus').textContent, label);
+    assert.equal(calm.el('sourceQuietNotice').hidden, true);
+    assert.equal(calm.el('sourceInsightsBadge').hidden, true);
+  }
+});
+test('a source with too little history says so, whatever retention kept', async (t) => {
+  for (const [history_from, said] of [
+    [
+      '2026-04-28T00:00:00Z',
+      /Too little history to compare: Keen holds this source's events from 2026-04-28T00:00:00Z; it compares earlier weeks once it holds 3 weeks/,
+    ],
+    [null, /Keen holds only events retention keeps for audits and incidents/],
+  ]) {
+    const ui = await sourcePage(t, {
+      insights: { ...insights, history_short: true, history_from },
+    });
+    await settle(() => ui.el('sourceInsightStatus'));
+    assert.match(ui.el('sourceInsights').textContent, said);
+  }
+  const calm = await sourcePage(t, {
+    insights: { ...insights, status: 'active', weeks_compared: 0, history_short: false },
+  });
+  await settle(() => calm.el('sourceInsightStatus'));
+  assert.match(calm.el('sourceInsights').textContent, /no silence to compare at the moment/);
 });
 test('the insights tab deep link opens that tab', async (t) => {
   const ui = await sourcePage(t, { query: '&source=github&tab=insights' });

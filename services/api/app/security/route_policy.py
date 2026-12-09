@@ -127,6 +127,9 @@ KEEN_POLICY = RoutePolicy(
         # needs incident.delete and read access, every other write
         # incident.manage.
         PrefixRule("/v1/incidents", ("incident.manage", "incident.delete")),
+        # Settling an anomaly as a story or an incident also needs the
+        # permission that creates that record, which the operation checks.
+        PrefixRule("/v1/anomalies", ("anomaly.manage",)),
         PrefixRule(
             "/v1/isms",
             ("isms.manage", "risk.manage"),

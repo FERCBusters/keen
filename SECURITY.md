@@ -99,6 +99,7 @@ Design notes: [docs/security/authorisation.md](docs/security/authorisation.md).
 
 - An audit's readers see what was sampled into it (a sampled event's summary fields, each sample's title and supported controls) and its scoped documents and SWOT items, without read access to those records. Sampling is a deliberate disclosure by whoever samples, who must be able to read what they sample.
 - Evidence statistics (totals, controls with evidence, per-control counts and dates) can count diary entries a reader cannot open. An `events.read` holder can therefore infer that a record was linked to a control, and roughly when.
+- Anomalies disclose source names and hourly event counts to `anomaly.read` holders who do not hold `events.read`. Grant it to people who may know how busy each source is.
 - Choosing an organisation role as a risk's owner or a quiz's audience gives its current members access. Review a role's members when you choose it.
 - Readers who know who sat a small quiz round can narrow down its members' scores from its average.
 - Feature switches manage availability and are not confidentiality boundaries. Shared references can stay visible through other enabled features.

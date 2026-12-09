@@ -1,0 +1,103 @@
+"""Migration 0071: anomalies, source watches and their permissions."""
+
+import uuid
+
+from alembic import command
+from sqlalchemy import text
+
+from tests.test_comments_migration import T0, _scalars, _user
+from tests.test_incidents_migration import _group_codes
+from tests.test_link_migrations import release
+
+# Imported fixture (autouse): seed from the repository's config files.
+from tests.test_osa_snapshot_migration import shipped_config  # noqa: F401
+
+BEFORE = "0070_incident_attachments"
+AFTER = "0071_anomalies"
+
+
+def _description(conn, name):
+    return conn.execute(
+        text("SELECT description FROM groups WHERE name = :name"), {"name": name}
+    ).scalar()
+
+
+def _authz(conn, user):
+    return conn.execute(
+        text("SELECT authz_version FROM users WHERE id = :id"), {"id": user}
+    ).scalar()
+
+
+def test_the_starting_groups_gain_anomaly_permissions_and_a_downgrade_removes_them():
+    with release(BEFORE, seeds=True) as (conn, config):
+        member = _user(conn, "auditor")
+        conn.execute(
+            text(
+                "INSERT INTO user_groups (user_id, group_id) SELECT :u, id FROM groups"
+                " WHERE name = 'Internal auditors'"
+            ),
+            {"u": member},
+        )
+        external = _description(conn, "External auditors")
+        internal = _description(conn, "Internal auditors")
+        before = _authz(conn, member)
+        conn.commit()
+
+        command.upgrade(config, AFTER)
+        assert "anomaly.manage" in _group_codes(conn, "Internal auditors")
+        assert "anomaly.read" in _group_codes(conn, "External auditors")
+        assert "anomaly" not in " ".join(_group_codes(conn, "Staff"))
+        assert "anomaly" in _description(conn, "Internal auditors")
+        assert "anomalies" in _description(conn, "External auditors")
+        assert _authz(conn, member) == before + 1
+        # An anomaly, its source and a notification about it are stored.
+        anomaly = uuid.uuid4()
+        conn.execute(
+            text(
+                "INSERT INTO anomalies (id, direction, status, started_at,"
+                " detected_at, updated_at) VALUES (:id, 'spike', 'open', :t, :t, :t)"
+            ),
+            {"id": anomaly, "t": T0},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO anomaly_members (id, anomaly_id, source, kind,"
+                " started_at) VALUES (:id, :a, 'ci', 'spike', :t)"
+            ),
+            {"id": uuid.uuid4(), "a": anomaly, "t": T0},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO inbox_items (id, user_id, kind, subject_id, created_at)"
+                " VALUES (:id, :u, 'anomaly_opened', :a, :t)"
+            ),
+            {"id": uuid.uuid4(), "u": member, "a": anomaly, "t": T0},
+        )
+        conn.commit()
+
+        command.downgrade(config, BEFORE)
+        for table in ("anomalies", "anomaly_members", "anomaly_watches"):
+            assert _scalars(conn, f"SELECT to_regclass('{table}')") == [None]
+        assert _scalars(
+            conn, "SELECT count(*) FROM permissions WHERE code LIKE 'anomaly.%'"
+        ) == [0]
+        assert _scalars(conn, "SELECT count(*) FROM inbox_items") == [0]
+        assert _description(conn, "External auditors") == external
+        assert _description(conn, "Internal auditors") == internal
+        assert _authz(conn, member) == before + 2
+
+
+def test_a_starting_group_an_administrator_changed_is_left_alone():
+    with release(BEFORE, seeds=True) as (conn, config):
+        conn.execute(
+            text(
+                "UPDATE groups SET description = 'Ours' WHERE name = 'External auditors'"
+            )
+        )
+        conn.commit()
+        command.upgrade(config, AFTER)
+        assert "anomaly.read" not in _group_codes(conn, "External auditors")
+        assert _description(conn, "External auditors") == "Ours"
+        conn.commit()
+        command.downgrade(config, BEFORE)
+        assert _description(conn, "External auditors") == "Ours"

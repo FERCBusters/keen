@@ -91,6 +91,20 @@ class Source:
         return bool(getattr(settings, f"{self.name}_enabled"))
 
     @property
+    def interval_seconds(self) -> float:
+        """About how long beat leaves between scheduled runs: an hour for a
+        crontab expression other than a step of minutes, and 0 when another
+        task dispatches the source's runs."""
+        if self.schedule is None:
+            return 0.0
+        if isinstance(self.schedule, str):
+            step = self.schedule.removeprefix("*/")
+            if step != self.schedule and step.isdigit():
+                return float(int(step) * 60)
+            return 3600.0
+        return float(self.schedule)
+
+    @property
     def run_seconds(self) -> int:
         """The time one scheduled run of all its connections may take."""
         return int(getattr(settings, f"{self.name}_run_seconds"))

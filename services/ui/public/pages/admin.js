@@ -1,4 +1,5 @@
 import { mountFeatures } from '/pages/admin-features.js';
+import { featureEnabled } from '/pages/feature-availability.js';
 import { chosenIds, fillCatalogueSelect } from '/pages/catalogue-options.js';
 import {
   errorText,
@@ -1248,7 +1249,7 @@ document.getElementById('adminTabs')?.addEventListener('shown.bs.tab', (e) => {
 });
 
 import { initEvidenceRetention } from '/pages/evidence-retention.js';
-initEvidenceRetention(isAdmin);
+initEvidenceRetention(isAdmin, { anomalies: featureEnabled(me, 'anomalies') });
 import { initChatRetention } from '/pages/chat-retention.js';
 initChatRetention(isAdmin);
 

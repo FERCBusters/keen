@@ -353,6 +353,36 @@ def start_run(source, queued_at) -> bool:
     return True
 
 
+_OUTCOME = "keen:ingest:outcome:"
+# A source's last outcome is forgotten after this long without another run.
+OUTCOME_SECONDS = 7 * 24 * 3600
+
+
+def note_outcome(source: str, results: list[dict]) -> None:
+    """Note whether a run of every connection of ``source`` collected from at
+    least one of the connections and inputs it tried. Without Valkey nothing
+    is noted, and anomaly detection treats the source as collecting."""
+    tried = [row for row in results if not row.get("skipped")]
+    if not tried:
+        return
+    failed = all(row.get("error") for row in tried)
+    try:
+        get_valkey().set(
+            _OUTCOME + source, "failed" if failed else "ok", ex=OUTCOME_SECONDS
+        )
+    except Exception:
+        return
+
+
+def last_run_failed(source: str) -> bool:
+    """Whether every connection and input of the source's last run failed."""
+    try:
+        outcome = get_valkey().get(_OUTCOME + source)
+    except Exception:
+        return False
+    return outcome in (b"failed", "failed")
+
+
 def connection_runs(source):
     """Fan out a scheduled/manual run; one failed connection cannot starve others."""
 
@@ -420,6 +450,9 @@ def connection_runs(source):
                                 "error": "Connection ingestion failed",
                             }
                         )
+            # A run of one connection says nothing about the others.
+            if not connection_id:
+                note_outcome(source, results)
             return results
 
         return run

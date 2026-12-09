@@ -16,11 +16,13 @@ ROOT = Path(__file__).resolve().parents[3]
 HELP = ROOT / "services/ui/public/help/administrator-identity.html"
 VERSIONS = ROOT / "services/api/alembic/versions"
 MIGRATION = VERSIONS / "0049_default_groups.py"
-# Later migrations that add permissions to one starting group each.
+# Later migrations that add permissions to starting groups: one group each
+# (GROUP and ADDED), or several (ADDITIONS).
 LATER = (
     VERSIONS / "0050_external_auditor_questions.py",
     VERSIONS / "0063_keen_chat.py",
     VERSIONS / "0069_incidents.py",
+    VERSIONS / "0071_anomalies.py",
 )
 # Later migrations that rename permissions in every group that holds them, in
 # the order they run.
@@ -51,7 +53,9 @@ def _starting_groups():
     groups = {name: list(codes) for name, _, codes in _migration(MIGRATION).GROUPS}
     for path in LATER:
         later = _migration(path)
-        groups[later.GROUP] += later.ADDED
+        additions = getattr(later, "ADDITIONS", None) or {later.GROUP: later.ADDED}
+        for name, codes in additions.items():
+            groups[name] += codes
     for path in RENAMES:
         renamed = {old: new for old, new, *_ in _migration(path).PERMISSIONS}
         groups = {
@@ -95,8 +99,8 @@ def test_starting_groups_hold_real_permissions_and_help_describes_them():
     # hold no permission that edits or deletes a record.
     assert writes["Staff"] == set()
     assert writes["External auditors"] == {"audits.manage", "comment.create"}
-    # Auditors read stories and incidents; staff go without them.
-    for code in ("stories.read", "incident.read"):
+    # Auditors read stories, incidents and anomalies; staff go without them.
+    for code in ("stories.read", "incident.read", "anomaly.read"):
         assert code in groups["External auditors"]
         assert code not in groups["Staff"]
     # Internal auditors reach every permission, directly or through one that
@@ -110,6 +114,7 @@ def test_starting_groups_hold_real_permissions_and_help_describes_them():
         "audits.admin": {"audits.manage", "audits.read"},
         "stories.admin": {"stories.manage", "stories.read"},
         "incident.manage": {"incident.read"},
+        "anomaly.manage": {"anomaly.read"},
         "quiz.manage": {"quiz.read"},
     }
     for code in list(reach):

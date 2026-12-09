@@ -68,6 +68,9 @@ REVIEWED_EMBEDS = {
     "services/audits/queries.py:split -> coverage_item_out": (
         "an audit scope's own controls, clauses and documents, each once"
     ),
+    "services/anomalies/records.py:summary -> _member_out": (
+        "an anomaly's own sources, short columns and counts"
+    ),
     "services/chat/store.py:_view -> _message_out": "a conversation's own messages",
     "services/chat/store.py:_view -> _upload_out": "a conversation's own uploads",
     "services/isms/overview.py:isms_summary -> _objective_out": "section rows",

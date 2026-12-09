@@ -418,6 +418,21 @@ test('the Incidents link follows Stories, or Audits, and is offered once', () =>
   );
 });
 
+test('the Anomalies link follows Incidents and is offered once', () => {
+  const keys = (links) => [...a.withAnomaliesLink(links).map((link) => link.key)];
+  const links = [{ key: 'incidents' }, { key: 'admin' }];
+  assert.deepEqual(keys(links), ['incidents', 'anomalies', 'admin']);
+  assert.deepEqual(JSON.parse(JSON.stringify(a.withAnomaliesLink(links)[1])), {
+    key: 'anomalies',
+    label: 'Anomalies',
+    href: '/anomalies.html',
+    requireAny: ['is_admin', 'can_view_anomalies'],
+  });
+  assert.equal(links.length, 2);
+  assert.deepEqual(keys(a.withAnomaliesLink(links)), ['incidents', 'anomalies', 'admin']);
+  assert.deepEqual(keys([{ key: 'controls' }]), ['controls', 'anomalies']);
+});
+
 test('the Map link follows Stories, or Audits, and is offered once', () => {
   const keys = (links) => [...a.withMapLink(links).map((link) => link.key)];
   const links = [{ key: 'events' }, { key: 'audits' }, { key: 'stories' }, { key: 'admin' }];

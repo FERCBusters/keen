@@ -53,7 +53,7 @@ async function fixture(t, admin = true, options = {}) {
     },
   });
   t.after(() => ui.close());
-  ui.api.initEvidenceRetention(admin);
+  ui.api.initEvidenceRetention(admin, options.init);
   if (admin)
     await settle(() => ui.document.querySelectorAll('#retention-overrides > div').length === 2);
   const $ = (suffix) => ui.document.getElementById('retention-' + suffix);
@@ -244,4 +244,46 @@ test('an active purge can be cancelled after confirmation, and stuck files retri
   Object.defineProperty(ui.document, 'hidden', { value: false, configurable: true });
   ui.intervals[0]();
   await settle(() => gets() === seen + 1);
+});
+
+test('while anomaly detection is on, a policy that may keep under four weeks is flagged', async (t) => {
+  const ui = await fixture(t, true, { init: { anomalies: true } });
+  const warning = ui.$('anomaly-warning');
+  const form = ui.$('form');
+  const changed = (element, value, type = 'change') => {
+    element.value = value;
+    element.dispatchEvent(new ui.window.Event(type, { bubbles: true }));
+  };
+  // Keep everything, and a 30-day source override, keep enough.
+  assert.equal(warning.hidden, true);
+  changed(ui.$('mode'), 'age');
+  changed(ui.$('value'), '7', 'input');
+  assert.equal(warning.hidden, false);
+  assert.match(warning.textContent, /needs four weeks of evidence/);
+  changed(ui.$('value'), '28', 'input');
+  assert.equal(warning.hidden, true);
+  changed(ui.$('mode'), 'count');
+  assert.equal(warning.hidden, false);
+  changed(ui.$('mode'), 'disabled');
+  assert.equal(warning.hidden, true);
+  // An override that keeps too little, until it is removed.
+  const [row] = ui.document.querySelectorAll('#retention-overrides > div');
+  changed(row.querySelector('input'), '10', 'input');
+  assert.equal(warning.hidden, false);
+  row.querySelector('button').click();
+  assert.equal(warning.hidden, true);
+  assert.equal(form.contains(warning), true);
+});
+
+test('without anomaly detection a short policy carries no anomaly warning', async (t) => {
+  const ui = await fixture(t, true, {
+    data: (data) => ({ ...data, policy: { ...data.policy, mode: 'age', value: 3 } }),
+  });
+  assert.equal(ui.$('mode').value, 'age');
+  assert.equal(ui.$('anomaly-warning').hidden, true);
+  const flagged = await fixture(t, true, {
+    init: { anomalies: true },
+    data: (data) => ({ ...data, policy: { ...data.policy, mode: 'age', value: 3 } }),
+  });
+  assert.equal(flagged.$('anomaly-warning').hidden, false);
 });

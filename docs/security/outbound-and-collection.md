@@ -38,6 +38,8 @@ Policy and process documents can show diagrams from one MIDENA installation the 
 
 Outbound notification webhooks use the built-in validated, pinned HTTPS transport and its private-network restrictions. Comment notifications for Slack, Google Chat and Teams carry the comment's text, usernames and the record's reference and title (and, for evidence, the event's summary) as text: Slack's markup characters are escaped, and the link and mention brackets the other services read become lookalike characters, so untrusted text cannot form labelled links or mentions; a bare URL in that text can still appear as a link, as each service shows URLs typed into ordinary messages. With a signing secret, each delivery carries `X-Keen-Timestamp` and `X-Keen-Signature: v1=<hex>`, an HMAC-SHA256 over the timestamp and exact body in the signed-submission scheme, so a receiver that applies a five-minute window and refuses repeated signatures can reject replays. Links in outbound messages and emails take their host from `KEEN_PUBLIC_BASE_URL`, which every Keen process requires at start-up, so request headers cannot point a posted link at another site.
 
+Anomaly notifications go to their own operator-managed URL lists (`KEEN_ANOMALY_WEBHOOK_*`) through the same fan-out, transport and signing as comment notifications. Their message holds the anomaly's title, start, each source's name and counts, and a link to the anomaly, never an event's content; source names are evidence data and are neutralised for each chat service as comment text is. A delivery is queued after detection commits, and a failed delivery is logged without its URL and reported in the task's result, never retried in a loop.
+
 Operator-configured SSO, SMTP and storage endpoints have separate transport paths and trust requirements. SMTP authentication requires STARTTLS or implicit TLS. Apply network egress policy to constrain the destinations available to the whole deployment.
 
 ## Secrets and redaction
@@ -57,6 +59,10 @@ Redaction is best effort: arbitrary prose, unknown key names, secrets embedded i
 Provider diagnostics are treated as untrusted data. Built-in HTTP collection suppresses HTTPX request logging, and Google Workspace suppresses the SDK HTTP/discovery loggers that emit response bodies and request URLs. Forgejo/Gitea status diagnostics include only the numeric status code. A directory sign-in that cannot be answered logs Keen's own fixed reason, or only the exception type of an LDAP library or network failure, so DNs, bind values and server diagnostics stay out of the log. Other library wire/debug logging must remain disabled: it can expose headers, tokens and response bodies. Recheck emitting logger names and actual dependency behaviour during upgrades; parent-logger filters do not filter descendant records.
 
 These controls do not prevent an upstream from placing credentials it knows into ordinary evidence under unrecognised keys. Sensitive-key redaction is not a general secret-content detector. Deployment operators can access process memory, environment secrets and encryption keys; restrict diagnostic tooling, core dumps and access to logs accordingly.
+
+## Collection outcomes
+
+After a scheduled or manual run of every connection of a polled source, Keen notes in Valkey whether any connection or input collected, for seven days; a run of one connection notes nothing. Source insights and anomaly detection read the note to tell a failing collector from a quiet source, and read no note, and so treat the source as collecting, while Valkey is unavailable. The note holds the outcome only, never an error message or an upstream answer.
 
 ## Worker resource separation
 
