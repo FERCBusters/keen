@@ -1,11 +1,13 @@
 """Reading and settling anomalies.
 
-An open anomaly is settled once: dismissed as a false positive or as expected
-(planned work, a known migration), with an optional note, or made into a
-story or an incident, which Keen creates only then, in the same transaction.
-An anomaly made into a story can still be escalated to an incident, which
-gathers the story too. Each settlement records who made it and when, and every
-change takes the anomaly's row lock and checks the version its author read.
+An open anomaly is settled by dismissing it as a false positive or as
+expected (planned work, a known migration), with an optional note, or by
+making a story or an incident from it, which Keen creates only then, in the
+same transaction. A dismissed anomaly can be reopened and settled again; one
+made into a story can still be escalated to an incident, which gathers the
+story too. Each settlement records who made it and when, each change by a
+person is kept in the anomaly's changelog, and every change takes the
+anomaly's row lock and checks the version its author read.
 
 An open or dismissed anomaly is removed once retention has deleted the
 events it covered; one made into a story or an incident stays, and says when
@@ -31,7 +33,7 @@ from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, exists, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.core.source_meta import get_source_meta
 from app.db.models import (
@@ -45,12 +47,23 @@ from app.db.models import (
 )
 from app.services import incidents, stories
 from app.services.anomalies.access import can_manage, require_manage, require_read
+from app.services.entity_changelog import (
+    list_entity_changelogs,
+    record_entity_changelog,
+)
 
 NOTE_MAX = 2000
 # Events sampled into a story or incident, for each source and in all.
 SAMPLE_PER_SOURCE = 10
 SAMPLE_TOTAL = 30
 LIST_LIMIT_MAX = 200
+ENTITY = "anomaly"
+STATUS_LABELS = {
+    "open": "Open",
+    "dismissed": "Dismissed",
+    "promoted": "Made into a record",
+}
+DISMISSAL_LABELS = {"false_positive": "False positive", "expected": "Expected"}
 KIND_LABELS = {
     "spike": "spike",
     "quiet": "went quiet",
@@ -62,6 +75,11 @@ class DismissPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     dismissal: Literal["false_positive", "expected"]
     note: str = Field("", max_length=NOTE_MAX)
+    expected_version: int = Field(ge=1)
+
+
+class ReopenPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     expected_version: int = Field(ge=1)
 
 
@@ -112,6 +130,8 @@ def evidence_held(anomaly_id: Any) -> ColumnElement[bool]:
 def title(row: Anomaly, members: list[AnomalyMember]) -> str:
     """How Keen names an anomaly: its direction and its sources."""
     names = _names(members)
+    if not names:
+        return "Spike" if row.direction == "spike" else "Drop"
     if row.direction == "spike":
         return (
             f"Spike in {_joined(names)}"
@@ -121,6 +141,13 @@ def title(row: Anomaly, members: list[AnomalyMember]) -> str:
     if all(member.kind == "collection_failing" for member in members):
         return f"Collection failing for {_joined(names)}"
     return f"{_joined(names)} went quiet"
+
+
+def names(row: Anomaly) -> tuple[str, str]:
+    """The start and title a comment thread keeps to name an anomaly."""
+    db = object_session(row)
+    members = members_of(db, [row.id])[row.id] if db is not None else []
+    return (f"{row.started_at:%Y-%m-%d %H:%M} UTC", title(row, members))
 
 
 def members_of(db: Session, anomaly_ids) -> dict[uuid.UUID, list[AnomalyMember]]:
@@ -212,6 +239,7 @@ def output(db: Session, user: User, row: Anomaly) -> dict[str, Any]:
         and row.incident_id is None
         and row.status in ("open", "promoted")
         and incidents.can_manage(db, user),
+        "can_reopen": manage and row.status == "dismissed",
     }
 
 
@@ -257,6 +285,52 @@ def get_anomaly(*, anomaly_id, user: User, db: Session) -> dict[str, Any]:
     return output(db, user, _anomaly(db, anomaly_id))
 
 
+def changelog(
+    *, anomaly_id, limit: int, offset: int, user: User, db: Session
+) -> dict[str, Any]:
+    """The changes people made to an anomaly, newest first."""
+    require_read(db, user)
+    row = _anomaly(db, anomaly_id)
+    return list_entity_changelogs(
+        db, entity_type=ENTITY, entity_id=row.id, limit=limit, offset=offset
+    )
+
+
+def _history(db: Session, row: Anomaly) -> dict[str, Any]:
+    """What the changelog keeps of an anomaly. The story and incident made
+    from it are noted, never named: their titles are read with each reader's
+    own access."""
+    members = members_of(db, [row.id])[row.id]
+    return {
+        "title": title(row, members),
+        "status": STATUS_LABELS[row.status],
+        "dismissal": DISMISSAL_LABELS.get(row.dismissal or ""),
+        "note": row.note or None,
+        "story": "Made" if row.story_id else None,
+        "incident": "Opened" if row.incident_id else None,
+    }
+
+
+def _record(
+    db: Session,
+    row: Anomaly,
+    before: dict[str, Any],
+    user: User,
+    context: ChangeContext | None,
+) -> None:
+    record_entity_changelog(
+        db,
+        entity_type=ENTITY,
+        entity_id=row.id,
+        action="updated",
+        before=before,
+        after=_history(db, row),
+        user=user,
+        request_method=context.method if context else None,
+        request_path=context.path if context else None,
+    )
+
+
 def _editable(db: Session, user: User, anomaly_id, expected: int) -> Anomaly:
     """The anomaly, row-locked and at the version its author read."""
     require_manage(db, user)
@@ -267,15 +341,48 @@ def _editable(db: Session, user: User, anomaly_id, expected: int) -> Anomaly:
 
 
 def dismiss(
-    *, anomaly_id, payload: DismissPayload, user: User, db: Session
+    *,
+    anomaly_id,
+    payload: DismissPayload,
+    user: User,
+    db: Session,
+    context: ChangeContext | None = None,
 ) -> dict[str, Any]:
     row = _editable(db, user, anomaly_id, payload.expected_version)
     if row.status != "open":
         raise DomainError(409, "This anomaly has already been settled")
+    before = _history(db, row)
     row.status = "dismissed"
     row.dismissal = payload.dismissal
     row.note = clean_text(payload.note, max_len=NOTE_MAX, label="note")
     _decided(row, user)
+    _record(db, row, before, user, context)
+    db.commit()
+    return output(db, user, row)
+
+
+def reopen(
+    *,
+    anomaly_id,
+    payload: ReopenPayload,
+    user: User,
+    db: Session,
+    context: ChangeContext | None = None,
+) -> dict[str, Any]:
+    """Open a dismissed anomaly again, to be dismissed or made into a record
+    afresh. Its dismissal and note stay in its changelog."""
+    row = _editable(db, user, anomaly_id, payload.expected_version)
+    if row.status != "dismissed":
+        raise DomainError(409, "Only a dismissed anomaly can be reopened")
+    before = _history(db, row)
+    row.status = "open"
+    row.dismissal = None
+    row.note = ""
+    row.decided_by_user_id = None
+    row.decided_at = None
+    row.updated_at = utc_now_naive()
+    row.version += 1
+    _record(db, row, before, user, context)
     db.commit()
     return output(db, user, row)
 
@@ -374,6 +481,7 @@ def promote(
     ):
         raise DomainError(409, "This anomaly has already been settled")
     members = members_of(db, [row.id])[row.id]
+    before = _history(db, row)
     name = clean_text(
         payload.title or title(row, members),
         max_len=256,
@@ -428,5 +536,6 @@ def promote(
         row.incident_id = incident.id
     row.status = "promoted"
     _decided(row, user)
+    _record(db, row, before, user, context)
     db.commit()
     return output(db, user, row)

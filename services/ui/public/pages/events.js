@@ -562,10 +562,12 @@ async function loadEvents() {
     state.total = data.total || 0;
 
     const page = offsetPagerState(state);
-    const timeNote =
-      state.start_ts && state.end_ts
+    // A window may be open-ended, as an anomaly that continues links here.
+    const timeNote = state.start_ts
+      ? state.end_ts
         ? ` · window ${fmtTs(state.start_ts)}-${fmtTs(state.end_ts)}`
-        : '';
+        : ` · from ${fmtTs(state.start_ts)}`
+      : '';
     const limitNote = state.limitCapped ? ` · page size capped at ${state.limit}` : '';
     meta.textContent = `${page.start}-${page.end} of ${page.total}${timeNote}${limitNote}`;
 

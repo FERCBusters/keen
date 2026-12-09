@@ -551,7 +551,7 @@ def _anomaly_views(summary: str):
             row.id: {
                 "summary": summary,
                 "title": anomaly_records.title(row, members[row.id]),
-                "href": f"/anomalies.html?id={row.id}",
+                "href": f"/anomaly.html?id={row.id}",
                 "date_label": "Started",
                 "date": row.started_at.date().isoformat(),
             }

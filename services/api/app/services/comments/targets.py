@@ -4,8 +4,9 @@ A comment thread names its record by type and id. Each type here says which
 model holds the record, which feature it belongs to, how its page is reached,
 who reads it and who answers comments on it. Readers are those the record's
 own page admits. Responders are administrators, the people who manage the
-record's area (``risk.manage`` for risks, ``isms.manage`` for ISMS records and
-so on, with the shared rules ``isms/access.py`` and ``pestle.py`` apply) and
+record's area (``risk.manage`` for risks, ``isms.manage`` for ISMS records,
+``anomaly.manage`` for anomalies and so on, with the shared rules
+``isms/access.py`` and ``pestle.py`` apply) and
 the people tied to the one record: a risk's owners, and the author of a story
 who manages stories. Responders are notified of every thread on the record and
 may reply to it.
@@ -30,6 +31,7 @@ from sqlalchemy import ColumnElement, and_, false, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.db.models import (
+    Anomaly,
     CommentThread,
     Event,
     IsmsDocument,
@@ -50,6 +52,8 @@ from app.db.models import (
 )
 from app.security.diary_visibility import diary_filter_condition, is_diary_event_visible
 from app.security.permissions import can_read_events
+from app.services.anomalies import access as anomaly_access
+from app.services.anomalies import records as anomaly_records
 from app.services.isms.access import (
     can_manage_isms,
     can_read_isms,
@@ -274,6 +278,16 @@ TARGETS: tuple[Target, ...] = (
         manages=can_admin_stories,
         manages_record=_story_editor,
         manages_records=_own_stories,
+    ),
+    Target(
+        key="anomaly",
+        model=Anomaly,
+        feature="anomalies",
+        label="Anomaly",
+        page="/anomaly.html?id={id}&tab=comments",
+        names=anomaly_records.names,
+        reads=anomaly_access.can_read,
+        manages=anomaly_access.can_manage,
     ),
     _isms(
         "isms_document",

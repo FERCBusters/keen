@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.models import (
+    Anomaly,
     Audit,
     ControlItem,
     FrameworkClause,
@@ -20,6 +21,8 @@ from app.db.models import (
     IsmsEffectivenessMeasure,
     IsmsEffectivenessMetricEntry,
 )
+from app.services.anomalies import access as anomaly_access
+from app.services.anomalies import records as anomaly_records
 from app.services.control_evidence_stats import get_control_evidence_stats_by_id
 from app.services.control_inheritance import (
     evidenced_control_ids,
@@ -179,6 +182,24 @@ def home_overview(
                     "href": f"/isms-effectiveness-measure.html?id={m.id}",
                 }
             )
+    if features.enabled("anomalies") and anomaly_access.can_read(db, user):
+        opened = db.query(Anomaly).filter(Anomaly.status == "open")
+        result["open_anomalies"] = opened.count()
+        rows = opened.order_by(Anomaly.detected_at.desc(), Anomaly.id).limit(5).all()
+        members = anomaly_records.members_of(db, [row.id for row in rows])
+        # Before the other checks: each is a change still waiting for a decision.
+        result["attention"][0:0] = [
+            {
+                "kind": "anomaly",
+                "label": anomaly_records.title(row, members[row.id]),
+                "detail": (
+                    f"Open anomaly · {'spike' if row.direction == 'spike' else 'drop'}"
+                    f" detected {row.detected_at:%Y-%m-%d %H:%M} UTC"
+                ),
+                "href": f"/anomaly.html?id={row.id}",
+            }
+            for row in rows
+        ]
     if admin:
         failed = db.query(IntegrationCollector).filter(
             IntegrationCollector.enabled.is_(True), IntegrationCollector.failures > 0

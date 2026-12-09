@@ -58,14 +58,53 @@ def get_anomaly(
     return records.get_anomaly(anomaly_id=anomaly_id, user=user, db=db)
 
 
+@router.get("/v1/anomalies/{anomaly_id}/changelog")
+def anomaly_changelog(
+    anomaly_id: str,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    user=Depends(require_authenticated),
+    db: Session = Depends(get_db),
+):
+    "The changes people made to an anomaly, newest first."
+    return records.changelog(
+        anomaly_id=anomaly_id, limit=limit, offset=offset, user=user, db=db
+    )
+
+
 @router.post("/v1/anomalies/{anomaly_id}/dismiss")
 def dismiss_anomaly(
     anomaly_id: str,
     payload: records.DismissPayload,
+    request: Request,
     user=Depends(require_authenticated),
     db: Session = Depends(get_db),
 ):
-    return records.dismiss(anomaly_id=anomaly_id, payload=payload, user=user, db=db)
+    return records.dismiss(
+        anomaly_id=anomaly_id,
+        payload=payload,
+        user=user,
+        db=db,
+        context=change_context(request),
+    )
+
+
+@router.post("/v1/anomalies/{anomaly_id}/reopen")
+def reopen_anomaly(
+    anomaly_id: str,
+    payload: records.ReopenPayload,
+    request: Request,
+    user=Depends(require_authenticated),
+    db: Session = Depends(get_db),
+):
+    "Open a dismissed anomaly again."
+    return records.reopen(
+        anomaly_id=anomaly_id,
+        payload=payload,
+        user=user,
+        db=db,
+        context=change_context(request),
+    )
 
 
 @router.post("/v1/anomalies/{anomaly_id}/promote")

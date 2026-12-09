@@ -3,8 +3,9 @@
 anomaly.read lists and reads anomalies and the source watches; anomaly.manage
 also dismisses them, makes them into stories or incidents (with the permission
 that creates that record) and changes a source's sensitivity or mute. A story
-or incident is created only when someone settles the anomaly that way, and an
-anomaly is settled once, apart from escalating a story to an incident.
+or incident is created only when someone settles the anomaly that way. A
+dismissed anomaly can be reopened; one made into a story can still be escalated
+to an incident. Each change a person makes is kept in the anomaly's changelog.
 """
 
 import uuid
@@ -325,6 +326,12 @@ def test_titles_name_the_direction_and_the_sources(world):
 
     spike = Anomaly(direction="spike")
     drop = Anomaly(direction="drop")
+    # Named before its sources are stored, or outside a session.
+    assert (records.title(spike, []), records.title(drop, [])) == ("Spike", "Drop")
+    assert records.names(Anomaly(direction="drop", started_at=START)) == (
+        "2026-10-10 09:00 UTC",
+        "Drop",
+    )
     assert records.title(spike, [member("ci")]) == "Spike in Ci"
     assert (
         records.title(spike, [member(s) for s in ("a", "b", "c", "d", "a")])
@@ -433,7 +440,7 @@ def test_notifications_name_the_anomaly_for_its_readers_only(world):
         ("Anomaly detected", "Spikes in Ci and Web"),
         ("Sources changed together", "Spikes in Ci and Web"),
     ]
-    assert listed[0]["href"] == f"/anomalies.html?id={world.anomaly.id}"
+    assert listed[0]["href"] == f"/anomaly.html?id={world.anomaly.id}"
     assert listed[0]["date"] == "2026-10-10"
     # Without anomaly access the notifications are not shown.
     revoked = world.client()
@@ -502,3 +509,152 @@ def test_an_anomaly_says_when_retention_has_deleted_its_events(world):
     db.query(Event).filter(Event.source == "deploys").delete()
     db.commit()
     assert held() is False
+
+
+def test_a_dismissed_anomaly_is_reopened_and_its_changes_are_kept(world):
+    reader = world.client("anomaly.read")
+    manager = world.client("anomaly.manage", "stories.manage")
+
+    def changelog(client=reader):
+        answer = client.get(f"/v1/anomalies/{world.anomaly.id}/changelog")
+        assert answer.status_code == 200, answer.text
+        return answer.json()["items"]
+
+    assert changelog() == []
+    # Only a dismissed anomaly is reopened.
+    refused = world.post(manager, "reopen", {"expected_version": 1})
+    assert (refused.status_code, refused.json()) == (
+        409,
+        {"detail": "Only a dismissed anomaly can be reopened"},
+    )
+    dismissed = world.post(
+        manager,
+        "dismiss",
+        {"dismissal": "expected", "note": "Planned work", "expected_version": 1},
+    ).json()
+    assert dismissed["can_reopen"] is True
+    assert reader.get(f"/v1/anomalies/{world.anomaly.id}").json()["can_reopen"] is (
+        False
+    )
+    denied = world.post(reader, "reopen", {"expected_version": 2})
+    assert denied.status_code == 403
+    stale = world.post(manager, "reopen", {"expected_version": 1})
+    assert stale.status_code == 409
+    reopened = world.post(manager, "reopen", {"expected_version": 2})
+    assert reopened.status_code == 200, reopened.text
+    body = reopened.json()
+    assert (body["status"], body["dismissal"], body["note"]) == ("open", None, "")
+    assert (body["decided_by"], body["decided_at"], body["version"]) == (None, None, 3)
+    assert (body["can_reopen"], body["can_make_story"]) == (False, True)
+    # Settled again, as a story this time.
+    made = world.post(manager, "promote", {"target": "story", "expected_version": 3})
+    assert made.status_code == 200, made.text
+    again = world.post(manager, "reopen", {"expected_version": 4})
+    assert again.status_code == 409
+    entries = changelog()
+    assert [entry["summary"] for entry in entries] == [
+        "Updated Status, Story",
+        "Updated Dismissed as, Note, Status",
+        "Updated Dismissed as, Note, Status",
+    ]
+    assert {entry["changed_by_username"] for entry in entries} == {
+        manager.account.username
+    }
+    assert entries[2]["request_path"] == f"/v1/anomalies/{world.anomaly.id}/dismiss"
+    assert entries[2]["entity_title"] == "Spikes in Ci and Web"
+    changes = {(c["field"], c["before"], c["after"]) for c in entries[1]["changes"]}
+    assert changes == {
+        ("dismissal", "Expected", None),
+        ("note", "Planned work", None),
+        ("status", "Dismissed", "Open"),
+    }
+    assert {(c["field"], c["after"]) for c in entries[0]["changes"]} == {
+        ("status", "Made into a record"),
+        ("story", "Made"),
+    }
+    # The changelog is read as the anomaly is.
+    assert world.client().get(f"/v1/anomalies/{world.anomaly.id}/changelog").json() == {
+        "detail": "anomaly.read permission required"
+    }
+    missing = reader.get(f"/v1/anomalies/{uuid.uuid4()}/changelog")
+    assert (missing.status_code, missing.json()) == (
+        404,
+        {"detail": "Anomaly not found"},
+    )
+    paged = reader.get(f"/v1/anomalies/{world.anomaly.id}/changelog?limit=1&offset=1")
+    assert [e["summary"] for e in paged.json()["items"]] == [
+        "Updated Dismissed as, Note, Status"
+    ]
+
+
+def test_open_anomalies_need_attention_on_home_for_their_readers(world):
+    db = world.db
+    dismissed = Anomaly(
+        direction="spike",
+        status="dismissed",
+        started_at=START,
+        detected_at=START + timedelta(hours=5),
+        updated_at=START,
+    )
+    db.add(dismissed)
+    db.commit()
+
+    def attention(client):
+        answer = client.get(f"/v1/home?framework={FW}")
+        assert answer.status_code == 200, answer.text
+        body = answer.json()
+        return body.get("open_anomalies"), [
+            (item["label"], item["detail"], item["href"])
+            for item in body["attention"]
+            if item["kind"] == "anomaly"
+        ]
+
+    detail = "Open anomaly · {} detected 2026-10-10 11:00 UTC"
+    reader = world.client("anomaly.read")
+    count, items = attention(reader)
+    assert count == 2
+    assert sorted(items) == [
+        (
+            "Deploys went quiet",
+            detail.format("drop"),
+            f"/anomaly.html?id={world.drop.id}",
+        ),
+        (
+            "Spikes in Ci and Web",
+            detail.format("spike"),
+            f"/anomaly.html?id={world.anomaly.id}",
+        ),
+    ]
+    # At most five, newest first.
+    db.query(Anomaly).filter(Anomaly.id == world.drop.id).update(
+        {"detected_at": START + timedelta(hours=3)}
+    )
+    for n in range(5):
+        older = Anomaly(
+            direction="spike",
+            status="open",
+            started_at=START,
+            detected_at=START - timedelta(days=n + 1),
+            updated_at=START,
+        )
+        db.add(older)
+        db.flush()
+        db.add(
+            AnomalyMember(
+                anomaly_id=older.id,
+                source="ci",
+                kind="spike",
+                started_at=START,
+                ended_at=START,
+            )
+        )
+    db.commit()
+    count, items = attention(reader)
+    assert count == 7 and len(items) == 5
+    assert items[0][2] == f"/anomaly.html?id={world.drop.id}"
+    # Nobody else is told, nor anyone while the feature is off.
+    assert attention(world.client("events.read")) == (None, [])
+    admin = world.client(role="admin")
+    assert attention(admin)[0] == 7
+    features.update(db, admin.account, 0, {"anomalies": False})
+    assert attention(admin) == (None, [])

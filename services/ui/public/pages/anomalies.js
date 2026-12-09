@@ -1,11 +1,10 @@
-// Anomalies: the register of sources whose rhythm changed, one anomaly in
-// detail with what its reviewer may do, and each source's watch. The API
-// checks every permission; the page only leaves out what the reader cannot do.
+// Anomalies: the register of sources whose rhythm changed, each opening on its
+// own page (pages/anomaly.js), and each source's watch. The API checks every
+// permission; the page only leaves out what the reader cannot do.
 import {
   errorText,
   initNavbar,
   apiGet,
-  apiPost,
   apiPut,
   fmtTs,
   node,
@@ -25,12 +24,9 @@ const STATUS = {
   dismissed: ['text-bg-secondary', 'Dismissed'],
   promoted: ['text-bg-success', 'Made into a record'],
 };
-const KINDS = { spike: 'Spike', quiet: 'Went quiet', collection_failing: 'Collection failing' };
-const DISMISSALS = { false_positive: 'a false positive', expected: 'expected' };
 const SENSITIVITIES = { low: 'Low', normal: 'Normal', high: 'High' };
 const MUTE_HOURS = 24;
-const state = { status: 'open', id: '', limit: 50, offset: 0, total: 0 };
-let current = null;
+const state = { status: 'open', limit: 50, offset: 0, total: 0 };
 
 const enc = encodeURIComponent;
 
@@ -38,7 +34,6 @@ function readUrl() {
   const params = new URLSearchParams(location.search);
   const status = params.get('status');
   state.status = FILTERS.includes(status) ? status : 'open';
-  state.id = params.get('id') || '';
   state.offset = Math.max(0, Number(params.get('offset')) || 0);
   $('statusFilter').value = state.status;
 }
@@ -52,7 +47,7 @@ function syncUrl() {
 }
 
 function anomalyHref(id) {
-  return withFramework(`/anomalies.html?id=${enc(id)}`, framework);
+  return withFramework(`/anomaly.html?id=${enc(id)}`, framework);
 }
 
 function badge([className, label]) {
@@ -107,134 +102,6 @@ async function load() {
     toast($('status'), `Failed to load anomalies: ${errorText(error)}`, 'danger');
     $('meta').textContent = '-';
   }
-}
-
-// --- One anomaly ------------------------------------------------------------------
-
-function memberRow(member) {
-  const kind = KINDS[member.kind];
-  return node(
-    'tr',
-    { 'data-source': member.source },
-    node(
-      'td',
-      {},
-      node(
-        'a',
-        {
-          href: withFramework(`/source.html?source=${enc(member.source)}&tab=insights`, framework),
-        },
-        member.label,
-      ),
-    ),
-    node('td', {}, member.usually_together ? `${kind} (usually moves with another source)` : kind),
-    node('td', { class: 'small-muted' }, fmtTs(member.started_at)),
-    node('td', { class: 'small-muted' }, member.ended_at ? fmtTs(member.ended_at) : 'Continuing'),
-    node('td', {}, String(member.observed_events)),
-    node('td', {}, String(member.expected_events)),
-  );
-}
-
-// The story or incident made from the anomaly, or a note that the reader
-// cannot open it.
-function linked(record, noun, href) {
-  if (!record) return null;
-  if (record.withheld) return node('div', { class: 'small-muted' }, `A ${noun} you cannot open.`);
-  return node(
-    'div',
-    {},
-    `${noun[0].toUpperCase()}${noun.slice(1)}: `,
-    node('a', { href: withFramework(`${href}?id=${enc(record.id)}`, framework) }, record.title),
-  );
-}
-
-function settledNode(anomaly) {
-  const by = anomaly.decided_by || 'a removed account';
-  const when = fmtTs(anomaly.decided_at);
-  const line =
-    anomaly.status === 'dismissed'
-      ? `Dismissed as ${DISMISSALS[anomaly.dismissal]} by ${by} on ${when}.`
-      : `Made into a record by ${by} on ${when}.`;
-  return [
-    node('div', {}, line),
-    anomaly.note ? node('div', { class: 'small-muted' }, anomaly.note) : null,
-    anomaly.evidence_held
-      ? null
-      : node(
-          'div',
-          { class: 'small-muted' },
-          'Evidence retention has deleted the events this anomaly covered.',
-        ),
-    linked(anomaly.story, 'story', '/story.html'),
-    linked(anomaly.incident, 'incident', '/incident.html'),
-  ].filter(Boolean);
-}
-
-function context(anomaly) {
-  if (anomaly.broad)
-    return "Most watched sources changed at once: check Keen's own collection and network first.";
-  if (anomaly.correlated)
-    return 'These sources do not usually rise and fall together, so a common cause is worth checking.';
-  return '';
-}
-
-function renderDetail(anomaly) {
-  current = anomaly;
-  $('detail').hidden = false;
-  $('detailTitle').textContent = anomaly.title;
-  $('detailMeta').textContent =
-    `Started ${fmtTs(anomaly.started_at)} · ` +
-    `${anomaly.ended_at ? `ended ${fmtTs(anomaly.ended_at)}` : 'continuing'} · ` +
-    `detected ${fmtTs(anomaly.detected_at)}`;
-  $('detailBadges').replaceChildren(
-    badge(STATUS[anomaly.status]),
-    ...(anomaly.correlated ? [badge(['text-bg-info', 'Sources changed together'])] : []),
-  );
-  const text = context(anomaly);
-  $('detailContext').hidden = !text;
-  $('detailContext').textContent = text;
-  $('members').replaceChildren(...anomaly.members.map(memberRow));
-  $('settled').hidden = anomaly.status === 'open';
-  $('settled').replaceChildren(...(anomaly.status === 'open' ? [] : settledNode(anomaly)));
-  const open = anomaly.status === 'open';
-  $('actions').hidden = !anomaly.can_manage || !(open || anomaly.can_make_incident);
-  $('makeStory').hidden = !anomaly.can_make_story;
-  $('makeIncident').hidden = !anomaly.can_make_incident;
-  $('makeIncident').textContent = open ? 'Open incident' : 'Escalate to incident';
-  $('dismissForm').hidden = !open;
-  $('promoteTitle').value = anomaly.title;
-}
-
-async function loadDetail() {
-  try {
-    renderDetail(await apiGet(`/api/v1/anomalies/${enc(state.id)}`));
-  } catch (error) {
-    toast($('status'), `Failed to load the anomaly: ${errorText(error)}`, 'danger');
-  }
-}
-
-async function settle(action, body, done) {
-  try {
-    renderDetail(
-      await apiPost(`/api/v1/anomalies/${enc(current.id)}/${action}?framework=${enc(framework)}`, {
-        ...body,
-        expected_version: current.version,
-      }),
-    );
-    toast($('status'), done, 'success');
-    load();
-  } catch (error) {
-    toast($('status'), `Failed to settle the anomaly: ${errorText(error)}`, 'danger');
-  }
-}
-
-function promote(target) {
-  const title = $('promoteTitle').value.trim();
-  settle(
-    'promote',
-    title ? { target, title } : { target },
-    target === 'story' ? 'Story created.' : 'Incident opened.',
-  );
 }
 
 // --- Watches ----------------------------------------------------------------------
@@ -328,19 +195,13 @@ $('next').addEventListener('click', () => {
   state.offset += state.limit;
   reload();
 });
-$('makeStory').addEventListener('click', () => promote('story'));
-$('makeIncident').addEventListener('click', () => promote('incident'));
-$('promoteForm').addEventListener('submit', (ev) => ev.preventDefault());
-$('dismissForm').addEventListener('submit', (ev) => {
-  ev.preventDefault();
-  settle(
-    'dismiss',
-    { dismissal: $('dismissal').value, note: $('dismissNote').value.trim() },
-    'Anomaly dismissed.',
-  );
-});
 
-readUrl();
-if (state.id) loadDetail();
-load();
-loadWatches();
+// A link sent before each anomaly had its own page still opens it.
+const legacy = new URLSearchParams(location.search).get('id');
+if (legacy) {
+  location.replace(anomalyHref(legacy));
+} else {
+  readUrl();
+  load();
+  loadWatches();
+}

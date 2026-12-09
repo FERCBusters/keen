@@ -149,6 +149,10 @@ class HomeDatabaseTests(unittest.TestCase):
         self.permission = patch.object(
             home_operations, "has_permission", return_value=False
         ).start()
+        # Open anomalies are covered with the anomaly routes, on their own tables.
+        patch.object(
+            home_operations.anomaly_access, "can_read", return_value=False
+        ).start()
 
     def overview(self):
         return home.home_overview(self.request, self.fw, self.db, self.user)

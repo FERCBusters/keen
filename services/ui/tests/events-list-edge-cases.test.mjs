@@ -103,6 +103,20 @@ test('a time window bound that cannot be read is left out', async (t) => {
   assert.equal(ui.lastEvents().get('end_ts'), '2026-01-01T10:00:00.000Z');
 });
 
+test('a time window open at its end, as a continuing anomaly links, is named by its start', async (t) => {
+  const ui = await events(t, { query: '&source=ci&start_ts=2026-01-01T09:00:00' });
+  assert.equal(ui.lastEvents().get('start_ts'), '2026-01-01T09:00:00.000Z');
+  assert.equal(ui.lastEvents().has('end_ts'), false);
+  assert.equal(ui.el('resultMeta').textContent, '1-1 of 1 · from 2026-01-01T09:00:00.000Z');
+  const closed = await events(t, {
+    query: '&start_ts=2026-01-01T09:00:00&end_ts=2026-01-01T10:00:00',
+  });
+  assert.equal(
+    closed.el('resultMeta').textContent,
+    '1-1 of 1 · window 2026-01-01T09:00:00.000Z-2026-01-01T10:00:00.000Z',
+  );
+});
+
 test('a source labelled by its own name is offered by that name alone', async (t) => {
   const ui = await events(t, {
     query: '&unmapped=true',

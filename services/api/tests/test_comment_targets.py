@@ -14,6 +14,8 @@ from unittest.mock import Mock
 import pytest
 from app.core.config import settings
 from app.db.models import (
+    Anomaly,
+    AnomalyMember,
     Artifact,
     CommentPost,
     CommentPostAttachment,
@@ -70,13 +72,21 @@ ISMS_TYPES = (
     "isms_effectiveness_metric",
     "isms_meeting",
 )
-EVERY_TYPE = ("event", "risk", "pestle_item", "story", *ISMS_TYPES)
-EVERY_READ = ("risk.read", "pestle.read", "isms.read", "events.read", "stories.read")
+EVERY_TYPE = ("event", "risk", "pestle_item", "story", "anomaly", *ISMS_TYPES)
+EVERY_READ = (
+    "risk.read",
+    "pestle.read",
+    "isms.read",
+    "events.read",
+    "stories.read",
+    "anomaly.read",
+)
 FEATURES = {
     "event": "evidence",
     "risk": "risk_cia",
     "pestle_item": "pestle",
     "story": "stories",
+    "anomaly": "anomalies",
     "isms_document": "documents",
     "isms_objective": "objectives",
     "isms_asset": "assets",
@@ -107,8 +117,22 @@ def _records(db):
         summary="Patch latency",
         metric_key="patch.latency",
     )
-    db.add_all([asset, level, measure])
+    anomaly = Anomaly(
+        direction="spike",
+        started_at=datetime(2026, 5, 1, 9, 0),
+        detected_at=datetime(2026, 5, 1, 11, 0),
+        updated_at=datetime(2026, 5, 1, 11, 0),
+    )
+    db.add_all([asset, level, measure, anomaly])
     db.flush()
+    db.add(
+        AnomalyMember(
+            anomaly_id=anomaly.id,
+            source="cloud-logs",
+            kind="spike",
+            started_at=anomaly.started_at,
+        )
+    )
     rows = {
         "event": Event(
             source="cloud-logs",
@@ -127,6 +151,7 @@ def _records(db):
             overall_relevance_id=level.id,
         ),
         "story": Story(title="Outage review"),
+        "anomaly": anomaly,
         "isms_document": IsmsDocument(title="Access policy", document_type="policy"),
         "isms_objective": IsmsObjective(goal="Fewer incidents"),
         "isms_asset": asset,
@@ -250,6 +275,9 @@ ACCESS = [
     ("pestle_item", "isms.read", False),
     ("story", "stories.read", True),
     ("story", "isms.read", False),
+    ("anomaly", "anomaly.read", True),
+    ("anomaly", "anomaly.manage", True),
+    ("anomaly", "events.read", False),
     *[(kind, "isms.read", True) for kind in ISMS_TYPES],
     *[(kind, "risk.read", True) for kind in ISMS_TYPES],
     *[(kind, "events.read", False) for kind in ISMS_TYPES],
@@ -553,6 +581,8 @@ RESPONDERS = [
     ("story", ("stories.admin",), True),
     ("story", ("stories.manage",), False),
     ("story", ("stories.read",), False),
+    ("anomaly", ("anomaly.manage",), True),
+    ("anomaly", ("anomaly.read",), False),
     *[(kind, ("isms.manage",), True) for kind in ISMS_TYPES],
     *[(kind, ("risk.manage",), True) for kind in ISMS_TYPES],
     *[(kind, ("isms.read",), False) for kind in ISMS_TYPES],
@@ -1436,6 +1466,7 @@ def test_each_record_type_names_its_record(cm, kind):
         "risk": ("Payroll database", "Unauthorised export"),
         "pestle_item": ("Legal / External", "Privacy law reform"),
         "story": ("open", "Outage review"),
+        "anomaly": ("2026-05-01 09:00 UTC", "Spike in Cloud logs"),
         "isms_document": ("policy", "Access policy"),
         "isms_objective": ("", "Fewer incidents"),
         "isms_asset": ("", "Payroll database"),
@@ -1574,3 +1605,18 @@ def test_a_connection_acting_for_an_owner_owns_nothing(cm):
 
     assert targets._owned_risks(cm.db, owner) is None
     assert not targets.can_read(cm.db, owner, targets.BY_KEY["risk"], cm.risk)
+
+
+def test_an_anomaly_thread_names_the_change_and_when_it_started(cm):
+    _, writer = cm.member("comment.create", "anomaly.read")
+    started = cm.start(writer, "anomaly", "Was this the load test?")
+    assert started.status_code == 200, started.text
+    (item,) = cm.listed(writer, "mine")
+    assert item["target_url"] == (
+        f"/anomaly.html?id={cm.records['anomaly'].id}"
+        f"&tab=comments&thread={started.json()['thread_id']}"
+    )
+    (thread,) = cm.rows(CommentThread)
+    assert threads.thread_label(thread) == (
+        "Anomaly: 2026-05-01 09:00 UTC - Spike in Cloud logs"
+    )

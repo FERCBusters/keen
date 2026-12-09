@@ -24,7 +24,7 @@ from sqlalchemy.orm import sessionmaker
 
 from tests.test_comment_webhooks import build_client_handler, make_config
 
-LINK = "https://keen.example/anomalies.html?id=a1"
+LINK = "https://keen.example/anomaly.html?id=a1"
 ANOMALY = {
     "id": "a1",
     "title": "Spikes in Ci and <!channel|Web>",
@@ -178,7 +178,7 @@ def test_the_task_sends_an_anomaly_with_its_link(sent, monkeypatch):
     [payload] = sent.delivered
     assert payload["type"] == "keen.anomaly.correlated"
     assert payload["anomaly"]["title"] == "Spike in Ci"
-    assert payload["links"]["record"].endswith(f"/anomalies.html?id={sent.anomaly.id}")
+    assert payload["links"]["record"].endswith(f"/anomaly.html?id={sent.anomaly.id}")
     tasks.send_anomaly_webhooks_task(str(sent.anomaly.id), "opened")
     assert sent.delivered[-1]["type"] == "keen.anomaly.opened"
     # A removed anomaly sends nothing.

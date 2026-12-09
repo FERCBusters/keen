@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Keen - Anomaly</title>
+  <script src="/vendor/mosp-design-system/theme-boot.js"></script>
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css"/>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/demo-notice.js" defer></script>
+</head>
+<body data-page="anomalies">
+  <a class="visually-hidden-focusable" href="#main-content">Skip to content</a>
+  <div id="navbar"></div>
+
+  <main id="main-content" class="container container-tight py-4">
+    <div id="status" class="alert alert-info" style="display:none;" role="status"></div>
+    <div class="d-flex flex-wrap gap-2 align-items-start justify-content-between mb-3">
+      <div>
+        <a href="/anomalies.html" data-nav-fw="1">← Anomalies</a>
+        <h1 id="anomalyTitle" class="h3 mt-2 mb-1">Loading</h1>
+        <div class="small-muted" id="anomalyMeta"></div>
+      </div>
+      <div id="anomalyBadges" class="d-flex gap-2"></div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#detailsPane" type="button" role="tab" id="detailsTab">Details</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#commentsPane" type="button" role="tab" id="commentsTab" data-feature="comments">Comments <span id="commentCount" class="badge text-bg-light"></span></button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#changelogPane" type="button" role="tab" id="changelogTab">Changelog</button></li>
+    </ul>
+    <div class="tab-content">
+      <section class="tab-pane fade show active" id="detailsPane" role="tabpanel">
+        <div class="card">
+          <div class="card-body">
+            <p id="anomalyContext" class="mb-3" hidden></p>
+            <div class="table-responsive">
+              <table class="table table-sm mb-3">
+                <thead><tr><th>Source</th><th>Change</th><th>From</th><th>To</th><th>Events</th><th>Usual</th><th><span class="visually-hidden">Events in this window</span></th></tr></thead>
+                <tbody id="members"></tbody>
+              </table>
+            </div>
+            <div id="settled" class="mb-3" hidden></div>
+            <div id="actions" hidden>
+              <form id="promoteForm" class="row g-2 align-items-end mb-3">
+                <div class="col-md-8"><label for="promoteTitle" class="form-label">Title of the story or incident</label><input id="promoteTitle" class="form-control" maxlength="256"></div>
+                <div class="col-md-4 d-flex gap-2">
+                  <button id="makeStory" class="btn btn-primary" type="button" hidden>Create story</button>
+                  <button id="makeIncident" class="btn btn-warning" type="button" hidden>Open incident</button>
+                </div>
+              </form>
+              <form id="dismissForm" class="row g-2 align-items-end" hidden>
+                <div class="col-md-3"><label for="dismissal" class="form-label">Dismiss as</label><select id="dismissal" class="form-select"><option value="false_positive">False positive</option><option value="expected">Expected</option></select></div>
+                <div class="col-md-6"><label for="dismissNote" class="form-label">Note</label><input id="dismissNote" class="form-control" maxlength="2000" placeholder="Optional: why"></div>
+                <div class="col-md-3"><button class="btn btn-outline-secondary" type="submit">Dismiss</button></div>
+              </form>
+              <div id="reopenRow" hidden>
+                <button id="reopen" class="btn btn-outline-primary" type="button">Reopen</button>
+                <span class="small-muted ms-2">Returns the anomaly to open, to be dismissed or made into a record again.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="tab-pane fade" id="commentsPane" role="tabpanel"><div id="commentPanel" data-feature="comments"></div></section>
+      <section class="tab-pane fade" id="changelogPane" role="tabpanel"><div id="changelog"></div></section>
+    </div>
+  </main>
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/pages/anomaly.js"></script>
+</body>
+</html>

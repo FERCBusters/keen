@@ -420,7 +420,7 @@ def send_anomaly_webhooks_task(anomaly_id: str, event: str) -> dict:
         payload = build_anomaly_payload(
             event_type=ANOMALY_CORRELATED if event == "correlated" else ANOMALY_OPENED,
             anomaly=anomaly_summary(row, members_of(db, [row.id])[row.id]),
-            link=f"{settings.public_base_url}/anomalies.html?id={row.id}",
+            link=f"{settings.public_base_url}/anomaly.html?id={row.id}",
         )
     try:
         return send_anomaly_webhooks(cfg, payload)

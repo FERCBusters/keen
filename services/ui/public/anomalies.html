@@ -23,40 +23,6 @@
 
     <div id="status" class="alert alert-info" style="display:none;" role="status"></div>
 
-    <section id="detail" class="card mb-3" hidden aria-labelledby="detailTitle">
-      <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
-        <div>
-          <h2 class="h5 mb-1" id="detailTitle"></h2>
-          <div class="small-muted" id="detailMeta"></div>
-        </div>
-        <div id="detailBadges" class="d-flex gap-2"></div>
-      </div>
-      <div class="card-body">
-        <p id="detailContext" class="mb-3" hidden></p>
-        <div class="table-responsive">
-          <table class="table table-sm mb-3">
-            <thead><tr><th>Source</th><th>Change</th><th>From</th><th>To</th><th>Events</th><th>Usual</th></tr></thead>
-            <tbody id="members"></tbody>
-          </table>
-        </div>
-        <div id="settled" class="mb-3" hidden></div>
-        <div id="actions" hidden>
-          <form id="promoteForm" class="row g-2 align-items-end mb-3">
-            <div class="col-md-8"><label for="promoteTitle" class="form-label">Title of the story or incident</label><input id="promoteTitle" class="form-control" maxlength="256"></div>
-            <div class="col-md-4 d-flex gap-2">
-              <button id="makeStory" class="btn btn-primary" type="button" hidden>Create story</button>
-              <button id="makeIncident" class="btn btn-warning" type="button" hidden>Open incident</button>
-            </div>
-          </form>
-          <form id="dismissForm" class="row g-2 align-items-end" hidden>
-            <div class="col-md-3"><label for="dismissal" class="form-label">Dismiss as</label><select id="dismissal" class="form-select"><option value="false_positive">False positive</option><option value="expected">Expected</option></select></div>
-            <div class="col-md-6"><label for="dismissNote" class="form-label">Note</label><input id="dismissNote" class="form-control" maxlength="2000" placeholder="Optional: why"></div>
-            <div class="col-md-3"><button class="btn btn-outline-secondary" type="submit">Dismiss</button></div>
-          </form>
-        </div>
-      </div>
-    </section>
-
     <form id="filters" class="card mb-3">
       <div class="card-body row g-2 align-items-end">
         <div class="col-md-4"><label for="statusFilter" class="form-label">Status</label><select id="statusFilter" class="form-select"><option value="open">Open</option><option value="dismissed">Dismissed</option><option value="promoted">Made into a story or incident</option><option value="all">Every status</option></select></div>
