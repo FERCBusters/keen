@@ -72,6 +72,7 @@
       <select id="retention-mode" class="form-select"><option value="disabled">Keep everything</option><option value="age">Maximum event age</option><option value="count">Maximum number of events</option></select></div>
       <div class="col-md-5" id="retention-value-wrap" hidden><label for="retention-value" id="retention-value-label" class="form-label">Days</label><input id="retention-value" class="form-control" type="number" min="1" step="1"></div></div>
       <p id="retention-explanation" class="form-text mt-2"></p>
+      <p id="retention-anomaly-warning" class="form-text text-warning-emphasis" role="status" hidden>Anomaly detection compares each source with the same hours of earlier weeks and needs four weeks of evidence. A source kept for less than 28 days, or by a number of events, may hold too little: it then raises only collection-failing anomalies, and its Insights tab judges silences by their gaps alone.</p>
       <fieldset class="my-3"><legend class="h6">Source type and rule overrides</legend>
       <p class="form-text">Rule overrides take priority over source types, then the global policy above.</p>
       <div id="retention-overrides"></div>

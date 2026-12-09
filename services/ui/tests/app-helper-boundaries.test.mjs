@@ -490,3 +490,34 @@ test('a changelog with nowhere to show it makes no request', async (t) => {
   assert.equal(await u.api.loadEntityChangelog(null, '/api/v1/risks/r1/changelog'), null);
   assert.deepEqual(requests, []);
 });
+
+test("opening a record marks the person's notifications about it, and a failure leaves the page be", async (t) => {
+  const posted = [];
+  let answer = { marked: 2 };
+  const u = await loadUi('app.js', {
+    vendor: {
+      apiPost: async (path, body) => {
+        posted.push([path, JSON.stringify(body)]);
+        if (answer instanceof Error) throw answer;
+        return answer;
+      },
+    },
+  });
+  t.after(() => u.close());
+  let bells = 0;
+  u.window.keenRefreshBell = () => (bells += 1);
+  await u.api.markRecordNotificationsRead('quiz_round', 'r 1/2');
+  assert.deepEqual(posted, [['/api/v1/me/inbox/records/quiz_round/r%201%2F2/read', '{}']]);
+  assert.equal(bells, 1);
+  // Nothing marked, nothing to refresh.
+  answer = { marked: 0 };
+  await u.api.markRecordNotificationsRead('audit', 'a1');
+  assert.equal(bells, 1);
+  // A page without the bell, or a failed request, carries on.
+  delete u.window.keenRefreshBell;
+  answer = { marked: 1 };
+  await u.api.markRecordNotificationsRead('audit', 'a1');
+  answer = new Error('offline');
+  assert.equal(await u.api.markRecordNotificationsRead('audit', 'a1'), undefined);
+  assert.equal(posted.length, 4);
+});

@@ -441,10 +441,16 @@ async function loadEffectiveness({ force = false } = {}) {
 
 const INSIGHT_STATUS = {
   quiet: ['text-bg-warning', 'Quiet'],
+  failing: ['text-bg-danger', 'Collection failing'],
   active: ['text-bg-success', 'Active'],
+  usual_lull: ['text-bg-secondary', 'Usual lull'],
+  paused: ['text-bg-secondary', 'Collection paused'],
+  disabled: ['text-bg-secondary', 'Not collected'],
   insufficient: ['text-bg-secondary', 'No baseline yet'],
   no_events: ['text-bg-secondary', 'No events'],
 };
+// Statuses that ask for attention on the Events tab too.
+const ATTENTION = { quiet: 'has gone quiet', failing: 'is not being collected' };
 
 function fmtDuration(seconds) {
   const total = Math.max(0, Math.round(Number(seconds) || 0));
@@ -484,9 +490,9 @@ function dailyBarsHtml(series) {
 function renderInsights(data) {
   const status = data.status;
   const [badgeClass, badgeLabel] = INSIGHT_STATUS[status];
-  if (insightsBadge) insightsBadge.hidden = status !== 'quiet';
+  if (insightsBadge) insightsBadge.hidden = !Object.hasOwn(ATTENTION, status);
   if (insightsMeta)
-    insightsMeta.textContent = `${Number(data?.window_events || 0).toLocaleString()} events in the last ${Number(data?.days || 0)} days${data?.sampled ? ` (gap and summary statistics use the most recent ${Number(data.sample_size).toLocaleString()})` : ''}.`;
+    insightsMeta.textContent = `${Number(data?.window_events || 0).toLocaleString()} events in the last ${Number(data?.days || 0)} days${data?.sampled ? ` (repeated summaries use the most recent ${Number(data.sample_size).toLocaleString()})` : ''}.`;
   const trend = data.trend;
   const trendText =
     trend.change_pct === null || trend.change_pct === undefined
@@ -502,14 +508,30 @@ function renderInsights(data) {
     [
       'Event spacing',
       data?.typical_gap_seconds !== null && data?.typical_gap_seconds !== undefined
-        ? `Median gap: ${fmtDuration(data.typical_gap_seconds)}; 90% of sampled gaps are at most ${fmtDuration(data.usual_longest_gap_seconds)}. Events may arrive in batches.`
-        : 'needs at least 3 events in the window',
+        ? `Median gap: ${fmtDuration(data.typical_gap_seconds)}; 90% of the gaps in the last ${Number(data.baseline_weeks)} weeks are at most ${fmtDuration(data.usual_longest_gap_seconds)}. Events may arrive in batches.`
+        : `needs at least 3 events in the last ${Number(data?.baseline_weeks || 0)} weeks`,
+    ],
+    [
+      'Same hours, other weeks',
+      data?.history_short
+        ? `Too little history to compare: ${data.history_from ? `Keen holds this source's events from ${fmtTs(data.history_from)}` : 'Keen holds only events retention keeps for audits and incidents'}; it compares earlier weeks once it holds 3 weeks, which short evidence retention can prevent.`
+        : Number(data?.weeks_compared)
+          ? `Events at this time in ${Number(data.weeks_compared) - Number(data.weeks_silent)} of the ${Number(data.weeks_compared)} nearby weeks compared`
+          : 'no silence to compare at the moment',
     ],
     [
       'Average activity',
       `${Number(data?.average_events_per_day ?? Number(data?.window_events || 0) / Math.max(1, Number(data?.days || 1))).toLocaleString(undefined, { maximumFractionDigits: 2 })} events per day over this ${Number(data?.days || 0)}-day window, including days with no events`,
     ],
     ['Trend', trendText],
+    ...(data?.watch
+      ? [
+          [
+            'Anomaly watch',
+            `${data.watch.sensitivity} sensitivity${data.watch.muted_until ? `; muted until ${fmtTs(data.watch.muted_until)}` : ''}`,
+          ],
+        ]
+      : []),
   ];
   const quiet = Array.isArray(data?.quiet_periods) ? data.quiet_periods : [];
   const spikes = Array.isArray(data?.spikes) ? data.spikes : [];
@@ -535,18 +557,18 @@ function renderInsights(data) {
                 `<tr><td>${esc(fmtTs(p.start))}</td><td>${esc(fmtTs(p.end))}</td><td>${esc(p.label)}</td></tr>`,
             )
             .join('')}</tbody></table>`
-        : '<div class="small-muted">No unusually long gaps between events in this window.</div>',
+        : '<div class="small-muted">No unusually long gaps between events in this window, leaving out the silences the same hours of nearby weeks share.</div>',
     )}
     ${section(
       'Spikes',
       spikes.length
-        ? `<table class="table table-sm mb-0"><thead><tr><th>Day</th><th>Events</th><th>Typical active day</th></tr></thead><tbody>${spikes
+        ? `<table class="table table-sm mb-0"><thead><tr><th>Day</th><th>Events</th><th>Usual for that weekday</th></tr></thead><tbody>${spikes
             .map(
               (sp) =>
                 `<tr><td><a href="${esc(eventFilterHref({ start_date: sp.date, end_date: sp.date, unmapped: false }))}">${esc(isoDateToDisplay(sp.date))}</a></td><td>${esc(sp.count)} <span class="small-muted">(×${esc(sp.ratio)})</span></td><td>${esc(sp.baseline)}</td></tr>`,
             )
             .join('')}</tbody></table>`
-        : `<div class="small-muted">No day stands out against this source's typical active day.</div>`,
+        : `<div class="small-muted">No day stands out against the same weekday of earlier weeks.</div>`,
     )}
     ${section(
       'Repeated summaries',
@@ -578,11 +600,11 @@ async function loadInsights() {
     renderInsights(data);
     const quietNotice = document.getElementById('sourceQuietNotice');
     if (quietNotice && request === 1) {
-      const quiet = data?.status === 'quiet';
-      quietNotice.hidden = !quiet;
+      const attention = Object.hasOwn(ATTENTION, data?.status);
+      quietNotice.hidden = !attention;
       const message = document.getElementById('sourceQuietMessage');
-      if (quiet && message)
-        message.textContent = `${sourceLabel(sourceName, sourceMeta)} has gone quiet. ${data.message}`;
+      if (attention && message)
+        message.textContent = `${sourceLabel(sourceName, sourceMeta)} ${ATTENTION[data.status]}. ${data.message}`;
     }
   } catch (e) {
     if (request !== insightsRequest) return;

@@ -80,6 +80,7 @@ export const LINK_WORDS = {
   sources: 'evidence connections collectors integrations ingest',
   stories: 'narratives timelines activity',
   incidents: 'breaches response activity',
+  anomalies: 'spikes quiet alerts unusual activity',
   audits: 'audit assessment sampling review',
   map: 'graph relationships links',
   chat: 'assistant ask',

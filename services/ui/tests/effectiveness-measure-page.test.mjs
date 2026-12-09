@@ -67,7 +67,7 @@ const entries = [
 ];
 
 async function measurePage(t, options = {}) {
-  const state = { removed: [], posted: [] };
+  const state = { removed: [], posted: [], marked: [] };
   const ui = await page(t, 'isms-effectiveness-measure', {
     query: options.query ?? '&id=m1',
     me: options.me || { is_admin: true },
@@ -102,6 +102,10 @@ async function measurePage(t, options = {}) {
       return { ok: true };
     },
     post: async (u, b) => {
+      if (u.pathname.startsWith('/api/v1/me/inbox/')) {
+        state.marked.push(u.pathname);
+        return { marked: 0 };
+      }
       state.posted.push({ path: u.pathname, body: JSON.parse(JSON.stringify(b)) });
       if (u.pathname.endsWith('/submission-secret')) {
         if (options.postFail) throw new Error('Secret refused');
@@ -121,8 +125,10 @@ async function measurePage(t, options = {}) {
 }
 
 test('effectiveness measure details render with threshold state and linked controls', async (t) => {
-  const { ui } = await measurePage(t);
+  const { ui, state } = await measurePage(t);
   assert.equal(ui.el('measureTitle').textContent, '<b>Patch latency</b>');
+  // Opening the measure marks the notifications about its results as read.
+  assert.deepEqual(state.marked, ['/api/v1/me/inbox/records/measure/m1/read']);
   assert.equal(ui.document.title, 'Keen - <b>Patch latency</b>');
   assert.equal(ui.el('measureMeta').textContent, 'A · key: patch-latency · 3 metric entries');
   assert.equal(ui.el('measureNotes').textContent, 'No notes recorded.');

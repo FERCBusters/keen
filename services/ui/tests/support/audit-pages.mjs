@@ -200,6 +200,8 @@ export async function auditPage(t, options = {}) {
       return { ok: true };
     },
     post: async (u, b) => {
+      // Opening the audit marks the notification about it as read.
+      if (u.pathname === '/api/v1/me/inbox/records/audit/a1/read') return { marked: 0 };
       state.posted.push({ path: u.pathname, body: plain(b) });
       if (options.post) return options.post(u, b, state);
       return { ok: true };

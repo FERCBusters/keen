@@ -96,12 +96,19 @@ class OutboundWebhookConfig:
     def from_settings(cls, *, event: str = "created") -> "OutboundWebhookConfig":
         """Build a config from env.
 
-        event: "created" (new thread) or "reply" (new post on existing thread).
+        event: "created" (new thread), "reply" (new post on existing thread)
+        or "anomaly" (an anomaly opened, or sources joined one). Every event
+        shares the generic headers, signing secret and timeout.
         """
 
-        # Anything other than a reply reads the comment URLs.
+        # Anything other than a reply or an anomaly reads the comment URLs.
         ev = (event or "created").strip().lower()
-        if ev == "reply":
+        if ev == "anomaly":
+            slack_raw = settings.anomaly_webhook_slack_urls
+            teams_raw = settings.anomaly_webhook_teams_urls
+            gchat_raw = settings.anomaly_webhook_google_chat_urls
+            generic_raw = settings.anomaly_webhook_generic_urls
+        elif ev == "reply":
             use_fallback = settings.comment_reply_webhook_use_comment_urls_if_empty
 
             slack_raw = settings.comment_reply_webhook_slack_urls or (
@@ -147,6 +154,17 @@ class OutboundWebhookConfig:
 
 CREATED = "keen.comment.created"
 REPLIED = "keen.comment.replied"
+ANOMALY_OPENED = "keen.anomaly.opened"
+ANOMALY_CORRELATED = "keen.anomaly.correlated"
+ANOMALY_TYPES = (ANOMALY_OPENED, ANOMALY_CORRELATED)
+
+
+def build_anomaly_payload(
+    *, event_type: str, anomaly: dict[str, Any], link: str
+) -> dict[str, Any]:
+    """The canonical JSON an anomaly sends: what changed and where to review
+    it. It carries counts and source names, never an event's content."""
+    return {"type": event_type, "anomaly": anomaly, "links": {"record": link}}
 
 
 def build_generic_payload(
@@ -258,21 +276,61 @@ def _compact_text(payload: dict[str, Any], table: dict[int, str] | None = None) 
     return f"{head}\n\n{body}".strip() + ctrl_part + link_part
 
 
+def _anomaly_text(payload: dict[str, Any], table: dict[int, str] | None = None) -> str:
+    """A plain-text summary of an anomaly; source names come from evidence
+    sources and are neutralised like any other untrusted text."""
+    anomaly = payload.get("anomaly") or {}
+    correlated = payload.get("type") == ANOMALY_CORRELATED
+    head = "Sources changed together" if correlated else "Anomaly detected"
+    lines = [f"{head}: {_plain(anomaly.get('title') or 'a source', table)}"]
+    if anomaly.get("started_at"):
+        lines.append(f"Started: {_plain(anomaly['started_at'], table)} UTC")
+    for member in (anomaly.get("members") or [])[:12]:
+        kind = str(member.get("kind") or "")
+        name = _plain(member.get("label") or member.get("source") or "", table)
+        if kind == "spike":
+            lines.append(
+                f"{name}: {int(member.get('observed_events') or 0)} events, about "
+                f"{round(float(member.get('expected_events') or 0))} usual"
+            )
+        else:
+            lines.append(f"{name}: {kind.replace('_', ' ')}")
+    if anomaly.get("broad"):
+        lines.append("Most watched sources changed: check Keen's own collection first.")
+    link = str((payload.get("links") or {}).get("record") or "")
+    if link:
+        lines.append(f"Open: {link}")
+    return "\n".join(lines)
+
+
+def _text(payload: dict[str, Any], table: dict[int, str] | None = None) -> str:
+    if payload.get("type") in ANOMALY_TYPES:
+        return _anomaly_text(payload, table)
+    return _compact_text(payload, table)
+
+
+_EMOJI = {
+    REPLIED: ":speech_balloon:",
+    ANOMALY_OPENED: ":warning:",
+    ANOMALY_CORRELATED: ":link:",
+}
+
+
 def slack_payload(payload: dict[str, Any]) -> dict[str, Any]:
     links = payload.get("links") or {}
     link = str(links.get("record") or "")
-    text = _compact_text(payload, _SLACK_TEXT)
+    text = _text(payload, _SLACK_TEXT)
 
     # Slack supports mrkdwn and <url|label>.
     if link:
         text = text.replace(f"Open: {link}", f"Open: <{link}|View in Keen>")
 
-    emoji = ":speech_balloon:" if payload.get("type") == REPLIED else ":memo:"
+    emoji = _EMOJI.get(str(payload.get("type")), ":memo:")
     return {"text": f"{emoji} {text}"}
 
 
 def google_chat_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    return {"text": _compact_text(payload, _CHAT_TEXT)}
+    return {"text": _text(payload, _CHAT_TEXT)}
 
 
 def teams_payload(payload: dict[str, Any]) -> dict[str, Any]:
@@ -281,19 +339,26 @@ def teams_payload(payload: dict[str, Any]) -> dict[str, Any]:
     is_reply = payload.get("type") == REPLIED
 
     # Microsoft Teams Incoming Webhook (MessageCard)
-    record = payload.get("record") or {}
-    title = _plain(
-        record.get("label") or ("New reply" if is_reply else "New comment"),
-        _TEAMS_TEXT,
-    )
-    txt = _compact_text(payload, _TEAMS_TEXT)
+    if payload.get("type") in ANOMALY_TYPES:
+        title = _plain(
+            (payload.get("anomaly") or {}).get("title") or "Anomaly", _TEAMS_TEXT
+        )
+        summary = "Keen anomaly"
+    else:
+        record = payload.get("record") or {}
+        title = _plain(
+            record.get("label") or ("New reply" if is_reply else "New comment"),
+            _TEAMS_TEXT,
+        )
+        summary = "Keen comment reply" if is_reply else "Keen comment"
+    txt = _text(payload, _TEAMS_TEXT)
     if link:
         # MessageCard supports basic markdown links.
         txt += f"\n\n[View in Keen]({link})"
     return {
         "@type": "MessageCard",
         "@context": "https://schema.org/extensions",
-        "summary": "Keen comment reply" if is_reply else "Keen comment",
+        "summary": summary,
         "title": f"Keen: {title}",
         "text": txt,
     }
@@ -361,7 +426,22 @@ def _send_many(
 def send_comment_created_webhooks(
     config: OutboundWebhookConfig, generic_payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Send the 'comment created' webhook fanout.
+    """Send the 'comment created' webhook fanout."""
+    return _fan_out(config, generic_payload)
+
+
+def send_anomaly_webhooks(
+    config: OutboundWebhookConfig, generic_payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Send an anomaly's webhook fanout; its payload's ``type`` is one of
+    ANOMALY_TYPES."""
+    return _fan_out(config, generic_payload)
+
+
+def _fan_out(
+    config: OutboundWebhookConfig, generic_payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Send one payload to every configured destination.
 
     Returns a dict with counts by channel (best-effort).
     Raises _TemporarySendError for retry-worthy errors.
@@ -449,4 +529,4 @@ def send_comment_reply_webhooks(
     `type` should be `keen.comment.replied`.
     """
 
-    return send_comment_created_webhooks(config, generic_payload)
+    return _fan_out(config, generic_payload)

@@ -45,6 +45,8 @@ PERMISSIONS = (
     "incident.read",
     "incident.manage",
     "incident.delete",
+    "anomaly.read",
+    "anomaly.manage",
     "comment.create",
     "comment.delete",
     "stories.read",
@@ -111,6 +113,9 @@ INCIDENT_MANAGE = any_of("incident.manage")
 INCIDENT_DELETE = either(
     {"incident.delete", "incident.read"}, {"incident.delete", "incident.manage"}
 )
+# anomaly.manage includes anomaly reads.
+ANOMALY_READ = any_of("anomaly.read", "anomaly.manage")
+ANOMALY_MANAGE = any_of("anomaly.manage")
 # quiz.manage includes quiz reads; a person sits the quizzes assigned to them
 # without either permission (OBJECT_RULES).
 QUIZ_READ = any_of("quiz.read", "quiz.manage")
@@ -262,6 +267,13 @@ OBJECT_RULES = {
     "DELETE /v1/incidents/{incident_id}/attachments/{attachment_id}": (
         "The file must be one of that incident's."
     ),
+    "POST /v1/anomalies/{anomaly_id}/promote": (
+        "A story also needs stories.manage, an incident incident.manage; events "
+        "are sampled into it only for an author who may read them."
+    ),
+    "PUT /v1/anomalies/watches": (
+        "Only a source Keen holds events from, or already watches."
+    ),
     "GET /v1/stats/controls": "Evidence counts need events.read.",
     "GET /v1/quizzes/{quiz_id}": "quiz.read sees the questions without their answers.",
     "GET /v1/quizzes/{quiz_id}/results": (
@@ -290,6 +302,10 @@ OBJECT_RULES = {
         "record, reads it without isms.read; linked documents then appear by title only."
     ),
     "POST /v1/me/inbox/{item_id}/read": "The notification must belong to the account.",
+    "POST /v1/me/inbox/records/{record_type}/{record_id}/read": (
+        "Marks only the account's own notifications about the record, and only those "
+        "it can open; the answer is how many it marked."
+    ),
     "DELETE /v1/me/mcp/grants/{grant_id}": "The connection must belong to the account.",
     "POST /v1/me/mcp/consent": (
         "Grants only scopes the account's own permissions cover, within those the "
@@ -579,6 +595,14 @@ POLICY = {
     "POST /v1/incidents/{incident_id}/attachments": INCIDENT_MANAGE,
     "GET /v1/incidents/{incident_id}/attachments/{attachment_id}/download": SIGNED_IN,
     "DELETE /v1/incidents/{incident_id}/attachments/{attachment_id}": INCIDENT_MANAGE,
+    "GET /v1/anomalies": ANOMALY_READ,
+    "GET /v1/anomalies/watches": ANOMALY_READ,
+    "PUT /v1/anomalies/watches": ANOMALY_MANAGE,
+    "GET /v1/anomalies/{anomaly_id}": ANOMALY_READ,
+    "GET /v1/anomalies/{anomaly_id}/changelog": ANOMALY_READ,
+    "POST /v1/anomalies/{anomaly_id}/dismiss": ANOMALY_MANAGE,
+    "POST /v1/anomalies/{anomaly_id}/reopen": ANOMALY_MANAGE,
+    "POST /v1/anomalies/{anomaly_id}/promote": ANOMALY_MANAGE,
     "GET /v1/stats/summary": SIGNED_IN,
     # --- Quizzes -------------------------------------------------------------------
     "GET /v1/quizzes": QUIZ_READ,
@@ -780,6 +804,7 @@ POLICY = {
     "POST /v1/me/inbox/read-all": SIGNED_IN,
     "GET /v1/me/inbox/summary": SIGNED_IN,
     "POST /v1/me/inbox/{item_id}/read": SIGNED_IN,
+    "POST /v1/me/inbox/records/{record_type}/{record_id}/read": SIGNED_IN,
     "GET /v1/me/mcp": SIGNED_IN,
     "POST /v1/me/mcp/consent/view": SIGNED_IN,
     "POST /v1/me/mcp/consent": SIGNED_IN,

@@ -22,6 +22,7 @@ OWNERS = {
     "soa": "soa",
     "stories": "stories",
     "incidents": "incidents",
+    "anomalies": "anomalies",
     "quizzes": "quizzes",
 }
 ISMS_OWNERS = {

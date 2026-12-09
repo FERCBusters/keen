@@ -311,6 +311,8 @@ test('meeting minutes offer to join a story from their own page', async (t) => {
       throw new Error('Unexpected GET ' + u);
     },
     post: async (u, body) => {
+      // Opening the minutes marks their notification as read.
+      if (u.pathname === '/api/v1/me/inbox/records/meeting/m1/read') return { marked: 0 };
       posted.push([u.pathname, plain(body)]);
       included = [OPEN[1]];
       return { ok: true };

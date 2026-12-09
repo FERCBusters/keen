@@ -706,6 +706,17 @@ class Settings(MospSettings):
     # HTTP timeout for outbound webhook requests.
     comment_webhook_timeout_seconds: float = Field(default=6.0)
 
+    # -----------------------------------------------------------------------------
+    # Anomalies
+    # -----------------------------------------------------------------------------
+    # Comma / whitespace separated webhook URLs told when an anomaly opens, or
+    # when sources that do not usually move together join one. Generic
+    # deliveries use the comment webhooks' headers, signing secret and timeout.
+    anomaly_webhook_slack_urls: str = Field(default="")
+    anomaly_webhook_teams_urls: str = Field(default="")
+    anomaly_webhook_google_chat_urls: str = Field(default="")
+    anomaly_webhook_generic_urls: str = Field(default="")
+
     # Current-password checks for password changes, per signed-in account.
     password_change_rate_limit_per_account: int = Field(default=15)
 

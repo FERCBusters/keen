@@ -157,8 +157,13 @@ test('meeting minutes render attendees, sanitised notes and safe supporting link
     controls,
     clauses,
   };
-  const { ui } = await detail(t, 'isms-meeting', { path: '/api/v1/isms/meetings/x1', row });
+  const { ui, posted } = await detail(t, 'isms-meeting', {
+    path: '/api/v1/isms/meetings/x1',
+    row,
+  });
   assert.equal(ui.el('meetingTitle').textContent, row.title);
+  // Opening the minutes marks the notification about them as read.
+  assert.deepEqual(posted, [{ path: '/api/v1/me/inbox/records/meeting/x1/read', body: {} }]);
   assert.equal(ui.el('meetingMeta').textContent, '2026-02-01 · 09:00-10:00');
   assert.equal(ui.el('meetingNotes').querySelector('script'), null);
   assert.equal(ui.el('meetingNotes').querySelector('p').textContent, 'Agreed');

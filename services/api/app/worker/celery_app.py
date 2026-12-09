@@ -114,6 +114,12 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.tasks.rule_suggestions_task",
         "schedule": crontab(minute=50, hour="*/6"),
     },
+    # Judge every source's latest hours for anomalies, once its hours have
+    # ended and most collection runs have reported them.
+    "anomaly-detection-hourly": {
+        "task": "app.worker.tasks.detect_anomalies_task",
+        "schedule": crontab(minute=20),
+    },
     # Remove inbox notifications read long ago.
     "inbox-housekeeping-daily": {
         "task": "app.worker.tasks.inbox_housekeeping_task",

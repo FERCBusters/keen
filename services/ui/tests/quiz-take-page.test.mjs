@@ -60,6 +60,7 @@ async function sitting(
   t,
   { query = '&round=r1', start = attempt(), get, put, post, confirm } = {},
 ) {
+  const marked = [];
   const ui = await page(t, 'quiz-take', {
     me: { can_view_quizzes: false },
     query,
@@ -73,12 +74,16 @@ async function sitting(
     },
     get,
     put,
-    post:
-      post ||
-      (async (url, body) => {
-        if (url.pathname.endsWith('/attempt')) return start;
-        throw new Error(`Unexpected POST ${url.pathname} ${JSON.stringify(body)}`);
-      }),
+    post: async (url, body) => {
+      // Opening the attempt marks its round's notification as read.
+      if (url.pathname.startsWith('/api/v1/me/inbox/')) {
+        marked.push(url.pathname);
+        return { marked: 0 };
+      }
+      if (post) return post(url, body);
+      if (url.pathname.endsWith('/attempt')) return start;
+      throw new Error(`Unexpected POST ${url.pathname} ${JSON.stringify(body)}`);
+    },
   });
   await settle(
     () =>
@@ -96,13 +101,13 @@ async function sitting(
     area.value = text;
     area.dispatchEvent(new ui.window.Event('input', { bubbles: true }));
   };
-  return { ui, prompts, choose, write };
+  return { ui, prompts, choose, write, marked };
 }
 
 test('a sitting saves each page as it is left and hands in the last', async (t) => {
   const saved = [];
   let handedIn;
-  const { ui, prompts, choose, write } = await sitting(t, {
+  const { ui, prompts, choose, write, marked } = await sitting(t, {
     put: async (url, body) => {
       saved.push([url.pathname, JSON.parse(JSON.stringify(body))]);
       return { id: 'a1', pages_saved: 1 };
@@ -182,6 +187,7 @@ test('a sitting saves each page as it is left and hands in the last', async (t) 
   );
   assert.equal(ui.el('reward').textContent.trim(), '+175 points');
   assert.equal(ui.el('reviewCard').hidden, true);
+  assert.deepEqual(marked, ['/api/v1/me/inbox/records/quiz_round/r1/read']);
 });
 
 test('handing in with questions unanswered asks first', async (t) => {
@@ -298,7 +304,7 @@ test('a finished attempt opens on its result, with the review when answers show'
       },
     ],
   });
-  const { ui } = await sitting(t, {
+  const { ui, marked } = await sitting(t, {
     query: '&attempt=a1',
     get: async (url) => {
       assert.equal(url.pathname, '/api/v1/me/quizzes/attempts/a1');
@@ -306,6 +312,7 @@ test('a finished attempt opens on its result, with the review when answers show'
     },
   });
   assert.equal(ui.el('resultHeading').textContent, 'Not this time');
+  assert.deepEqual(marked, ['/api/v1/me/inbox/records/quiz_round/r1/read']);
   assert.ok(ui.el('resultScore').textContent.includes('pass mark 60% · not passed'));
   assert.equal(ui.el('resultNote').textContent, '');
   assert.equal(ui.el('reviewCard').hidden, false);

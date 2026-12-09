@@ -199,11 +199,17 @@ function _patchIsmsNavDropdown() {
   navRoot.dataset.ismsDropdownPatched = '1';
 }
 
-// Activity gathers the record of what happened: evidence and its sources, and
-// the stories and incidents made from it. Each entry is the design system's own
+// Activity gathers the record of what happened: evidence and its sources, the
+// anomalies found in them, and the stories and incidents made from it. Each entry is the design system's own
 // link, kept only where its permission and feature let the reader open it, so
 // the menu holds what the separate links would have shown, or is left out.
-const ACTIVITY_PAGES = ['/events.html', '/sources.html', '/stories.html', '/incidents.html'];
+const ACTIVITY_PAGES = [
+  '/events.html',
+  '/sources.html',
+  '/anomalies.html',
+  '/stories.html',
+  '/incidents.html',
+];
 
 function _groupActivityNav(me) {
   const top = [
@@ -543,6 +549,21 @@ export function withIncidentsLink(links) {
   return list;
 }
 
+// Anomalies follow Incidents for accounts that may read them; the Activity menu
+// places them beside Sources.
+export function withAnomaliesLink(links) {
+  const list = [...links];
+  if (list.some((link) => link?.key === 'anomalies')) return list;
+  const after = list.findIndex((link) => link?.key === 'incidents');
+  list.splice(after < 0 ? list.length : after + 1, 0, {
+    key: 'anomalies',
+    label: 'Anomalies',
+    href: '/anomalies.html',
+    requireAny: ['is_admin', 'can_view_anomalies'],
+  });
+  return list;
+}
+
 // The Map follows Incidents, Stories or Audits and is offered to everyone signed in:
 // it shows each person only the records they can open.
 export function withMapLink(links) {
@@ -606,6 +627,22 @@ export function navSearch(search) {
   };
 }
 
+// Opening a record marks the signed-in person's notifications about it as read,
+// however they reached it: the inbox, an email, the home page or a list. Each
+// page a notification links to calls this once its record has loaded. A
+// failure leaves the notifications unread and the page as it is.
+export async function markRecordNotificationsRead(type, id) {
+  try {
+    const result = await apiPost(
+      `/api/v1/me/inbox/records/${encodeURIComponent(type)}/${encodeURIComponent(id)}/read`,
+      {},
+    );
+    if (result.marked) window.keenRefreshBell?.();
+  } catch {
+    // The bell keeps its count until the next visit.
+  }
+}
+
 // The bell's notification kinds: unread comments for everyone, and suggested
 // mapping rules for administrators. Several kinds make the bell a menu.
 export function bellItems(me) {
@@ -655,7 +692,11 @@ async function initialiseNavbar(...args) {
   const me = await _mospInitNavbar({
     ...cfg,
     links: withSearchWords(
-      withChatLink(withMapLink(withIncidentsLink(withStoriesLink(withoutDiaryLink(cfg.links))))),
+      withChatLink(
+        withMapLink(
+          withAnomaliesLink(withIncidentsLink(withStoriesLink(withoutDiaryLink(cfg.links)))),
+        ),
+      ),
     ),
     search: navSearch(cfg.search),
     auth: { ...cfg.auth, meCacheMs: 0 },

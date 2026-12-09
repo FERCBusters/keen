@@ -115,6 +115,7 @@ async function auditPage(t, options = {}) {
     patched: [],
     put: null,
     posted: [],
+    marked: [],
   };
   const fail = options.fail || {};
   const ui = await page(t, 'audit', {
@@ -213,6 +214,10 @@ async function auditPage(t, options = {}) {
       return { ok: true };
     },
     post: async (u, b) => {
+      if (u.pathname.startsWith('/api/v1/me/inbox/')) {
+        state.marked.push(u.pathname);
+        return { marked: 0 };
+      }
       state.posted.push({ path: u.pathname, body: plain(b) });
       if (options.postFail) throw new Error('Post rejected');
       if (u.pathname === '/api/v1/isms/people') {
@@ -234,8 +239,10 @@ async function auditPage(t, options = {}) {
 }
 
 test('audit page renders details, KPIs, people, findings and evidence with hostile text inert', async (t) => {
-  const { ui } = await auditPage(t);
+  const { ui, state } = await auditPage(t);
   assert.equal(ui.el('title').textContent, baseAudit().title);
+  // Opening the audit marks the notification about it as read.
+  assert.deepEqual(state.marked, ['/api/v1/me/inbox/records/audit/a1/read']);
   assert.equal(ui.el('meta').querySelector('img'), null);
   assert.match(ui.el('meta').textContent, /A · External · Open · 2026-01-01 → 2026-01-31/);
   assert.match(ui.el('sampleEventLink').href, /events\.html\?framework=A$/);

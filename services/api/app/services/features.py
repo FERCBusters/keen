@@ -12,12 +12,15 @@ from app.db.models import ManagedConfiguration, ManagedConfigurationRevision
 
 CONFIG_NAME = "features"
 
-# Ordered parents precede children. Keys are stable API identifiers.
+# Each child follows its parent, within the parent's block, as the admin
+# page shows them. Keys are stable API identifiers.
 DEFINITIONS = (
     ("controls", "Controls workspace", None),
     ("clauses", "Clauses workspace", None),
     ("evidence", "Evidence browsing and downloads", None),
+    ("event_sampling", "Event sampling as PDF or audit evidence", "evidence"),
     ("sources", "Sources workspace", None),
+    ("anomalies", "Anomaly detection", "sources"),
     ("visualisations", "Visualisations", None),
     ("map", "Map", None),
     ("explorer", "Home overview", None),
@@ -43,7 +46,6 @@ DEFINITIONS = (
     ("audits", "Audits", None),
     ("audit_scheduling", "Scheduled audits", "audits"),
     ("sampling", "Evidence and entity sampling into audits", "audits"),
-    ("event_sampling", "Event sampling as PDF or audit evidence", "evidence"),
     ("comments", "Comments", None),
     ("stories", "Stories", None),
     ("incidents", "Incidents", None),

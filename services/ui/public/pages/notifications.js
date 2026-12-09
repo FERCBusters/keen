@@ -17,6 +17,8 @@ const ICONS = {
   quiz_round: 'bi-patch-question',
   meeting_minutes: 'bi-journal-text',
   measure_outside: 'bi-graph-down-arrow',
+  anomaly_opened: 'bi-activity',
+  anomaly_correlated: 'bi-diagram-3',
 };
 const $ = (suffix) => document.getElementById(`inbox-${suffix}`);
 let items = [],

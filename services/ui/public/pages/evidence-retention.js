@@ -1,6 +1,10 @@
 import { errorText, apiGet, apiPost, apiPut, confirmAction, esc, toast } from '/app.js';
 
-export function initEvidenceRetention(isAdmin) {
+// Anomaly detection compares a source with earlier weeks; a policy keeping
+// less than this many days, or a count of events, may leave too little.
+const ANOMALY_DAYS = 28;
+
+export function initEvidenceRetention(isAdmin, { anomalies = false } = {}) {
   if (!isAdmin) return;
   const $ = (id) => document.getElementById(`retention-${id}`);
   const endpoint = '/api/v1/admin/evidence-retention';
@@ -87,6 +91,19 @@ export function initEvidenceRetention(isAdmin) {
       value: $('mode').value === 'disabled' ? null : Number($('value').value),
     };
   }
+  // While anomaly detection is on, warn about any policy that may keep too
+  // little history for it.
+  function anomalyWarning() {
+    const p = payload();
+    $('anomaly-warning').hidden =
+      !anomalies ||
+      ![p, ...p.overrides].some(
+        (item) => item.mode === 'count' || (item.mode === 'age' && item.value < ANOMALY_DAYS),
+      );
+  }
+  $('form').addEventListener('input', anomalyWarning);
+  $('form').addEventListener('change', anomalyWarning);
+  $('overrides').addEventListener('click', anomalyWarning);
   function summary(p) {
     return `${p.eligible_events.toLocaleString()} events currently eligible; ${p.audit_protected_events.toLocaleString()} audit-protected; ${p.total_events.toLocaleString()} events in total.`;
   }
@@ -105,6 +122,7 @@ export function initEvidenceRetention(isAdmin) {
         explain();
         $('overrides').replaceChildren();
         for (const item of data.overrides) addOverride(item);
+        anomalyWarning();
         const params = new URLSearchParams(location.search);
         const rule = params.get('retention_rule'),
           source = params.get('retention_source');

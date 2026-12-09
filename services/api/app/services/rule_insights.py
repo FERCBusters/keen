@@ -1,11 +1,13 @@
 """Activity and consolidation insights for mapping rules.
 
 A rule's activity comes from the rule mappings it made for events in the
-window, judged against its own rhythm with the quiet test Sources use: a rule
-is quiet once its current silence is more than twice its usual longest gap
-between matches, and more than an hour. Its source is checked as well, so a
-rule that stopped matching while its source kept sending events is told apart
-from one whose source went quiet.
+window, judged against its own rhythm with the silence test Sources use
+(``app.services.activity_baseline``): a rule's silence is long once it is more
+than twice its usual longest gap between matches, and more than an hour, and
+it is quiet unless the same hours of nearby weeks in the window were mostly
+silent too. Its source is checked as well, so a rule that stopped matching
+while its source kept sending events is told apart from one whose source went
+quiet.
 
 Consolidation suggestions compare the saved rules with each other, and the
 events they matched with each other. They are suggestions for a person to
@@ -14,9 +16,7 @@ review; nothing here changes a rule or a mapping.
 
 from __future__ import annotations
 
-from bisect import bisect_right
 from datetime import datetime, timedelta
-from itertools import accumulate
 from typing import Any
 
 from mosp.core.datetime_utils import utc_now_naive
@@ -28,14 +28,22 @@ from sqlalchemy.orm import Session, aliased
 
 from app.core.cache import cached_json
 from app.db.models import Event, Mapping
+from app.services.activity_baseline import (
+    DEFAULT_SENSITIVITY,
+    MIN_EVENTS_FOR_BASELINE,
+    QUIET_FLOOR_SECONDS,
+    SENSITIVITIES,
+    Totals,
+    gap_percentile,
+    hour_start,
+    nearby_weeks,
+)
 from app.services.event_filters import statement_cancelled
 from app.services.managed_configurations import get_rules
 from app.services.mapping_provenance import rule_of_rationale
 from app.services.rule_sources import MAX_SOURCES, distinct_sources, reads_source
 from app.services.source_insights import (
     DEFAULT_DAYS,
-    MIN_EVENTS_FOR_BASELINE,
-    QUIET_FLOOR_SECONDS,
     clean_days,
     humanise_seconds,
 )
@@ -129,7 +137,7 @@ def _insights(rules: dict, window_days: int, clock: datetime, db: Session) -> di
             activity.get(rule["id"]),
             sources,
             reads[id(rule)],
-            clock,
+            (start, clock),
             window_days,
             outranked.get(rule["id"]),
         )
@@ -266,25 +274,8 @@ def _reads_several(when: dict) -> bool:
     return not when.get("source") and bool(when.get("source_regex"))
 
 
-def _usual_longest_gap(hours: dict[int, int]) -> float:
-    """The 90th percentile of the gaps between matches, estimated from hourly counts.
-
-    Matches within an hour are taken as evenly spaced through it, and the gap
-    between two busy hours as the distance between them.
-    """
-    ordered = sorted(hours.items())
-    gaps = [(3600 / count, count - 1) for _, count in ordered if count > 1]
-    gaps += [
-        ((later - earlier) * 3600, 1)
-        for (earlier, _), (later, _) in zip(ordered, ordered[1:])
-    ]
-    gaps.sort()
-    # The position the Sources percentile reads, counting each gap by its weight.
-    counted = list(accumulate(weight for _, weight in gaps))
-    return gaps[bisect_right(counted, round(0.9 * (counted[-1] - 1)))][0]
-
-
-def _status(rule, activity, sources, read, clock, window_days, outranked_by) -> dict:
+def _status(rule, activity, sources, read, window, window_days, outranked_by) -> dict:
+    start, clock = window
     when = rule["when"]
     source = when.get("source")
     if source:
@@ -362,8 +353,10 @@ def _status(rule, activity, sources, read, clock, window_days, outranked_by) -> 
                 "baseline to compare against yet."
             ),
         }
-    usual = _usual_longest_gap(activity["hours"])
-    threshold = max(2 * usual, QUIET_FLOOR_SECONDS)
+    usual = gap_percentile(activity["hours"], 0.9)
+    threshold = max(
+        SENSITIVITIES[DEFAULT_SENSITIVITY].quiet_factor * usual, QUIET_FLOOR_SECONDS
+    )
     result["usual_longest_gap_seconds"] = round(usual)
     result["quiet_threshold_seconds"] = round(threshold)
     if since_last <= threshold:
@@ -371,6 +364,24 @@ def _status(rule, activity, sources, read, clock, window_days, outranked_by) -> 
             **result,
             "status": "active",
             "message": f"Last matched {humanise_seconds(since_last)} ago.",
+        }
+    weeks = nearby_weeks(
+        Totals(activity["hours"]),
+        activity["last"],
+        clock,
+        # Before its first match in the window, a rule's silence says nothing.
+        available_from=max(start, hour_start(min(activity["hours"]))),
+        available_to=clock,
+    )
+    if weeks.usually_silent:
+        return {
+            **result,
+            "status": "usual_lull",
+            "message": (
+                f"No matches for {humanise_seconds(since_last)}, as usual for this "
+                f"time of the week: the same hours had no matches in {weeks.silent} "
+                f"of the {weeks.compared} nearby weeks compared."
+            ),
         }
     quiet = (
         f"No matches for {humanise_seconds(since_last)}; 90% of the gaps between "

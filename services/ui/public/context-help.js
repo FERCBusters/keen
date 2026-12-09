@@ -150,6 +150,12 @@ const topics = {
     'An incident is the working record of something that went wrong: its coordinator and experts, notes kept as it unfolds, its status, and the events, stories, records, controls and outside pages it concerns.',
     'Start an incident here or from the record that raised it, name its people, then gather events from their own Incidents tab and other records from Linked records. The guide covers who can see what.',
   ],
+  anomalies: [
+    'Anomalies',
+    'using-events.html#anomalies',
+    "An anomaly is a change in a source's rhythm: a spike, a source gone quiet, or collection that keeps failing, judged against the source's own history. Sources that change together share one.",
+    'Dismiss an anomaly, or make a story or an incident from it; nothing is created until you choose. Watched sources set how readily each source is reported.',
+  ],
   map: [
     'Map',
     'using-operations.html#map',
@@ -317,6 +323,7 @@ const pages = {
   comments: 'comments',
   stories: 'stories',
   incidents: 'incidents',
+  anomalies: 'anomalies',
   map: 'map',
   sources: 'sources',
   source: 'sources',

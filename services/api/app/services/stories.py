@@ -750,6 +750,16 @@ def _add_items(db: Session, user: User, row: Story, drafts: list[DraftItem]) -> 
 
 
 def create_story(*, payload: StoryPayload, framework, user, db, context):
+    row = build_story(
+        payload=payload, framework=framework, user=user, db=db, context=context
+    )
+    db.commit()
+    return output(db, user, row, framework_parameter(framework))
+
+
+def build_story(*, payload: StoryPayload, framework, user, db, context) -> Story:
+    """Create a story in the caller's transaction, which commits it; a domain
+    operation that makes a story alongside its own change uses this."""
     require_manage(db, user)
     now = _utcnow()
     row = Story(
@@ -768,8 +778,7 @@ def create_story(*, payload: StoryPayload, framework, user, db, context):
     _assign(db, row, fw, payload)
     after = _history(db, row, fw, item_count=added)
     _record(db, row, "created", None, after, user, context)
-    db.commit()
-    return output(db, user, row, fw)
+    return row
 
 
 def update_story(*, story_id, payload: StoryPayload, framework, user, db, context):

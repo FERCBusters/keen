@@ -2,7 +2,17 @@
 // Mitigator's trophy, the points earned and, when the quiz shows them, the
 // right answers. Answers on a page are saved as the person moves on from it,
 // so leaving part-way loses only the page on screen.
-import { errorText, initNavbar, apiGet, apiPost, apiPut, confirmAction, esc, toast } from '/app.js';
+import {
+  errorText,
+  initNavbar,
+  apiGet,
+  apiPost,
+  apiPut,
+  confirmAction,
+  esc,
+  toast,
+  markRecordNotificationsRead,
+} from '/app.js';
 import { dateText, mascotHtml, scoreText, TROPHIES } from '/pages/quiz-common.js';
 
 const $ = (id) => document.getElementById(id);
@@ -246,14 +256,21 @@ $('handIn').addEventListener('click', async () => {
   }
 });
 
+// An attempt opened, from the inbox or from My quizzes, marks its round's
+// notification as read.
+function opened(attempt) {
+  render(attempt);
+  markRecordNotificationsRead('quiz_round', attempt.round_id);
+}
+
 async function load() {
   const attemptId = params.get('attempt');
   const roundId = params.get('round');
   try {
     if (attemptId) {
-      render(await apiGet(`/api/v1/me/quizzes/attempts/${encodeURIComponent(attemptId)}`));
+      opened(await apiGet(`/api/v1/me/quizzes/attempts/${encodeURIComponent(attemptId)}`));
     } else if (roundId) {
-      render(await apiPost(`/api/v1/me/quizzes/rounds/${encodeURIComponent(roundId)}/attempt`, {}));
+      opened(await apiPost(`/api/v1/me/quizzes/rounds/${encodeURIComponent(roundId)}/attempt`, {}));
     } else {
       toast(status, 'Open a quiz from My quizzes on your account page.', 'warning');
     }

@@ -59,6 +59,7 @@ import {
   userPillHtml,
   safeExternalHref,
   canViewAudits,
+  markRecordNotificationsRead,
 } from '/app.js';
 
 const me = await initNavbar();
@@ -2179,6 +2180,7 @@ document.getElementById('deleteAudit')?.addEventListener('click', async () => {
 await loadAttendeeUsers();
 await loadAttendeePeople();
 await loadAudit();
+if (audit) markRecordNotificationsRead('audit', audit.id);
 focusRequestedSection();
 
 // The new-audit wizard can open the audit at its report notes.

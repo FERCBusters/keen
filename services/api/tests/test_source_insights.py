@@ -9,9 +9,21 @@ from datetime import datetime, timedelta
 
 import pytest
 from app.core import cache, source_meta
-from app.db.models import ControlItem, Event, Framework, Mapping, User
+from app.core.config import settings
+from app.db.models import (
+    AnomalyWatch,
+    ControlItem,
+    Event,
+    Framework,
+    Incident,
+    IncidentEvent,
+    Mapping,
+    SourceIngestionState,
+    User,
+)
 from app.services import source_insights as insights
 from app.services.events import event_control_suggestions
+from app.services.evidence_retention import oldest_deletable
 from mosp.services.errors import DomainError
 from sqlalchemy.orm import Session
 
@@ -137,7 +149,15 @@ def test_a_regular_source_that_stops_is_quiet_relative_to_its_own_rhythm(db, use
     assert result["status"] == "quiet"
     assert result["since_last_seconds"] == 3 * 86400
     assert result["message"].startswith("No events for 3 days;")
-    assert "90% of sampled gaps are at most 1 hour" in result["message"]
+    assert (
+        "90% of the gaps between its events in the last 16 weeks are at most 1 hour"
+        in result["message"]
+    )
+    # Two days of history give no earlier weeks to compare with yet.
+    assert result["weeks_compared"] == 0
+    assert "once it holds 3 weeks of the source's events" in result["message"]
+    assert result["history_short"] is True
+    assert result["history_from"] == (NOW - timedelta(days=3, hours=47)).isoformat()
 
 
 def test_a_daily_report_three_days_late_is_quiet_but_one_day_late_is_fine(db, user):
@@ -209,12 +229,21 @@ def test_repeated_summaries_group_by_pattern_and_prefer_an_unmapped_example(db, 
 
 
 def test_events_outside_the_window_shape_last_seen_only(db, user):
-    add_events(db, hourly(10, end=NOW - timedelta(days=100)))
+    # Older than the window and the sixteen weeks a silence is judged by.
+    add_events(db, hourly(10, end=NOW - timedelta(days=200)))
     result = run(db, user, days=30)
     assert result["lifetime_events"] == 10
     assert result["window_events"] == 0
     assert result["status"] == "insufficient"
-    assert result["last_seen"] == (NOW - timedelta(days=100)).isoformat()
+    assert result["last_seen"] == (NOW - timedelta(days=200)).isoformat()
+
+
+def test_a_silence_is_judged_by_sixteen_weeks_whatever_the_window(db, user):
+    add_events(db, hourly(10, end=NOW - timedelta(days=100)))
+    result = run(db, user, days=30)
+    assert result["window_events"] == 0
+    assert result["baseline_events"] == 10
+    assert result["status"] == "quiet"
 
 
 def test_other_sources_and_window_sizes_are_validated(db, user):
@@ -342,14 +371,15 @@ def test_insight_routes_need_events_read(keen):  # noqa: F811 - fixture imported
 
 
 def test_daily_batches_describe_rate_without_claiming_continuous_arrivals(db, user):
-    # Five articles collected together each day have a zero median gap.
+    # Five articles collected together each day are taken as spread through
+    # their hour, twelve minutes apart.
     add_events(
         db, [NOW - timedelta(days=day, hours=1) for day in range(7) for _ in range(5)]
     )
     result = run(db, user, days=7)
     assert result["window_events"] == 35
     assert result["average_events_per_day"] == 5
-    assert result["typical_gap_seconds"] == 0
+    assert result["typical_gap_seconds"] == 720
     assert result["usual_longest_gap_seconds"] == 86400
     assert "5 events per day over this 7-day window" in result["message"]
     assert "several a minute" not in result["message"]
@@ -362,3 +392,180 @@ def test_activity_rate_includes_empty_days_and_excludes_future_events(db, user):
     assert result["window_events"] == 7
     assert result["average_events_per_day"] == 1
     assert result["last_seen"] == (NOW - timedelta(days=2)).isoformat()
+
+
+def test_a_silence_the_same_hours_of_nearby_weeks_share_is_a_usual_lull(db, user):
+    # Working hours on weekdays for eight weeks; the clock is Monday 08:00.
+    monday = datetime(2026, 10, 12, 8, 0)
+    add_events(
+        db,
+        [
+            moment
+            for day in range(1, 60)
+            for hour in range(9, 18)
+            if (moment := (monday - timedelta(days=day)).replace(hour=hour)).weekday()
+            < 5
+        ],
+    )
+
+    def judged():
+        return insights.source_insights(
+            source_name="ci", framework=FW, db=db, user=user, now=monday
+        )
+
+    result = judged()
+    assert result["status"] == "usual_lull"
+    assert result["weeks_compared"] == 8 and result["weeks_silent"] == 8
+    assert result["message"].startswith(
+        "No events for 2 days 15 hours, as usual for this time of the week: the "
+        "same hours were silent in 8 of the 8 nearby weeks compared;"
+    )
+    # Weekends inside the window are not listed as quiet periods.
+    assert result["quiet_periods"] == []
+    # A missing working day stands out.
+    db.query(Event).filter(
+        Event.timestamp >= datetime(2026, 9, 30),
+        Event.timestamp < datetime(2026, 10, 1),
+    ).delete()
+    db.commit()
+    periods = judged()["quiet_periods"]
+    assert [(p["start"], p["end"]) for p in periods] == [
+        ("2026-09-29T17:00:00", "2026-10-01T09:00:00")
+    ]
+
+
+def test_a_quiet_source_says_how_often_the_same_hours_had_events(db, user):
+    add_events(db, hourly(24 * 40, end=NOW - timedelta(days=2)))
+    result = run(db, user)
+    assert result["status"] == "quiet"
+    assert result["message"].endswith(
+        "The same hours had events in 5 of the 5 nearby weeks compared."
+    )
+    # An evidence reader is not shown the source's anomaly watch.
+    assert result["watch"] is None
+
+
+def test_sensitivity_moves_the_quiet_threshold_and_the_spikes(db, user):
+    add_events(db, hourly(24 * 20, end=NOW - timedelta(hours=3)))
+    assert run(db, user)["status"] == "quiet"
+    db.add(AnomalyWatch(source="ci", sensitivity="low", updated_at=NOW))
+    db.commit()
+    low = run(db, user)
+    assert (low["status"], low["quiet_threshold_seconds"]) == ("active", 3 * 3600)
+    # The watch judges the source for every reader, and is shown to those who
+    # read anomalies.
+    assert low["watch"] is None
+    admin = User(username="admin", password_hash="x", role="admin", is_active=True)
+    db.add(admin)
+    db.commit()
+    assert run(db, admin)["watch"] == {
+        "source": "ci",
+        "sensitivity": "low",
+        "muted_until": None,
+        "evaluated_through": None,
+    }
+
+
+def test_the_longest_unusual_silences_are_listed_and_the_work_is_bounded(
+    db, user, monkeypatch
+):
+    # A steady hourly source with seven silences of 4 to 10 hours.
+    skipped = {
+        NOW - timedelta(days=day, hours=hour)
+        for day in range(1, 8)
+        for hour in range(1, day + 3)
+    }
+    add_events(
+        db,
+        [
+            moment
+            for moment in hourly(24 * 9, end=NOW - timedelta(minutes=30))
+            if moment.replace(minute=0) not in skipped
+        ],
+    )
+    periods = run(db, user)["quiet_periods"]
+    assert [p["seconds"] // 3600 for p in periods] == [10, 9, 8, 7, 6]
+    monkeypatch.setattr(insights, "QUIET_PERIOD_CHECKS", 2)
+    assert [p["seconds"] // 3600 for p in run(db, user)["quiet_periods"]] == [10, 9]
+
+
+def test_a_paused_or_uncollected_source_is_not_judged_quiet(db, user, monkeypatch):
+    add_events(db, hourly(48, end=NOW - timedelta(days=3)), source="rss")
+    result = insights.source_insights(
+        source_name="rss", framework=FW, db=db, user=user, now=NOW
+    )
+    assert result["status"] == "disabled"
+    assert "does not collect from this source type" in result["message"]
+    assert result["quiet_threshold_seconds"] is None
+    monkeypatch.setattr(settings, "rss_enabled", True)
+    db.add(SourceIngestionState(source="rss", paused=True, updated_at=NOW))
+    db.commit()
+    result = insights.source_insights(
+        source_name="rss", framework=FW, db=db, user=user, now=NOW
+    )
+    assert result["status"] == "paused"
+    assert "Collection from this source is paused" in result["message"]
+
+
+def test_a_source_whose_collection_fails_says_so(db, user, monkeypatch):
+    monkeypatch.setattr(settings, "rss_enabled", True)
+    monkeypatch.setattr(insights, "last_run_failed", lambda source: True)
+    add_events(db, hourly(48, end=NOW - timedelta(days=3)), source="rss")
+    result = insights.source_insights(
+        source_name="rss", framework=FW, db=db, user=user, now=NOW
+    )
+    assert result["status"] == "failing"
+    assert (
+        "every connection of the source's last collection run failed"
+        in (result["message"])
+    )
+    # A recent event is active, whatever the last run.
+    add_events(db, [NOW - timedelta(minutes=5)], source="rss")
+    result = insights.source_insights(
+        source_name="rss", framework=FW, db=db, user=user, now=NOW
+    )
+    assert result["status"] == "active"
+
+
+def _kept_for_an_incident(db, event):
+    incident = Incident(title="Kept", created_at=NOW, updated_at=NOW)
+    db.add(incident)
+    db.flush()
+    db.add(IncidentEvent(incident_id=incident.id, event_id=event.id))
+    db.commit()
+
+
+def test_history_starts_at_the_oldest_event_retention_may_delete(db, user):
+    # A week of hourly events, and one from two months ago an incident keeps.
+    [kept] = add_events(db, [NOW - timedelta(days=60)])
+    _kept_for_an_incident(db, kept)
+    add_events(db, hourly(24 * 7, end=NOW - timedelta(minutes=30)))
+    assert oldest_deletable(db, "ci", NOW) == NOW - timedelta(days=7, minutes=-30)
+    result = run(db, user)
+    assert result["history_from"] == (NOW - timedelta(days=7, minutes=-30)).isoformat()
+    assert result["history_short"] is True
+    # The deleted weeks are neither a quiet period nor the baseline of a spike.
+    assert result["quiet_periods"] == []
+    assert result["spikes"] == []
+    assert result["status"] == "active"
+    assert result["lifetime_events"] == 24 * 7 + 1
+
+
+def test_a_source_holding_only_kept_events_has_no_baseline(db, user):
+    rows = add_events(db, hourly(5, end=NOW - timedelta(days=1)))
+    for row in rows:
+        _kept_for_an_incident(db, row)
+    assert oldest_deletable(db, "ci", NOW) is None
+    result = run(db, user)
+    assert (result["status"], result["history_from"]) == ("insufficient", None)
+    assert result["history_short"] is True and result["spikes"] == []
+
+
+def test_the_diary_is_complete_from_its_first_entry(db, user):
+    add_events(db, hourly(24 * 30, end=NOW - timedelta(hours=1)), source="diary")
+    assert oldest_deletable(db, "diary", NOW) is None
+    result = insights.source_insights(
+        source_name="diary", framework=FW, db=db, user=user, now=NOW
+    )
+    assert result["history_short"] is False
+    assert result["history_from"] == (NOW - timedelta(days=30)).isoformat()

@@ -21,6 +21,7 @@ import {
   effectivenessMetricThresholdBadgeHtml,
   loadSourceLabels,
   metricHref,
+  markRecordNotificationsRead,
 } from '/app.js';
 import { mountRelatedItems } from '/pages/related-items-tab.js';
 import { mountMeasurementExamples } from '/pages/measurement-examples.js';
@@ -443,6 +444,7 @@ async function load() {
       `/api/v1/isms/effectiveness-measures/${encodeURIComponent(measureId)}?framework=${encodeURIComponent(framework)}`,
     );
     renderMeasure(row);
+    markRecordNotificationsRead('measure', row.id);
     const metricData = await apiGet(
       `/api/v1/isms/effectiveness-measures/${encodeURIComponent(measureId)}/metrics?framework=${encodeURIComponent(framework)}`,
     );

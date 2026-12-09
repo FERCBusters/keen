@@ -1,11 +1,15 @@
 """Each person's inbox: records that concern them, changed by someone else.
 
 Keen tells a person when an audit they attend starts, when they are asked to
-sit a quiz round, when minutes appear for a meeting they attended, and when a
-measure they own falls outside its threshold. The person who made the change
+sit a quiz round, when minutes appear for a meeting they attended, when a
+measure they own falls outside its threshold, and, for administrators and
+holders of anomaly.manage, when an anomaly opens or sources that do not
+usually move together join one. The person who made the change
 is not told, and nobody is told about the same record twice. An item names its record only: the title and link are read when
 the inbox is shown, and an item is shown only while its record exists, its
-feature is on and its reader can open it.
+feature is on and its reader can open it. Opening a record marks the person's
+notifications about it as read, however they reached it: from the inbox, an
+email, the home page or a list.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.models import (
+    Anomaly,
     Audit,
     AuditAttendee,
     InboxItem,
@@ -42,6 +47,8 @@ from app.db.models import (
     User,
 )
 from app.db.session import SessionLocal
+from app.services.anomalies import access as anomaly_access
+from app.services.anomalies import records as anomaly_records
 from app.services.audits.access import attends, can_read_audits
 from app.services.audits.validation import MUTABLE_AUDIT_STATUSES
 from app.services.features import state
@@ -54,6 +61,8 @@ AUDIT_STARTED = "audit_started"
 QUIZ_ROUND = "quiz_round"
 MEETING_MINUTES = "meeting_minutes"
 MEASURE_OUTSIDE = "measure_outside"
+ANOMALY_OPENED = "anomaly_opened"
+ANOMALY_CORRELATED = "anomaly_correlated"
 # The inbox lists this many of a person's latest items it can show.
 LIST_LIMIT = 100
 # The most notification emails that may wait for one account before a new
@@ -444,11 +453,19 @@ def _measure_subjects(db: Session, user: User, features) -> Any:
     return select(IsmsEffectivenessMetricEntry.id)
 
 
+def _anomaly_subjects(db: Session, user: User, features) -> Any:
+    if not features.enabled("anomalies") or not anomaly_access.can_read(db, user):
+        return None
+    return select(Anomaly.id)
+
+
 SUBJECTS = {
     AUDIT_STARTED: _audit_subjects,
     QUIZ_ROUND: _quiz_subjects,
     MEETING_MINUTES: _meeting_subjects,
     MEASURE_OUTSIDE: _measure_subjects,
+    ANOMALY_OPENED: _anomaly_subjects,
+    ANOMALY_CORRELATED: _anomaly_subjects,
 }
 
 
@@ -524,11 +541,35 @@ def _measure_views(db: Session, ids: set, subjects: Any) -> dict:
     }
 
 
+def _anomaly_views(summary: str):
+    def views(db: Session, ids: set, subjects: Any) -> dict:
+        rows = (
+            db.query(Anomaly)
+            .filter(Anomaly.id.in_(ids), Anomaly.id.in_(subjects))
+            .all()
+        )
+        members = anomaly_records.members_of(db, [row.id for row in rows])
+        return {
+            row.id: {
+                "summary": summary,
+                "title": anomaly_records.title(row, members[row.id]),
+                "href": f"/anomaly.html?id={row.id}",
+                "date_label": "Started",
+                "date": row.started_at.date().isoformat(),
+            }
+            for row in rows
+        }
+
+    return views
+
+
 VIEWS = {
     AUDIT_STARTED: _audit_views,
     QUIZ_ROUND: _quiz_views,
     MEETING_MINUTES: _meeting_views,
     MEASURE_OUTSIDE: _measure_views,
+    ANOMALY_OPENED: _anomaly_views("Anomaly detected"),
+    ANOMALY_CORRELATED: _anomaly_views("Sources changed together"),
 }
 
 
@@ -627,6 +668,53 @@ def mark_read(*, item_id: str, db: Session, user: User) -> dict[str, int]:
         row.read_at = utc_now_naive()
         db.commit()
     return {"unread_count": unread_count(db, user)}
+
+
+def _subject_is(record_id: uuid.UUID) -> Any:
+    return InboxItem.subject_id == record_id
+
+
+def _entry_of_measure(record_id: uuid.UUID) -> Any:
+    return InboxItem.subject_id.in_(
+        select(IsmsEffectivenessMetricEntry.id).where(
+            IsmsEffectivenessMetricEntry.measure_id == record_id
+        )
+    )
+
+
+# For each record a page opens, the notification kinds about it and how an
+# item's subject belongs to it: a measure's notifications name its entries.
+OPENED_BY = {
+    "audit": ((AUDIT_STARTED,), _subject_is),
+    "quiz_round": ((QUIZ_ROUND,), _subject_is),
+    "meeting": ((MEETING_MINUTES,), _subject_is),
+    "measure": ((MEASURE_OUTSIDE,), _entry_of_measure),
+    "anomaly": ((ANOMALY_OPENED, ANOMALY_CORRELATED), _subject_is),
+}
+
+
+def mark_record_read(
+    *, record_type: str, record_id: str, db: Session, user: User
+) -> dict[str, int]:
+    """Mark as read the person's notifications about a record they opened.
+
+    Like every inbox figure, this covers only notifications the person can
+    open, so the count says nothing about records they may not read.
+    """
+    opened = OPENED_BY.get(record_type)
+    if opened is None:
+        raise DomainError(status_code=404, detail="Unknown record type")
+    key = try_uuid(record_id)
+    if key is None:
+        return {"marked": 0}
+    kinds, belongs = opened
+    marked = (
+        _mine(db, user, unread=True)
+        .filter(InboxItem.kind.in_(kinds), belongs(key))
+        .update({InboxItem.read_at: utc_now_naive()}, synchronize_session=False)
+    )
+    db.commit()
+    return {"marked": marked}
 
 
 def mark_all_read(*, db: Session, user: User) -> dict[str, int]:

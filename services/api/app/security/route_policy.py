@@ -73,6 +73,7 @@ _PERMISSION_WRITES = {
         # A person marks only their own notifications as read.
         "/v1/me/inbox/{item_id}/read",
         "/v1/me/inbox/read-all",
+        "/v1/me/inbox/records/{record_type}/{record_id}/read",
         # A person answers consent requests as themselves; the operation grants
         # no more than the account can read.
         "/v1/me/mcp/consent/view",
@@ -127,6 +128,9 @@ KEEN_POLICY = RoutePolicy(
         # needs incident.delete and read access, every other write
         # incident.manage.
         PrefixRule("/v1/incidents", ("incident.manage", "incident.delete")),
+        # Settling an anomaly as a story or an incident also needs the
+        # permission that creates that record, which the operation checks.
+        PrefixRule("/v1/anomalies", ("anomaly.manage",)),
         PrefixRule(
             "/v1/isms",
             ("isms.manage", "risk.manage"),

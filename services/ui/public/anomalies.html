@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Keen - Anomalies</title>
+  <script src="/vendor/mosp-design-system/theme-boot.js"></script>
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css"/>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/demo-notice.js" defer></script>
+</head>
+<body data-page="anomalies">
+  <a class="visually-hidden-focusable" href="#main-content">Skip to content</a>
+  <div id="navbar"></div>
+
+  <main id="main-content" class="container container-tight py-4">
+    <div class="mb-3">
+      <h1 class="h3 mb-1">Anomalies</h1>
+      <div class="small-muted">Sources whose rhythm changed: a spike, a source gone quiet, or collection that keeps failing.</div>
+    </div>
+
+    <div id="status" class="alert alert-info" style="display:none;" role="status"></div>
+
+    <form id="filters" class="card mb-3">
+      <div class="card-body row g-2 align-items-end">
+        <div class="col-md-4"><label for="statusFilter" class="form-label">Status</label><select id="statusFilter" class="form-select"><option value="open">Open</option><option value="dismissed">Dismissed</option><option value="promoted">Made into a story or incident</option><option value="all">Every status</option></select></div>
+        <div class="col-md-2"><button class="btn btn-primary" type="submit">Apply</button></div>
+      </div>
+    </form>
+
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center"><span id="meta" class="small-muted">Loading</span><div class="d-flex gap-2"><button id="prev" class="btn btn-sm btn-outline-primary" type="button">Prev</button><button id="next" class="btn btn-sm btn-outline-primary" type="button">Next</button></div></div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead><tr><th>Anomaly</th><th style="width:120px;">Direction</th><th style="width:170px;">Started</th><th style="width:170px;">Detected</th><th style="width:140px;">Status</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <section class="card" aria-labelledby="watchesTitle">
+      <div class="card-header">
+        <h2 class="h6 fw-bold mb-1" id="watchesTitle">Watched sources</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Source</th><th style="width:170px;">Sensitivity</th><th style="width:200px;">Muted until</th><th style="width:220px;">Judged up to</th><th style="width:220px;"></th></tr></thead>
+          <tbody id="watches"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/pages/anomalies.js"></script>
+</body>
+</html>

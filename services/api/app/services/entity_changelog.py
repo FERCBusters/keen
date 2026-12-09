@@ -45,6 +45,7 @@ _CHANGE_FIELD_LABELS = {
     "controls": "Linked controls",
     "clauses": "Linked clauses",
     "description": "Description",
+    "dismissal": "Dismissed as",
     "document_type": "Document type",
     "documents": "Documents",
     "end_time": "End time",
@@ -158,6 +159,7 @@ _ENTITY_LABELS = {
     "story": "Story",
     "incident": "Incident",
     "quiz": "Quiz",
+    "anomaly": "Anomaly",
 }
 
 

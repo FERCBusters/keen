@@ -32,6 +32,8 @@ const pages = {
   '/story.html': 'stories',
   '/incidents.html': 'incidents',
   '/incident.html': 'incidents',
+  '/anomalies.html': 'anomalies',
+  '/anomaly.html': 'anomalies',
   '/map.html': 'map',
   '/audit.html': 'audits',
   '/isms-objective.html': 'objectives',

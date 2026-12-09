@@ -1290,6 +1290,7 @@ let insights = null,
   insightsRequest = 0;
 const RULE_STATUS = {
   active: ['text-bg-success', 'Active'],
+  usual_lull: ['text-bg-secondary', 'Usual lull'],
   quiet: ['text-bg-warning', 'Stopped matching'],
   silent: ['text-bg-warning', 'No recent matches'],
   waiting: ['text-bg-secondary', 'Waiting for evidence'],

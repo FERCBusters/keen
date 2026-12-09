@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.agents.credentials import LOCK_NOT_AVAILABLE
 from app.core.config import settings
 from app.db.models import (
+    Anomaly,
     Artifact,
     CommentPost,
     CommentPostAttachment,
@@ -27,14 +28,21 @@ from app.ingest.connections import start_run
 from app.ingest.registry import Source, polled
 from app.ingest.registry import find as find_source
 from app.outbound.comment_webhooks import (
+    ANOMALY_CORRELATED,
+    ANOMALY_OPENED,
     CREATED,
     REPLIED,
     OutboundWebhookConfig,
+    build_anomaly_payload,
     build_comment_links,
     build_generic_payload,
+    send_anomaly_webhooks,
     send_comment_created_webhooks,
     send_comment_reply_webhooks,
 )
+from app.services.anomalies.detection import detect as detect_anomalies
+from app.services.anomalies.records import members_of
+from app.services.anomalies.records import summary as anomaly_summary
 from app.services.audit_schedules import (
     materialize_due_scheduled_audits,
     send_audit_reminders,
@@ -44,6 +52,7 @@ from app.services.comments.targets import target
 from app.services.comments.threads import thread_label
 from app.services.control_evidence_stats import refresh_framework_event_counts_cache
 from app.services.effectiveness_metrics import materialize_missing_monthly_zero_metrics
+from app.services.features import state as feature_state
 from app.services.inbox import remove_old_items
 from app.services.isms.legal_register import send_assessment_reminders
 from app.services.quizzes.rounds import (
@@ -260,14 +269,12 @@ def _comment_webhooks(thread_id: str, post_id: str, *, reply: bool) -> dict:
 
     db: Session = SessionLocal()
     try:
-        from app.services.features import state
-
         thread = db.query(CommentThread).filter(CommentThread.id == tid).first()
         post = db.query(CommentPost).filter(CommentPost.id == pid).first()
         if not thread or not post:
             return {"enabled": False, "error": "thread/post not found"}
         kind = target(thread.target_type)
-        features = state(db)
+        features = feature_state(db)
         if (
             kind is None
             or not features.enabled("comments")
@@ -373,6 +380,56 @@ def send_comment_webhooks_task(thread_id: str, post_id: str) -> dict:
 def send_comment_reply_webhooks_task(thread_id: str, post_id: str) -> dict:
     """Fan a reply out to the same destinations."""
     return _comment_webhooks(thread_id, post_id, reply=True)
+
+
+@celery_app.task(
+    name="app.worker.tasks.detect_anomalies_task", soft_time_limit=1500, time_limit=1800
+)
+def detect_anomalies_task() -> dict:
+    """Judge every watched source for anomalies, and tell the outbound
+    webhooks about each anomaly announced, as soon as its announcement is
+    committed."""
+
+    def queue(opened: list[str], correlated: list[str]) -> None:
+        for event, ids in (("opened", opened), ("correlated", correlated)):
+            for anomaly_id in ids:
+                send_anomaly_webhooks_task.delay(anomaly_id, event)
+
+    with SessionLocal() as db:
+        if not feature_state(db).enabled("anomalies"):
+            return {"skipped": True, "opened": [], "correlated": []}
+        return detect_anomalies(db, announced=queue)
+
+
+@celery_app.task(name="app.worker.tasks.send_anomaly_webhooks_task")
+def send_anomaly_webhooks_task(anomaly_id: str, event: str) -> dict:
+    """Send an anomaly to the outbound webhooks: its title, sources and
+    counts, and a link to review it.
+
+    Best-effort: a failed delivery is logged and reported, never raised.
+    """
+    cfg = OutboundWebhookConfig.from_settings(event="anomaly")
+    if not cfg.any_enabled():
+        return {"enabled": False}
+    with SessionLocal() as db:
+        if not feature_state(db).enabled("anomalies"):
+            return {"enabled": False}
+        row = db.get(Anomaly, uuid.UUID(str(anomaly_id)))
+        if row is None:
+            return {"enabled": False, "error": "anomaly not found"}
+        payload = build_anomaly_payload(
+            event_type=ANOMALY_CORRELATED if event == "correlated" else ANOMALY_OPENED,
+            anomaly=anomaly_summary(row, members_of(db, [row.id])[row.id]),
+            link=f"{settings.public_base_url}/anomaly.html?id={row.id}",
+        )
+    try:
+        return send_anomaly_webhooks(cfg, payload)
+    except Exception:
+        log.warning("anomaly webhook fanout failed")
+        return {
+            "enabled": True,
+            "error": "Webhook delivery failed; check connectivity and configuration",
+        }
 
 
 @celery_app.task(name="app.worker.tasks.backfill_rule_task")

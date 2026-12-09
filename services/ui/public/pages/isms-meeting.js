@@ -12,6 +12,7 @@ import {
   renderRichTextContent,
   loadEntityChangelog,
   userPillsHtml,
+  markRecordNotificationsRead,
 } from '/app.js';
 import { mountRelatedItems } from '/pages/related-items-tab.js';
 import {
@@ -129,6 +130,7 @@ async function load() {
       `/api/v1/isms/meetings/${encodeURIComponent(meetingId)}?framework=${encodeURIComponent(framework)}`,
     );
     renderMeeting(meeting);
+    markRecordNotificationsRead('meeting', meeting.id);
     if (canReadIsms) await loadChangelog();
     activateMeetingTab();
   } catch (e) {
