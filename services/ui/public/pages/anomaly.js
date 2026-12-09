@@ -13,6 +13,7 @@ import {
   getCurrentFramework,
   withFramework,
   loadEntityChangelog,
+  markRecordNotificationsRead,
 } from '/app.js';
 import { mountCommentThreads } from '/pages/comment-threads.js';
 
@@ -209,12 +210,17 @@ $('reopen').addEventListener('click', () => change('reopen', {}, 'Anomaly reopen
 
 try {
   if (!anomalyId) throw new Error('No anomaly was named.');
-  render(await apiGet(base));
+  const detail = await apiGet(base);
+  render(detail);
   const tab = params.get('tab');
   if (['comments', 'changelog'].includes(tab)) {
     window.bootstrap.Tab.getOrCreateInstance($(`${tab}Tab`)).show();
   }
-  await Promise.all([comments.refresh(), loadChangelog()]);
+  await Promise.all([
+    comments.refresh(),
+    loadChangelog(),
+    markRecordNotificationsRead('anomaly', detail.id),
+  ]);
 } catch (error) {
   toast($('status'), `Failed to load the anomaly: ${errorText(error)}`, 'danger');
   $('anomalyTitle').textContent = 'Anomaly unavailable';

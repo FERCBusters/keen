@@ -627,6 +627,22 @@ export function navSearch(search) {
   };
 }
 
+// Opening a record marks the signed-in person's notifications about it as read,
+// however they reached it: the inbox, an email, the home page or a list. Each
+// page a notification links to calls this once its record has loaded. A
+// failure leaves the notifications unread and the page as it is.
+export async function markRecordNotificationsRead(type, id) {
+  try {
+    const result = await apiPost(
+      `/api/v1/me/inbox/records/${encodeURIComponent(type)}/${encodeURIComponent(id)}/read`,
+      {},
+    );
+    if (result.marked) window.keenRefreshBell?.();
+  } catch {
+    // The bell keeps its count until the next visit.
+  }
+}
+
 // The bell's notification kinds: unread comments for everyone, and suggested
 // mapping rules for administrators. Several kinds make the bell a menu.
 export function bellItems(me) {

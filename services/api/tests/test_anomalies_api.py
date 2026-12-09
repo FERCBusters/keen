@@ -452,6 +452,16 @@ def test_notifications_name_the_anomaly_for_its_readers_only(world):
         )
     db.commit()
     assert revoked.get("/v1/me/inbox").json()["items"] == []
+    # Opening the anomaly, however it was reached, marks both as read.
+    path = f"/v1/me/inbox/records/anomaly/{world.anomaly.id}/read"
+    opened = manager.post(path, headers=unsafe(manager))
+    assert (opened.status_code, opened.json()) == (200, {"marked": 2})
+    assert manager.get("/v1/me/inbox/summary").json() == {"unread_count": 0}
+    # Someone who cannot open it marks nothing, and theirs waits unread.
+    assert revoked.post(path, headers=unsafe(revoked)).json() == {"marked": 0}
+    assert db.query(InboxItem).filter_by(user_id=revoked.account.id).one().read_at is (
+        None
+    )
 
 
 def test_each_operation_checks_its_own_permission(world):

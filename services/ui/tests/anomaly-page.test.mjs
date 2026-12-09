@@ -123,7 +123,14 @@ async function anomaly(
       }
       throw new Error('Unexpected GET ' + url);
     },
-    post,
+    post: async (url, body) => {
+      if (url.pathname.startsWith('/api/v1/me/inbox/')) {
+        requests.push(`POST ${url.pathname}`);
+        return { marked: 1 };
+      }
+      if (!post) throw new Error('Unexpected POST ' + url);
+      return post(url, body);
+    },
   });
   await settle(() => ui.el('anomalyTitle').textContent !== 'Loading' && ui.idle());
   const members = () =>
@@ -186,8 +193,9 @@ test('an anomaly shows each source with its events, the context and what its rev
   assert.equal(ui.el('dismissForm').hidden, false);
   assert.equal(ui.el('reopenRow').hidden, true);
   assert.equal(ui.el('promoteTitle').value, OPEN.title);
-  // Its comments and changelog load with it.
+  // Its comments and changelog load with it, and its notifications are read.
   assert.ok(requests.includes('/api/v1/anomalies/a1/changelog?limit=100'));
+  assert.ok(requests.includes('POST /api/v1/me/inbox/records/anomaly/a1/read'));
   assert.equal(ui.el('commentCount').textContent, '1');
   assert.match(ui.el('commentPanel').textContent, /Load test\?/);
   assert.match(ui.el('changelog').textContent, /Updated Dismissed as, Note, Status/);
@@ -330,4 +338,6 @@ test('a tab named in the address opens, and a missing anomaly is reported', asyn
     'Failed to load the anomaly: No anomaly was named.',
   );
   assert.deepEqual(unnamed.requests, []);
+  // Nothing is marked read for an anomaly that did not open.
+  assert.ok(!missing.requests.some((request) => request.startsWith('POST')));
 });

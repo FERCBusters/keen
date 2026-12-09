@@ -35,6 +35,19 @@ def mark_all_read(user=Depends(require_authenticated), db: Session = Depends(get
     return service.mark_all_read(db=db, user=user)
 
 
+@router.post("/v1/me/inbox/records/{record_type}/{record_id}/read")
+def mark_record_read(
+    record_type: str,
+    record_id: str,
+    user=Depends(require_authenticated),
+    db: Session = Depends(get_db),
+):
+    "Mark the signed-in person's notifications about a record they opened as read."
+    return service.mark_record_read(
+        record_type=record_type, record_id=record_id, db=db, user=user
+    )
+
+
 @router.post("/v1/me/inbox/{item_id}/read")
 def mark_read(
     item_id: str, user=Depends(require_authenticated), db: Session = Depends(get_db)

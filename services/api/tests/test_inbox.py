@@ -849,6 +849,8 @@ def test_read_all_neither_counts_nor_marks_what_the_person_cannot_open(people):
     hidden = _post(owner, "/v1/me/inbox/read-all")
 
     assert hidden.json() == {"marked": 0, "unread_count": 0}
+    opened = f"/v1/me/inbox/records/measure/{measure['id']}/read"
+    assert _post(owner, opened).json() == {"marked": 0}
     app.db.expire_all()
     assert app.db.get(InboxItem, stored.id).read_at is None
     # Once the owner can read the measure, the notification is there, unread,
@@ -858,10 +860,9 @@ def test_read_all_neither_counts_nor_marks_what_the_person_cannot_open(people):
     app.db.commit()
     reader = app.client(owner_user)
     assert _unread(reader) == 1
-    assert _post(reader, "/v1/me/inbox/read-all").json() == {
-        "marked": 1,
-        "unread_count": 0,
-    }
+    # The notification names the result; opening its measure marks it.
+    assert _post(reader, opened).json() == {"marked": 1}
+    assert _unread(reader) == 0
     app.db.expire_all()
     assert app.db.get(InboxItem, stored.id).read_at is not None
 
@@ -1183,3 +1184,45 @@ def test_each_kind_looks_up_its_subjects_by_key(people):
     assert sql.count("EXISTS") == len(inbox.SUBJECTS)
     assert "= inbox_items.subject_id" in sql
     assert "inbox_items.subject_id IN" not in sql
+
+
+def test_opening_a_record_marks_its_notifications_read_however_it_was_reached(
+    people,
+):
+    app, who = people
+    manager = app.client(who["manager"])
+    attendee = app.client(who["attendee"])
+    first = _audit(manager, [{"user_id": str(who["attendee"].id)}], title="First")
+    _audit(manager, [{"user_id": str(who["attendee"].id)}], title="Second")
+    path = f"/v1/me/inbox/records/audit/{first}/read"
+    # Someone else opening the audit marks nothing of the attendee's.
+    assert _post(app.client(who["stranger"]), path).json() == {"marked": 0}
+    assert _unread(attendee) == 2
+    opened = _post(attendee, path)
+    assert (opened.status_code, opened.json()) == (200, {"marked": 1})
+    assert [i["title"] for i in _items(attendee, unread="true")["items"]] == ["Second"]
+    # Opening it again, or a record of another kind with its id, marks nothing.
+    assert _post(attendee, path).json() == {"marked": 0}
+    assert _post(attendee, f"/v1/me/inbox/records/meeting/{first}/read").json() == {
+        "marked": 0
+    }
+    assert _post(attendee, "/v1/me/inbox/records/audit/not-an-id/read").json() == {
+        "marked": 0
+    }
+    unknown = _post(attendee, f"/v1/me/inbox/records/report/{first}/read")
+    assert (unknown.status_code, unknown.json()) == (
+        404,
+        {"detail": "Unknown record type"},
+    )
+    answer = attendee.post(path)
+    assert (answer.status_code, answer.json()) == (
+        403,
+        {"detail": "CSRF token missing or invalid"},
+    )
+    assert _unread(attendee) == 1
+
+
+def test_every_kind_of_notification_is_marked_by_opening_its_record():
+    # A new kind of notification names the record that clears it.
+    opened = [kind for kinds, _ in inbox.OPENED_BY.values() for kind in kinds]
+    assert sorted(opened) == sorted(inbox.VIEWS)

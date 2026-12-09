@@ -302,6 +302,10 @@ OBJECT_RULES = {
         "record, reads it without isms.read; linked documents then appear by title only."
     ),
     "POST /v1/me/inbox/{item_id}/read": "The notification must belong to the account.",
+    "POST /v1/me/inbox/records/{record_type}/{record_id}/read": (
+        "Marks only the account's own notifications about the record, and only those "
+        "it can open; the answer is how many it marked."
+    ),
     "DELETE /v1/me/mcp/grants/{grant_id}": "The connection must belong to the account.",
     "POST /v1/me/mcp/consent": (
         "Grants only scopes the account's own permissions cover, within those the "
@@ -800,6 +804,7 @@ POLICY = {
     "POST /v1/me/inbox/read-all": SIGNED_IN,
     "GET /v1/me/inbox/summary": SIGNED_IN,
     "POST /v1/me/inbox/{item_id}/read": SIGNED_IN,
+    "POST /v1/me/inbox/records/{record_type}/{record_id}/read": SIGNED_IN,
     "GET /v1/me/mcp": SIGNED_IN,
     "POST /v1/me/mcp/consent/view": SIGNED_IN,
     "POST /v1/me/mcp/consent": SIGNED_IN,

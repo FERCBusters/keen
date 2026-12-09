@@ -7,7 +7,9 @@ holders of anomaly.manage, when an anomaly opens or sources that do not
 usually move together join one. The person who made the change
 is not told, and nobody is told about the same record twice. An item names its record only: the title and link are read when
 the inbox is shown, and an item is shown only while its record exists, its
-feature is on and its reader can open it.
+feature is on and its reader can open it. Opening a record marks the person's
+notifications about it as read, however they reached it: from the inbox, an
+email, the home page or a list.
 """
 
 from __future__ import annotations
@@ -666,6 +668,53 @@ def mark_read(*, item_id: str, db: Session, user: User) -> dict[str, int]:
         row.read_at = utc_now_naive()
         db.commit()
     return {"unread_count": unread_count(db, user)}
+
+
+def _subject_is(record_id: uuid.UUID) -> Any:
+    return InboxItem.subject_id == record_id
+
+
+def _entry_of_measure(record_id: uuid.UUID) -> Any:
+    return InboxItem.subject_id.in_(
+        select(IsmsEffectivenessMetricEntry.id).where(
+            IsmsEffectivenessMetricEntry.measure_id == record_id
+        )
+    )
+
+
+# For each record a page opens, the notification kinds about it and how an
+# item's subject belongs to it: a measure's notifications name its entries.
+OPENED_BY = {
+    "audit": ((AUDIT_STARTED,), _subject_is),
+    "quiz_round": ((QUIZ_ROUND,), _subject_is),
+    "meeting": ((MEETING_MINUTES,), _subject_is),
+    "measure": ((MEASURE_OUTSIDE,), _entry_of_measure),
+    "anomaly": ((ANOMALY_OPENED, ANOMALY_CORRELATED), _subject_is),
+}
+
+
+def mark_record_read(
+    *, record_type: str, record_id: str, db: Session, user: User
+) -> dict[str, int]:
+    """Mark as read the person's notifications about a record they opened.
+
+    Like every inbox figure, this covers only notifications the person can
+    open, so the count says nothing about records they may not read.
+    """
+    opened = OPENED_BY.get(record_type)
+    if opened is None:
+        raise DomainError(status_code=404, detail="Unknown record type")
+    key = try_uuid(record_id)
+    if key is None:
+        return {"marked": 0}
+    kinds, belongs = opened
+    marked = (
+        _mine(db, user, unread=True)
+        .filter(InboxItem.kind.in_(kinds), belongs(key))
+        .update({InboxItem.read_at: utc_now_naive()}, synchronize_session=False)
+    )
+    db.commit()
+    return {"marked": marked}
 
 
 def mark_all_read(*, db: Session, user: User) -> dict[str, int]:

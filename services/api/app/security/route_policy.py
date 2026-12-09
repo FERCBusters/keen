@@ -73,6 +73,7 @@ _PERMISSION_WRITES = {
         # A person marks only their own notifications as read.
         "/v1/me/inbox/{item_id}/read",
         "/v1/me/inbox/read-all",
+        "/v1/me/inbox/records/{record_type}/{record_id}/read",
         # A person answers consent requests as themselves; the operation grants
         # no more than the account can read.
         "/v1/me/mcp/consent/view",
