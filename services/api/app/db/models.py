@@ -4583,6 +4583,12 @@ class Anomaly(Base):
         index=True,
     )
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # When the anomaly's opening, and its becoming correlated, were announced;
+    # None until then, so a pass that ends early leaves them to the next.
+    opened_notified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    correlated_notified_at: Mapped[datetime | None] = mapped_column(
+        DateTime, nullable=True
+    )
     __table_args__ = (
         CheckConstraint(
             f"direction IN ({_sql_values(ANOMALY_DIRECTIONS)})",

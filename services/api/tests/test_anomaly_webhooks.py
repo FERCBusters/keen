@@ -221,12 +221,13 @@ def test_nothing_is_sent_without_destinations_or_while_switched_off(sent, monkey
     assert sent.delivered == []
 
 
-def test_the_detection_task_queues_a_delivery_for_each_change(sent, monkeypatch):
-    monkeypatch.setattr(
-        tasks,
-        "detect_anomalies",
-        lambda db: {"skipped": False, "opened": ["a", "b"], "correlated": ["c"]},
-    )
+def test_the_detection_task_queues_a_delivery_for_each_announcement(sent, monkeypatch):
+    def detect(db, *, announced):
+        announced(["a", "b"], [])
+        announced([], ["c"])
+        return {"skipped": False, "opened": ["a", "b"], "correlated": ["c"]}
+
+    monkeypatch.setattr(tasks, "detect_anomalies", detect)
     queued = []
     monkeypatch.setattr(
         tasks.send_anomaly_webhooks_task,

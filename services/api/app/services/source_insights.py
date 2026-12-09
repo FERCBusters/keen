@@ -43,6 +43,7 @@ from app.services.activity_baseline import (
     SILENCE_BASELINE_DAYS,
     Sensitivity,
     Silence,
+    Totals,
     assess_silence,
     daily_counts,
     epoch_hour,
@@ -50,6 +51,7 @@ from app.services.activity_baseline import (
     spike,
     weekday_comparables,
 )
+from app.services.anomalies import access as anomaly_access
 from app.services.anomalies import watches
 from app.services.control_inheritance import effective_framework_ids
 from app.services.evidence_retention import oldest_deletable
@@ -64,6 +66,8 @@ SAMPLE_SIZE = 5000
 REPEAT_MIN_COUNT = 3
 REPEAT_LIMIT = 8
 PERIOD_LIMIT = 5
+# The most long silences a page compares with nearby weeks.
+QUIET_PERIOD_CHECKS = 50
 
 _UUID = scan_pattern(
     r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I
@@ -124,6 +128,9 @@ def source_insights(
     window_days = clean_days(days)
     clock = now or utc_now_naive()
     watch = watches.describe(db, src, clock)
+    # The watch judges the source for everyone, and is shown only to those who
+    # read anomalies: a mute says where alerting is off.
+    shown = anomaly_access.can_read(db, user)
     cache_parts = {
         "user": user_cache_scope(user),
         "source": src,
@@ -131,13 +138,16 @@ def source_insights(
         "days": window_days,
         # A changed sensitivity or mute shows at once.
         "watch": watch,
+        "watch_shown": shown,
         # Fresh enough for a page load, shared across reloads within the bucket.
         "bucket": clock.strftime("%Y%m%d%H%M")[:-1],
     }
     return cached_json(
         "sources:insights",
         cache_parts,
-        lambda: _compute(src, framework, window_days, db, user, clock, watch),
+        lambda: _compute(
+            src, framework, window_days, db, user, clock, watch, shown=shown
+        ),
     )
 
 
@@ -344,7 +354,7 @@ def _message(judgement: Judgement, since_last: float, rhythm: str) -> str:
     return f"Last event {ago} ago; {rhythm}."
 
 
-def _compute(src, framework, window_days, db, user, clock, watch) -> dict:
+def _compute(src, framework, window_days, db, user, clock, watch, *, shown) -> dict:
     visibility = diary_filter_condition(db, user)
     window_start = clock - timedelta(days=window_days)
     in_window = [
@@ -433,7 +443,7 @@ def _compute(src, framework, window_days, db, user, clock, watch) -> dict:
         or clock - activity.history_from < timedelta(weeks=MIN_BASELINE_WEEKS),
         "weeks_compared": silence.weeks.compared if silence else 0,
         "weeks_silent": silence.weeks.silent if silence else 0,
-        "watch": watch,
+        "watch": watch if shown else None,
         "message": _message(judgement, since_last, rhythm),
         "quiet_periods": (
             _quiet_periods(activity, window_start, clock, silence.threshold)
@@ -519,41 +529,50 @@ def _trend(counts_by_day, clock) -> dict:
 def _quiet_periods(
     activity: Activity, window_start: datetime, clock: datetime, threshold: float
 ) -> list[dict]:
-    """Silences inside the window longer than the source's quiet threshold,
-    leaving out those the same hours of nearby weeks share: a source silent
-    every night has no quiet period each night."""
+    """The longest silences inside the window that exceed the source's quiet
+    threshold, leaving out those the same hours of nearby weeks share: a
+    source silent every night has no quiet period each night.
+
+    Silences are compared longest first, at most QUIET_PERIOD_CHECKS of them,
+    until PERIOD_LIMIT stand out, so the work stays bounded however a source
+    spaces its events.
+    """
     available_from = max(activity.since, activity.history_from or clock)
     active = sorted(
         hour
         for hour, last in activity.last_in_hour.items()
         if last >= max(window_start, available_from)
     )
+    gaps = sorted(
+        (
+            (activity.first_in_hour[later] - activity.last_in_hour[earlier]),
+            activity.last_in_hour[earlier],
+            activity.first_in_hour[later],
+        )
+        for earlier, later in zip(active, active[1:])
+    )
+    long = [gap for gap in reversed(gaps) if gap[0].total_seconds() > threshold]
+    totals = Totals(activity.hours)
     periods: list[dict[str, Any]] = []
-    for earlier, later in zip(active, active[1:]):
-        start = activity.last_in_hour[earlier]
-        end = activity.first_in_hour[later]
-        gap = (end - start).total_seconds()
-        if gap <= threshold:
-            continue
+    for length, start, end in long[:QUIET_PERIOD_CHECKS]:
         weeks = nearby_weeks(
-            activity.hours,
-            start,
-            end,
-            available_from=available_from,
-            available_to=clock,
+            totals, start, end, available_from=available_from, available_to=clock
         )
         if weeks.usually_silent:
             continue
+        seconds = length.total_seconds()
         periods.append(
             {
                 "start": start.isoformat(),
                 "end": end.isoformat(),
-                "seconds": round(gap),
-                "label": humanise_seconds(gap),
+                "seconds": round(seconds),
+                "label": humanise_seconds(seconds),
             }
         )
+        if len(periods) == PERIOD_LIMIT:
+            break
     periods.sort(key=lambda p: (-p["seconds"], p["start"]))
-    return periods[:PERIOD_LIMIT]
+    return periods
 
 
 def _repeated(sample) -> list[dict]:

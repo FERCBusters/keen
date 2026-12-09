@@ -27,6 +27,23 @@ def test_defaults_and_parent_preferences():
     assert not restored.enabled("objectives")
 
 
+def test_each_feature_is_listed_within_its_parent_block():
+    # The admin page indents a child under the row above it.
+    parents = {key: parent for key, _, parent in features.DEFINITIONS}
+
+    def ancestors(key):
+        while parents[key] is not None:
+            key = parents[key]
+            yield key
+
+    order = [key for key, _, _ in features.DEFINITIONS]
+    for index, key in enumerate(order):
+        if parents[key] is None:
+            continue
+        above = order[index - 1]
+        assert above == parents[key] or parents[key] in ancestors(above), key
+
+
 @pytest.mark.parametrize(
     "document", [{"swot": "false"}, {"unknown": False}, [], {"swot": 0}]
 )

@@ -110,8 +110,9 @@ def gap_percentile(hours: Mapping[int, int], share: float) -> float:
     return gaps[bisect_right(counted, round(share * (counted[-1] - 1)))][0]
 
 
-class _Totals:
-    """Sums of hourly counts over ranges of hours."""
+class Totals:
+    """Sums of hourly counts over ranges of hours. Build it once for a set of
+    counts and compare as many spans as needed with ``nearby_weeks``."""
 
     def __init__(self, hours: Mapping[int, int]):
         self.keys = sorted(hour for hour, count in hours.items() if count > 0)
@@ -153,7 +154,7 @@ class Weeks:
 
 
 def nearby_weeks(
-    hours: Mapping[int, int],
+    totals: Totals,
     start: datetime,
     end: datetime,
     *,
@@ -169,7 +170,6 @@ def nearby_weeks(
     """
     begin, finish = epoch_seconds(start), epoch_seconds(end)
     low, high = epoch_seconds(available_from), epoch_seconds(available_to)
-    totals = _Totals(hours)
     counts: list[int] = []
     reach = max(0, math.ceil((high - low) / WEEK)) + 1
     for weeks in range(1, reach + 1):
@@ -234,7 +234,7 @@ def assess_silence(
     )
     since = max(0.0, (clock - last_seen).total_seconds())
     weeks = nearby_weeks(
-        hours,
+        Totals(hours),
         last_seen,
         clock,
         available_from=available_from,

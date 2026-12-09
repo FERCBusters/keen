@@ -403,6 +403,7 @@ def _settled(db, status, *, source, ended, story=None):
         detected_at=ended,
         updated_at=ended,
         story_id=story,
+        opened_notified_at=ended,
     )
     db.add(anomaly)
     db.flush()
@@ -493,3 +494,76 @@ def test_events_kept_for_an_incident_never_make_deleted_weeks_look_quiet(world):
     add(db, "ci", burst(datetime(2026, 10, 10, 10, 20), 6))
     assert run(db)["opened"] == []
     assert anomalies(db) == []
+
+
+def test_an_anomaly_a_pass_could_not_announce_is_announced_by_the_next(
+    world, monkeypatch
+):
+    db = world.db
+    add(db, "ci", hourly())
+    add(db, "ci", burst(datetime(2026, 10, 10, 10, 20), 40))
+
+    def out_of_time(*args):
+        raise TimeoutError("soft time limit")
+
+    real = detection._settle_anomalies
+    monkeypatch.setattr(detection, "_settle_anomalies", out_of_time)
+    with pytest.raises(TimeoutError):
+        run(db)
+    # The source's judgement was committed; nobody has been told.
+    [anomaly] = anomalies(db)
+    assert anomaly.opened_notified_at is None
+    assert db.query(InboxItem).count() == 0
+    monkeypatch.setattr(detection, "_settle_anomalies", real)
+    add(db, "ci", [datetime(2026, 10, 10, 12, 5), datetime(2026, 10, 10, 13, 5)])
+    told = []
+    result = detection.detect(
+        db, now=NOW + HOUR, announced=lambda *ids: told.append(ids)
+    )
+    assert result["opened"] == [str(anomaly.id)]
+    assert told == [([str(anomaly.id)], [])]
+    assert db.query(InboxItem).filter_by(subject_id=anomaly.id).count() == 2
+    db.refresh(anomaly)
+    assert anomaly.opened_notified_at is not None
+    # Announced once.
+    assert detection.detect(db, now=NOW + 2 * HOUR)["opened"] == []
+
+
+def test_an_anomaly_settled_before_it_was_announced_tells_nobody(world):
+    db = world.db
+    db.add(
+        Anomaly(
+            direction="spike",
+            status="dismissed",
+            started_at=NOW,
+            detected_at=NOW,
+            updated_at=NOW,
+            correlated=True,
+        )
+    )
+    db.commit()
+    assert run(db)["opened"] == []
+    [anomaly] = anomalies(db)
+    assert anomaly.opened_notified_at and anomaly.correlated_notified_at
+    assert db.query(InboxItem).count() == 0
+
+
+def test_the_sources_judged_longest_ago_are_judged_first(world):
+    db = world.db
+    for source in ("a", "b", "c"):
+        add(db, source, hourly(days=2))
+    db.add_all(
+        [
+            AnomalyWatch(
+                source="a", evaluated_through=NOW, sensitivity="normal", updated_at=NOW
+            ),
+            AnomalyWatch(
+                source="c",
+                evaluated_through=NOW - HOUR,
+                sensitivity="normal",
+                updated_at=NOW,
+            ),
+        ]
+    )
+    db.commit()
+    assert detection._watched(db, NOW) == ["b", "c", "a"]

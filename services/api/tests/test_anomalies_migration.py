@@ -101,3 +101,39 @@ def test_a_starting_group_an_administrator_changed_is_left_alone():
         conn.commit()
         command.downgrade(config, BEFORE)
         assert _description(conn, "External auditors") == "Ours"
+
+
+def test_anomalies_stored_before_announcements_count_as_announced():
+    with release(AFTER) as (conn, config):
+        for correlated in (False, True):
+            conn.execute(
+                text(
+                    "INSERT INTO anomalies (id, direction, status, started_at,"
+                    " detected_at, updated_at, correlated) VALUES"
+                    " (:id, 'spike', 'open', :t, :t, :u, :c)"
+                ),
+                {
+                    "id": uuid.uuid4(),
+                    "t": T0,
+                    "u": T0.replace(hour=11),
+                    "c": correlated,
+                },
+            )
+        conn.commit()
+        command.upgrade(config, "0072_anomaly_announcements")
+        assert sorted(
+            conn.execute(
+                text(
+                    "SELECT correlated, opened_notified_at, correlated_notified_at"
+                    " FROM anomalies"
+                )
+            ).all()
+        ) == [(False, T0, None), (True, T0, T0.replace(hour=11))]
+        conn.commit()
+        command.downgrade(config, AFTER)
+        assert "opened_notified_at" not in _scalars(
+            conn,
+            "SELECT column_name FROM information_schema.columns"
+            " WHERE table_name = 'anomalies' AND table_schema = :s",
+            s=conn.info["schema"],
+        )

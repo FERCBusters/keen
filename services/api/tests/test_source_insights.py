@@ -441,12 +441,8 @@ def test_a_quiet_source_says_how_often_the_same_hours_had_events(db, user):
     assert result["message"].endswith(
         "The same hours had events in 5 of the 5 nearby weeks compared."
     )
-    assert result["watch"] == {
-        "source": "ci",
-        "sensitivity": "normal",
-        "muted_until": None,
-        "evaluated_through": None,
-    }
+    # An evidence reader is not shown the source's anomaly watch.
+    assert result["watch"] is None
 
 
 def test_sensitivity_moves_the_quiet_threshold_and_the_spikes(db, user):
@@ -456,7 +452,41 @@ def test_sensitivity_moves_the_quiet_threshold_and_the_spikes(db, user):
     db.commit()
     low = run(db, user)
     assert (low["status"], low["quiet_threshold_seconds"]) == ("active", 3 * 3600)
-    assert low["watch"]["sensitivity"] == "low"
+    # The watch judges the source for every reader, and is shown to those who
+    # read anomalies.
+    assert low["watch"] is None
+    admin = User(username="admin", password_hash="x", role="admin", is_active=True)
+    db.add(admin)
+    db.commit()
+    assert run(db, admin)["watch"] == {
+        "source": "ci",
+        "sensitivity": "low",
+        "muted_until": None,
+        "evaluated_through": None,
+    }
+
+
+def test_the_longest_unusual_silences_are_listed_and_the_work_is_bounded(
+    db, user, monkeypatch
+):
+    # A steady hourly source with seven silences of 4 to 10 hours.
+    skipped = {
+        NOW - timedelta(days=day, hours=hour)
+        for day in range(1, 8)
+        for hour in range(1, day + 3)
+    }
+    add_events(
+        db,
+        [
+            moment
+            for moment in hourly(24 * 9, end=NOW - timedelta(minutes=30))
+            if moment.replace(minute=0) not in skipped
+        ],
+    )
+    periods = run(db, user)["quiet_periods"]
+    assert [p["seconds"] // 3600 for p in periods] == [10, 9, 8, 7, 6]
+    monkeypatch.setattr(insights, "QUIET_PERIOD_CHECKS", 2)
+    assert [p["seconds"] // 3600 for p in run(db, user)["quiet_periods"]] == [10, 9]
 
 
 def test_a_paused_or_uncollected_source_is_not_judged_quiet(db, user, monkeypatch):

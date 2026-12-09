@@ -386,19 +386,19 @@ def send_comment_reply_webhooks_task(thread_id: str, post_id: str) -> dict:
     name="app.worker.tasks.detect_anomalies_task", soft_time_limit=1500, time_limit=1800
 )
 def detect_anomalies_task() -> dict:
-    """Judge every watched source for anomalies, then tell the outbound
-    webhooks about each anomaly that opened or became correlated."""
+    """Judge every watched source for anomalies, and tell the outbound
+    webhooks about each anomaly announced, as soon as its announcement is
+    committed."""
+
+    def queue(opened: list[str], correlated: list[str]) -> None:
+        for event, ids in (("opened", opened), ("correlated", correlated)):
+            for anomaly_id in ids:
+                send_anomaly_webhooks_task.delay(anomaly_id, event)
+
     with SessionLocal() as db:
         if not feature_state(db).enabled("anomalies"):
             return {"skipped": True, "opened": [], "correlated": []}
-        result = detect_anomalies(db)
-    for event, ids in (
-        ("opened", result["opened"]),
-        ("correlated", result["correlated"]),
-    ):
-        for anomaly_id in ids:
-            send_anomaly_webhooks_task.delay(anomaly_id, event)
-    return result
+        return detect_anomalies(db, announced=queue)
 
 
 @celery_app.task(name="app.worker.tasks.send_anomaly_webhooks_task")

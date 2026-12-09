@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -96,29 +97,44 @@ OPENED = inbox.ANOMALY_OPENED
 CORRELATED = inbox.ANOMALY_CORRELATED
 
 
+# Told the ids of the anomalies just announced, opened and correlated, once
+# the transaction that recorded the announcement has committed.
+Announced = Callable[[list[str], list[str]], None]
+
+
 @dataclass
 class _Pass:
     clock: datetime
+    announced: Announced
     activities: dict[str, Activity] = field(default_factory=dict)
     touched: set[uuid.UUID] = field(default_factory=set)
-    opened: list[Anomaly] = field(default_factory=list)
-    correlated: list[Anomaly] = field(default_factory=list)
+    opened: list[str] = field(default_factory=list)
+    correlated: list[str] = field(default_factory=list)
 
 
-def detect(db: Session, *, now: datetime | None = None) -> dict:
+def _ignored(opened: list[str], correlated: list[str]) -> None:
+    return None
+
+
+def detect(
+    db: Session, *, now: datetime | None = None, announced: Announced = _ignored
+) -> dict:
     """Judge every watched source, open, grow or end anomalies, tell the
-    people concerned, and remove anomalies past retention. Returns what was
-    opened and what became correlated, for the outbound webhooks.
+    people concerned, and remove anomalies whose events are gone. Returns
+    what was announced, as ``announced`` is told after each commit.
 
     The pass holds a session advisory lock on a connection of its own, so a
     second pass ends at once, and commits each source's judgement as it goes:
     a reviewer's change to a watch or an anomaly waits for one source at most.
+    An anomaly is announced once, in a transaction of its own after the
+    sources are judged; one a pass committed without announcing, as when its
+    time ran out, is announced at the start of the next pass.
     """
     clock = now or utc_now_naive()
     with advisory_lock(db, _LOCK) as acquired:
         if not acquired:
             return {"skipped": True, "opened": [], "correlated": []}
-        return _pass(db, clock)
+        return _pass(db, _Pass(clock=clock, announced=announced))
 
 
 def _limit(db: Session) -> None:
@@ -126,14 +142,15 @@ def _limit(db: Session) -> None:
     db.execute(text(f"SET LOCAL statement_timeout = {STATEMENT_TIMEOUT_MS}"))
 
 
-def _pass(db: Session, clock: datetime) -> dict:
-    run = _Pass(clock=clock)
+def _pass(db: Session, run: _Pass) -> dict:
     _limit(db)
-    sources = _watched(db, clock)
+    _announce(db, run)
+    _limit(db)
+    sources = _watched(db, run.clock)
     db.commit()
     timed_out = 0
     for source in sources:
-        kept = (set(run.touched), list(run.opened), list(run.correlated))
+        kept = set(run.touched)
         _limit(db)
         try:
             _judge_source(db, run, source)
@@ -141,7 +158,7 @@ def _pass(db: Session, clock: datetime) -> dict:
             if not statement_cancelled(exc):
                 raise
             db.rollback()
-            run.touched, run.opened, run.correlated = kept
+            run.touched = kept
             timed_out += 1
             log.warning("Anomaly detection skipped a source that took too long")
             continue
@@ -149,19 +166,62 @@ def _pass(db: Session, clock: datetime) -> dict:
     _limit(db)
     _settle_anomalies(db, run, len(sources))
     removed = _remove_expired(db)
-    people = recipients(db) if run.opened or run.correlated else []
-    for kind, rows in ((OPENED, run.opened), (CORRELATED, run.correlated)):
-        for row in rows:
-            inbox.notify(db, kind=kind, subject_id=row.id, user_ids=people, actor=None)
     db.commit()
+    _limit(db)
+    _announce(db, run)
     return {
         "skipped": False,
         "sources": len(sources),
         "timed_out": timed_out,
-        "opened": [str(row.id) for row in run.opened],
-        "correlated": [str(row.id) for row in run.correlated],
+        "opened": run.opened,
+        "correlated": run.correlated,
         "removed": removed,
     }
+
+
+def _announce(db: Session, run: _Pass) -> None:
+    """Tell administrators and anomaly.manage holders about each anomaly not
+    yet announced, record that it was, commit, and then tell ``announced``.
+
+    An open anomaly is announced once as it opens, and once more when it
+    becomes correlated after that; one opened correlated is announced once.
+    One settled before it was announced is recorded without telling anyone.
+    """
+    rows = (
+        db.query(Anomaly)
+        .filter(
+            or_(
+                Anomaly.opened_notified_at.is_(None),
+                Anomaly.correlated & Anomaly.correlated_notified_at.is_(None),
+            )
+        )
+        .order_by(Anomaly.detected_at, Anomaly.id)
+        .with_for_update()
+        .all()
+    )
+    now = utc_now_naive()
+    opened: list[Anomaly] = []
+    correlated: list[Anomaly] = []
+    for row in rows:
+        if row.status != "open":
+            pass
+        elif row.opened_notified_at is None:
+            opened.append(row)
+        else:
+            correlated.append(row)
+        row.opened_notified_at = row.opened_notified_at or now
+        if row.correlated:
+            row.correlated_notified_at = row.correlated_notified_at or now
+    people = recipients(db) if opened or correlated else []
+    for kind, group in ((OPENED, opened), (CORRELATED, correlated)):
+        for row in group:
+            inbox.notify(db, kind=kind, subject_id=row.id, user_ids=people, actor=None)
+    db.commit()
+    ids = ([str(row.id) for row in opened], [str(row.id) for row in correlated])
+    run.opened += ids[0]
+    run.correlated += ids[1]
+    if opened or correlated:
+        run.announced(*ids)
 
 
 def _watched(db: Session, clock: datetime) -> list[str]:
@@ -178,8 +238,16 @@ def _watched(db: Session, clock: datetime) -> list[str]:
         .filter(AnomalyMember.ended_at.is_(None))
         .distinct()
     ]
-    names = sorted({*recent, *continuing} - {DIARY_SOURCE})
-    return names[:MAX_WATCHED_SOURCES]
+    names = sorted({*recent, *continuing} - {DIARY_SOURCE})[:MAX_WATCHED_SOURCES]
+    # The sources judged longest ago first, so a pass that runs out of time
+    # leaves different sources each time rather than always the same ones.
+    judged: dict[str, datetime | None] = {
+        source: through
+        for source, through in db.query(
+            AnomalyWatch.source, AnomalyWatch.evaluated_through
+        ).filter(AnomalyWatch.source.in_(names))
+    }
+    return sorted(names, key=lambda name: (judged.get(name) or datetime.min, name))
 
 
 def _watch(db: Session, source: str, clock: datetime) -> AnomalyWatch:
@@ -364,7 +432,6 @@ def _join(db: Session, run: _Pass, *, direction: str, member: AnomalyMember):
         )
         db.add(anomaly)
         db.flush()
-        run.opened.append(anomaly)
     else:
         others = {
             source
@@ -377,11 +444,10 @@ def _join(db: Session, run: _Pass, *, direction: str, member: AnomalyMember):
             db, run, member.source, others, member.started_at
         )
         # A source rejoining an anomaly it already belongs to correlates
-        # with nothing.
-        joins = bool(others) and not member.usually_together
-        if joins and not anomaly.correlated and anomaly not in run.opened:
-            run.correlated.append(anomaly)
-        anomaly.correlated = anomaly.correlated or joins
+        # with nothing. Becoming correlated is announced after the pass.
+        anomaly.correlated = anomaly.correlated or (
+            bool(others) and not member.usually_together
+        )
         anomaly.started_at = min(anomaly.started_at, member.started_at)
         # A reviewer who read the anomaly before this source joined reloads
         # before settling it.

@@ -33,6 +33,7 @@ from app.services.activity_baseline import (
     MIN_EVENTS_FOR_BASELINE,
     QUIET_FLOOR_SECONDS,
     SENSITIVITIES,
+    Totals,
     gap_percentile,
     hour_start,
     nearby_weeks,
@@ -365,7 +366,7 @@ def _status(rule, activity, sources, read, window, window_days, outranked_by) ->
             "message": f"Last matched {humanise_seconds(since_last)} ago.",
         }
     weeks = nearby_weeks(
-        activity["hours"],
+        Totals(activity["hours"]),
         activity["last"],
         clock,
         # Before its first match in the window, a rule's silence says nothing.

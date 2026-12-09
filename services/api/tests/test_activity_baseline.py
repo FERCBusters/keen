@@ -47,7 +47,7 @@ def test_nearby_weeks_compare_the_same_span_without_overlapping_it():
     # 09:00 event.
     start = CLOCK - timedelta(days=4, hours=4)
     weeks = baseline.nearby_weeks(
-        hours,
+        baseline.Totals(hours),
         start,
         start + timedelta(hours=2),
         available_from=CLOCK - timedelta(days=70),
@@ -58,7 +58,7 @@ def test_nearby_weeks_compare_the_same_span_without_overlapping_it():
     # A night span is silent in every week compared.
     night = CLOCK - timedelta(days=4, hours=12)
     weeks = baseline.nearby_weeks(
-        hours,
+        baseline.Totals(hours),
         night,
         night + timedelta(hours=6),
         available_from=CLOCK - timedelta(days=70),
@@ -68,7 +68,7 @@ def test_nearby_weeks_compare_the_same_span_without_overlapping_it():
     assert weeks.usually_silent
     # Spans outside the counts, or overlapping the span itself, are not used.
     weeks = baseline.nearby_weeks(
-        hours,
+        baseline.Totals(hours),
         CLOCK - timedelta(days=10),
         CLOCK,
         available_from=CLOCK - timedelta(days=20),
@@ -81,7 +81,7 @@ def test_nearby_weeks_compare_the_same_span_without_overlapping_it():
 def test_a_span_shorter_than_an_hour_reads_the_hours_it_touches():
     hours = {baseline.epoch_hour(CLOCK) - 168: 2}
     weeks = baseline.nearby_weeks(
-        hours,
+        baseline.Totals(hours),
         CLOCK + timedelta(minutes=10),
         CLOCK + timedelta(minutes=40),
         available_from=CLOCK - timedelta(days=30),
