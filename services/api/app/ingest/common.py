@@ -26,6 +26,10 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.models import Artifact, ControlItem, Event, Framework, Mapping
 from app.db.session import track_unpublished_object
+from app.ingest import connections as ingest_connections
+from app.ingest import http as ingest_http
+from app.ingest.connections import artifact_key as scoped_artifact_key
+from app.ingest.connections import identity
 from app.mapping.rules import (
     CLAUSE,
     evaluate_by_framework,
@@ -33,6 +37,7 @@ from app.mapping.rules import (
     load_rules,
 )
 from app.mapping.targets import Target, resolve_targets
+from app.services import ingestion_pause
 from app.storage.s3 import attempt_key, put_bytes
 
 
@@ -64,10 +69,8 @@ def masked_link(url: str) -> str:
 
 
 def is_safe_url(url: str) -> bool:
-    from app.ingest.http import destination
-
     try:
-        destination(url)
+        ingest_http.destination(url)
         return True
     except (ValueError, OSError):
         return False
@@ -419,15 +422,12 @@ def store_event_with_artifact(
     commit: bool = True,
     payload_redaction: str | None = None,
 ) -> dict[str, Any]:
-    from app.services.ingestion_pause import require_purge_receiving
 
     # A run past its task's deadline stores no further record.
     task_deadline.check()
-    require_purge_receiving(db)
-    from app.ingest.connections import artifact_key as scoped_artifact_key
-    from app.ingest.connections import identity, namespace
+    ingestion_pause.require_purge_receiving(db)
 
-    external_id = namespace(external_id)
+    external_id = ingest_connections.namespace(external_id)
     artifact_key = scoped_artifact_key(attempt_key(artifact_key))
     # Editors refuse a name that would make a longer source; this keeps a
     # name saved before they did from failing every event it names.

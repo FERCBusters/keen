@@ -35,6 +35,7 @@ from app.services.audits.references import control_out
 from app.services.audits.validation import (
     AUDIT_SAMPLE_ENTITY_LABELS,
 )
+from app.services.stories import story_controls
 
 
 def short_text(raw: str | None, limit: int = 160) -> str:
@@ -309,8 +310,6 @@ def audit_sample_entity_reference(
                 db, "isms_effectiveness_measure", measure.id, framework
             )
     elif entity_type == "story":
-        from app.services.stories import story_controls
-
         row = db.get(Story, entity_id)
         if row:
             title = f"Story: {short_text(row.title, 180)}"

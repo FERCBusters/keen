@@ -29,6 +29,7 @@ from app.services.control_inheritance import (
     evidenced_control_ids,
     has_inherited_evidence,
 )
+from app.services.features import state
 from app.services.isms.metric_values import threshold_status
 from app.services.rule_suggestions import suggestion_summary
 from app.services.stats import stats_event_counts
@@ -58,7 +59,6 @@ def home_overview(
         or permitted("audits.admin")
     )
     events = permitted("events.read")
-    from app.services.features import state
 
     features = state(db)
     risk = risk and features.enabled("risk_cia")

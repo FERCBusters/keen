@@ -11,7 +11,7 @@ from mosp.api.routing import Router
 from mosp.services.context import ChangeContext
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.isms import require_isms_manage, require_isms_read
+from app.api.dependencies.guards import require_isms_manage, require_isms_read
 from app.core.config import settings
 from app.db.session import get_db
 from app.services.isms import diagrams

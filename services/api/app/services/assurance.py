@@ -24,6 +24,8 @@ from app.db.models import (
 from app.security.links import checked_link
 from app.security.permissions import permission_refused
 from app.services.audit_schedules import end_attendee_mail
+from app.services.features import state as feature_state
+from app.services.isms.access import can_read_isms
 from app.services.isms.organisation import require_quiz_authority_for_audience_roles
 from app.services.people import ensure_person_for_user as ensure_person_for_user
 from app.services.people import person_for_user as person_for_user
@@ -406,9 +408,6 @@ def delete_assurance(
 
 
 def record_detail(*, db, user, record_id, kind):
-    from app.services.features import state as feature_state
-    from app.services.isms.access import can_read_isms
-
     if not can_read_isms(db, user):
         raise permission_refused("isms.read")
     feature_state(db).require("people" if kind == "person" else "vendors")

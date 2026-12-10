@@ -10,7 +10,7 @@ from mosp.api.routing import Router
 from mosp.security.auth import require_authenticated
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.isms import require_isms_manage, require_isms_read
+from app.api.dependencies.guards import require_isms_manage, require_isms_read
 from app.db.session import get_db
 from app.services import bookstack_sections as service
 from app.services.bookstack_sections import SectionInput

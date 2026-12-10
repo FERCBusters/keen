@@ -33,6 +33,7 @@ from app.services.entity_changelog import (
     record_change,
 )
 from app.services.framework_catalogue import _framework_selection
+from app.services.managed_configurations import _save
 from app.services.presentation import validate_control_justification
 
 
@@ -109,7 +110,6 @@ def save_framework_selection(*, payload: FrameworkSelectionInput, user, db: Sess
         )
     if payload.default not in selected:
         raise DomainError(400, "The default framework must be selected")
-    from app.services.managed_configurations import _save
 
     _save(
         db,

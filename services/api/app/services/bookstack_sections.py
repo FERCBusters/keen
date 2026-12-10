@@ -24,6 +24,8 @@ from app.db.models import (
 )
 from app.db.session import track_unpublished_object
 from app.ingest.bookstack import _client
+from app.services import ingestion_pause
+from app.services.managed_configurations import bookstack_catalog
 from app.storage.s3 import put_bytes
 
 
@@ -87,9 +89,8 @@ def list_sections(*, document_id: uuid.UUID | None = None, user, db: Session):
 def capture_section(*, payload: SectionInput, user, db: Session):
     if not settings.bookstack_enabled:
         raise DomainError(409, "BookStack ingestion is disabled")
-    from app.services.ingestion_pause import require_receiving
 
-    require_receiving(db, "bookstack")
+    ingestion_pause.require_receiving(db, "bookstack")
     document = db.get(IsmsDocument, payload.document_id)
     if not document:
         raise DomainError(400, "Select an ISMS policy or process document")
@@ -189,8 +190,6 @@ def document_catalog(
     *, kind: str = "books", book_id: int | None = None, offset: int = 0, user, db
 ):
     """Allow authorised document managers to select BookStack material."""
-    from app.services.managed_configurations import bookstack_catalog
-
     return bookstack_catalog(kind=kind, book_id=book_id, offset=offset, db=db)
 
 

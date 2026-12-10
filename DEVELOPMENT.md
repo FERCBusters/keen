@@ -184,7 +184,7 @@ Search for a helper before writing one. The usual homes:
 | --- | --- |
 | Permission and role checks | `security/permissions.py`, `security/roles.py` |
 | Refuse a caller without a permission | `security/permissions.py` (`permission_refused`), `services/isms/access.py` (`require_isms`, `require_posture_read`) |
-| Route guards | `api/dependencies/` |
+| Route guards | `api/dependencies/guards.py` (`permission_guard`, `guard_with`) |
 | Clean or bound user text, validate an email | `services/text.py`, `core/email_address.py` |
 | Dates and ISO serialisation | `core/datetime_utils.py` (`utc_now_naive`, `iso_or_none`, `iso_utc`) |
 | SHA-256 digests and base64url | `security/encoding.py` |
@@ -254,7 +254,7 @@ Three separate checks decide whether a request may proceed: is the caller signed
 An account is either an administrator or it is not. Beyond that it holds permission codes, granted directly or through its groups. Codes come in read and manage pairs per domain: `events.read`, `isms.read` and `isms.manage`, `risk.read` and `risk.manage`, `pestle.read` and `pestle.manage`, `audits.read`, `audits.manage` and `audits.admin`, and a few more. A manage permission implies its read permission.
 
 - `security/permissions.py` resolves what an account effectively holds (`has_permission`, `with_implied_permissions`).
-- `api/dependencies/` wraps those checks as route guards. Use a guard; do not check permissions by hand in a route.
+- `api/dependencies/guards.py` wraps those checks as route guards: `permission_guard(check, code)` for a predicate, `guard_with(require)` for a domain's own access check. Use a guard; do not check permissions by hand in a route.
 - The UI receives the same answers as booleans on the signed-in user (`me.can_view_risks`, `me.can_manage_pestle`, `me.is_admin`) and uses them only to hide things. The API check is the one that counts.
 
 ### Feature switches
@@ -634,6 +634,7 @@ These fail when a rule of the codebase is broken, whatever the feature. When one
 | `test_text_and_link_checks.py` | Request text, rich text, framework slugs and stored links each have one check |
 | `test_iso_serialisers.py` | Optional dates and times are serialised by `iso_or_none` and `iso_utc` |
 | `test_permission_refusals.py` | A caller without a permission is refused in one wording, naming the permission |
+| `test_module_structure.py` | Imports sit at the top unless a cycle or late loading needs them; route guards come from one factory |
 | `test_link_migrations.py` | Migrations carry real data forward |
 | `test_mcp_access.py` | MCP reaches only `INNER_ROUTES` |
 | `test_redaction_contracts.py` | Secrets are redacted before storage |

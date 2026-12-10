@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.models import IsmsEffectivenessMeasure, IsmsEffectivenessMetricEntry
 from app.services.entity_changelog import record_change
+from app.services.features import state
 from app.services.isms.serializers import _metric_entry_out
 
 log = logging.getLogger(__name__)
@@ -151,8 +152,6 @@ def materialize_missing_monthly_zero_metrics(
     job is idempotent because any existing metric entry covering the month
     prevents an auto-zero entry.
     """
-
-    from app.services.features import state
 
     if not state(db, refresh=True).enabled("effectiveness"):
         return {"enabled": False, "created": 0}

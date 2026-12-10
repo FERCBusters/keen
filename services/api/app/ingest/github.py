@@ -22,7 +22,7 @@ from app.db.models import IngestionCursor
 from app.ingest.common import RecordReader, fingerprint, store_event_with_artifact
 from app.ingest.connections import connection_runs, load_document, namespace, settings
 from app.ingest.http import client as ingestion_client
-from app.ingest.http import retained_listing
+from app.ingest.http import require_origin, retained_listing
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.integrations.schema import has_dot_segment
 from app.services.ingestion_pause import pausable
@@ -762,8 +762,6 @@ def ingest_github_atom_feed(
 
     Note: private GitHub feeds require Basic Auth.
     """
-
-    from app.ingest.http import require_origin
 
     if _basic_auth():
         # Public GitHub feeds live on github.com; Enterprise feeds share their

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.db.models import IngestionCursor
 from app.ingest.common import RecordReader, store_event_with_artifact
 from app.ingest.connections import (
+    aws_credentials,
     connection_runs,
     load_document,
     namespace,
@@ -35,7 +36,6 @@ def _cloudwatch_client(region: str | None = None):
     kwargs: dict[str, Any] = {}
     if region:
         kwargs["region_name"] = region
-    from app.ingest.connections import aws_credentials
 
     kwargs.update(aws_credentials())
     client = boto3.client("logs", **kwargs)

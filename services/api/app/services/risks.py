@@ -57,7 +57,7 @@ from app.services.entity_changelog import (
     risk_changelog_state,
     without_changes_to,
 )
-from app.services.frameworks import framework_parameter
+from app.services.frameworks import framework_parameter, list_frameworks
 from app.services.isms.access import can_read_isms
 from app.services.isms.link_diary import (
     remove_entity_link_diary,
@@ -1168,7 +1168,6 @@ def insert_risk(
         if template is None:
             raise DomainError(status_code=400, detail="Unknown risk library template")
         refs = (template.suggested_assessment or {}).get("keen_af_control_refs", [])
-        from app.services.frameworks import list_frameworks
 
         enabled = {item["slug"] for item in list_frameworks(db=db)["items"]}
         if "KEEN-AF:1.0" in enabled and isinstance(refs, list):

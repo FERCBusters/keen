@@ -15,7 +15,7 @@ from app.db.models import (
     User,
 )
 from app.security.permissions import permission_refused
-from app.services import inbox
+from app.services import evidence_retention, inbox
 from app.services.audits.access import (
     audit_or_404,
     can_manage_audits,
@@ -67,6 +67,7 @@ from app.services.audits.validation import (
     require_mutable_audit,
     validate_dates,
 )
+from app.services.features import state
 from app.services.frameworks import framework_parameter
 from app.services.isms.related_records import resolve_target
 from app.services.people import mail_address
@@ -130,9 +131,8 @@ def delete_audit(*, audit_id: str, db: Session, user: User):
     db.query(Audit).filter(Audit.schedule_last_created_audit_id == a.id).update(
         {Audit.schedule_last_created_audit_id: None}, synchronize_session=False
     )
-    from app.services.evidence_retention import queue_object
 
-    queue_object(db, a.final_report_storage_uri)
+    evidence_retention.queue_object(db, a.final_report_storage_uri)
     db.delete(a)
     db.commit()
     return {"ok": True}
@@ -226,7 +226,6 @@ def replace_audit_scope(
 def add_audit_evidence(
     *, audit_id: str, payload: AuditEvidencePayload, db: Session, user: User
 ):
-    from app.services.features import state
 
     features = state(db)
     features.require("sampling")

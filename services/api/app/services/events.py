@@ -51,6 +51,7 @@ from app.services.event_filters import (
 )
 from app.services.event_payloads import payloads, without_payloads
 from app.services.exports import Export
+from app.services.managed_configurations import rule_descriptions
 from app.services.mapping_provenance import rule_id_of
 from app.services.presentation import event_identifier as _event_identifier
 from app.services.presentation import extract_source_url as _extract_source_url
@@ -218,8 +219,6 @@ def _rule_facet(db: Session, filters: EventFilters, user) -> list[dict[str, Any]
     rules a user could switch to. Rules are described by their description
     and targets; their conditions stay in the administration area.
     """
-    from app.services.managed_configurations import rule_descriptions
-
     suffix = f" ({filters.framework})"
     conditions = _event_conditions(db, filters.without("rule"), user)
     # Each rule's events, once each, for this framework's rule mappings only.

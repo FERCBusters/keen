@@ -5,6 +5,7 @@ from functools import wraps
 from mosp.services.errors import DomainError
 from sqlalchemy import select, text
 
+from app.core.config import settings
 from app.db.models import SourceIngestionState
 from app.ingest import registry
 from app.ingest.cloud import KEYS as CLOUD_SOURCES
@@ -74,8 +75,6 @@ def is_paused(db, source):
 
 
 def require_receiving(db, source):
-    from app.core.config import settings
-
     if source == "webhooks" and not settings.webhooks_enabled:
         raise DomainError(503, "Webhook ingestion is disabled")
     if is_paused(db, source):

@@ -24,6 +24,7 @@ from mosp.security.redaction import (
 )
 
 from app.db.models import (
+    ControlClauseLink,
     ControlItem,
     Framework,
     FrameworkClause,
@@ -330,7 +331,6 @@ def _control(db, row, domain):
         )
         db.add(node)
         db.flush()
-        from app.db.models import ControlClauseLink
 
         clause = (
             db.query(FrameworkClause)

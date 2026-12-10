@@ -12,8 +12,15 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.db.session import get_db
+from app.ingest.connections import (
+    connection_scope,
+    connections,
+    deployment_settings,
+    resolve,
+)
 from app.ingest.webhooks import BUILT_IN_PROVIDERS, ingest_webhook, verify_secret
 from app.security.signed_webhooks import SIGNATURE_HEADER, TIMESTAMP_HEADER
+from app.services import ingestion_pause
 from app.services import webhooks as service
 
 router = Router()
@@ -26,8 +33,6 @@ CONNECTION_BYTES_PER_MINUTE = 32 * 1024 * 1024
 
 
 def _require_webhook_enabled():
-    from app.ingest.connections import deployment_settings
-
     if not deployment_settings.webhooks_enabled:
         raise HTTPException(503, "Webhook ingestion is disabled")
 
@@ -114,8 +119,6 @@ async def webhook_ingest(
 
 def _admit(provider: str, request: Request, db: Session, connection_id: str | None):
     """The enabled connection whose secret this request carries, or a refusal."""
-    from app.ingest.connections import connection_scope, connections, resolve
-
     _require_webhook_enabled()
     # An unauthenticated caller learns nothing about connections or ingestion
     # state before its secret is verified, and spends only the refusals'
@@ -132,9 +135,8 @@ def _admit(provider: str, request: Request, db: Session, connection_id: str | No
         service.spend_address_allowance(
             get_valkey(), _generic_limit(provider), request_ip(request)
         )
-        from app.services.ingestion_pause import require_receiving
 
-        require_receiving(db, "webhooks")
+        ingestion_pause.require_receiving(db, "webhooks")
     return connection
 
 
@@ -146,7 +148,6 @@ def _ingest(
     connection,
     body: bytes,
 ):
-    from app.ingest.connections import connection_scope, resolve
 
     with connection_scope(resolve(connection)):
         # Each provider's secret on a connection spends its own allowance, so

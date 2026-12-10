@@ -31,6 +31,7 @@ from app.db.models import (
     User,
 )
 from app.services import inbox, record_types
+from app.services.features import state
 from app.services.mailer import (
     send_audit_reminder_email,
     send_scheduled_audit_created_email,
@@ -260,7 +261,6 @@ def _audit_run(db: Session):
 def materialize_due_scheduled_audits(
     db: Session, *, today: date | None = None
 ) -> dict[str, Any]:
-    from app.services.features import state
 
     if not state(db, refresh=True).enabled("audit_scheduling"):
         return {"enabled": False, "created": [], "skipped_past": []}
@@ -296,8 +296,6 @@ def materialize_due_scheduled_audits(
 
 def send_audit_reminders(db: Session, *, today: date | None = None) -> dict[str, Any]:
     """Remind each attendee of an open audit once before it starts."""
-    from app.services.features import state
-
     window = reminder_window(today)
     if window is None or not state(db, refresh=True).enabled("audits"):
         return {"enabled": False, "sent": 0}

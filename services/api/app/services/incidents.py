@@ -72,7 +72,7 @@ from app.db.models import (
 from app.db.session import track_unpublished_object
 from app.security.links import external_url as validate_external_url
 from app.security.permissions import permission_refused
-from app.services import record_types
+from app.services import evidence_retention, record_types
 from app.services.attachments import checked_attachments
 from app.services.concurrency import require_version
 from app.services.entity_changelog import (
@@ -80,6 +80,7 @@ from app.services.entity_changelog import (
     record_change,
 )
 from app.services.exports import Export
+from app.services.features import state
 from app.services.framework_assignments import (
     MAX_ASSIGNED,
     Assignments,
@@ -310,8 +311,6 @@ def _editable(db: Session, user: User, incident_id, expected: int | None) -> Inc
 
 
 def _reads_stories(db: Session, user: User) -> bool:
-    from app.services.features import state
-
     return state(db).enabled("stories") and can_read_stories(db, user)
 
 
@@ -647,12 +646,10 @@ def remove_attachment(
     *, incident_id, attachment_id, framework: str, user: User, db: Session, context
 ):
     """Remove a file from an incident; its stored object goes with it."""
-    from app.services.evidence_retention import queue_object
-
     require_manage(db, user)
     incident = _incident(db, incident_id, lock=True)
     row = _attachment(db, incident, attachment_id)
-    queue_object(db, row.storage_uri)
+    evidence_retention.queue_object(db, row.storage_uri)
     db.delete(row)
     incident.updated_at = _utcnow()
     record_change(
@@ -1122,12 +1119,11 @@ def delete_incident(
         user,
         context,
     )
-    from app.services.evidence_retention import queue_object
 
     # People, records, links, controls, clauses and attachments cascade with
     # the incident; the attachments' stored objects are queued for deletion.
     for attachment in db.query(IncidentAttachment).filter_by(incident_id=row.id):
-        queue_object(db, attachment.storage_uri)
+        evidence_retention.queue_object(db, attachment.storage_uri)
     db.delete(row)
     db.commit()
     return {"ok": True}

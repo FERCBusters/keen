@@ -8,6 +8,7 @@ import uuid
 from urllib.parse import urlsplit
 
 from mosp.core.datetime_utils import utc_now_naive
+from mosp.security.redaction import redact_obj
 from mosp.security.regex import scan_pattern
 from mosp.services.errors import DomainError
 from pydantic import Field
@@ -20,8 +21,9 @@ from app.db.models import IntegrationConnection as Connection
 from app.db.models import IntegrationRevision as Revision
 from app.db.models import IntegrationRun as Run
 from app.db.models import IsmsEffectivenessMeasure as Measure
+from app.integrations.engine import normalize
 from app.integrations.runtime import dispatch, fail, queue_run
-from app.integrations.schema import Definition, Strict, has_dot_segment
+from app.integrations.schema import Definition, Strict, has_dot_segment, pointer
 from app.integrations.templates import templates
 from app.integrations.transport import encrypt
 from app.services.concurrency import require_version
@@ -423,11 +425,6 @@ class SampleInput(Strict):
 
 
 def preview_sample(*, body: SampleInput, db: Session):
-    from mosp.security.redaction import redact_obj
-
-    from app.integrations.engine import normalize
-    from app.integrations.schema import pointer
-
     if len(json.dumps(body.response)) > 1024 * 1024:
         raise DomainError(422, "Sample response exceeds 1 MiB")
     source = "integration:" + (body.collector_id or "draft")

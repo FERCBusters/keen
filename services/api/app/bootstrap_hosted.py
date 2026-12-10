@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.db.models import User, UserIdentity
 from app.db.session import SessionLocal
+from app.services import people
 
 
 def bootstrap(db, *, issuer, subject, email):
@@ -40,9 +41,8 @@ def bootstrap(db, *, issuer, subject, email):
     )
     db.add(user)
     db.flush()
-    from app.services.people import ensure_person_for_user
 
-    ensure_person_for_user(db, user)
+    people.ensure_person_for_user(db, user)
     db.add(
         UserIdentity(
             user_id=user.id,

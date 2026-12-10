@@ -31,7 +31,7 @@ from app.db.models import (
     IsmsVendor,
     RiskAsset,
 )
-from app.ingest.cloud import base
+from app.ingest.cloud import KEYS, base, demo
 from app.ingest.cloud import provider as cloud_provider
 from app.ingest.common import RecordReader, store_event_with_artifact
 from app.ingest.connections import Connection, connection_scope, namespace, run_lock
@@ -340,7 +340,6 @@ def _ready(db, provider, *, force: bool) -> str:
 def _results(provider) -> list[base.ScopeResult]:
     if settings.demo_mode:
         # Demo environments never call a vendor; they answer with fictional data.
-        from app.ingest.cloud import demo
 
         return demo.results(provider.key)
     return provider.collect()
@@ -389,8 +388,6 @@ def refresh(db, key: str, *, force: bool = False) -> dict:
 
 def _activity(provider, since, until):
     if settings.demo_mode:
-        from app.ingest.cloud import demo
-
         return demo.activity(provider.key, since, until)
     return provider.activity(since, until)
 
@@ -641,8 +638,6 @@ def due(db, key: str, now: datetime) -> bool:
 def refresh_all(db) -> list[dict]:
     """Refresh each provider whose interval has passed. The schedule checks
     often, so a newly enabled provider is read soon after start-up."""
-    from app.ingest.cloud import KEYS
-
     out = []
     now = utc_now_naive()
     for key in KEYS:
@@ -662,8 +657,6 @@ def refresh_all(db) -> list[dict]:
 
 
 def activity_all(db) -> list[dict]:
-    from app.ingest.cloud import KEYS
-
     out = []
     for key in KEYS:
         # A run past its task's deadline reads no further provider.

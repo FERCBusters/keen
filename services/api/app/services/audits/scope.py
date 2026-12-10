@@ -22,6 +22,7 @@ from app.db.models import (
 )
 from app.security.permissions import permission_refused
 from app.services.control_refs import control_by_id_or_ref
+from app.services.features import state
 from app.services.isms.access import can_read_isms
 
 
@@ -199,7 +200,6 @@ def set_audit_scope(
     replace_clauses: bool = True,
     replace_documents: bool = True,
 ) -> tuple[list[ControlItem], list[FrameworkClause], list[IsmsDocument]]:
-    from app.services.features import state
 
     if document_values:
         state(db).require("documents")

@@ -10,12 +10,22 @@ from mosp.api.routing import Router
 from mosp.security.auth import require_admin
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.isms import require_isms_manage, require_isms_read
+from app.api.dependencies.guards import require_isms_manage, require_isms_read
 from app.db.session import get_db
 from app.services import assurance as service
 from app.services.assurance import AssuranceInput, PersonInput, VendorInput
-from app.services.cloud_posture import CloudRiskInput
-from app.services.workstation_posture import WorkstationRiskInput
+from app.services.cloud_posture import (
+    CloudRiskInput,
+    create_cloud_risk,
+    request_refresh,
+    vendor_posture,
+)
+from app.services.person_quizzes import person_quizzes as summary
+from app.services.workstation_posture import (
+    WorkstationRiskInput,
+    create_workstation_risk,
+    person_posture,
+)
 
 router = Router()
 
@@ -38,7 +48,6 @@ def workstation_posture(
     user=Depends(require_isms_read),
     db: Session = Depends(get_db),
 ):
-    from app.services.workstation_posture import person_posture
 
     return person_posture(
         db=db,
@@ -57,7 +66,6 @@ def record_workstation_risk(
     user=Depends(require_isms_read),
     db: Session = Depends(get_db),
 ):
-    from app.services.workstation_posture import create_workstation_risk
 
     return create_workstation_risk(
         db=db,
@@ -135,7 +143,6 @@ def vendor_cloud_posture(
     user=Depends(require_isms_read),
     db: Session = Depends(get_db),
 ):
-    from app.services.cloud_posture import vendor_posture
 
     return vendor_posture(db=db, user=user, vendor_id=vendor_id)
 
@@ -146,7 +153,6 @@ def refresh_vendor_cloud_posture(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    from app.services.cloud_posture import request_refresh
 
     return request_refresh(db=db, user=user, vendor_id=vendor_id)
 
@@ -159,7 +165,6 @@ def record_cloud_risk(
     user=Depends(require_isms_read),
     db: Session = Depends(get_db),
 ):
-    from app.services.cloud_posture import create_cloud_risk
 
     return create_cloud_risk(
         db=db,
@@ -231,7 +236,6 @@ def person_quizzes(
     user=Depends(require_isms_read),
     db: Session = Depends(get_db),
 ):
-    from app.services.person_quizzes import person_quizzes as summary
 
     return summary(
         db=db,

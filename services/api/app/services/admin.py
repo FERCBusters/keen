@@ -46,6 +46,7 @@ from app.db.models import (
     user_groups,
 )
 from app.db.session import track_unpublished_object
+from app.ingest import connections as ingest_connections
 from app.ingest import registry
 from app.ingest.bookstack import apply_bookstack_config_mappings
 from app.ingest.cloud import providers as cloud_providers
@@ -69,6 +70,7 @@ from app.schemas import (
     UpstreamUrlPayload,
 )
 from app.security.links import checked_link
+from app.services import ingestion_pause
 from app.services.control_evidence_stats import (
     clear_stats_caches,
     rebuild_framework_event_stats,
@@ -521,12 +523,11 @@ def admin_update_clause_controls(
 
 
 def admin_run_imap_ingest(*, user, db: Session):
-    from app.services.ingestion_pause import is_paused
     from app.worker.tasks import dispatch_imap_task
 
     if not settings.imap_enabled or settings.demo_mode:
         raise DomainError(409, "IMAP collection is disabled")
-    if is_paused(db, "imap"):
+    if ingestion_pause.is_paused(db, "imap"):
         raise DomainError(409, "IMAP ingestion is paused")
     # Only dispatch on the request path; mail is collected by the isolated worker.
     task = dispatch_imap_task.apply_async(expires=240)
@@ -539,7 +540,6 @@ def admin_run_imap_ingest(*, user, db: Session):
 
 def admin_run_ingest(*, source: str, user, db: Session):
     """Queue a collection of every connection of one source type."""
-    from app.services.ingestion_pause import is_paused
     from app.worker import tasks
 
     if source == "imap":
@@ -551,7 +551,7 @@ def admin_run_ingest(*, source: str, user, db: Session):
         raise DomainError(409, "Source type is disabled")
     if settings.demo_mode and not declared.demo:
         raise DomainError(409, "Source type is unavailable in demo mode")
-    if is_paused(db, source):
+    if ingestion_pause.is_paused(db, source):
         raise DomainError(409, "Ingestion is paused")
     task = tasks.COLLECTION_TASKS[source].apply_async(expires=300)
     return {
@@ -573,19 +573,19 @@ def admin_reset_loki_cursors(
     now = datetime.now(timezone.utc)
     raw_query_name = (query_name or "").strip()
 
-    from app.ingest.connections import connection_scope, connections, namespace
-
     selected = [
-        c for c in connections(db, "loki") if not connection_id or c.id == connection_id
+        c
+        for c in ingest_connections.connections(db, "loki")
+        if not connection_id or c.id == connection_id
     ]
     if connection_id and not selected:
         raise DomainError(404, "Connection not found")
     cursor_names = []
     for connection in selected:
-        with connection_scope(connection):
+        with ingest_connections.connection_scope(connection):
             if raw_query_name:
                 cursor_names.append(
-                    namespace(
+                    ingest_connections.namespace(
                         raw_query_name
                         if raw_query_name.startswith("loki:")
                         else "loki:" + raw_query_name
@@ -594,7 +594,7 @@ def admin_reset_loki_cursors(
             else:
                 cfg = load_loki_queries(settings.loki_queries_path)
                 cursor_names.extend(
-                    namespace("loki:" + q["name"])
+                    ingest_connections.namespace("loki:" + q["name"])
                     for q in cfg.get("queries", [])
                     if q.get("name")
                 )

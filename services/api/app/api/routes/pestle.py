@@ -3,36 +3,18 @@ from __future__ import annotations
 from fastapi import Depends, Request
 from mosp.api.context import change_context
 from mosp.api.routing import Router
-from mosp.security.auth import require_authenticated
 from sqlalchemy.orm import Session
 
+from app.api.dependencies.guards import require_pestle_manage, require_pestle_read
 from app.core.config import settings
-from app.db.models import User
 from app.db.session import get_db
-from app.security.permissions import permission_refused
 from app.services import pestle as service
 from app.services.pestle import (
     PestleItemPayload,
     RelevanceLinksPayload,
-    can_manage_pestle,
-    can_read_pestle,
 )
 
 router = Router()
-
-
-def require_pestle_read(request: Request, db: Session = Depends(get_db)) -> User:
-    user = require_authenticated(request)
-    if not can_read_pestle(db, user):
-        raise permission_refused("pestle.read")
-    return user
-
-
-def require_pestle_manage(request: Request, db: Session = Depends(get_db)) -> User:
-    user = require_authenticated(request)
-    if not can_manage_pestle(db, user):
-        raise permission_refused("pestle.manage")
-    return user
 
 
 @router.get("/v1/pestle/meta")

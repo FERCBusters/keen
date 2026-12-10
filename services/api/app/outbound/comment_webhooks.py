@@ -4,6 +4,7 @@ import json
 import logging
 from dataclasses import dataclass
 from typing import Any, Iterable
+from urllib.parse import urlsplit
 
 import httpx2 as httpx
 from mosp.security.regex import scan_pattern
@@ -36,8 +37,6 @@ def _split_urls(raw: str | None) -> list[str]:
 def _safe_url_hint(url: str) -> str:
     """Return a log-safe hint for a URL (no query/token leakage)."""
     try:
-        from urllib.parse import urlsplit
-
         parsed = urlsplit(url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             return "(url)"

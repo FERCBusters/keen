@@ -38,7 +38,9 @@ from app.security.links import checked_link
 from app.security.request_policy import MAX_JSON_VALUES, MAX_METRIC_SUBMISSION
 from app.services import inbox
 from app.services.entity_changelog import record_change
+from app.services.features import state
 from app.services.ingestion_pause import require_receiving
+from app.services.isms.effectiveness import measure_quiz
 from app.services.isms.metric_values import (
     inherited_metric_source_type,
     submitted_metric_source_type,
@@ -229,7 +231,6 @@ def submit_signed_metric(
 def record_metric(
     *, db, measure: IsmsEffectivenessMeasure, payload, context: ChangeContext
 ):
-    from app.services.features import state
 
     state(db).require("effectiveness")
     if not isinstance(payload, dict):
@@ -243,7 +244,6 @@ def record_metric(
     # A measure is reached within its own framework only.
     if measure.framework_slug != framework:
         raise DomainError(status_code=404, detail="Effectiveness measure not found")
-    from app.services.isms.effectiveness import measure_quiz
 
     if measure_quiz(db, measure.id) is not None:
         raise DomainError(

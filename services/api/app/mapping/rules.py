@@ -8,8 +8,9 @@ from dataclasses import dataclass
 from typing import Any, Literal, overload
 
 from mosp.security.json_shape import MAX_DEPTH
-from mosp.security.regex import UNMATCHABLE
+from mosp.security.regex import UNMATCHABLE, compile_pattern, validate_pattern
 
+from app.core import managed_configuration
 from app.core.config import settings
 from app.core.references import FRAMEWORK_SLUG
 from app.mapping.collector import matches_collector
@@ -78,7 +79,6 @@ def rule_rationale(rule_id: str, framework_slug: str) -> str:
 def _match_regex(pat: str | None, val: str | None) -> bool:
     if not pat:
         return True
-    from mosp.security.regex import compile_pattern
 
     return bool(compile_pattern(pat).search(val or ""))
 
@@ -246,8 +246,6 @@ def _collector(value: str) -> None:
 
 
 def _condition(when: Any) -> Condition:
-    from mosp.security.regex import validate_pattern
-
     if not isinstance(when, dict):
         raise _Invalid("when must be an object of conditions")
     unknown = sorted(str(key) for key in when if key not in _KNOWN_WHEN_KEYS)
@@ -408,10 +406,8 @@ def load_rules(path: str, *, db: Any = None) -> list[Rule]:
     afresh. The pickled document is only hashed; nothing is unpickled.
     """
 
-    from app.core.managed_configuration import load_document
-
     try:
-        raw = load_document("rules", path, db=db)
+        raw = managed_configuration.load_document("rules", path, db=db)
     except FileNotFoundError:
         return []
     digest = hashlib.sha256(pickle.dumps(raw, pickle.HIGHEST_PROTOCOL)).digest()

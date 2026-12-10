@@ -16,10 +16,10 @@ from mosp.api.routing import Router
 from mosp.security.auth import require_authenticated
 from sqlalchemy.orm import Session
 
+from app.api.dependencies.guards import require_quiz_manage, require_quiz_read
 from app.db.models import User
 from app.db.session import get_db
 from app.services.quizzes import (
-    access,
     attempts,
     audience,
     authoring,
@@ -41,22 +41,10 @@ from app.services.quizzes.schemas import (
 router = Router()
 
 
-def _reader(request: Request, db: Session = Depends(get_db)) -> User:
-    user = require_authenticated(request)
-    access.require_read(db, user)
-    return user
-
-
-def _manager(request: Request, db: Session = Depends(get_db)) -> User:
-    user = require_authenticated(request)
-    access.require_manage(db, user)
-    return user
-
-
 @router.get("/v1/quizzes")
 def list_quizzes(
     framework: str | None = Query(None, max_length=64),
-    user=Depends(_reader),
+    user=Depends(require_quiz_read),
     db: Session = Depends(get_db),
 ):
     return authoring.list_quizzes(framework=framework, db=db, user=user)
@@ -66,7 +54,7 @@ def list_quizzes(
 def create_quiz(
     payload: QuizSettingsInput,
     request: Request,
-    user=Depends(_manager),
+    user=Depends(require_quiz_manage),
     db: Session = Depends(get_db),
 ):
     return authoring.create_quiz(
@@ -79,7 +67,7 @@ def quiz_calendar(
     start: date | None = None,
     end: date | None = None,
     framework: str | None = Query(None, max_length=64),
-    user=Depends(_reader),
+    user=Depends(require_quiz_read),
     db: Session = Depends(get_db),
 ):
     return results.quiz_calendar(
@@ -88,12 +76,14 @@ def quiz_calendar(
 
 
 @router.get("/v1/quizzes/assignees")
-def quiz_assignees(user=Depends(_manager), db: Session = Depends(get_db)):
+def quiz_assignees(user=Depends(require_quiz_manage), db: Session = Depends(get_db)):
     return audience.assignees(db=db, user=user)
 
 
 @router.get("/v1/quizzes/{quiz_id}")
-def get_quiz(quiz_id: uuid.UUID, user=Depends(_reader), db: Session = Depends(get_db)):
+def get_quiz(
+    quiz_id: uuid.UUID, user=Depends(require_quiz_read), db: Session = Depends(get_db)
+):
     return authoring.get_quiz(quiz_id=quiz_id, db=db, user=user)
 
 
@@ -102,7 +92,7 @@ def update_quiz(
     quiz_id: uuid.UUID,
     payload: QuizSettingsInput,
     request: Request,
-    user=Depends(_manager),
+    user=Depends(require_quiz_manage),
     db: Session = Depends(get_db),
 ):
     return authoring.update_quiz(
@@ -118,7 +108,7 @@ def update_quiz(
 def delete_quiz(
     quiz_id: uuid.UUID,
     request: Request,
-    user=Depends(_manager),
+    user=Depends(require_quiz_manage),
     db: Session = Depends(get_db),
 ):
     return authoring.delete_quiz(
@@ -131,7 +121,7 @@ def replace_quiz_questions(
     quiz_id: uuid.UUID,
     payload: QuizQuestionsInput,
     request: Request,
-    user=Depends(_manager),
+    user=Depends(require_quiz_manage),
     db: Session = Depends(get_db),
 ):
     return authoring.replace_questions(
@@ -148,7 +138,7 @@ def replace_quiz_audience(
     quiz_id: uuid.UUID,
     payload: QuizAudienceInput,
     request: Request,
-    user=Depends(_manager),
+    user=Depends(require_quiz_manage),
     db: Session = Depends(get_db),
 ):
     return audience.replace_audience(
@@ -164,7 +154,7 @@ def replace_quiz_audience(
 def start_quiz_round(
     quiz_id: uuid.UUID,
     payload: QuizRoundInput,
-    user=Depends(_manager),
+    user=Depends(require_quiz_manage),
     db: Session = Depends(get_db),
 ):
     return rounds.start_round(quiz_id=quiz_id, payload=payload, db=db, user=user)
@@ -175,7 +165,7 @@ def update_quiz_round(
     quiz_id: uuid.UUID,
     round_id: uuid.UUID,
     payload: QuizRoundUpdate,
-    user=Depends(_manager),
+    user=Depends(require_quiz_manage),
     db: Session = Depends(get_db),
 ):
     return rounds.update_round(
@@ -187,7 +177,7 @@ def update_quiz_round(
 def delete_quiz_round(
     quiz_id: uuid.UUID,
     round_id: uuid.UUID,
-    user=Depends(_manager),
+    user=Depends(require_quiz_manage),
     db: Session = Depends(get_db),
 ):
     return rounds.delete_round(quiz_id=quiz_id, round_id=round_id, db=db, user=user)
@@ -197,7 +187,7 @@ def delete_quiz_round(
 def quiz_results(
     quiz_id: uuid.UUID,
     round_id: uuid.UUID | None = None,
-    user=Depends(_reader),
+    user=Depends(require_quiz_read),
     db: Session = Depends(get_db),
 ):
     return results.quiz_results(quiz_id=quiz_id, round_id=round_id, db=db, user=user)
@@ -207,7 +197,7 @@ def quiz_results(
 def quiz_attempt(
     quiz_id: uuid.UUID,
     attempt_id: uuid.UUID,
-    user=Depends(_manager),
+    user=Depends(require_quiz_manage),
     db: Session = Depends(get_db),
 ):
     return results.quiz_attempt_detail(
@@ -217,7 +207,7 @@ def quiz_attempt(
 
 @router.get("/v1/quizzes/{quiz_id}/grading")
 def quiz_grading_queue(
-    quiz_id: uuid.UUID, user=Depends(_manager), db: Session = Depends(get_db)
+    quiz_id: uuid.UUID, user=Depends(require_quiz_manage), db: Session = Depends(get_db)
 ):
     return grading.grading_queue(quiz_id=quiz_id, db=db, user=user)
 
@@ -227,7 +217,7 @@ def grade_quiz_answer(
     quiz_id: uuid.UUID,
     answer_id: uuid.UUID,
     payload: QuizGradeInput,
-    user=Depends(_manager),
+    user=Depends(require_quiz_manage),
     db: Session = Depends(get_db),
 ):
     return grading.grade_answer(

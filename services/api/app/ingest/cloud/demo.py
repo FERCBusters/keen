@@ -13,8 +13,13 @@ from functools import partial
 
 from mosp.core.datetime_utils import utc_now_naive
 
+from app.core.config import settings
+from app.db.models import IngestionCursor
+from app.ingest import connections as ingest_connections
+from app.ingest.cloud import KEYS, runner
 from app.ingest.cloud import provider as cloud_provider
 from app.ingest.cloud.base import Activity, Check, Identity, ScopeResult
+from app.ingest.common import RecordReader, store_event_with_artifact
 
 
 def _ago(now: datetime, days: int) -> datetime:
@@ -791,12 +796,6 @@ def activity(key: str, since: datetime, until: datetime) -> tuple[list[Activity]
 def seed(db, days: int = 3) -> int:
     """Store every provider's fictional results and a few days of activity,
     as a demonstration environment's refresh would. Only demo mode seeds."""
-    from app.core.config import settings
-    from app.db.models import IngestionCursor
-    from app.ingest.cloud import KEYS, runner
-    from app.ingest.common import RecordReader, store_event_with_artifact
-    from app.ingest.connections import connection_scope, namespace
-
     if not settings.demo_mode:
         return 0
     for key in KEYS:
@@ -806,12 +805,12 @@ def seed(db, days: int = 3) -> int:
             continue
         now = utc_now_naive()
         until = now - provider.activity_lag
-        with connection_scope(runner.connection(provider)):
+        with ingest_connections.connection_scope(runner.connection(provider)):
             entries, _ = activity(key, until - timedelta(days=days), until)
             reader = RecordReader()
             for event in reader.each(entries, partial(runner.activity_event, provider)):
                 store_event_with_artifact(db, **event)
-            name = namespace("cloud-activity:" + key)
+            name = ingest_connections.namespace("cloud-activity:" + key)
             cursor = db.query(IngestionCursor).filter_by(name=name).one_or_none()
             if cursor is None:
                 cursor = IngestionCursor(name=name, meta={})

@@ -31,6 +31,7 @@ from app.agents.otlp import decode_batch
 from app.agents.schema import Health
 from app.db.session import get_db
 from app.services import agents as service
+from app.services import ingestion_pause
 from app.services.agents import Assignment, EvidencePolicy, Registration, Rotation
 
 from .agent_enrollment import router as enrollment_router
@@ -154,9 +155,8 @@ def evidence_policy(agent_id: str, body: EvidencePolicy, db: Session = Depends(g
 def _admit_batch(request, db):
     """Authenticate an evidence batch, check intake is open and apply its limit."""
     auth = authenticate_agent(request, db, "agent:auth-failure", operation="otlp-logs")
-    from app.services.ingestion_pause import require_receiving
 
-    require_receiving(db, "keen-agent")
+    ingestion_pause.require_receiving(db, "keen-agent")
     db.rollback()
     ok, retry = fixed_window_allow(
         get_valkey(), "keen:agent:id:" + auth.agent_id, 60, 60, fail_closed=True

@@ -32,12 +32,13 @@ from app.db.models import (
 from app.ingest.cloud import KEYS
 from app.ingest.cloud import provider as cloud_provider
 from app.ingest.cloud.base import REASONS, held_record
-from app.ingest.cloud.runner import activity_read_to, enabled, scope_asset
+from app.ingest.cloud.runner import activity_read_to, enabled, provider_row, scope_asset
 from app.security.permissions import permission_refused
-from app.services import posture_risks
+from app.services import ingestion_pause, posture_risks
 from app.services.event_payloads import without_payloads
 from app.services.features import state as feature_state
 from app.services.frameworks import framework_parameter
+from app.services.isms.access import require_posture_read
 
 ACTIVITY_SHOWN = 20
 # One refresh request per provider in this window.
@@ -45,8 +46,6 @@ REFRESH_SPACING = timedelta(minutes=2)
 
 
 def _require_read(db, user):
-    from app.services.isms.access import require_posture_read
-
     require_posture_read(db, user)
     feature_state(db).require("vendors", "evidence")
 
@@ -284,10 +283,8 @@ NOT_QUEUED = (
 def _claim(db, row: CloudProvider, now) -> bool:
     """Whether a refresh of the provider may be queued now; claims the
     request window when it may. The caller holds the row's lock."""
-    from app.services.ingestion_pause import is_paused
-
     provider = cloud_provider(row.provider)
-    if not enabled(provider) or is_paused(db, provider.key):
+    if not enabled(provider) or ingestion_pause.is_paused(db, provider.key):
         return False
     if row.refresh_requested_at and now - row.refresh_requested_at < REFRESH_SPACING:
         return False
@@ -331,8 +328,6 @@ def run_provider(*, db, key: str) -> dict:
     """Queue one provider's refresh and activity read from Admin's ingest
     runners, before any Vendor shows it. The route admits administrators
     only, and the same request window applies as on the Vendor page."""
-    from app.ingest.cloud.runner import provider_row
-
     if key not in KEYS:
         raise DomainError(404, "Cloud provider not found")
     provider = cloud_provider(key)

@@ -2,6 +2,11 @@
 
 from copy import deepcopy
 
+from app.core import managed_configuration
+from app.core.config import settings
+from app.db.models import ManagedConfiguration, ManagedConfigurationRevision
+from app.mapping.rules import _as_rule_entries
+
 FEED = {
     "name": "mig5 supplier news (live demo)",
     "label": "mig5 supplier news",
@@ -21,14 +26,9 @@ RULE = {
 
 
 def seed_preset(db):
-    from app.core.config import settings
-    from app.core.managed_configuration import load_document
-    from app.db.models import ManagedConfiguration, ManagedConfigurationRevision
-    from app.mapping.rules import _as_rule_entries
-
     if not settings.demo_mode:
         return
-    raw = load_document("rules", settings.rules_path, db=db)
+    raw = managed_configuration.load_document("rules", settings.rules_path, db=db)
     rules = []
     for inherited, entry in _as_rule_entries(raw):
         item = deepcopy(entry)

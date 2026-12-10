@@ -5,7 +5,7 @@ from mosp.api.routing import Router
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.events import require_events_read
-from app.api.dependencies.isms import require_isms_read
+from app.api.dependencies.guards import require_isms_read
 from app.core.config import settings
 from app.db.session import get_db
 from app.services import source_insights as insights

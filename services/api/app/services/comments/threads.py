@@ -46,6 +46,7 @@ from app.db.models import (
 )
 from app.db.session import track_unpublished_object
 from app.security.permissions import permission_refused
+from app.services import evidence_retention
 from app.services.attachments import checked_attachments
 from app.services.events import COMMENT_ATTACHMENT_KIND
 from app.services.features import state as feature_state
@@ -615,7 +616,6 @@ def delete_thread(*, thread_id: str, context: ChangeContext, db: Session) -> dic
     posts = db.scalar(
         select(func.count(CommentPost.id)).where(CommentPost.thread_id == thread.id)
     )
-    from app.services.evidence_retention import queue_object
 
     for attachment, _artifact in attached:
         db.delete(attachment)
@@ -624,7 +624,7 @@ def delete_thread(*, thread_id: str, context: ChangeContext, db: Session) -> dic
         a.id: a for _, a in attached if a.kind == COMMENT_ATTACHMENT_KIND
     }.values():
         # The stored file goes too; the cleanup worker keeps a shared object.
-        queue_object(db, artifact.storage_uri)
+        evidence_retention.queue_object(db, artifact.storage_uri)
         db.delete(artifact)
     record_action(
         db,

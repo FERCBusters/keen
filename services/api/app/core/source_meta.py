@@ -10,6 +10,8 @@ from mosp.security.regex import scan_pattern
 
 from app.core.config import settings
 from app.core.managed_configuration import load_documents
+from app.db import session as db_session
+from app.db.models import IntegrationCollector
 from app.ingest import registry
 
 
@@ -193,10 +195,7 @@ def _configured_source_meta(refresh_bucket: int) -> dict[str, dict[str, str]]:
 
     # Generic collectors retain stable source IDs while showing their editable names.
     try:
-        from app.db.models import IntegrationCollector
-        from app.db.session import SessionLocal
-
-        with SessionLocal() as db:
+        with db_session.SessionLocal() as db:
             for collector in db.query(IntegrationCollector).all():
                 _merge(
                     meta,

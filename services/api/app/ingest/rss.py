@@ -29,8 +29,16 @@ from sqlalchemy.orm import Session
 from app.core.config import settings as deployment_settings
 from app.db.models import IngestionCursor
 from app.ingest.common import RecordReader, is_safe_url, store_event_with_artifact
-from app.ingest.connections import connection_runs, load_document, namespace, settings
+from app.ingest.connections import (
+    connection_runs,
+    current_connection,
+    load_document,
+    namespace,
+    settings,
+)
+from app.ingest.demo_rss import FEED
 from app.ingest.http import client as ingestion_client
+from app.ingest.http import require_origin
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.services.ingestion_pause import pausable
 
@@ -270,8 +278,6 @@ def _safe_label_from_url(url: str) -> str:
 
 def ingest_rss_feed(db: Session, feed_cfg: dict[str, Any]) -> dict[str, Any]:
     if settings.demo_mode:
-        from app.ingest.demo_rss import FEED
-
         if feed_cfg.get("url") != FEED["url"]:
             return {
                 "ok": False,
@@ -340,12 +346,8 @@ def ingest_rss_feed(db: Session, feed_cfg: dict[str, Any]) -> dict[str, Any]:
         if u and p:
             auth = (u, p)
 
-    from app.ingest.connections import current_connection
-
     connection = current_connection()
     if connection and connection.managed_by != "environment" and connection.credentials:
-        from app.ingest.http import require_origin
-
         require_origin(url, connection.configuration.get("base_url", ""))
         if connection.credentials.get("password"):
             auth = (
@@ -512,8 +514,6 @@ def ingest_rss_feed(db: Session, feed_cfg: dict[str, Any]) -> dict[str, Any]:
 @connection_runs("rss")
 def ingest_rss_all(db: Session) -> list[dict[str, Any]]:
     if settings.demo_mode:
-        from app.ingest.demo_rss import FEED
-
         feeds = [dict(FEED)]
     else:
         cfg = load_rss_config(settings.rss_config_path)

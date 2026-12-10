@@ -34,6 +34,7 @@ from app.db.models import (
     RiskAsset,
 )
 from app.services import record_types
+from app.services.features import ENTITY_FEATURES, state
 
 from .access import can_read_isms
 
@@ -79,7 +80,6 @@ def resolve_target(db, user, kind, target_id, *, required=True):
     """The record, or ``None`` (``required=False``) when it is missing or withheld."""
     if kind not in TARGETS:
         raise DomainError(400, "Unknown relationship type")
-    from app.services.features import ENTITY_FEATURES, state
 
     if not state(db).enabled(ENTITY_FEATURES[kind]):
         if required:

@@ -26,6 +26,7 @@ from app.db.models import (
 )
 from app.db.session import track_unpublished_object
 from app.security.request_policy import MAX_FILE_UPLOAD
+from app.services import evidence_retention
 from app.services.concurrency import require_version
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
@@ -345,9 +346,10 @@ def upload_document_file(
         f"isms-documents/{row.id}/{uuid.uuid4()}{ext}", content, content_type
     )
     track_unpublished_object(db, stored.uri)
-    from app.services.evidence_retention import queue_object
 
-    queue_object(db, row.storage_uri)  # the replaced file is no longer reachable
+    evidence_retention.queue_object(
+        db, row.storage_uri
+    )  # the replaced file is no longer reachable
     now = _utcnow()
     row.storage_uri = stored.uri
     row.filename = filename
@@ -394,9 +396,8 @@ def delete_document(
     before = _document_out(db, row, fw)
     record_change(db, "document", row.id, "deleted", before, None, user, context)
     _delete_entity_links(db, "document", row.id, fw)
-    from app.services.evidence_retention import queue_object
 
-    queue_object(db, row.storage_uri)
+    evidence_retention.queue_object(db, row.storage_uri)
     db.delete(row)
     db.commit()
     return {"ok": True}

@@ -66,6 +66,7 @@ from app.services.entity_changelog import (
     list_entity_changelogs,
     record_change,
 )
+from app.services.features import require_entity, state
 from app.services.framework_assignments import (
     MAX_ASSIGNED,
     Assignments,
@@ -251,8 +252,6 @@ def _naive(value: datetime | None) -> datetime | None:
 
 
 def _reads_events(db: Session, user: User) -> bool:
-    from app.services.features import state
-
     return state(db).enabled("evidence") and has_permission(db, user, "events.read")
 
 
@@ -297,8 +296,6 @@ def _require_record(db: Session, user: User, draft: DraftItem) -> None:
     if draft.entity_id is None:
         raise DomainError(400, f"{KIND_LABELS[draft.kind]} items need a record")
     if draft.kind == "event":
-        from app.services.features import require_entity
-
         require_entity(db, "event")
         if not has_permission(db, user, "events.read"):
             raise permission_refused("events.read")

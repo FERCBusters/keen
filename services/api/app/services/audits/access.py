@@ -12,6 +12,9 @@ from sqlalchemy.orm import Session
 from app.db.models import Audit, AuditAttendee, Event, IsmsPerson, Risk, User
 from app.security.diary_visibility import is_diary_event_visible
 from app.security.permissions import permission_refused
+from app.services.features import require_entity
+from app.services.isms.access import can_read_isms
+from app.services.stories import can_read_stories
 
 AUDIT_MANAGE_PERMISSION = "audits.manage"
 AUDIT_ADMIN_PERMISSION = "audits.admin"
@@ -90,24 +93,18 @@ def require_sample_source_access(
     db: Session, user: User, entity_type: str, entity_id: uuid.UUID
 ) -> None:
     """Adding a sample requires source access before audit sharing is established."""
-    from app.services.features import require_entity
-
     require_entity(db, entity_type)
     if entity_type == "risk":
         from app.services.risks import _can_read_specific_risk
 
         allowed = _can_read_specific_risk(db, user, db.get(Risk, entity_id))
     elif entity_type == "isms_swot":
-        from app.services.isms.access import can_read_isms
-
         allowed = can_read_isms(db, user)
     elif entity_type == "pestle_item":
         from app.services.pestle import can_read_pestle
 
         allowed = can_read_pestle(db, user)
     elif entity_type == "story":
-        from app.services.stories import can_read_stories
-
         allowed = can_read_stories(db, user)
     elif entity_type == "bookstack_section" or entity_type.startswith("isms_"):
         allowed = has_permission(db, user, "isms.read")

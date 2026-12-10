@@ -45,6 +45,7 @@ from app.services import record_types
 from app.services.concurrency import require_version
 from app.services.control_refs import control_by_id_or_ref, control_reference
 from app.services.entity_changelog import record_change
+from app.services.features import state
 from app.services.frameworks import framework_parameter
 from app.services.mailer import send_legal_assessment_reminder_email
 from app.services.schedules import deliver_once, reminder_window, today_for_schedule
@@ -944,8 +945,6 @@ def send_assessment_reminders(
     An item is due a reminder from the configured number of days before its
     next assessment date, and stays due while that date has passed without one.
     """
-    from app.services.features import state
-
     window = reminder_window(today)
     if window is None or not state(db, refresh=True).enabled("legal_register"):
         return {"enabled": False, "sent": 0}

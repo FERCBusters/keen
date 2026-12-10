@@ -20,7 +20,7 @@ from app.db.models import (
     User,
 )
 from app.services.entity_changelog import list_entity_changelogs
-from app.services.features import state
+from app.services.features import ENTITY_FEATURES, state
 from app.services.frameworks import framework_parameter
 
 from .constants import ENTITY_TYPES
@@ -81,7 +81,6 @@ def _reverse_refs_for(
         "meetings": [],
         "legal_items": [],
     }
-    from app.services.features import ENTITY_FEATURES, state
 
     features = state(db)
     for link in links:

@@ -12,7 +12,7 @@ from mosp.api.routing import Router
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.api.routes.risks import require_risk_manage, require_risk_read
+from app.api.dependencies.guards import require_risk_manage, require_risk_read
 from app.db.session import get_db
 from app.services import risk_register as service
 from app.services.risk_register import LibraryInput, RegisterRating, RegisterThresholds

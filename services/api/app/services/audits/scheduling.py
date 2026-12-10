@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Audit, AuditAttendee, User
 from app.security.permissions import permission_refused
+from app.services import evidence_retention
 from app.services.audits.access import (
     audit_or_404,
     can_manage_audits,
@@ -273,9 +274,8 @@ def delete_scheduled_audit(*, audit_id: str, db: Session, user: User):
     a = audit_or_404(db, audit_id, lock=True)
     if a.status != "template":
         raise DomainError(status_code=400, detail="Audit is not a scheduled template")
-    from app.services.evidence_retention import queue_object
 
-    queue_object(db, a.final_report_storage_uri)
+    evidence_retention.queue_object(db, a.final_report_storage_uri)
     db.delete(a)
     db.commit()
     return {"ok": True}

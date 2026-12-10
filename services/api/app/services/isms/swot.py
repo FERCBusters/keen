@@ -10,10 +10,18 @@ from mosp.services.errors import DomainError
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, text
 
-from app.db.models import AuditSwotScope, IsmsSwot, IsmsSwotLink, User
+from app.db.models import (
+    AuditSwotScope,
+    IsmsEntityClauseLink,
+    IsmsEntityControlLink,
+    IsmsSwot,
+    IsmsSwotLink,
+    User,
+)
 from app.services.concurrency import require_version
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
+from app.services.isms.common import _clause_by_ref_or_id, _control_by_ref_or_id
 from app.services.record_imports import IMPORT_ROWS, import_rows, row_payload
 
 from .access import require_isms
@@ -207,10 +215,6 @@ def list_items(
             qry, IsmsSwotLink.swot_id, IsmsSwot.id, "swot", target_type, target_id
         )
     if control or clause:
-        from app.db.models import IsmsEntityClauseLink, IsmsEntityControlLink
-
-        from .common import _clause_by_ref_or_id, _control_by_ref_or_id
-
         fw = framework_parameter(framework)
         for value, model, resolve, column in (
             (
@@ -453,7 +457,6 @@ def delete_item(*, item_id, expected_version, user, db, context):
         raise DomainError(
             409, "Move child items and remove audit scopes before deleting"
         )
-    from app.db.models import IsmsEntityClauseLink, IsmsEntityControlLink
 
     for model in (IsmsEntityControlLink, IsmsEntityClauseLink):
         db.query(model).filter_by(entity_type="swot", entity_id=row.id).delete(

@@ -36,6 +36,7 @@ from app.services import posture_risks
 from app.services.event_payloads import payloads, without_payloads
 from app.services.features import state as feature_state
 from app.services.frameworks import framework_parameter
+from app.services.isms.access import require_posture_read
 from app.services.isms.metric_values import threshold_status
 from app.services.ueu_evidence import COVERAGE, PLATFORMS
 
@@ -358,8 +359,6 @@ def _platform(agent, platforms):
 
 
 def person_posture(*, db, user, person_id, offset=0, include_revoked=True):
-    from app.services.isms.access import require_posture_read
-
     require_posture_read(db, user)
     feature_state(db).require("people", "evidence")
     if offset < 0 or offset > 100000:
@@ -575,8 +574,6 @@ def create_workstation_risk(
     *, db, user, person_id, body: WorkstationRiskInput, context: ChangeContext | None
 ):
     """Record a risk for one of a person's workstation checks."""
-    from app.services.isms.access import require_posture_read
-
     require_posture_read(db, user)
     if not posture_risks.can_record(db, user):
         raise permission_refused("risk.manage")
