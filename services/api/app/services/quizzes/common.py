@@ -10,8 +10,8 @@ from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.db.models import Quiz, QuizRound, User
+from app.services import record_types
 from app.services.entity_changelog import record_entity_changelog
 from app.services.schedules import schedule_label
 
@@ -40,12 +40,12 @@ def round_or_404(
 
 def quiz_url(quiz_id: uuid.UUID) -> str:
     """The quiz's page, for the record on its effectiveness measure."""
-    return f"{settings.public_base_url}/quiz.html?id={quiz_id}"
+    return record_types.link("quiz", quiz_id)
 
 
 def sitting_url(round_id: uuid.UUID) -> str:
     """Where a participant sits a round, for invitations and reminders."""
-    return f"{settings.public_base_url}/quiz-take.html?round={round_id}"
+    return record_types.link("quiz_round", round_id)
 
 
 def result_ready(status: str, complete: int, pending: int) -> bool:

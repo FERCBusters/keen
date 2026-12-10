@@ -15,23 +15,27 @@ from sqlalchemy import func
 from app.core.config import settings
 from app.db.models import Audit
 from app.security.links import misleading
+from app.services import record_types
 
-AUDIT_SAMPLE_ENTITY_LABELS = {
-    "risk": "Risk",
-    "pestle_item": "PESTLE(E) item",
-    "isms_swot": "SWOT item",
-    "isms_objective": "ISMS objective",
-    "isms_document": "ISMS document",
-    "bookstack_section": "BookStack policy snapshot",
-    "isms_org_node": "Organisation chart node",
-    "isms_asset": "ISMS asset",
-    "isms_access_control_matrix": "Access control matrix row",
-    "isms_meeting": "ISMS meeting",
-    "isms_legal_item": "Legal register item",
-    "isms_effectiveness_measure": "ISMS effectiveness measure",
-    "isms_effectiveness_metric": "ISMS effectiveness metric",
-    "story": "Story",
-}
+# What can be sampled into an audit, by the name each sample stores.
+AUDIT_SAMPLE_ENTITY_LABELS = record_types.labels(
+    (
+        "risk",
+        "pestle_item",
+        "isms_swot",
+        "isms_objective",
+        "isms_document",
+        "bookstack_section",
+        "isms_org_node",
+        "isms_asset",
+        "isms_access_control_matrix",
+        "isms_meeting",
+        "isms_legal_item",
+        "isms_effectiveness_measure",
+        "isms_effectiveness_metric",
+        "story",
+    )
+)
 
 
 FINDING_STATUSES = {"open", "closed", "accepted"}

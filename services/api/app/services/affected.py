@@ -20,16 +20,13 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.interfaces import LoaderOption
 
 from app.db.models import AffectedLink, IsmsPerson, IsmsVendor, RiskAsset
+from app.services import record_types
 
 MAX_AFFECTED = 100
-KIND_LABELS = {"person": "Person", "vendor": "Vendor / 3rd party", "asset": "Asset"}
+KINDS = ("person", "vendor", "asset")
+KIND_LABELS = record_types.labels(KINDS)
 # The feature that holds each kind of record.
-KIND_FEATURES = {"person": "people", "vendor": "vendors", "asset": "assets"}
-_PAGES = {
-    "person": "/person.html?id={id}",
-    "vendor": "/vendor.html?id={id}",
-    "asset": "/isms-asset.html?id={id}",
-}
+KIND_FEATURES = {kind: record_types.BY_KEY[kind].feature for kind in KINDS}
 
 
 class AffectedRef(BaseModel):
@@ -109,7 +106,7 @@ def record_out(row: IsmsPerson | IsmsVendor | RiskAsset) -> dict[str, Any]:
     else:
         out = asset_option(row)
     out["kind_label"] = KIND_LABELS[out["kind"]]
-    out["href"] = _PAGES[out["kind"]].format(id=row.id)
+    out["href"] = record_types.page(out["kind"], row.id)
     return out
 
 

@@ -30,6 +30,7 @@ from app.db.models import (
     RiskControlLink,
     Story,
 )
+from app.services import record_types
 from app.services.audits.references import control_out
 from app.services.audits.validation import (
     AUDIT_SAMPLE_ENTITY_LABELS,
@@ -53,44 +54,29 @@ def clean_audit_sample_entity_type(raw: str | None) -> str | None:
     return value
 
 
+# Samples of these open their ISMS section's tab, as they did before each of
+# their records had a page of its own.
+_SECTION_TABS = {
+    "isms_objective": "objectives",
+    "isms_document": "documents",
+    "isms_org_node": "org",
+    "isms_asset": "assets",
+    "isms_access_control_matrix": "access",
+}
+
+
 def entity_href(entity_type: str, entity_id: uuid.UUID, framework: str) -> str:
-    eid = str(entity_id)
     fw = framework or settings.default_framework_slug or ""
-    fwq = f"&framework={fw}" if fw else ""
-    fwfirst = f"?framework={fw}" if fw else ""
-    if entity_type == "risk":
-        return f"/risk.html?id={eid}{fwq}"
-    if entity_type == "pestle_item":
-        return f"/pestle_item.html?id={eid}{fwq}"
-    if entity_type == "isms_swot":
-        return f"/swot.html?id={eid}{fwq}"
-    if entity_type == "isms_legal_item":
-        return f"/legal-register.html?id={eid}{fwq}"
-    if entity_type == "story":
-        return f"/story.html?id={eid}{fwq}"
-    if entity_type == "isms_objective":
-        return (
-            f"/isms.html{fwfirst}&tab=objectives" if fw else "/isms.html?tab=objectives"
-        )
-    if entity_type == "isms_document":
-        return (
-            f"/isms.html{fwfirst}&tab=documents" if fw else "/isms.html?tab=documents"
-        )
     if entity_type == "bookstack_section":
-        return f"/api/v1/isms/bookstack-sections/{eid}/snapshot"
-    if entity_type == "isms_org_node":
-        return f"/isms.html{fwfirst}&tab=org" if fw else "/isms.html?tab=org"
-    if entity_type == "isms_asset":
-        return f"/isms.html{fwfirst}&tab=assets" if fw else "/isms.html?tab=assets"
-    if entity_type == "isms_access_control_matrix":
-        return f"/isms.html{fwfirst}&tab=access" if fw else "/isms.html?tab=access"
-    if entity_type == "isms_effectiveness_measure":
-        return f"/isms-effectiveness-measure.html?id={eid}{fwq}"
-    if entity_type == "isms_effectiveness_metric":
-        return f"/isms-effectiveness-metric.html?id={eid}{fwq}"
-    if entity_type == "isms_meeting":
-        return f"/isms-meeting.html?id={eid}{fwq}"
-    return "/audits.html"
+        return f"/api/v1/isms/bookstack-sections/{entity_id}/snapshot"
+    tab = _SECTION_TABS.get(entity_type)
+    if tab:
+        return f"/isms.html?framework={fw}&tab={tab}" if fw else f"/isms.html?tab={tab}"
+    kind = record_types.BY_ENTITY_TYPE.get(entity_type)
+    if kind is None or entity_type not in AUDIT_SAMPLE_ENTITY_LABELS:
+        return "/audits.html"
+    href = kind.page_for(entity_id)
+    return f"{href}&framework={fw}" if fw else href
 
 
 def risk_sample_controls(

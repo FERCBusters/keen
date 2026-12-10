@@ -31,7 +31,6 @@ from sqlalchemy import exists, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.db.models import (
     IsmsEntityClauseLink,
     IsmsEntityControlLink,
@@ -42,6 +41,7 @@ from app.db.models import (
     User,
 )
 from app.security.links import external_url as validate_external_url
+from app.services import record_types
 from app.services.control_refs import control_by_id_or_ref, control_reference
 from app.services.frameworks import framework_parameter
 from app.services.mailer import send_legal_assessment_reminder_email
@@ -941,7 +941,7 @@ REMINDERS_PER_OWNER = 10
 
 
 def item_url(item_id: UUID) -> str:
-    return f"{settings.public_base_url}/legal-register.html?id={item_id}"
+    return record_types.link("legal_item", item_id)
 
 
 def send_assessment_reminders(

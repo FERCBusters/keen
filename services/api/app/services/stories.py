@@ -59,6 +59,7 @@ from app.db.models import (
     User,
 )
 from app.security.diary_visibility import is_diary_event_visible
+from app.services import record_types
 from app.services.entity_changelog import (
     list_entity_changelogs,
     record_entity_changelog,
@@ -101,17 +102,7 @@ MAX_COORDINATE = 20000
 # Boxes a new item lands on before the author arranges the flow chart.
 COLUMNS, COLUMN_WIDTH, ROW_HEIGHT, MARGIN = 4, 240, 130, 40
 KIND_LABELS = {
-    "event": "Event",
-    "risk": "Risk",
-    "document": "Document",
-    "asset": "Asset",
-    "objective": "Objective",
-    "swot": "SWOT item",
-    "person": "Person",
-    "vendor": "Vendor / 3rd party",
-    "effectiveness_measure": "Effectiveness measure",
-    "meeting": "Meeting minutes",
-    "legal_item": "Legal register item",
+    **record_types.labels(("event", *RECORD_KINDS)),
     "note": "Note",
 }
 # The stories that include one record are listed on its page, up to this many.
@@ -439,7 +430,7 @@ def _item_out(db, user, item: StoryItem, framework: str, controls_by_event: dict
         occurred = occurred or record.timestamp
         detail = {
             "title": record.summary,
-            "url": f"/event.html?id={record.id}",
+            "url": record_types.page("event", record.id),
             "source": record.source,
             "system": record.system,
             "controls": controls_by_event.get(record.id, []),

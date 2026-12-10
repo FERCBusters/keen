@@ -25,6 +25,7 @@ from app.db.models import (
     RiskControlLink,
     User,
 )
+from app.services import record_types
 from app.services.affected import affected_labels
 from app.services.control_refs import control_summary
 
@@ -139,27 +140,9 @@ _CHANGE_FIELD_LABELS = {
 }
 
 _ENTITY_LABELS = {
-    "isms_swot": "SWOT item",
-    "isms_objective": "ISMS objective",
-    "isms_document": "ISMS Document",
-    "isms_org_node": "ISMS organisation chart node",
-    "isms_asset": "ISMS Asset",
-    "isms_license": "ISMS License",
-    "isms_access_control_matrix": "ISMS access control matrix",
+    **{kind.entity_type: kind.label for kind in record_types.TYPES},
     # Managed hosting accounts were removed; their history is still shown.
-    "isms_aws_account": "ISMS Managed Hosting Account",
-    "isms_meeting": "ISMS meeting",
-    "isms_legal_item": "Legal register item",
-    "isms_effectiveness_measure": "ISMS effectiveness measure",
-    "isms_effectiveness_metric": "ISMS Effectiveness Metric",
-    "control": "Control",
-    "clause": "Clause",
-    "risk": "Risk",
-    "pestle_item": "PESTLE(E) item",
-    "story": "Story",
-    "incident": "Incident",
-    "quiz": "Quiz",
-    "anomaly": "Anomaly",
+    "isms_aws_account": "Managed hosting account",
 }
 
 

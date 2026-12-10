@@ -30,7 +30,7 @@ from app.db.models import (
     IsmsPerson,
     User,
 )
-from app.services import inbox
+from app.services import inbox, record_types
 from app.services.mailer import (
     send_audit_reminder_email,
     send_scheduled_audit_created_email,
@@ -81,7 +81,7 @@ def end_attendee_mail(db: Session, named: ColumnElement[bool]) -> None:
 
 
 def _audit_url(audit_id: uuid.UUID) -> str:
-    return f"{settings.public_base_url}/audit.html?id={audit_id}"
+    return record_types.link("audit", audit_id)
 
 
 def _audit_end_for_run(template: Audit, run_date: date) -> date | None:

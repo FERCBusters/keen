@@ -32,6 +32,7 @@ from app.db.models import (
     RiskCategory,
     User,
 )
+from app.services import record_types
 from app.services.control_refs import control_reference
 
 from .constants import EFFECTIVENESS_METRIC_OTHER_SOURCE_TYPE
@@ -435,7 +436,9 @@ def _metric_entry_out(
         "source_reference": row.source_reference or "",
         "source_event_id": str(row.source_event_id) if row.source_event_id else None,
         "source_event_url": (
-            f"/event.html?id={row.source_event_id}" if row.source_event_id else None
+            record_types.page("event", row.source_event_id)
+            if row.source_event_id
+            else None
         ),
         "notes": row.notes or "",
         "threshold_status": _entry_threshold_status(row, measure),

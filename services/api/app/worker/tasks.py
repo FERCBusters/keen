@@ -40,6 +40,7 @@ from app.outbound.comment_webhooks import (
     send_comment_created_webhooks,
     send_comment_reply_webhooks,
 )
+from app.services import record_types
 from app.services.anomalies.detection import detect as detect_anomalies
 from app.services.anomalies.records import members_of
 from app.services.anomalies.records import summary as anomaly_summary
@@ -420,7 +421,7 @@ def send_anomaly_webhooks_task(anomaly_id: str, event: str) -> dict:
         payload = build_anomaly_payload(
             event_type=ANOMALY_CORRELATED if event == "correlated" else ANOMALY_OPENED,
             anomaly=anomaly_summary(row, members_of(db, [row.id])[row.id]),
-            link=f"{settings.public_base_url}/anomaly.html?id={row.id}",
+            link=record_types.link("anomaly", row.id),
         )
     try:
         return send_anomaly_webhooks(cfg, payload)

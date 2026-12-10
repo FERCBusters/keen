@@ -72,6 +72,7 @@ from app.db.models import (
 )
 from app.db.session import track_unpublished_object
 from app.security.links import external_url as validate_external_url
+from app.services import record_types
 from app.services.attachments import checked_attachments
 from app.services.audits.validation import clean_rich_text
 from app.services.entity_changelog import (
@@ -381,7 +382,7 @@ def _event_out(db: Session, user: User, event_id) -> dict[str, Any]:
     return {
         **reference(event, "source", "system", "timestamp"),
         "title": event.summary[:TITLE_CHARS],
-        "url": f"/event.html?id={event.id}",
+        "url": record_types.page("event", event.id),
         "withheld": False,
     }
 
@@ -392,7 +393,7 @@ def _story_out(db: Session, user: User, story_id) -> dict[str, Any]:
         return {"id": None, "title": "Story you cannot view", "withheld": True}
     return {
         **reference(story, "title", "status"),
-        "url": f"/story.html?id={story.id}",
+        "url": record_types.page("story", story.id),
         "withheld": False,
     }
 
