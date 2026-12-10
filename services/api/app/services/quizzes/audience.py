@@ -34,12 +34,13 @@ from app.db.models import (
 )
 from app.services import inbox
 from app.services.assurance import ensure_person_for_user
+from app.services.entity_changelog import record_change
 from app.services.mailer import send_quiz_open_email
 from app.services.people import mail_address
 from app.services.schedules import deliver_once
 
 from .access import require_manage
-from .common import quiz_or_404, quiz_snapshot, record_quiz_change, sitting_url
+from .common import quiz_or_404, quiz_snapshot, sitting_url
 from .schemas import QuizAudienceInput
 
 log = logging.getLogger(__name__)
@@ -386,7 +387,9 @@ def replace_audience(
         )
         if sync_participants(db, quiz, round_, actor=user)
     ]
-    record_quiz_change(db, quiz, "updated", before, quiz_snapshot(quiz), user, context)
+    record_change(
+        db, "quiz", quiz.id, "updated", before, quiz_snapshot(quiz), user, context
+    )
     db.commit()
     queue_invitations(joined)
     db.refresh(quiz)

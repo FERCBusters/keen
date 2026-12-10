@@ -9,15 +9,22 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from mosp.core.datetime_utils import add_months
 from mosp.core.datetime_utils import utc_now_naive as utcnow
 from mosp.security.regex import scan_pattern
+from mosp.services.context import ChangeContext
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.models import IsmsEffectivenessMeasure, IsmsEffectivenessMetricEntry
-from app.services.entity_changelog import record_entity_changelog
+from app.services.entity_changelog import record_change
 from app.services.isms.serializers import _metric_entry_out
 
 log = logging.getLogger(__name__)
+
+# The monthly task records the zero entries it adds as its own change.
+_TASK = ChangeContext(
+    method="CELERY",
+    path="app.worker.tasks.materialize_missing_monthly_zero_metrics_task",
+)
 
 AUTO_ZERO_SOURCE_TYPE = "other"
 AUTO_ZERO_SOURCE_TITLE = "Automatically recorded zero"
@@ -229,18 +236,8 @@ def materialize_missing_monthly_zero_metrics(
             db.add(measure)
             db.flush()
             after = _metric_entry_out(row, measure)
-            record_entity_changelog(
-                db,
-                entity_type="isms_effectiveness_metric",
-                entity_id=row.id,
-                action="created",
-                before=None,
-                after=after,
-                user=None,
-                request_method="CELERY",
-                request_path=(
-                    "app.worker.tasks.materialize_missing_monthly_zero_metrics_task"
-                ),
+            record_change(
+                db, "effectiveness_metric", row.id, "created", None, after, None, _TASK
             )
             entries.append(after)
             created += 1

@@ -26,11 +26,13 @@ from app.db.models import (
 )
 from app.db.session import track_unpublished_object
 from app.security.request_policy import MAX_FILE_UPLOAD
+from app.services.concurrency import require_version
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 from app.storage.filenames import kept_filename, safe_download_ext
 from app.storage.s3 import put_file
 
-from .common import _by_id_or_404, _list_response, _record
+from .common import _by_id_or_404, _list_response
 from .constants import DOCUMENT_TYPES
 from .mutations import _apply_links, _delete_entity_links
 from .schemas import DocumentFolderPayload, DocumentPayload
@@ -225,7 +227,7 @@ def create_document(
         _save_document_revision(db, row, user)
     _apply_links(db, "document", row.id, fw, payload, user)
     after = _document_out(db, row, fw)
-    _record(db, "document", row, "created", None, after, user, context)
+    record_change(db, "document", row.id, "created", None, after, user, context)
     db.commit()
     db.refresh(row)
     return _document_out(db, row, fw)
@@ -298,14 +300,9 @@ def update_document(
     if "tags" in fields:
         row.tags = _document_tags(payload.tags)
     if "content_html" in fields:
-        if (
-            payload.expected_content_version is None
-            or payload.expected_content_version != row.content_version
-        ):
-            raise DomainError(
-                status_code=409,
-                detail="Document changed since it was opened. Reload before saving.",
-            )
+        require_version(
+            row.content_version, payload.expected_content_version, "document"
+        )
         html = sanitize_rich_text_html(payload.content_html or "")
         if html != (row.content_html or ""):
             row.content_html = html
@@ -316,7 +313,7 @@ def update_document(
     db.flush()
     _apply_links(db, "document", row.id, fw, payload, user)
     after = _document_out(db, row, fw)
-    _record(db, "document", row, "updated", before, after, user, context)
+    record_change(db, "document", row.id, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
     return _document_out(db, row, fw)
@@ -363,7 +360,7 @@ def upload_document_file(
     db.add(row)
     db.flush()
     after = _document_out(db, row, fw)
-    _record(db, "document", row, "updated", before, after, user, context)
+    record_change(db, "document", row.id, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
     return {"ok": True, "document": _document_out(db, row, fw)}
@@ -395,7 +392,7 @@ def delete_document(
             detail="This document has captured BookStack policy evidence and cannot be deleted",
         )
     before = _document_out(db, row, fw)
-    _record(db, "document", row, "deleted", before, None, user, context)
+    record_change(db, "document", row.id, "deleted", before, None, user, context)
     _delete_entity_links(db, "document", row.id, fw)
     from app.services.evidence_retention import queue_object
 

@@ -80,7 +80,7 @@ from app.services.entity_changelog import (
     clause_changelog_state,
     control_changelog_state,
     list_entity_changelogs,
-    record_entity_changelog,
+    record_change,
 )
 from app.services.presentation import (
     normalize_diary_details as _normalize_diary_details,
@@ -195,7 +195,12 @@ def _set_metadata_url(obj, upstream_url: str | None) -> None:
 
 
 def admin_update_control_clauses(
-    *, control_id: str, payload: ControlClauseLinksPayload, user, db: Session
+    *,
+    control_id: str,
+    payload: ControlClauseLinksPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     cid = _try_uuid(control_id)
     if not cid:
@@ -269,28 +274,26 @@ def admin_update_control_clauses(
             )
         )
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="control",
-        entity_id=control.id,
-        action="updated",
-        before=before_control,
-        after=control_changelog_state(db, control.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/admin/controls/{control_id}/clauses",
+        "control",
+        control.id,
+        "updated",
+        before_control,
+        control_changelog_state(db, control.id),
+        user,
+        context,
     )
     for affected_clause_id, before_clause in before_clause_states.items():
-        record_entity_changelog(
+        record_change(
             db,
-            entity_type="clause",
-            entity_id=affected_clause_id,
-            action="updated",
-            before=before_clause,
-            after=clause_changelog_state(db, affected_clause_id),
-            user=user,
-            request_method="PATCH",
-            request_path=f"/v1/admin/controls/{control_id}/clauses",
+            "clause",
+            affected_clause_id,
+            "updated",
+            before_clause,
+            clause_changelog_state(db, affected_clause_id),
+            user,
+            context,
         )
     db.commit()
     cache_delete_prefix()
@@ -298,7 +301,12 @@ def admin_update_control_clauses(
 
 
 def admin_update_control_upstream_url(
-    *, control_id: str, payload: UpstreamUrlPayload, user, db: Session
+    *,
+    control_id: str,
+    payload: UpstreamUrlPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     cid = _try_uuid(control_id)
     if not cid:
@@ -311,23 +319,27 @@ def admin_update_control_upstream_url(
     _set_metadata_url(control, url)
     db.add(control)
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="control",
-        entity_id=control.id,
-        action="updated",
-        before=before_control,
-        after=control_changelog_state(db, control.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/admin/controls/{control_id}/upstream-url",
+        "control",
+        control.id,
+        "updated",
+        before_control,
+        control_changelog_state(db, control.id),
+        user,
+        context,
     )
     db.commit()
     return {"ok": True, "upstream_url": url}
 
 
 def admin_update_clause_upstream_url(
-    *, clause_id: str, payload: UpstreamUrlPayload, user, db: Session
+    *,
+    clause_id: str,
+    payload: UpstreamUrlPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     cid = _try_uuid(clause_id)
     if not cid:
@@ -340,23 +352,27 @@ def admin_update_clause_upstream_url(
     _set_metadata_url(clause, url)
     db.add(clause)
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="clause",
-        entity_id=clause.id,
-        action="updated",
-        before=before_clause,
-        after=clause_changelog_state(db, clause.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/admin/clauses/{clause_id}/upstream-url",
+        "clause",
+        clause.id,
+        "updated",
+        before_clause,
+        clause_changelog_state(db, clause.id),
+        user,
+        context,
     )
     db.commit()
     return {"ok": True, "upstream_url": url}
 
 
 def admin_update_clause_evidence_urls(
-    *, clause_id: str, payload: ClauseEvidenceUrlsPayload, user, db: Session
+    *,
+    clause_id: str,
+    payload: ClauseEvidenceUrlsPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     cid = _try_uuid(clause_id)
     if not cid:
@@ -375,16 +391,15 @@ def admin_update_clause_evidence_urls(
     clause.meta = meta
     db.add(clause)
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="clause",
-        entity_id=clause.id,
-        action="updated",
-        before=before_clause,
-        after=clause_changelog_state(db, clause.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/admin/clauses/{clause_id}/evidence-urls",
+        "clause",
+        clause.id,
+        "updated",
+        before_clause,
+        clause_changelog_state(db, clause.id),
+        user,
+        context,
     )
     db.commit()
     return {
@@ -395,7 +410,12 @@ def admin_update_clause_evidence_urls(
 
 
 def admin_update_clause_controls(
-    *, clause_id: str, payload: ClauseControlLinksPayload, user, db: Session
+    *,
+    clause_id: str,
+    payload: ClauseControlLinksPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     cid = _try_uuid(clause_id)
     if not cid:
@@ -419,28 +439,26 @@ def admin_update_clause_controls(
         )
         db.flush()
         if deleted:
-            record_entity_changelog(
+            record_change(
                 db,
-                entity_type="clause",
-                entity_id=clause.id,
-                action="updated",
-                before=before_clause,
-                after=clause_changelog_state(db, clause.id),
-                user=user,
-                request_method="PATCH",
-                request_path=f"/v1/admin/clauses/{clause_id}/controls",
+                "clause",
+                clause.id,
+                "updated",
+                before_clause,
+                clause_changelog_state(db, clause.id),
+                user,
+                context,
             )
             for affected_control_id, before_control in before_control_states.items():
-                record_entity_changelog(
+                record_change(
                     db,
-                    entity_type="control",
-                    entity_id=affected_control_id,
-                    action="updated",
-                    before=before_control,
-                    after=control_changelog_state(db, affected_control_id),
-                    user=user,
-                    request_method="PATCH",
-                    request_path=f"/v1/admin/clauses/{clause_id}/controls",
+                    "control",
+                    affected_control_id,
+                    "updated",
+                    before_control,
+                    control_changelog_state(db, affected_control_id),
+                    user,
+                    context,
                 )
         db.commit()
         if deleted:
@@ -506,28 +524,26 @@ def admin_update_clause_controls(
             )
         )
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="clause",
-        entity_id=clause.id,
-        action="updated",
-        before=before_clause,
-        after=clause_changelog_state(db, clause.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/admin/clauses/{clause_id}/controls",
+        "clause",
+        clause.id,
+        "updated",
+        before_clause,
+        clause_changelog_state(db, clause.id),
+        user,
+        context,
     )
     for affected_control_id, before_control in before_control_states.items():
-        record_entity_changelog(
+        record_change(
             db,
-            entity_type="control",
-            entity_id=affected_control_id,
-            action="updated",
-            before=before_control,
-            after=control_changelog_state(db, affected_control_id),
-            user=user,
-            request_method="PATCH",
-            request_path=f"/v1/admin/clauses/{clause_id}/controls",
+            "control",
+            affected_control_id,
+            "updated",
+            before_control,
+            control_changelog_state(db, affected_control_id),
+            user,
+            context,
         )
     db.commit()
     cache_delete_prefix()

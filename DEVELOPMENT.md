@@ -172,7 +172,8 @@ These are the rules a reviewer, human or automated, will hold you to. `AGENTS.md
 - **Coroutines await only asynchronous calls.** Most routes are plain `def`, which FastAPI runs in a thread pool. An `async def` route must hand database and Valkey work to `run_in_threadpool`. A test scans for violations.
 - **Imports go at the top of the module.** A few function-level imports exist to break import cycles; do not add one for convenience.
 - **Read settings directly.** Write `settings.loki_enabled`, never `getattr(settings, "loki_enabled", False)`. Every setting is declared in `core/config.py` with a default.
-- **Record changes.** A write to a user-visible record calls `record_entity_changelog(...)` with the state before and after, so the record's history tab can show it.
+- **Record changes.** A write to a user-visible record calls `record_change(...)` with the state before and after and the request's `ChangeContext` (`change_context(request)` in the route; `None` for work Keen does itself), so the record's history tab can show it and the request that made it.
+- **Refuse stale edits.** A record two people may edit at once carries a version, which each change raises. The service takes the row lock and calls `require_version(...)` with the version the editor read, so the second of two editors reloads.
 - **British or Australian spelling** in text a user reads.
 
 ### Reuse before you write
@@ -189,6 +190,8 @@ Search for a helper before writing one. The usual homes:
 | Compile a regular expression | `security/regex.py` only (`scan_pattern`), which bounds match time |
 | Control and clause lookups and summaries | `services/control_refs.py` |
 | A record type's names, model, feature, labels and page | `services/record_types.py` (`record_type`, `page`, `link`) |
+| Record a change in a record's history | `services/entity_changelog.py` (`record_change`) |
+| Refuse an edit made from an older version | `services/concurrency.py` (`require_version`, `stale`) |
 | Store an event with its artifact | `ingest/common.py` |
 | Per-address rate limits | `security/rate_limit.py` |
 
@@ -623,6 +626,7 @@ These fail when a rule of the codebase is broken, whatever the feature. When one
 | `test_event_loop_blocking.py` | No `async def` makes a blocking call |
 | `test_source_registry.py` | Every source is declared once and fully |
 | `test_record_types.py` | Every record type, and every link to a record's page, is named once |
+| `test_concurrency.py` | Versions are compared, and changes recorded, only by the shared helpers |
 | `test_link_migrations.py` | Migrations carry real data forward |
 | `test_mcp_access.py` | MCP reaches only `INNER_ROUTES` |
 | `test_redaction_contracts.py` | Secrets are redacted before storage |

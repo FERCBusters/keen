@@ -380,7 +380,7 @@ def test_deletion_keeps_audit_held_entries(db):
     db.add(AuditEvidence(audit_id=audit.id, event_id=entry.id))
     db.flush()
 
-    risks.delete_risk(risk_id=str(risk.id), user=editor, db=db)
+    risks.delete_risk(risk_id=str(risk.id), user=editor, db=db, context=None)
     assert db.get(Risk, risk.id) is None
     kept = _entry(db, "risk", risk.id)
     assert kept is not None
@@ -615,7 +615,9 @@ def test_risk_import_records_entries_for_linked_risks(db, storage):
         + "Router,Network,Edge,Routing loss,Availability,A.5.1\n"
         + "Switch,Network,Edge,Port loss,Availability,\n"
     )
-    import_register(raw=csv_text.encode(), framework=FW, user=importer, db=db)
+    import_register(
+        raw=csv_text.encode(), framework=FW, user=importer, db=db, context=None
+    )
     imported = {
         risk.threat_summary: risk
         for risk in db.query(Risk).filter(
@@ -637,7 +639,9 @@ def test_rejected_risk_import_stores_no_artifacts(db, storage):
         + "Switch,Network,Edge,Port loss,Availability,A.9.9\n"
     )
     with pytest.raises(DomainError) as rejected:
-        import_register(raw=csv_text.encode(), framework=FW, user=importer, db=db)
+        import_register(
+            raw=csv_text.encode(), framework=FW, user=importer, db=db, context=None
+        )
     assert rejected.value.status_code == 400
     assert storage.writes == {}
 

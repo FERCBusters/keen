@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import Depends
+from fastapi import Depends, Request
+from mosp.api.context import change_context
 from mosp.api.routing import Router
 from mosp.security.auth import require_admin
 from sqlalchemy.orm import Session
@@ -52,12 +53,19 @@ def workstation_posture(
 def record_workstation_risk(
     person_id: uuid.UUID,
     body: WorkstationRiskInput,
+    request: Request,
     user=Depends(require_isms_read),
     db: Session = Depends(get_db),
 ):
     from app.services.workstation_posture import create_workstation_risk
 
-    return create_workstation_risk(db=db, user=user, person_id=person_id, body=body)
+    return create_workstation_risk(
+        db=db,
+        user=user,
+        person_id=person_id,
+        body=body,
+        context=change_context(request),
+    )
 
 
 @router.post("/v1/isms/people", status_code=201)
@@ -147,12 +155,19 @@ def refresh_vendor_cloud_posture(
 def record_cloud_risk(
     vendor_id: uuid.UUID,
     body: CloudRiskInput,
+    request: Request,
     user=Depends(require_isms_read),
     db: Session = Depends(get_db),
 ):
     from app.services.cloud_posture import create_cloud_risk
 
-    return create_cloud_risk(db=db, user=user, vendor_id=vendor_id, body=body)
+    return create_cloud_risk(
+        db=db,
+        user=user,
+        vendor_id=vendor_id,
+        body=body,
+        context=change_context(request),
+    )
 
 
 @router.post("/v1/isms/people/{person_id}/assurances", status_code=201)

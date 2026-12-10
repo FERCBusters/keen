@@ -16,9 +16,10 @@ from app.db.models import (
     RiskAsset,
     User,
 )
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 
-from .common import _by_id_or_404, _record
+from .common import _by_id_or_404
 from .mutations import _replace_access_control_roles
 from .schemas import AccessControlMatrixPayload
 from .serializers import _access_control_matrix_history, _access_control_matrix_out
@@ -70,7 +71,9 @@ def create_access_control_matrix_entry(
     _replace_access_control_roles(db, row, payload.role_org_node_ids or [])
     db.flush()
     after = _access_control_matrix_history(db, row, fw)
-    _record(db, "access_control_matrix", row, "created", None, after, user, context)
+    record_change(
+        db, "access_control_matrix", row.id, "created", None, after, user, context
+    )
     db.commit()
     db.refresh(row)
     return _access_control_matrix_out(db, row, fw)
@@ -133,7 +136,9 @@ def update_access_control_matrix_entry(
     db.add(row)
     db.flush()
     after = _access_control_matrix_history(db, row, fw)
-    _record(db, "access_control_matrix", row, "updated", before, after, user, context)
+    record_change(
+        db, "access_control_matrix", row.id, "updated", before, after, user, context
+    )
     db.commit()
     return _access_control_matrix_out(db, row, fw)
 
@@ -146,7 +151,9 @@ def delete_access_control_matrix_entry(
         db, IsmsAccessControlMatrixEntry, entry_id, "Access control matrix row"
     )
     before = _access_control_matrix_history(db, row, fw)
-    _record(db, "access_control_matrix", row, "deleted", before, None, user, context)
+    record_change(
+        db, "access_control_matrix", row.id, "deleted", before, None, user, context
+    )
     db.delete(row)
     db.commit()
     return {"ok": True}

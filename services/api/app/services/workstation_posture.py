@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 from mosp.core.datetime_utils import iso_utc, utc_now_naive
 from mosp.security.permissions import has_permission
+from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from pydantic import Field
 
@@ -572,7 +573,9 @@ def _workstation_asset(db, agent, person):
     return asset
 
 
-def create_workstation_risk(*, db, user, person_id, body: WorkstationRiskInput):
+def create_workstation_risk(
+    *, db, user, person_id, body: WorkstationRiskInput, context: ChangeContext | None
+):
     """Record a risk for one of a person's workstation checks."""
     from app.services.isms.access import can_read_isms
 
@@ -614,7 +617,7 @@ def create_workstation_risk(*, db, user, person_id, body: WorkstationRiskInput):
         asset_id=asset.id,
         controls=posture_risks.mapped_controls(db, evidence, framework),
         framework=framework,
-        request_path=f"/v1/isms/people/{person_id}/workstation-posture/risks",
+        context=context,
     )
     db.commit()
     return {"risk_id": str(risk.id), "asset_id": str(asset.id)}

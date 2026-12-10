@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db.models import ManagedConfiguration, ManagedConfigurationRevision
 from app.services import record_types
+from app.services.concurrency import require_version, stale
 
 CONFIG_NAME = "features"
 
@@ -171,10 +172,7 @@ def update(db, user, version, changes):
         .with_for_update()
         .one_or_none()
     )
-    if (row.version if row else 0) != version:
-        raise DomainError(
-            409, "Features changed in another session. Reload before saving."
-        )
+    require_version(row.version if row else 0, version, "feature configuration")
     document = dict(compile_state(version, row.document if row else {}).configured)
     document.update(changes)
     updated = compile_state(version + 1, document)
@@ -200,9 +198,7 @@ def update(db, user, version, changes):
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise DomainError(
-            409, "Features changed in another session. Reload before saving."
-        ) from None
+        raise stale("feature configuration") from None
     db.info.pop("keen_features", None)
     with _cache_lock:
         _cache.pop(db.get_bind(), None)

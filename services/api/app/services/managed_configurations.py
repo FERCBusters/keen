@@ -49,6 +49,7 @@ from app.mapping.rules import (
     rule_problem,
 )
 from app.security.diary_visibility import diary_filter_condition
+from app.services.concurrency import require_version, stale
 from app.services.event_payloads import payloads, without_payloads
 from app.services.rule_sources import distinct_sources, reads_source, rule_sources
 
@@ -285,11 +286,7 @@ def _save(db: Session, name: str, document: dict, version: int, user: Any):
         .with_for_update()
         .one_or_none()
     )
-    current = row.version if row else 0
-    if current != version:
-        raise DomainError(
-            409, "Configuration changed in another session. Reload before saving."
-        )
+    require_version(row.version if row else 0, version, "configuration")
     if row is None:
         row = ManagedConfiguration(
             name=name, document=document, version=1, updated_by=user.id
@@ -311,9 +308,7 @@ def _save(db: Session, name: str, document: dict, version: int, user: Any):
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise DomainError(
-            409, "Configuration changed in another session. Reload before saving."
-        ) from exc
+        raise stale("configuration") from exc
     return {"version": row.version, "document": document}
 
 
@@ -1041,8 +1036,8 @@ def save_evidence_definition(
         )
         if not connection or connection.source != adapter:
             raise DomainError(400, "Choose a connection belonging to this source")
-        if section != "source" and connection.version != payload.connector_version:
-            raise DomainError(409, "Connection changed; reload before saving")
+        if section != "source":
+            require_version(connection.version, payload.connector_version, "connection")
     if payload.connection_id:
         payload.rule.setdefault("when", {})["connection_id"] = payload.connection_id
     if section == "source":
@@ -1164,11 +1159,14 @@ def save_evidence_definition(
             .with_for_update()
             .one_or_none()
         )
-        if (row.version if row else 0) != expected[name]:
-            db.rollback()
-            raise DomainError(
-                409, f"{name} changed in another session. Reload before saving."
+        try:
+            require_version(
+                row.version if row else 0, expected[name], f"{name} configuration"
             )
+        except DomainError:
+            # Leave nothing staged, the connection's inputs included.
+            db.rollback()
+            raise
         staged[name] = row
     for name in sorted(docs):
         row = staged[name]
@@ -1193,9 +1191,7 @@ def save_evidence_definition(
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise DomainError(
-            409, "Configuration changed in another session. Reload before saving."
-        ) from exc
+        raise stale("configuration") from exc
     version = expected["rules"] + 1
     backfill = (
         _queue_rule_backfill(db, rule, version) if payload.apply_existing else None

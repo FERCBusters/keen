@@ -33,7 +33,7 @@ DOCS = "/v1/isms/documents"
 FOLDERS = "/v1/isms/document-folders"
 READ = "isms.read permission required"
 MANAGE = "isms.manage permission required"
-STALE = "Document changed since it was opened. Reload before saving."
+STALE = "This document changed. Reload before saving."
 TAGS = "Use at most 30 tags, each under 65 characters"
 DISABLED = "This feature is disabled by an administrator."
 

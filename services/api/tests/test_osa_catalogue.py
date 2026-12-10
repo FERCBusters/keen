@@ -24,6 +24,7 @@ from app.services.frameworks import FrameworkNodeInput
 from mosp.core.datetime_utils import utc_now_naive
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
+from starlette.requests import Request
 
 from tests.crosswalk_reference import reference_rows, resolved_rows
 
@@ -67,6 +68,18 @@ def db(postgres_engine):
     with Session(engine) as db:
         yield db
     engine.dispose()
+
+
+def _request() -> Request:
+    """The request a framework node is saved by, as the route reads it."""
+    return Request(
+        {
+            "type": "http",
+            "method": "PUT",
+            "path": "/api/v1/admin/frameworks",
+            "headers": [],
+        }
+    )
 
 
 def test_snapshot_has_all_frameworks_and_api_mapping_counts():
@@ -137,6 +150,7 @@ def test_canonical_reset_preserves_retained_controls_and_editability(db):
             title="My edited control",
             description="Local guidance",
         ),
+        request=_request(),
         user=None,
         db=db,
     )
@@ -149,6 +163,7 @@ def test_canonical_reset_preserves_retained_controls_and_editability(db):
         FrameworkNodeInput(
             kind="custom", ref="LOCAL/1", title="Additional local control"
         ),
+        request=_request(),
         user=None,
         db=db,
     )

@@ -14,10 +14,11 @@ from sqlalchemy.orm import Session
 
 from app.db.models import IsmsMeeting, User
 from app.services import inbox
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 
 from .access import can_read_isms, can_read_meeting
-from .common import _by_id_or_404, _clean_minutes_html, _record
+from .common import _by_id_or_404, _clean_minutes_html
 from .mutations import (
     _apply_links,
     _delete_entity_links,
@@ -68,7 +69,7 @@ def create_meeting(
     _replace_meeting_links(db, row, payload.links or [])
     _apply_links(db, "meeting", row.id, fw, payload, user)
     after = _meeting_out(db, row, fw)
-    _record(db, "meeting", row, "created", None, after, user, context)
+    record_change(db, "meeting", row.id, "created", None, after, user, context)
     # Notified last, just before the commit: notify holds the notification
     # lock until then.
     if rich_text_has_text(row.agenda_minutes_notes):
@@ -156,7 +157,7 @@ def update_meeting(
         _replace_meeting_links(db, row, payload.links or [])
     _apply_links(db, "meeting", row.id, fw, payload, user)
     after = _meeting_out(db, row, fw)
-    _record(db, "meeting", row, "updated", before, after, user, context)
+    record_change(db, "meeting", row.id, "updated", before, after, user, context)
     if rich_text_has_text(row.agenda_minutes_notes):
         # Attendees hear once that minutes are there: all of them when the
         # minutes first appear, and attendees added later when they join.
@@ -177,7 +178,7 @@ def delete_meeting(
     fw = framework_parameter(framework)
     row = _by_id_or_404(db, IsmsMeeting, meeting_id, "Meeting")
     before = _meeting_out(db, row, fw)
-    _record(db, "meeting", row, "deleted", before, None, user, context)
+    record_change(db, "meeting", row.id, "deleted", before, None, user, context)
     _delete_entity_links(db, "meeting", row.id, fw)
     db.delete(row)
     db.commit()

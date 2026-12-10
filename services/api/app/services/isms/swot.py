@@ -11,11 +11,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, text
 
 from app.db.models import AuditSwotScope, IsmsSwot, IsmsSwotLink, User
+from app.services.concurrency import require_version
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 from app.services.record_imports import IMPORT_ROWS, import_rows, row_payload
 
 from .access import can_manage_isms, can_read_isms
-from .common import _by_id_or_404, _record
+from .common import _by_id_or_404
 from .link_diary import remove_entity_link_diary
 from .mutations import _apply_links
 from .related_records import (
@@ -110,11 +112,6 @@ def _lock(db):
     # Serialize structural edits, including reparenting and deletion. Row locks
     # alone cannot prevent two simultaneous edits from introducing a cycle.
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": SWOT_LOCK})
-
-
-def _version(row, expected):
-    if expected is None or row.version != expected:
-        raise DomainError(409, "This SWOT item changed. Reload before saving.")
 
 
 def summary(row):
@@ -304,7 +301,7 @@ def write_item(*, payload, framework, user, db, context, item_id=None):
         _attach_links(db, summary(row), "swot", row.id, fw, True) if item_id else None
     )
     if item_id:
-        _version(row, payload.expected_version)
+        require_version(row.version, payload.expected_version, "SWOT item")
     for key in payload.model_fields_set - {
         "controls",
         "clauses",
@@ -394,10 +391,10 @@ def write_item(*, payload, framework, user, db, context, item_id=None):
     after["framework"] = fw
     if changed:
         after["relationship_types"] = sorted({kind for kind, _ in changed})
-    _record(
+    record_change(
         db,
         "swot",
-        row,
+        row.id,
         "updated" if item_id else "created",
         before,
         after,
@@ -453,7 +450,7 @@ def delete_item(*, item_id, expected_version, user, db, context):
     require_access(db, user, write=True)
     _lock(db)
     row = _by_id_or_404(db, IsmsSwot, item_id, "SWOT")
-    _version(row, expected_version)
+    require_version(row.version, expected_version, "SWOT item")
     if (
         db.query(IsmsSwot.id).filter_by(parent_id=row.id).first()
         or db.query(AuditSwotScope.audit_id).filter_by(swot_id=row.id).first()
@@ -471,7 +468,7 @@ def delete_item(*, item_id, expected_version, user, db, context):
     forget_record(db, "swot", row.id)
     # Withdraw the automatic diary entry that recorded the deleted item's links.
     remove_entity_link_diary(db, "swot", row.id)
-    _record(db, "swot", row, "deleted", summary(row), None, user, context)
+    record_change(db, "swot", row.id, "deleted", summary(row), None, user, context)
     db.delete(row)
     db.commit()
     return {"ok": True}
@@ -481,7 +478,7 @@ def change_link(*, item_id, payload, remove, user, db, context):
     require_access(db, user, write=True)
     _lock(db)
     row = _by_id_or_404(db, IsmsSwot, item_id, "SWOT")
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "SWOT item")
     _target(db, user, payload.target_type, payload.target_id)
     owner = {"swot_id": row.id}
     pair = (payload.target_type, payload.target_id)
@@ -502,10 +499,10 @@ def change_link(*, item_id, payload, remove, user, db, context):
     # entry records the item's relationship collection as its path.
     if context is not None:
         context = replace(context, path=f"/v1/isms/swot/{row.id}/links")
-    _record(
+    record_change(
         db,
         "swot",
-        row,
+        row.id,
         "relationship_removed" if remove else "relationship_added",
         None,
         {"relationship_type": payload.target_type, "version": row.version},

@@ -20,10 +20,10 @@ from app.integrations.errors import IntegrationError
 from app.integrations.transport import encrypt
 from app.security.signed_webhooks import new_secret
 from app.services import inbox
-from app.services.entity_changelog import record_entity_changelog
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 
-from .common import _by_id_or_404, _record
+from .common import _by_id_or_404
 from .metric_values import (
     _apply_effectiveness_measure_payload,
     _apply_metric_entry_payload,
@@ -90,7 +90,9 @@ def add_effectiveness_measure(
     _apply_effectiveness_links(db, row.id, fw, payload, user)
     db.flush()
     after = _history(db, row, fw)
-    _record(db, "effectiveness_measure", row, "created", None, after, user, context)
+    record_change(
+        db, "effectiveness_measure", row.id, "created", None, after, user, context
+    )
     return row
 
 
@@ -114,7 +116,9 @@ def revise_effectiveness_measure(
     db.add(row)
     db.flush()
     after = _history(db, row, fw)
-    _record(db, "effectiveness_measure", row, "updated", before, after, user, context)
+    record_change(
+        db, "effectiveness_measure", row.id, "updated", before, after, user, context
+    )
 
 
 def remove_effectiveness_measure(
@@ -127,7 +131,9 @@ def remove_effectiveness_measure(
     """Delete a measure, its links and its results in the caller's transaction."""
     fw = row.framework_slug
     before = _history(db, row, fw)
-    _record(db, "effectiveness_measure", row, "deleted", before, None, user, context)
+    record_change(
+        db, "effectiveness_measure", row.id, "deleted", before, None, user, context
+    )
     _delete_entity_links(db, "effectiveness_measure", row.id, fw)
     db.query(IsmsEffectivenessMeasureSecret).filter(
         IsmsEffectivenessMeasureSecret.measure_id == row.id
@@ -254,7 +260,9 @@ def issue_submission_secret(
     db.add(stored)
     db.flush()
     after = _history(db, row, row.framework_slug)
-    _record(db, "effectiveness_measure", row, "updated", before, after, user, context)
+    record_change(
+        db, "effectiveness_measure", row.id, "updated", before, after, user, context
+    )
     db.commit()
     return {
         "secret": secret,
@@ -273,33 +281,11 @@ def revoke_submission_secret(
         db.delete(stored)
         db.flush()
         after = _history(db, row, row.framework_slug)
-        _record(
-            db, "effectiveness_measure", row, "updated", before, after, user, context
+        record_change(
+            db, "effectiveness_measure", row.id, "updated", before, after, user, context
         )
         db.commit()
     return _effectiveness_measure_out(db, row, row.framework_slug)
-
-
-def _record_metric_change(
-    db: Session,
-    row: IsmsEffectivenessMetricEntry,
-    action: str,
-    before: dict[str, Any] | None,
-    after: dict[str, Any] | None,
-    user: User | None,
-    context: ChangeContext | None,
-) -> None:
-    record_entity_changelog(
-        db,
-        entity_type="isms_effectiveness_metric",
-        entity_id=row.id,
-        action=action,
-        before=before,
-        after=after,
-        user=user,
-        request_method=context.method if context else None,
-        request_path=context.path if context else None,
-    )
 
 
 def add_effectiveness_result(
@@ -327,8 +313,15 @@ def add_effectiveness_result(
     measure.updated_at = _utcnow()
     db.add(measure)
     db.flush()
-    _record_metric_change(
-        db, row, "created", None, _metric_entry_out(row), user, context
+    record_change(
+        db,
+        "effectiveness_metric",
+        row.id,
+        "created",
+        None,
+        _metric_entry_out(row),
+        user,
+        context,
     )
     inbox.measure_result(db, measure, user)
     return row
@@ -350,8 +343,15 @@ def revise_effectiveness_result(
     db.add(row)
     db.add(row.measure)
     db.flush()
-    _record_metric_change(
-        db, row, "updated", before, _metric_entry_out(row), user, context
+    record_change(
+        db,
+        "effectiveness_metric",
+        row.id,
+        "updated",
+        before,
+        _metric_entry_out(row),
+        user,
+        context,
     )
     inbox.measure_result(db, row.measure, user)
 
@@ -364,8 +364,15 @@ def remove_effectiveness_result(
     db: Session,
 ) -> None:
     """Delete a recorded result in the caller's transaction."""
-    _record_metric_change(
-        db, row, "deleted", _metric_entry_out(row), None, user, context
+    record_change(
+        db,
+        "effectiveness_metric",
+        row.id,
+        "deleted",
+        _metric_entry_out(row),
+        None,
+        user,
+        context,
     )
     measure = row.measure
     measure.updated_at = _utcnow()

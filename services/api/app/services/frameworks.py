@@ -6,6 +6,7 @@ import uuid
 from urllib.parse import urlsplit
 
 from mosp.security.regex import scan_pattern
+from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -30,7 +31,7 @@ from app.services.control_refs import (
 )
 from app.services.entity_changelog import (
     control_changelog_state,
-    record_entity_changelog,
+    record_change,
 )
 from app.services.framework_catalogue import _framework_selection
 from app.services.presentation import validate_control_justification
@@ -248,7 +249,14 @@ def framework_nodes(*, slug: str, db: Session):
 
 
 def save_framework_node(
-    *, slug: str, kind: str, ref: str, payload: FrameworkNodeInput, user, db: Session
+    *,
+    slug: str,
+    kind: str,
+    ref: str,
+    payload: FrameworkNodeInput,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     kind, ref = kind.strip(), ref.strip()
     if (
@@ -399,16 +407,15 @@ def save_framework_node(
                     )
                 )
         db.flush()
-        record_entity_changelog(
+        record_change(
             db,
-            entity_type="control",
-            entity_id=row.id,
-            action="created" if created else "updated",
-            before=before,
-            after=control_changelog_state(db, row.id),
-            user=user,
-            request_method="PUT",
-            request_path=f"/v1/admin/frameworks/{slug}/nodes/{kind}/{ref}",
+            "control",
+            row.id,
+            "created" if created else "updated",
+            before,
+            control_changelog_state(db, row.id),
+            user,
+            context,
         )
     db.commit()
     cache_delete_prefix()

@@ -35,7 +35,7 @@ from app.integrations.transport import decrypt
 from app.security import signed_webhooks
 from app.security.request_policy import MAX_JSON_VALUES, MAX_METRIC_SUBMISSION
 from app.services import inbox
-from app.services.entity_changelog import record_entity_changelog
+from app.services.entity_changelog import record_change
 from app.services.ingestion_pause import require_receiving
 from app.services.isms.metric_values import (
     inherited_metric_source_type,
@@ -364,16 +364,8 @@ def record_metric(
         "period_start": row.period_start.isoformat() if row.period_start else None,
         "period_end": row.period_end.isoformat() if row.period_end else None,
     }
-    record_entity_changelog(
-        db,
-        entity_type="isms_effectiveness_metric",
-        entity_id=row.id,
-        action="created",
-        before=None,
-        after=out,
-        user=None,
-        request_method=context.method,
-        request_path=context.path,
+    record_change(
+        db, "effectiveness_metric", row.id, "created", None, out, None, context
     )
     inbox.measure_result(db, measure, None)
     db.commit()

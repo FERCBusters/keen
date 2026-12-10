@@ -328,7 +328,7 @@ def test_connection_delete_keeps_evidence_identity(contract_db, monkeypatch):
     contract_db.commit()
 
     with pytest.raises(
-        DomainError, match="^Connection changed; reload before saving$"
+        DomainError, match=r"^This connection changed\. Reload before saving\.$"
     ) as conflict:
         api.delete(row["id"], row["version"] + 1, contract_db)
     assert conflict.value.status_code == 409

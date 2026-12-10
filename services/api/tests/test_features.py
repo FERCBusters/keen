@@ -80,7 +80,7 @@ def test_admin_only_csrf_versions_and_preserved_settings(keen):
     refused = admin.put("/v1/admin/features", json=payload, headers=unsafe(admin))
     assert (refused.status_code, refused.json()) == (
         409,
-        {"detail": "Features changed in another session. Reload before saving."},
+        {"detail": "This feature configuration changed. Reload before saving."},
     )
     refused = admin.get("/v1/isms/swot")
     assert (refused.status_code, refused.json()) == (

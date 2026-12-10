@@ -52,7 +52,7 @@ from app.services.control_refs import (
 )
 from app.services.entity_changelog import (
     list_entity_changelogs,
-    record_entity_changelog,
+    record_change,
     risk_changelog_state,
     without_changes_to,
 )
@@ -1151,7 +1151,7 @@ def create_risk(
     *, payload: RiskUpsertPayload, context: ChangeContext, user, db: Session
 ):
     fw = framework_parameter(payload.framework)
-    risk = insert_risk(payload=payload, user=user, db=db)
+    risk = insert_risk(payload=payload, user=user, db=db, context=context)
     db.commit()
     db.refresh(risk)
     return _risk_out(
@@ -1160,7 +1160,7 @@ def create_risk(
 
 
 def insert_risk(
-    *, payload: RiskUpsertPayload, user, db: Session, request_path: str = "/v1/risks"
+    *, payload: RiskUpsertPayload, user, db: Session, context: ChangeContext | None
 ) -> Risk:
     """Add a risk with its links, diary entry and change record; no commit.
 
@@ -1222,16 +1222,15 @@ def insert_risk(
     db.flush()
     # One entry records every framework's links, including template links.
     sync_entity_link_diary(db, "risk", risk.id, user)
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="risk",
-        entity_id=risk.id,
-        action="created",
-        before=None,
-        after=risk_changelog_state(db, risk.id, framework=fw),
-        user=user,
-        request_method="POST",
-        request_path=request_path,
+        "risk",
+        risk.id,
+        "created",
+        None,
+        risk_changelog_state(db, risk.id, framework=fw),
+        user,
+        context,
     )
     return risk
 
@@ -1273,7 +1272,14 @@ RISK_IMPORT_FIELDS = (
 )
 
 
-def import_risks(*, payload: RiskImportPayload, framework: str, user, db: Session):
+def import_risks(
+    *,
+    payload: RiskImportPayload,
+    framework: str,
+    user,
+    db: Session,
+    context: ChangeContext | None,
+):
     """Add many risks at once, all or none; a dry run checks them and keeps none."""
     fw = framework_parameter(framework)
 
@@ -1284,7 +1290,7 @@ def import_risks(*, payload: RiskImportPayload, framework: str, user, db: Sessio
             ),
             user=user,
             db=db,
-            request_path="/v1/risks/import",
+            context=context,
         )
         out = _risk_out(
             db,
@@ -1353,7 +1359,14 @@ def risk_changelog(
     return without_changes_to(page, {"affected"})
 
 
-def update_risk(*, risk_id: str, payload: RiskUpsertPayload, user, db: Session):
+def update_risk(
+    *,
+    risk_id: str,
+    payload: RiskUpsertPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
+):
     risk = _risk_or_404(db, risk_id)
     fw = framework_parameter(payload.framework)
     before_risk = risk_changelog_state(db, risk.id, framework=fw)
@@ -1372,16 +1385,15 @@ def update_risk(*, risk_id: str, payload: RiskUpsertPayload, user, db: Session):
         sync_entity_link_diary(db, "risk", risk.id, user)
     db.add(risk)
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="risk",
-        entity_id=risk.id,
-        action="updated",
-        before=before_risk,
-        after=risk_changelog_state(db, risk.id, framework=fw),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/risks/{risk_id}",
+        "risk",
+        risk.id,
+        "updated",
+        before_risk,
+        risk_changelog_state(db, risk.id, framework=fw),
+        user,
+        context,
     )
     db.commit()
     db.refresh(risk)
@@ -1390,20 +1402,10 @@ def update_risk(*, risk_id: str, payload: RiskUpsertPayload, user, db: Session):
     )
 
 
-def delete_risk(*, risk_id: str, user, db: Session):
+def delete_risk(*, risk_id: str, user, db: Session, context: ChangeContext | None):
     risk = _risk_or_404(db, risk_id)
     before_risk = risk_changelog_state(db, risk.id, framework=None)
-    record_entity_changelog(
-        db,
-        entity_type="risk",
-        entity_id=risk.id,
-        action="deleted",
-        before=before_risk,
-        after=None,
-        user=user,
-        request_method="DELETE",
-        request_path=f"/v1/risks/{risk_id}",
-    )
+    record_change(db, "risk", risk.id, "deleted", before_risk, None, user, context)
     db.delete(risk)
     db.flush()
     # Risk control links cascade with the row; withdraw the automatic diary

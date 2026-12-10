@@ -40,7 +40,6 @@ from mosp.core.datetime_utils import to_utc_naive
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
 from mosp.security.permissions import has_permission
-from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_
@@ -60,9 +59,10 @@ from app.db.models import (
 )
 from app.security.diary_visibility import is_diary_event_visible
 from app.services import record_types
+from app.services.concurrency import require_version
 from app.services.entity_changelog import (
     list_entity_changelogs,
-    record_entity_changelog,
+    record_change,
 )
 from app.services.framework_assignments import (
     MAX_ASSIGNED,
@@ -239,11 +239,6 @@ def _editable_story(db: Session, user: User, story_id) -> Story:
             "You can edit the stories you created; stories.admin covers every story",
         )
     return row
-
-
-def _version(row: Story, expected) -> None:
-    if expected is None or row.version != expected:
-        raise DomainError(409, "This story changed. Reload before saving.")
 
 
 def _text(value, *, max_len, label, required=False) -> str:
@@ -518,29 +513,15 @@ def output(db: Session, user: User, row: Story, framework: str) -> dict:
 
 def _note(db, row, action, detail, user, context):
     """A changelog entry for a change inside the story, named by its title."""
-    _record(
+    record_change(
         db,
-        row,
+        "story",
+        row.id,
         action,
         {"title": row.title},
         {"title": row.title, **detail},
         user,
         context,
-    )
-
-
-def _record(db, row, action, before, after, user, context: ChangeContext | None):
-    """Story changes are evidence of how the story was assembled."""
-    record_entity_changelog(
-        db,
-        entity_type="story",
-        entity_id=row.id,
-        action=action,
-        before=before,
-        after=after,
-        user=user,
-        request_method=context.method if context else None,
-        request_path=context.path if context else None,
     )
 
 
@@ -768,13 +749,13 @@ def build_story(*, payload: StoryPayload, framework, user, db, context) -> Story
     added = _add_items(db, user, row, payload.items or [])
     _assign(db, row, fw, payload)
     after = _history(db, row, fw, item_count=added)
-    _record(db, row, "created", None, after, user, context)
+    record_change(db, "story", row.id, "created", None, after, user, context)
     return row
 
 
 def update_story(*, story_id, payload: StoryPayload, framework, user, db, context):
     row = _editable_story(db, user, story_id)
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "story")
     if payload.items is not None:
         raise DomainError(400, "Use the items action to add items to a story")
     fw = framework_parameter(framework)
@@ -788,15 +769,17 @@ def update_story(*, story_id, payload: StoryPayload, framework, user, db, contex
     _assign(db, row, fw, payload)
     row.version += 1
     row.updated_at = _utcnow()
-    _record(db, row, "updated", before, _history(db, row, fw), user, context)
+    record_change(
+        db, "story", row.id, "updated", before, _history(db, row, fw), user, context
+    )
     db.commit()
     return output(db, user, row, fw)
 
 
 def delete_story(*, story_id, expected_version, user, db, context):
     row = _editable_story(db, user, story_id)
-    _version(row, expected_version)
-    _record(db, row, "deleted", summary(row), None, user, context)
+    require_version(row.version, expected_version, "story")
+    record_change(db, "story", row.id, "deleted", summary(row), None, user, context)
     # Items and links cascade with the story; its comment threads go with it
     # through the database's trigger.
     db.delete(row)
@@ -806,7 +789,7 @@ def delete_story(*, story_id, expected_version, user, db, context):
 
 def add_items(*, story_id, payload: ItemsPayload, framework, user, db, context):
     row = _editable_story(db, user, story_id)
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "story")
     added = _add_items(db, user, row, payload.items)
     row.version += 1
     row.updated_at = _utcnow()
@@ -840,7 +823,7 @@ def update_item(
     *, story_id, item_id, payload: ItemPayload, framework, user, db, context
 ):
     row = _editable_story(db, user, story_id)
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "story")
     item = _item_or_404(db, row, item_id)
     if payload.label is not None:
         item.label = _text(payload.label, max_len=256, label="label")
@@ -868,7 +851,7 @@ def update_item(
 
 def remove_item(*, story_id, item_id, expected_version, framework, user, db, context):
     row = _editable_story(db, user, story_id)
-    _version(row, expected_version)
+    require_version(row.version, expected_version, "story")
     item = _item_or_404(db, row, item_id)
     db.query(StoryLink).filter(
         StoryLink.story_id == row.id,
@@ -886,7 +869,7 @@ def remove_item(*, story_id, item_id, expected_version, framework, user, db, con
 def save_layout(*, story_id, payload: LayoutPayload, framework, user, db, context):
     """Replace box positions and links; every id must belong to this story."""
     row = _editable_story(db, user, story_id)
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "story")
     items = {
         item.id: item
         for item in db.query(StoryItem).filter(StoryItem.story_id == row.id).all()

@@ -481,7 +481,7 @@ def test_deleting_a_rule_needs_the_current_version_and_stops_future_mapping(lab)
     refused = _delete(lab, "deploys", current - 1)
     assert (refused.status_code, refused.json()) == (
         409,
-        {"detail": "Configuration changed in another session. Reload before saving."},
+        {"detail": "This configuration changed. Reload before saving."},
     )
     missing = _delete(lab, "missing", current)
     assert missing.status_code == 404

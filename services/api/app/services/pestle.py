@@ -8,6 +8,7 @@ from typing import Any
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid as _try_uuid
 from mosp.security.permissions import has_any_permission, has_permission
+from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text, split_filter_values
 from pydantic import BaseModel, Field
@@ -43,7 +44,7 @@ from app.services.control_refs import (
 from app.services.entity_changelog import (
     list_entity_changelogs,
     pestle_item_changelog_state,
-    record_entity_changelog,
+    record_change,
     without_changes_to,
 )
 from app.services.frameworks import framework_parameter
@@ -415,7 +416,9 @@ def list_pestle_items(
     }
 
 
-def create_pestle_item(*, payload: PestleItemPayload, user, db: Session):
+def create_pestle_item(
+    *, payload: PestleItemPayload, user, db: Session, context: ChangeContext | None
+):
     now = _utcnow()
     row = PestleItem(
         framework_slug=framework_parameter(payload.framework),
@@ -433,16 +436,15 @@ def create_pestle_item(*, payload: PestleItemPayload, user, db: Session):
     db.flush()
     if payload.affected is not None:
         _replace_affected(db, row, payload.affected, user=user)
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="pestle_item",
-        entity_id=row.id,
-        action="created",
-        before=None,
-        after=pestle_item_changelog_state(db, row.id),
-        user=user,
-        request_method="POST",
-        request_path="/v1/pestle/items",
+        "pestle_item",
+        row.id,
+        "created",
+        None,
+        pestle_item_changelog_state(db, row.id),
+        user,
+        context,
     )
     db.commit()
     db.refresh(row)
@@ -454,7 +456,14 @@ def get_pestle_item(*, item_id: str, user, db: Session):
     return _item_out(db, row, readable=can_read_isms(db, user), include_links=True)
 
 
-def update_pestle_item(*, item_id: str, payload: PestleItemPayload, user, db: Session):
+def update_pestle_item(
+    *,
+    item_id: str,
+    payload: PestleItemPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
+):
     row = _item_or_404(db, item_id)
     before = pestle_item_changelog_state(db, row.id)
     _apply_item_payload(db, row, payload, is_create=False)
@@ -462,36 +471,27 @@ def update_pestle_item(*, item_id: str, payload: PestleItemPayload, user, db: Se
         _replace_affected(db, row, payload.affected, user=user)
     db.add(row)
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="pestle_item",
-        entity_id=row.id,
-        action="updated",
-        before=before,
-        after=pestle_item_changelog_state(db, row.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/pestle/items/{item_id}",
+        "pestle_item",
+        row.id,
+        "updated",
+        before,
+        pestle_item_changelog_state(db, row.id),
+        user,
+        context,
     )
     db.commit()
     db.refresh(row)
     return _item_out(db, row, readable=can_read_isms(db, user), include_links=True)
 
 
-def delete_pestle_item(*, item_id: str, user, db: Session):
+def delete_pestle_item(
+    *, item_id: str, user, db: Session, context: ChangeContext | None
+):
     row = _item_or_404(db, item_id)
     before = pestle_item_changelog_state(db, row.id)
-    record_entity_changelog(
-        db,
-        entity_type="pestle_item",
-        entity_id=row.id,
-        action="deleted",
-        before=before,
-        after=None,
-        user=user,
-        request_method="DELETE",
-        request_path=f"/v1/pestle/items/{item_id}",
-    )
+    record_change(db, "pestle_item", row.id, "deleted", before, None, user, context)
     db.delete(row)
     db.commit()
     return {"ok": True}
@@ -541,7 +541,7 @@ def _replace_relevance(
     field: str,
     resolve,
     user,
-    request_path: str,
+    context: ChangeContext | None,
 ) -> None:
     """Replace the item's clause, or control, relevance with the payload's.
 
@@ -576,16 +576,15 @@ def _replace_relevance(
     db.add(row)
     db.flush()
     db.expire(row, ["clause_links", "control_links"])
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="pestle_item",
-        entity_id=row.id,
-        action="updated",
-        before=before,
-        after=pestle_item_changelog_state(db, row.id),
-        user=user,
-        request_method="PATCH",
-        request_path=request_path,
+        "pestle_item",
+        row.id,
+        "updated",
+        before,
+        pestle_item_changelog_state(db, row.id),
+        user,
+        context,
     )
     db.commit()
 
@@ -610,7 +609,12 @@ def get_item_clause_relevance(*, item_id: str, user, db: Session):
 
 
 def replace_item_clause_relevance(
-    *, item_id: str, payload: RelevanceLinksPayload, user, db: Session
+    *,
+    item_id: str,
+    payload: RelevanceLinksPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     row = _item_or_404(db, item_id)
     _replace_relevance(
@@ -622,7 +626,7 @@ def replace_item_clause_relevance(
         field="clause_id",
         resolve=_clause_or_404,
         user=user,
-        request_path=f"/v1/pestle/items/{item_id}/clauses",
+        context=context,
     )
     return get_item_clause_relevance(item_id=str(row.id), user=user, db=db)
 
@@ -650,7 +654,12 @@ def get_item_control_relevance(*, item_id: str, user, db: Session):
 
 
 def replace_item_control_relevance(
-    *, item_id: str, payload: RelevanceLinksPayload, user, db: Session
+    *,
+    item_id: str,
+    payload: RelevanceLinksPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     row = _item_or_404(db, item_id)
     _replace_relevance(
@@ -662,7 +671,7 @@ def replace_item_control_relevance(
         field="control_id",
         resolve=_control_or_404,
         user=user,
-        request_path=f"/v1/pestle/items/{item_id}/controls",
+        context=context,
     )
     return get_item_control_relevance(item_id=str(row.id), user=user, db=db)
 

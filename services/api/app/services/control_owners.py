@@ -10,6 +10,7 @@ import uuid
 from typing import Any
 
 from mosp.core.identifiers import try_uuid
+from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from sqlalchemy.orm import Session
 
@@ -18,7 +19,7 @@ from app.db.models import ControlItem, ControlOwner, Framework, FrameworkClause,
 from app.services.entity_changelog import (
     clause_changelog_state,
     control_changelog_state,
-    record_entity_changelog,
+    record_change,
 )
 from app.services.features import state
 
@@ -42,7 +43,15 @@ def owners_of(
     return [{"id": str(uid), "username": name} for uid, name in rows]
 
 
-def set_owners(*, kind: str, target_id: str, user_ids: list, user: User, db: Session):
+def set_owners(
+    *,
+    kind: str,
+    target_id: str,
+    user_ids: list,
+    user: User,
+    db: Session,
+    context: ChangeContext | None,
+):
     """Replace a control's or clause's owners with active accounts."""
     tid = try_uuid(target_id)
     if tid is None:
@@ -73,17 +82,7 @@ def set_owners(*, kind: str, target_id: str, user_ids: list, user: User, db: Ses
             )
         )
     db.flush()
-    record_entity_changelog(
-        db,
-        entity_type=kind,
-        entity_id=tid,
-        action="updated",
-        before=before,
-        after=changelog(db, tid),
-        user=user,
-        request_method="PUT",
-        request_path=f"/v1/admin/{kind}s/{tid}/owners",
-    )
+    record_change(db, kind, tid, "updated", before, changelog(db, tid), user, context)
     db.commit()
     key = {"control_id": tid} if kind == "control" else {"clause_id": tid}
     return {"owners": owners_of(db, **key)}

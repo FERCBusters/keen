@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any, Iterable
 
 from mosp.core.datetime_utils import utc_now_naive
+from mosp.services.context import ChangeContext
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session, defer
 
@@ -262,28 +263,31 @@ def _summarize(entity_type: str, action: str, changes: list[dict[str, Any]]) -> 
     return f"Updated {', '.join(names)}{suffix}"
 
 
-def record_entity_changelog(
+def record_change(
     db: Session,
-    *,
     entity_type: str,
     entity_id: uuid.UUID | str,
     action: str,
     before: dict[str, Any] | None,
     after: dict[str, Any] | None,
-    user: User | None = None,
-    request_method: str | None = None,
-    request_path: str | None = None,
+    user: User | None,
+    context: ChangeContext | None,
+    *,
     changed_at: datetime | None = None,
 ) -> EntityChangelog | None:
-    """Record an immutable semantic change for Keen relationship entities.
+    """Record an immutable semantic change to a record.
 
     The regular AuditLog captures request metadata; this captures the before/after
-    values users need for ISO-style evidence of what actually changed. Pass
+    values users need for ISO-style evidence of what actually changed. The record
+    type may be named either way (``services/record_types.py``); the entry
+    stores the name changelogs use. ``context`` names the request that made the
+    change, or the task that did, and is None only where neither is known. Pass
     ``changed_at`` when one operation records several entries at a single time.
     """
-    entity_type = str(entity_type or "").strip().lower()
-    if entity_type not in _ENTITY_LABELS:
-        raise ValueError(f"Unsupported changelog entity_type: {entity_type}")
+    try:
+        entity_type = record_types.record_type(entity_type).entity_type
+    except KeyError:
+        raise ValueError(f"Unsupported changelog entity_type: {entity_type}") from None
     eid = entity_id if isinstance(entity_id, uuid.UUID) else uuid.UUID(str(entity_id))
 
     clean_before = _clean_scalar(before) if before is not None else None
@@ -315,8 +319,8 @@ def record_entity_changelog(
         changes=changes,
         changed_by_user_id=getattr(user, "id", None),
         changed_by_username=getattr(user, "username", None),
-        request_method=(request_method or None),
-        request_path=(request_path or None),
+        request_method=context.method if context else None,
+        request_path=context.path if context else None,
         changed_at=changed_at or utc_now_naive(),
     )
     db.add(entry)

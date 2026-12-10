@@ -47,10 +47,8 @@ from app.db.models import (
 )
 from app.services import incidents, stories
 from app.services.anomalies.access import can_manage, require_manage, require_read
-from app.services.entity_changelog import (
-    list_entity_changelogs,
-    record_entity_changelog,
-)
+from app.services.concurrency import require_version
+from app.services.entity_changelog import list_entity_changelogs, record_change
 
 NOTE_MAX = 2000
 # Events sampled into a story or incident, for each source and in all.
@@ -311,32 +309,11 @@ def _history(db: Session, row: Anomaly) -> dict[str, Any]:
     }
 
 
-def _record(
-    db: Session,
-    row: Anomaly,
-    before: dict[str, Any],
-    user: User,
-    context: ChangeContext | None,
-) -> None:
-    record_entity_changelog(
-        db,
-        entity_type=ENTITY,
-        entity_id=row.id,
-        action="updated",
-        before=before,
-        after=_history(db, row),
-        user=user,
-        request_method=context.method if context else None,
-        request_path=context.path if context else None,
-    )
-
-
 def _editable(db: Session, user: User, anomaly_id, expected: int) -> Anomaly:
     """The anomaly, row-locked and at the version its author read."""
     require_manage(db, user)
     row = _anomaly(db, anomaly_id, lock=True)
-    if row.version != expected:
-        raise DomainError(409, "This anomaly changed. Reload before saving.")
+    require_version(row.version, expected, "anomaly")
     return row
 
 
@@ -356,7 +333,9 @@ def dismiss(
     row.dismissal = payload.dismissal
     row.note = clean_text(payload.note, max_len=NOTE_MAX, label="note")
     _decided(row, user)
-    _record(db, row, before, user, context)
+    record_change(
+        db, ENTITY, row.id, "updated", before, _history(db, row), user, context
+    )
     db.commit()
     return output(db, user, row)
 
@@ -382,7 +361,9 @@ def reopen(
     row.decided_at = None
     row.updated_at = utc_now_naive()
     row.version += 1
-    _record(db, row, before, user, context)
+    record_change(
+        db, ENTITY, row.id, "updated", before, _history(db, row), user, context
+    )
     db.commit()
     return output(db, user, row)
 
@@ -536,6 +517,8 @@ def promote(
         row.incident_id = incident.id
     row.status = "promoted"
     _decided(row, user)
-    _record(db, row, before, user, context)
+    record_change(
+        db, ENTITY, row.id, "updated", before, _history(db, row), user, context
+    )
     db.commit()
     return output(db, user, row)

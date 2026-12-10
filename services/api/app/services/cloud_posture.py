@@ -17,6 +17,7 @@ from mosp.core.datetime_utils import iso_utc, utc_now_naive
 from mosp.security.auth import ROLE_ADMIN
 from mosp.security.permissions import has_permission
 from mosp.security.roles import compute_effective_role
+from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from pydantic import Field
 from sqlalchemy import func
@@ -359,7 +360,9 @@ class CloudRiskInput(posture_risks.PostureRiskInput):
     subject_key: str = Field(default="", max_length=256)
 
 
-def create_cloud_risk(*, db, user, vendor_id, body: CloudRiskInput):
+def create_cloud_risk(
+    *, db, user, vendor_id, body: CloudRiskInput, context: ChangeContext | None
+):
     """Record a risk for a cloud check, or one subject within it."""
     _require_read(db, user)
     if not posture_risks.can_record(db, user):
@@ -401,7 +404,7 @@ def create_cloud_risk(*, db, user, vendor_id, body: CloudRiskInput):
             db, [check["event_id"]] if check.get("event_id") else [], framework
         ),
         framework=framework,
-        request_path=f"/v1/isms/vendors/{vendor_id}/cloud-posture/risks",
+        context=context,
     )
     db.commit()
     return {"risk_id": str(risk.id), "asset_id": str(asset.id)}

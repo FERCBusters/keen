@@ -102,10 +102,7 @@ def test_the_organisation_chooses_enabled_frameworks_and_a_default(keen, admin):
         {"enabled": ["A", "B"], "default": "A", "version": 0},
         status=409,
     )
-    assert (
-        stale["detail"]
-        == "Configuration changed in another session. Reload before saving."
-    )
+    assert stale["detail"] == "This configuration changed. Reload before saving."
     for body, detail in (
         (
             {"enabled": ["A", "A"], "default": "A", "version": 1},

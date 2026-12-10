@@ -6,13 +6,11 @@ import uuid
 from typing import Any
 
 from mosp.core.datetime_utils import iso_or_none
-from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from sqlalchemy.orm import Session
 
-from app.db.models import Quiz, QuizRound, User
+from app.db.models import Quiz, QuizRound
 from app.services import record_types
-from app.services.entity_changelog import record_entity_changelog
 from app.services.schedules import schedule_label
 
 from .access import MIN_COHORT
@@ -110,25 +108,3 @@ def quiz_snapshot(quiz: Quiz) -> dict[str, Any]:
             entry.org_node.name for entry in quiz.audience if entry.org_node is not None
         ),
     }
-
-
-def record_quiz_change(
-    db: Session,
-    quiz: Quiz,
-    action: str,
-    before: dict[str, Any] | None,
-    after: dict[str, Any] | None,
-    user: User | None,
-    context: ChangeContext | None,
-) -> None:
-    record_entity_changelog(
-        db,
-        entity_type="quiz",
-        entity_id=quiz.id,
-        action=action,
-        before=before,
-        after=after,
-        user=user,
-        request_method=context.method if context else None,
-        request_path=context.path if context else None,
-    )

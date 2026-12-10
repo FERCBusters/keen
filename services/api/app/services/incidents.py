@@ -43,7 +43,6 @@ from mosp.core.datetime_utils import iso_or_none
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
 from mosp.security.permissions import has_permission
-from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
 from mosp.services.uploads import Upload
@@ -75,9 +74,10 @@ from app.security.links import external_url as validate_external_url
 from app.services import record_types
 from app.services.attachments import checked_attachments
 from app.services.audits.validation import clean_rich_text
+from app.services.concurrency import require_version
 from app.services.entity_changelog import (
     list_entity_changelogs,
-    record_entity_changelog,
+    record_change,
 )
 from app.services.exports import Export
 from app.services.framework_assignments import (
@@ -301,8 +301,7 @@ def _editable(db: Session, user: User, incident_id, expected: int | None) -> Inc
     """
     require_manage(db, user)
     row = _incident(db, incident_id, lock=True)
-    if expected is None or row.version != expected:
-        raise DomainError(409, "This incident changed. Reload before saving.")
+    require_version(row.version, expected, "incident")
     return row
 
 
@@ -608,9 +607,10 @@ def add_attachments(
             )
         )
     row.updated_at = now
-    _record(
+    record_change(
         db,
-        row,
+        ENTITY,
+        row.id,
         "attachments_added",
         {"title": row.title},
         {"title": row.title, "attachments": [name for name, _, _ in stored]},
@@ -654,9 +654,10 @@ def remove_attachment(
     queue_object(db, row.storage_uri)
     db.delete(row)
     incident.updated_at = _utcnow()
-    _record(
+    record_change(
         db,
-        incident,
+        ENTITY,
+        incident.id,
         "attachment_removed",
         {"title": incident.title, "attachment": row.filename},
         {"title": incident.title},
@@ -754,20 +755,6 @@ def _history(db: Session, row: Incident, framework: str) -> dict[str, Any]:
         "controls": [control["ref"] for control in controls],
         "clauses": [clause["ref"] for clause in clauses],
     }
-
-
-def _record(db, row, action, before, after, user, context: ChangeContext | None):
-    record_entity_changelog(
-        db,
-        entity_type=ENTITY,
-        entity_id=row.id,
-        action=action,
-        before=before,
-        after=after,
-        user=user,
-        request_method=context.method if context else None,
-        request_path=context.path if context else None,
-    )
 
 
 # --- Reads ----------------------------------------------------------------------
@@ -1031,7 +1018,9 @@ def build_incident(
         updated_at=now,
     )
     _apply(db, user, row, payload, fw, new=True)
-    _record(db, row, "created", None, _history(db, row, fw), user, context)
+    record_change(
+        db, ENTITY, row.id, "created", None, _history(db, row, fw), user, context
+    )
     return row
 
 
@@ -1054,7 +1043,7 @@ def update_incident(
     after = _history(db, row, fw)
     if changed:
         after["changed"] = changed
-    _record(db, row, "updated", before, after, user, context)
+    record_change(db, ENTITY, row.id, "updated", before, after, user, context)
     db.commit()
     return output(db, user, row, fw)
 
@@ -1100,9 +1089,10 @@ def add_records(
         added["relationship"] = len(current_links | links) - before
     row.version += 1
     row.updated_at = _utcnow()
-    _record(
+    record_change(
         db,
-        row,
+        ENTITY,
+        row.id,
         "records_added",
         {"title": row.title},
         {"title": row.title, "added": added},
@@ -1120,11 +1110,11 @@ def delete_incident(
     if not has_permission(db, user, "incident.delete"):
         raise DomainError(403, "incident.delete permission required")
     row = _incident(db, row.id, lock=True)
-    if row.version != expected_version:
-        raise DomainError(409, "This incident changed. Reload before saving.")
-    _record(
+    require_version(row.version, expected_version, "incident")
+    record_change(
         db,
-        row,
+        ENTITY,
+        row.id,
         "deleted",
         {"title": row.title, "status": row.status},
         None,

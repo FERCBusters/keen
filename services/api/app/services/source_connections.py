@@ -19,6 +19,7 @@ from app.ingest.connections import connections, deployment_settings
 from app.ingest.webhooks import PROVIDER_NAME, PROVIDER_NAME_HELP
 from app.integrations.errors import IntegrationError
 from app.integrations.transport import decrypt, encrypt
+from app.services.concurrency import require_version
 from app.services.managed_configurations import (
     WITHHELD,
     credential_name,
@@ -295,8 +296,7 @@ def require(db, key, version):
     )
     if row is None:
         raise DomainError(404, "Connection not found")
-    if row.version != version:
-        raise DomainError(409, "Connection changed; reload before saving")
+    require_version(row.version, version, "connection")
     return row
 
 

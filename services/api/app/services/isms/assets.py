@@ -18,9 +18,10 @@ from app.db.models import (
     RiskCategory,
     User,
 )
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 
-from .common import _list_response, _record
+from .common import _list_response
 from .mutations import (
     _apply_license_payload,
     _apply_links,
@@ -160,7 +161,7 @@ def create_license(
     db.add(row)
     db.flush()
     after = _license_out(row)
-    _record(db, "license", row, "created", None, after, user, context)
+    record_change(db, "license", row.id, "created", None, after, user, context)
     db.commit()
     db.refresh(row)
     return _license_out(row)
@@ -200,7 +201,7 @@ def update_license(
     db.add(row)
     db.flush()
     after = _license_out(row)
-    _record(db, "license", row, "updated", before, after, user, context)
+    record_change(db, "license", row.id, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
     return _license_out(row)
@@ -218,7 +219,7 @@ def delete_license(
             detail="Cannot delete a license that is related to one or more assets",
         )
     before = _license_out(row)
-    _record(db, "license", row, "deleted", before, None, user, context)
+    record_change(db, "license", row.id, "deleted", before, None, user, context)
     db.delete(row)
     db.commit()
     return {"ok": True}
@@ -270,7 +271,7 @@ def create_asset(
     db.flush()
     _apply_links(db, "asset", row.id, fw, payload, user)
     after = _asset_history(db, row, fw)
-    _record(db, "asset", row, "created", None, after, user, context)
+    record_change(db, "asset", row.id, "created", None, after, user, context)
     db.commit()
     db.refresh(row)
     return _asset_out(db, row, fw)
@@ -398,7 +399,7 @@ def update_asset(
     db.flush()
     _apply_links(db, "asset", row.id, fw, payload, user)
     after = _asset_history(db, row, fw)
-    _record(db, "asset", row, "updated", before, after, user, context)
+    record_change(db, "asset", row.id, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
     return _asset_out(db, row, fw)
@@ -416,7 +417,7 @@ def delete_asset(
             detail="Cannot delete an asset referenced by risks",
         )
     before = _asset_history(db, row, fw)
-    _record(db, "asset", row, "deleted", before, None, user, context)
+    record_change(db, "asset", row.id, "deleted", before, None, user, context)
     _delete_entity_links(db, "asset", row.id, fw)
     db.delete(row)
     db.commit()

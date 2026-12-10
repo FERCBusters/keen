@@ -17,6 +17,7 @@ from datetime import date, datetime
 
 from mosp.core.datetime_utils import utc_now_naive
 from mosp.security.permissions import has_permission
+from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -245,7 +246,7 @@ def record(
     asset_id: uuid.UUID,
     controls: list[str],
     framework: str,
-    request_path: str,
+    context: ChangeContext | None,
 ) -> Risk:
     """Create the risk and its posture link in the caller's transaction."""
     if origin not in ORIGINS:
@@ -274,7 +275,7 @@ def record(
         framework=framework,
         controls=controls,
     )
-    risk = insert_risk(payload=payload, user=user, db=db, request_path=request_path)
+    risk = insert_risk(payload=payload, user=user, db=db, context=context)
     db.add(
         PostureRiskLink(
             origin=origin,

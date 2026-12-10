@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import Depends, HTTPException, Request
+from mosp.api.context import change_context
 from mosp.api.routing import Router
 from mosp.security.auth import require_authenticated
 from sqlalchemy.orm import Session
@@ -66,10 +67,13 @@ def list_pestle_items(
 @router.post("/v1/pestle/items")
 def create_pestle_item(
     payload: PestleItemPayload,
+    request: Request,
     user=Depends(require_pestle_manage),
     db: Session = Depends(get_db),
 ):
-    return service.create_pestle_item(payload=payload, user=user, db=db)
+    return service.create_pestle_item(
+        payload=payload, user=user, db=db, context=change_context(request)
+    )
 
 
 @router.get("/v1/pestle/items/{item_id}")
@@ -85,21 +89,29 @@ def get_pestle_item(
 def update_pestle_item(
     item_id: str,
     payload: PestleItemPayload,
+    request: Request,
     user=Depends(require_pestle_manage),
     db: Session = Depends(get_db),
 ):
     return service.update_pestle_item(
-        item_id=item_id, payload=payload, user=user, db=db
+        item_id=item_id,
+        payload=payload,
+        user=user,
+        db=db,
+        context=change_context(request),
     )
 
 
 @router.delete("/v1/pestle/items/{item_id}")
 def delete_pestle_item(
     item_id: str,
+    request: Request,
     user=Depends(require_pestle_manage),
     db: Session = Depends(get_db),
 ):
-    return service.delete_pestle_item(item_id=item_id, user=user, db=db)
+    return service.delete_pestle_item(
+        item_id=item_id, user=user, db=db, context=change_context(request)
+    )
 
 
 @router.get("/v1/pestle/items/{item_id}/clauses")
@@ -115,11 +127,16 @@ def get_item_clause_relevance(
 def replace_item_clause_relevance(
     item_id: str,
     payload: RelevanceLinksPayload,
+    request: Request,
     user=Depends(require_pestle_manage),
     db: Session = Depends(get_db),
 ):
     return service.replace_item_clause_relevance(
-        item_id=item_id, payload=payload, user=user, db=db
+        item_id=item_id,
+        payload=payload,
+        user=user,
+        db=db,
+        context=change_context(request),
     )
 
 
@@ -136,11 +153,16 @@ def get_item_control_relevance(
 def replace_item_control_relevance(
     item_id: str,
     payload: RelevanceLinksPayload,
+    request: Request,
     user=Depends(require_pestle_manage),
     db: Session = Depends(get_db),
 ):
     return service.replace_item_control_relevance(
-        item_id=item_id, payload=payload, user=user, db=db
+        item_id=item_id,
+        payload=payload,
+        user=user,
+        db=db,
+        context=change_context(request),
     )
 
 
