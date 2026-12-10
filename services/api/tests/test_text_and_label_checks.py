@@ -159,7 +159,7 @@ def test_a_link_with_a_character_shown_as_something_it_is_not_is_refused(url):
     with pytest.raises(DomainError):
         clean_url(url)
     with pytest.raises(DomainError):
-        frameworks._url(url)
+        frameworks.upstream_url(url)
 
 
 def test_an_ordinary_link_is_kept():

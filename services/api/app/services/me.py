@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import urlsplit
 
 from mosp.core.datetime_utils import utc_now_naive
 from mosp.core.identifiers import try_uuid as _try_uuid
@@ -13,10 +13,12 @@ from mosp.security.roles import compute_effective_role, is_effective_admin
 from mosp.services.context import ChangeContext, signed_in_user
 from mosp.services.errors import DomainError
 from mosp.services.mailer import smtp_configured, user_email
+from mosp.services.text import clean_text
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.references import FRAMEWORK_SLUG
 from app.core.source_meta import normalize_hex_color
 from app.db.models import SavedSearch, User
 from app.schemas import (
@@ -28,7 +30,7 @@ from app.schemas import (
 from app.security.permissions import can_chat
 from app.services import incidents
 from app.services.features import state
-from app.services.presentation import ALLOWED_THEMES
+from app.services.presentation import ALLOWED_THEMES, local_link
 from app.services.presentation import (
     normalize_saved_search_url as _normalize_saved_search_url,
 )
@@ -47,11 +49,9 @@ def _normalize_source_colors(raw: dict[str, str]) -> dict[str, str]:
         raise DomainError(status_code=400, detail="source_colors is too large")
     out: dict[str, str] = {}
     for k, v in raw.items():
-        key = (str(k) if k is not None else "").strip()
+        key = clean_text(k, max_len=128, label="source_colors key")
         if not key:
             continue
-        if len(key) > 128:
-            raise DomainError(status_code=400, detail="source_colors key is too long")
         col = normalize_hex_color(str(v) if v is not None else None)
         if not col:
             raise DomainError(
@@ -156,12 +156,13 @@ def _validate_default_visualisation(raw: dict | None) -> dict | None:
                 detail="default_visualisation.sunburst_focus must specify one of source_key or control_id",
             )
         if source_key:
-            if len(source_key) > 128:
-                raise DomainError(
-                    status_code=400,
-                    detail="default_visualisation.sunburst_focus.source_key too long",
+            out["sunburst_focus"] = {
+                "source_key": clean_text(
+                    source_key,
+                    max_len=128,
+                    label="default_visualisation.sunburst_focus.source_key",
                 )
-            out["sunburst_focus"] = {"source_key": source_key}
+            }
         elif control_id:
             u = _try_uuid(control_id)
             if not u:
@@ -209,23 +210,7 @@ def _validate_landing_page(raw: str | None, *, is_admin: bool) -> str:
     if path not in allowed:
         raise DomainError(status_code=400, detail="Invalid landing_page")
 
-    # Normalize query: drop pagination-like params so landing is stable.
-    pairs: list[tuple[str, str]] = []
-    for k, val in parse_qsl(parts.query or "", keep_blank_values=False):
-        if not k:
-            continue
-        if k == "offset":
-            continue
-        # Blank values are dropped by parse_qsl itself.
-        pairs.append((k, val))
-
-    query = urlencode(pairs, doseq=True)
-    out = path + (("?" + query) if query else "")
-
-    # Allow long URLs (saved searches), but keep within reasonable bounds.
-    if len(out) > 2048:
-        raise DomainError(status_code=400, detail="landing_page is too long")
-    return out
+    return local_link(path, parts.query, label="landing_page")
 
 
 def _validate_default_framework(raw: str | None) -> str | None:
@@ -234,12 +219,10 @@ def _validate_default_framework(raw: str | None) -> str | None:
     None/blank clears the preference so the app-level default applies.
     """
 
-    v = (raw or "").strip()
+    v = clean_text(raw, max_len=64, label="default_framework")
     if not v:
         return None
-    if len(v) > 64:
-        raise DomainError(status_code=400, detail="default_framework is too long")
-    if not scan_pattern(r"^[A-Za-z0-9._:-]+$").match(v):
+    if not FRAMEWORK_SLUG.fullmatch(v):
         raise DomainError(
             status_code=400,
             detail="default_framework may contain only letters, numbers, dot, underscore, colon and hyphen",

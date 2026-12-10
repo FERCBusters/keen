@@ -13,6 +13,8 @@ from types import SimpleNamespace
 import pytest
 from app.core.config import settings
 from app.services.audits import validation as v
+from app.services.frameworks import framework_parameter
+from app.services.rich_text import clean_rich_text
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
 
@@ -37,26 +39,29 @@ def test_web_and_same_origin_evidence_links_are_kept(url):
 
 
 @pytest.mark.parametrize(
-    "url,detail",
+    "url",
     [
-        ("x" * 2049, "evidence_url is too long"),
-        ("/\\evil.example/x", "evidence_url must not contain backslashes"),
-        ("/\tevil.example/x", "evidence_url must not contain backslashes"),
-        ("https://evidence.example/a\nb", "evidence_url must not contain backslashes"),
-        ("javascript:alert(1)", "Unsupported evidence_url scheme"),
-        ("DATA:text/html,<b>x</b>", "Unsupported evidence_url scheme"),
-        ("vbscript:msgbox(1)", "Unsupported evidence_url scheme"),
-        ("//evil.example/x", "Protocol-relative evidence_url is not allowed"),
-        ("ftp://files.example/report", "evidence_url must be http(s)"),
-        ("https:///no-host", "evidence_url must be http(s)"),
-        ("report.pdf", "evidence_url must be http(s)"),
-        ("http://[::1/report", "Invalid evidence_url"),
+        "x" * 2049,
+        "/\\evil.example/x",
+        "/\tevil.example/x",
+        "https://evidence.example/a\nb",
+        "javascript:alert(1)",
+        "DATA:text/html,<b>x</b>",
+        "vbscript:msgbox(1)",
+        "//evil.example/x",
+        "/.//evil.example/x",
+        "ftp://files.example/report",
+        "https:///no-host",
+        "https://user:secret@evidence.example/report",
+        "report.pdf",
+        "http://[::1/report",
     ],
 )
-def test_other_evidence_links_are_refused(url, detail):
-    status, message = refused(v.clean_url, url)
-
-    assert status == 400 and message.startswith(detail)
+def test_other_evidence_links_are_refused(url):
+    assert refused(v.clean_url, url) == (
+        400,
+        "evidence_url must be http(s) or a same-origin path",
+    )
 
 
 def test_blank_links_mean_no_link():
@@ -86,23 +91,23 @@ def test_audit_types_outside_the_supported_set_are_refused():
 def test_framework_slugs_are_checked_and_default_to_the_deployment(monkeypatch):
     monkeypatch.setattr(settings, "default_framework_slug", "iso_27001_2022")
 
-    assert v.clean_framework(None) == "iso_27001_2022"
-    assert v.clean_framework(" KEEN-AF:1.0 ") == "KEEN-AF:1.0"
+    assert framework_parameter(None) == "iso_27001_2022"
+    assert framework_parameter(" KEEN-AF:1.0 ") == "KEEN-AF:1.0"
     for slug in ("iso 27001", "x" * 65, "fw;drop"):
-        assert refused(v.clean_framework, slug) == (400, "Invalid framework_slug")
+        assert refused(framework_parameter, slug) == (400, "Invalid framework")
     monkeypatch.setattr(settings, "default_framework_slug", "")
-    assert refused(v.clean_framework, "") == (400, "framework_slug is required")
+    assert refused(framework_parameter, "") == (400, "framework is required")
 
 
 def test_report_text_is_sanitised_and_bounded_after_sanitising():
-    cleaned = v.clean_rich_text(
+    cleaned = clean_rich_text(
         '<p onclick="steal()">Summary</p><script>alert(1)</script>',
         max_len=200,
         label="executive_summary",
     )
 
     assert "Summary" in cleaned and "script" not in cleaned and "onclick" not in cleaned
-    assert refused(v.clean_rich_text, "x" * 11, max_len=10, label="notes") == (
+    assert refused(clean_rich_text, "x" * 11, max_len=10, label="notes") == (
         400,
         "notes is too long",
     )

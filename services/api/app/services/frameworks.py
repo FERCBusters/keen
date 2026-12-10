@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import uuid
-from urllib.parse import urlsplit
 
-from mosp.security.regex import scan_pattern
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
+from mosp.services.text import clean_text
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.cache import cache_delete_prefix
 from app.core.config import settings
-from app.core.references import control_justification
+from app.core.references import FRAMEWORK_SLUG, control_justification
 from app.db.models import (
     ControlClauseLink,
     ControlItem,
@@ -22,7 +21,7 @@ from app.db.models import (
     Mapping,
 )
 from app.schemas import FrameworkUpsert
-from app.security.links import misleading
+from app.security.links import checked_link
 from app.services.control_evidence_stats import clear_stats_caches
 from app.services.control_refs import (
     CLAUSE_ROW_TYPE,
@@ -36,15 +35,13 @@ from app.services.entity_changelog import (
 from app.services.framework_catalogue import _framework_selection
 from app.services.presentation import validate_control_justification
 
-_SLUG_RE = scan_pattern(r"[A-Za-z0-9._:-]{1,64}")
-
 
 def validate_framework_slug(slug: str) -> str:
     """Return the slug when it has the form every framework parameter accepts.
 
     A framework created with any other slug could never be selected or used.
     """
-    if not _SLUG_RE.fullmatch(slug):
+    if not FRAMEWORK_SLUG.fullmatch(slug):
         raise DomainError(
             status_code=400,
             detail="Framework slugs use up to 64 letters, digits, '.', '_', ':' or '-'",
@@ -57,7 +54,7 @@ def framework_parameter(raw: str | None) -> str:
     value = (raw or settings.default_framework_slug or "").strip()
     if not value:
         raise DomainError(status_code=400, detail="framework is required")
-    if not _SLUG_RE.fullmatch(value):
+    if not FRAMEWORK_SLUG.fullmatch(value):
         raise DomainError(status_code=400, detail="Invalid framework")
     return value
 
@@ -140,10 +137,10 @@ def upsert_framework(*, payload: FrameworkUpsert, db: Session):
         db.add(row)
         created = True
 
-    row.name = (payload.name or slug).strip() if payload.name is not None else slug
-    row.version = (payload.version or "").strip() or None
+    row.name = clean_text(payload.name, max_len=256, label="name") or slug
+    row.version = clean_text(payload.version, max_len=128, label="version") or None
     row.description = (payload.description or "").strip() or None
-    row.upstream_url = (payload.upstream_url or "").strip() or None
+    row.upstream_url = upstream_url(payload.upstream_url)
 
     db.commit()
 
@@ -190,15 +187,9 @@ _JUSTIFICATION_KEYS = (
 )
 
 
-def _url(value: str | None) -> str | None:
-    value = (value or "").strip() or None
-    if value and (
-        urlsplit(value).scheme not in ("http", "https")
-        or not urlsplit(value).netloc
-        or misleading(value)
-    ):
-        raise DomainError(400, "Upstream URL must be an absolute HTTP(S) URL")
-    return value
+def upstream_url(value: str | None) -> str | None:
+    """A framework's, control's or clause's link to its upstream guidance."""
+    return checked_link(value, refusal="Upstream URL must be an absolute HTTP(S) URL")
 
 
 def _node(
@@ -330,7 +321,7 @@ def save_framework_node(
         raise DomainError(400, "Only controls have a justification")
     if is_control and not payload.in_scope and not exclusion_reason:
         raise DomainError(400, "Explain why this control is out of scope")
-    url = _url(payload.upstream_url)
+    url = upstream_url(payload.upstream_url)
     # A framework known only from its controls gains its row when its first
     # edited node is saved, in the same transaction.
     if not framework_exists:

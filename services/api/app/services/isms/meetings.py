@@ -16,9 +16,10 @@ from app.db.models import IsmsMeeting, User
 from app.services import inbox
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
+from app.services.rich_text import clean_rich_text
 
 from .access import can_read_isms, can_read_meeting
-from .common import _by_id_or_404, _clean_minutes_html
+from .common import _by_id_or_404
 from .mutations import (
     _apply_links,
     _delete_entity_links,
@@ -53,7 +54,9 @@ def create_meeting(
         date=payload.date,
         start_time=payload.start_time,
         end_time=payload.end_time,
-        agenda_minutes_notes=_clean_minutes_html(payload.agenda_minutes_notes),
+        agenda_minutes_notes=clean_rich_text(
+            payload.agenda_minutes_notes, max_len=50000, label="agenda/minutes/notes"
+        ),
         created_by_user_id=user.id,
         created_at=_utcnow(),
         updated_at=_utcnow(),
@@ -129,7 +132,9 @@ def update_meeting(
     if "end_time" in fields:
         row.end_time = payload.end_time
     if "agenda_minutes_notes" in fields:
-        row.agenda_minutes_notes = _clean_minutes_html(payload.agenda_minutes_notes)
+        row.agenda_minutes_notes = clean_rich_text(
+            payload.agenda_minutes_notes, max_len=50000, label="agenda/minutes/notes"
+        )
     row.updated_at = _utcnow()
     db.add(row)
     db.flush()

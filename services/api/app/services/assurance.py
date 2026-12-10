@@ -21,7 +21,7 @@ from app.db.models import (
     RiskAsset,
     User,
 )
-from app.security.links import external_url
+from app.security.links import checked_link
 from app.services.audit_schedules import end_attendee_mail
 from app.services.isms.organisation import require_quiz_authority_for_audience_roles
 from app.services.people import ensure_person_for_user as ensure_person_for_user
@@ -305,10 +305,9 @@ def _save_vendor(db: Session, row: IsmsVendor, payload: VendorInput):
         raise DomainError(409, "Vendor already exists")
     # Checked as every other stored link is: credentials, backslashes and
     # control characters would make a link read as another site's.
-    try:
-        website = external_url(payload.website) or ""
-    except ValueError:
-        raise DomainError(400, "Website must use http or https") from None
+    website = (
+        checked_link(payload.website, refusal="Website must use http or https") or ""
+    )
     ids = _asset_ids(db, payload.asset_ids)
     row.name, row.description, row.website, row.contact = (
         name,
@@ -360,15 +359,11 @@ def _save_assurance(db: Session, row: IsmsPersonAssurance, payload: AssuranceInp
     if not payload.name.strip() or not payload.category.strip():
         raise DomainError(400, "Category and name are required")
     url = payload.evidence_url.strip()
-    try:
-        if url.startswith("/api/v1/artifacts/"):
-            external_url(url, allow_relative=True)
-        else:
-            external_url(url)
-    except ValueError:
-        raise DomainError(
-            400, "Evidence link must be an http(s) URL or an artifact path"
-        ) from None
+    checked_link(
+        url,
+        refusal="Evidence link must be an http(s) URL or an artifact path",
+        allow_relative=url.startswith("/api/v1/artifacts/"),
+    )
     if (
         payload.completed_at
         and payload.expires_at

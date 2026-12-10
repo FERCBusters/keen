@@ -5,12 +5,12 @@ from __future__ import annotations
 import logging
 from functools import lru_cache
 from typing import Any
-from urllib.parse import urlsplit
 
 import yaml
 from mosp.security.regex import scan_pattern
 
 from app.core.config import settings
+from app.security.links import shown_link
 
 log = logging.getLogger(__name__)
 
@@ -123,7 +123,8 @@ def ref_sort_key(ref: str | None) -> tuple:
 
 # Control and clause references are stored in columns of this length.
 _LINK_REF_LIMIT = 64
-_FRAMEWORK_SLUG = scan_pattern(r"[A-Za-z0-9._:-]{1,64}")
+# A framework slug, as every framework parameter, setting and file names one.
+FRAMEWORK_SLUG = scan_pattern(r"[A-Za-z0-9._:-]{1,64}")
 
 
 def _skip_link(path: str, entry: str, problem: str) -> None:
@@ -166,7 +167,7 @@ def load_control_links(path: str) -> dict[str, dict[str, str]]:
 
     out: dict[str, dict[str, str]] = {}
     for framework, links in frameworks.items():
-        if not isinstance(framework, str) or not _FRAMEWORK_SLUG.fullmatch(framework):
+        if not isinstance(framework, str) or not FRAMEWORK_SLUG.fullmatch(framework):
             _skip_link(path, repr(framework), "not a framework identifier")
             continue
         if not isinstance(links, dict):
@@ -180,32 +181,11 @@ def load_control_links(path: str) -> dict[str, dict[str, str]]:
                 or len(ref.strip()) > _LINK_REF_LIMIT
             ):
                 _skip_link(path, entry, "not a control or clause reference")
-            elif absolute_http_url(url) is None:
+            elif shown_link(url) is None:
                 _skip_link(path, entry, "needs an absolute http or https link")
             else:
                 out.setdefault(framework, {})[ref.strip()] = url.strip()
     return out
-
-
-def absolute_http_url(value: Any) -> str | None:
-    """Return an absolute http(s) link suitable for display, otherwise None."""
-    if not isinstance(value, str):
-        return None
-    url = value.strip()
-    if (
-        not url
-        or len(url) > 2048
-        or "\\" in url
-        or any(ord(c) < 32 or ord(c) == 127 for c in url)
-    ):
-        return None
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return None
-    if parts.scheme.lower() not in {"http", "https"} or not parts.hostname:
-        return None
-    return url
 
 
 def control_upstream_url(control: Any) -> str | None:
@@ -217,7 +197,7 @@ def control_upstream_url(control: Any) -> str | None:
     """
     meta = getattr(control, "meta", None)
     if isinstance(meta, dict):
-        url = absolute_http_url(meta.get("upstream_url"))
+        url = shown_link(meta.get("upstream_url"))
         if url:
             return url
     ref = str(getattr(control, "ref", None) or "").strip()

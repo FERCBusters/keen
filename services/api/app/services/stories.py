@@ -41,6 +41,7 @@ from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
 from mosp.security.permissions import has_permission
 from mosp.services.errors import DomainError
+from mosp.services.text import clean_text
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -239,16 +240,6 @@ def _editable_story(db: Session, user: User, story_id) -> Story:
             "You can edit the stories you created; stories.admin covers every story",
         )
     return row
-
-
-def _text(value, *, max_len, label, required=False) -> str:
-    text = " ".join(str(value or "").split()) if label == "title" else str(value or "")
-    text = text.strip()
-    if required and not text:
-        raise DomainError(400, f"{label} is required")
-    if len(text) > max_len:
-        raise DomainError(400, f"{label} is too long")
-    return text
 
 
 def _naive(value: datetime | None) -> datetime | None:
@@ -708,8 +699,8 @@ def _add_items(db: Session, user: User, row: Story, drafts: list[DraftItem]) -> 
                 story_id=row.id,
                 kind=draft.kind,
                 entity_id=draft.entity_id,
-                label=_text(draft.label, max_len=256, label="label"),
-                note=_text(draft.note, max_len=4000, label="note"),
+                label=clean_text(draft.label, max_len=256, label="label"),
+                note=clean_text(draft.note, max_len=4000, label="note"),
                 occurred_at=_naive(draft.occurred_at),
                 position=position,
                 x=MARGIN + (position % COLUMNS) * COLUMN_WIDTH,
@@ -735,8 +726,10 @@ def build_story(*, payload: StoryPayload, framework, user, db, context) -> Story
     require_manage(db, user)
     now = _utcnow()
     row = Story(
-        title=_text(payload.title, max_len=256, label="title", required=True),
-        summary=_text(payload.summary, max_len=20000, label="summary"),
+        title=clean_text(
+            payload.title, max_len=256, label="title", required=True, single_line=True
+        ),
+        summary=clean_text(payload.summary, max_len=20000, label="summary"),
         status=payload.status or "open",
         version=1,
         created_by_user_id=user.id,
@@ -761,9 +754,11 @@ def update_story(*, story_id, payload: StoryPayload, framework, user, db, contex
     fw = framework_parameter(framework)
     before = _history(db, row, fw)
     if payload.title is not None:
-        row.title = _text(payload.title, max_len=256, label="title", required=True)
+        row.title = clean_text(
+            payload.title, max_len=256, label="title", required=True, single_line=True
+        )
     if payload.summary is not None:
-        row.summary = _text(payload.summary, max_len=20000, label="summary")
+        row.summary = clean_text(payload.summary, max_len=20000, label="summary")
     if payload.status is not None:
         row.status = payload.status
     _assign(db, row, fw, payload)
@@ -826,9 +821,9 @@ def update_item(
     require_version(row.version, payload.expected_version, "story")
     item = _item_or_404(db, row, item_id)
     if payload.label is not None:
-        item.label = _text(payload.label, max_len=256, label="label")
+        item.label = clean_text(payload.label, max_len=256, label="label")
     if payload.note is not None:
-        item.note = _text(payload.note, max_len=4000, label="note")
+        item.note = clean_text(payload.note, max_len=4000, label="note")
     if payload.clear_occurred_at:
         item.occurred_at = None
     elif payload.occurred_at is not None:
@@ -898,7 +893,7 @@ def save_layout(*, story_id, payload: LayoutPayload, framework, user, db, contex
                 story_id=row.id,
                 from_item_id=link.from_item_id,
                 to_item_id=link.to_item_id,
-                label=_text(link.label, max_len=128, label="link label"),
+                label=clean_text(link.label, max_len=128, label="link label"),
             )
         )
     row.version += 1

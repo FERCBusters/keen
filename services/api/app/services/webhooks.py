@@ -19,6 +19,7 @@ from mosp.security.redaction import (
 )
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
+from mosp.services.text import clean_text
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -33,6 +34,7 @@ from app.ingest.common import masked_link
 from app.integrations.errors import IntegrationError
 from app.integrations.transport import decrypt
 from app.security import signed_webhooks
+from app.security.links import checked_link
 from app.security.request_policy import MAX_JSON_VALUES, MAX_METRIC_SUBMISSION
 from app.services import inbox
 from app.services.entity_changelog import record_change
@@ -100,10 +102,10 @@ def _webhook_parse_datetime(value: Any) -> datetime | None:
 
 
 def _webhook_clean_text(value: Any, limit: int) -> str:
-    text = "" if value is None else str(value).strip()
-    if len(text) > limit:
-        raise DomainError(status_code=400, detail="Payload text field is too long")
-    return text
+    # A payload value may be a number; it is kept as its text.
+    return clean_text(
+        None if value is None else str(value), max_len=limit, label="Payload text field"
+    )
 
 
 def _webhook_metric_value(value: Any) -> float | None:
@@ -282,12 +284,10 @@ def record_metric(
         and not db.query(Event.id).filter(Event.id == source_event_id).first()
     ):
         raise DomainError(status_code=400, detail="Unknown source_event_id")
-    from app.security.links import external_url
-
-    try:
-        source_url = external_url(payload.get("source_url") or payload.get("url"))
-    except (ValueError, TypeError, AttributeError):
-        raise DomainError(400, "Use an HTTP or HTTPS source URL") from None
+    raw_url = payload.get("source_url") or payload.get("url")
+    if raw_url is not None and not isinstance(raw_url, str):
+        raise DomainError(400, "Use an HTTP or HTTPS source URL")
+    source_url = checked_link(raw_url, refusal="Use an HTTP or HTTPS source URL")
     # Extracted columns, the link, the payload copy and the changelog receive
     # the same protection as the shared ingestion path.
     mask = (settings.event_data_masking or "false") == "true"

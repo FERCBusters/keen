@@ -5,9 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from mosp.core.identifiers import try_uuid as _try_uuid
-from mosp.security.rich_text import sanitize_rich_text_html
 from mosp.services.errors import DomainError
-from mosp.services.text import clean_text
 from sqlalchemy.orm import Session
 
 from app.db.models import ControlItem, FrameworkClause
@@ -28,17 +26,6 @@ def _clean_isms_section(section: str | None) -> str | None:
     if not value:
         raise DomainError(status_code=400, detail="Unknown ISMS section")
     return value
-
-
-def _clean_minutes_html(raw: str | None) -> str:
-    # Trim/length-check the raw input, then apply the shared server-side
-    # rich-text allowlist sanitiser (single source of truth for all Keen
-    # rich-text fields; see mosp.security.rich_text).
-    value = clean_text(raw, max_len=50000)
-    cleaned = sanitize_rich_text_html(value)
-    if len(cleaned) > 50000:
-        raise DomainError(status_code=400, detail="agenda/minutes/notes is too long")
-    return cleaned
 
 
 def _by_id_or_404(db: Session, model, raw_id: str, label: str, *, lock=False):

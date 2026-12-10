@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import pytest
 from app.core import references as rf
+from app.security.links import shown_link
 
 
 class Obj(SimpleNamespace):
@@ -91,19 +92,19 @@ def test_try_uuid():
     assert try_uuid("") is None
 
 
-def test_absolute_http_url():
-    assert rf.absolute_http_url("https://example.com/a") == "https://example.com/a"
-    assert rf.absolute_http_url(" https://example.com ") == "https://example.com"
-    assert rf.absolute_http_url("HTTP://Example.com") == "HTTP://Example.com"
-    assert rf.absolute_http_url("https://") is None
-    assert rf.absolute_http_url("ftp://example.com") is None
-    assert rf.absolute_http_url("//example.com/x") is None
-    assert rf.absolute_http_url("") is None
-    assert rf.absolute_http_url(None) is None
-    assert rf.absolute_http_url("https://example.com/\\evil") is None
-    assert rf.absolute_http_url("https://example.com/\r\nx") is None
-    assert rf.absolute_http_url("https://" + "a" * 3000) is None
-    assert rf.absolute_http_url("https://example.com/" + "\\") is None
+def test_a_link_shown_from_a_guidance_file_is_an_absolute_web_link():
+    assert shown_link("https://example.com/a") == "https://example.com/a"
+    assert shown_link(" https://example.com ") == "https://example.com"
+    assert shown_link("HTTP://Example.com") == "HTTP://Example.com"
+    assert shown_link("https://") is None
+    assert shown_link("ftp://example.com") is None
+    assert shown_link("//example.com/x") is None
+    assert shown_link("") is None
+    assert shown_link(None) is None
+    assert shown_link("https://example.com/\\evil") is None
+    assert shown_link("https://example.com/\r\nx") is None
+    assert shown_link("https://" + "a" * 3000) is None
+    assert shown_link("https://example.com/" + "\\") is None
 
 
 def test_a_rows_own_catalogue_link_comes_first():
@@ -307,5 +308,5 @@ def test_a_blank_reference_segment_sorts_after_every_other_kind_of_segment():
 
 def test_a_link_the_url_parser_refuses_is_not_a_link():
     for url in ("https://[::1/guidance", "http://[fe80::1%25eth0/x", "https://[a]/"):
-        assert rf.absolute_http_url(url) is None, url
-    assert rf.absolute_http_url("https://[::1]/guidance") == "https://[::1]/guidance"
+        assert shown_link(url) is None, url
+    assert shown_link("https://[::1]/guidance") == "https://[::1]/guidance"

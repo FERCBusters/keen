@@ -73,7 +73,6 @@ from app.db.session import track_unpublished_object
 from app.security.links import external_url as validate_external_url
 from app.services import record_types
 from app.services.attachments import checked_attachments
-from app.services.audits.validation import clean_rich_text
 from app.services.concurrency import require_version
 from app.services.entity_changelog import (
     list_entity_changelogs,
@@ -96,6 +95,7 @@ from app.services.isms.related_records import (
     search_targets,
     target_summary,
 )
+from app.services.rich_text import clean_rich_text
 from app.services.stories import can_read_stories, readable_event
 from app.storage.filenames import (
     content_disposition_attachment,

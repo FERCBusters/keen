@@ -1,20 +1,15 @@
 from __future__ import annotations
 
-import re
 import uuid
 from datetime import date
 from urllib.parse import parse_qs, urlsplit
 
 from mosp.core.identifiers import try_uuid
-from mosp.security.regex import scan_pattern
-from mosp.security.rich_text import sanitize_rich_text_html
 from mosp.services.errors import DomainError
-from mosp.services.text import clean_text
 from sqlalchemy import func
 
-from app.core.config import settings
 from app.db.models import Audit
-from app.security.links import misleading
+from app.security.links import checked_link
 from app.services import record_types
 
 # What can be sampled into an audit, by the name each sample stores.
@@ -54,30 +49,6 @@ AUDIT_STATUSES = {"open", "in_progress", "completed", "archived", "template"}
 
 
 FINDING_KINDS = {"major_nc", "minor_nc", "ofi", "best_practice"}
-
-
-def clean_rich_text(raw: str | None, *, max_len: int, label: str = "value") -> str:
-    """Trim, length-check, and allowlist-sanitise a rich-text HTML field.
-
-    Audit report notes, executive summaries, and finding descriptions are
-    rendered as HTML in the UI. Keen's security model requires the backend to be
-    the authoritative sanitiser (the client sanitiser is defence-in-depth only),
-    so every stored value passes through the shared allowlist sanitiser here.
-    """
-    v = clean_text(raw, max_len=max_len, label=label)
-    cleaned = sanitize_rich_text_html(v)
-    if len(cleaned) > max_len:
-        raise DomainError(status_code=400, detail=f"{label} is too long")
-    return cleaned
-
-
-def clean_framework(raw: str | None) -> str:
-    v = (raw or settings.default_framework_slug or "").strip()
-    if not v:
-        raise DomainError(status_code=400, detail="framework_slug is required")
-    if len(v) > 64 or not scan_pattern(r"^[A-Za-z0-9._:-]+$").match(v):
-        raise DomainError(status_code=400, detail="Invalid framework_slug")
-    return v
 
 
 def clean_status(raw: str | None, allowed: set[str], *, default: str) -> str:
@@ -122,35 +93,13 @@ def validate_dates(start: date | None, end: date | None) -> None:
 
 
 def clean_url(raw: str | None) -> str | None:
-    v = (raw or "").strip()
-    if not v:
-        return None
-    if len(v) > 2048:
-        raise DomainError(status_code=400, detail="evidence_url is too long")
-    # Browsers read a backslash as "/" and drop tabs and newlines, so a path that
-    # starts with "/" followed by one of them can leave Keen while looking local.
-    if "\\" in v or any(ord(c) < 32 or ord(c) == 127 for c in v) or misleading(v):
-        raise DomainError(
-            status_code=400,
-            detail="evidence_url must not contain backslashes or control characters",
-        )
-    if scan_pattern(r"^(?:javascript|data|vbscript):", re.I).match(v):
-        raise DomainError(status_code=400, detail="Unsupported evidence_url scheme")
-    if v.startswith("//"):
-        raise DomainError(
-            status_code=400, detail="Protocol-relative evidence_url is not allowed"
-        )
-    if v.startswith("/"):
-        return v
-    try:
-        u = urlsplit(v)
-    except Exception:
-        raise DomainError(status_code=400, detail="Invalid evidence_url")
-    if u.scheme.lower() not in {"http", "https"} or not u.netloc:
-        raise DomainError(
-            status_code=400, detail="evidence_url must be http(s) or a same-origin path"
-        )
-    return v
+    """An audit item's evidence link: a Keen page's path or an HTTP(S) URL,
+    checked as every stored link is."""
+    return checked_link(
+        raw,
+        refusal="evidence_url must be http(s) or a same-origin path",
+        allow_relative=True,
+    )
 
 
 def event_id_from_url(raw: str | None) -> uuid.UUID | None:

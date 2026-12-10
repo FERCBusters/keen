@@ -183,6 +183,31 @@ def test_frameworks_are_created_and_updated_by_slug(keen, admin):  # noqa: F811
     assert keen.db.query(Framework).count() == 3
 
 
+@pytest.mark.parametrize(
+    "field,value,detail",
+    [
+        (
+            "upstream_url",
+            "javascript:alert(1)",
+            "Upstream URL must be an absolute HTTP(S) URL",
+        ),
+        ("upstream_url", "/standards", "Upstream URL must be an absolute HTTP(S) URL"),
+        ("name", "x" * 257, "name is too long"),
+        ("version", "x" * 129, "version is too long"),
+    ],
+)
+def test_a_framework_is_saved_only_with_a_web_link_and_bounded_names(
+    keen,  # noqa: F811
+    admin,
+    field,
+    value,
+    detail,
+):
+    response = admin("POST", "/v1/frameworks", {"slug": "CUSTOM", field: value}, 400)
+    assert response["detail"] == detail
+    assert keen.db.query(Framework).count() == 2
+
+
 @pytest.mark.parametrize("slug", ["ISO 27001", "x" * 65, "a/b", HOSTILE])
 def test_framework_slugs_follow_the_shared_slug_rule(keen, admin, slug):  # noqa: F811
     # Every framework parameter elsewhere accepts only letters, digits and

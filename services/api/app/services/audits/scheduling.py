@@ -25,10 +25,10 @@ from app.services.audits.scope import set_audit_scope
 from app.services.audits.serializers import attendee_dict, audit_summary, usernames
 from app.services.audits.validation import (
     clean_audit_type,
-    clean_framework,
-    clean_rich_text,
     validate_dates,
 )
+from app.services.frameworks import framework_parameter
+from app.services.rich_text import clean_rich_text
 from app.services.schedules import (
     FUZZY_MONTH_DATE_RULES,
     apply_schedule_fields,
@@ -148,7 +148,7 @@ def list_scheduled_audits(
 def create_scheduled_audit(*, payload: ScheduledAuditPayload, db: Session, user: User):
     if not can_manage_audits(db, user):
         raise DomainError(403, "audits.manage permission required")
-    framework = clean_framework(payload.framework_slug)
+    framework = framework_parameter(payload.framework_slug)
     date_rule = clean_schedule_date_rule(payload.schedule_date_rule)
     anchor_month = clean_schedule_anchor_month(
         payload.schedule_anchor_month, required=(date_rule in FUZZY_MONTH_DATE_RULES)
@@ -220,7 +220,7 @@ def update_scheduled_audit(
             payload.title, max_len=256, required=True, label="title", single_line=True
         )
     if "framework_slug" in fields:
-        a.framework_slug = clean_framework(payload.framework_slug)
+        a.framework_slug = framework_parameter(payload.framework_slug)
     if "audit_type" in fields:
         a.audit_type = clean_audit_type(
             payload.audit_type, default=a.audit_type or "internal"

@@ -339,7 +339,9 @@ def test_diary_links_allow_only_web_and_mail_links():
     for bad, detail in (
         ("javascript:alert(1)", "Unsupported link scheme: javascript"),
         ("/relative/path", "Unsupported link scheme: none"),
-        ("https:///no-host", "Link URL must include a hostname"),
+        ("https:///no-host", presentation._DIARY_LINK),
+        ("https://user:secret@wiki.example/", presentation._DIARY_LINK),
+        ("https://wiki.example/\u202epage", presentation._DIARY_LINK),
         ("mailto:", "mailto: URL must include an address"),
         ("https://e.example/" + "a" * 2050, "Link URL is too long"),
         ("   ", "Link URL is blank"),

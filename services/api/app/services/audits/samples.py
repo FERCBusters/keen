@@ -54,24 +54,12 @@ def clean_audit_sample_entity_type(raw: str | None) -> str | None:
     return value
 
 
-# Samples of these open their ISMS section's tab, as they did before each of
-# their records had a page of its own.
-_SECTION_TABS = {
-    "isms_objective": "objectives",
-    "isms_document": "documents",
-    "isms_org_node": "org",
-    "isms_asset": "assets",
-    "isms_access_control_matrix": "access",
-}
-
-
 def entity_href(entity_type: str, entity_id: uuid.UUID, framework: str) -> str:
+    """The page a sample opens: its record's own page, in the audit's
+    framework; an organisation chart node opens the chart."""
     fw = framework or settings.default_framework_slug or ""
     if entity_type == "bookstack_section":
         return f"/api/v1/isms/bookstack-sections/{entity_id}/snapshot"
-    tab = _SECTION_TABS.get(entity_type)
-    if tab:
-        return f"/isms.html?framework={fw}&tab={tab}" if fw else f"/isms.html?tab={tab}"
     kind = record_types.BY_ENTITY_TYPE.get(entity_type)
     if kind is None or entity_type not in AUDIT_SAMPLE_ENTITY_LABELS:
         return "/audits.html"

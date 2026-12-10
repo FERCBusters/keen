@@ -6,6 +6,7 @@ import unicodedata
 from urllib.parse import urlsplit
 
 from mosp.security.urls import external_url as _external_url
+from mosp.services.errors import DomainError
 
 from app.security.invisible import BLANKS
 
@@ -44,3 +45,27 @@ def external_url(value: str | None, *, allow_relative: bool = False) -> str | No
     if misleading((value or "").strip()):
         raise ValueError(_MESSAGE)
     return _external_url(value, allow_relative=allow_relative)
+
+
+def checked_link(
+    value: str | None, *, refusal: str | None = None, allow_relative: bool = False
+) -> str | None:
+    """``external_url`` for a value a request supplies: a link it refuses is
+    refused with 400 and ``refusal``, or the check's own reason. Blank is
+    None."""
+    try:
+        return external_url(value, allow_relative=allow_relative)
+    except ValueError as exc:
+        raise DomainError(400, refusal or str(exc)) from None
+
+
+def shown_link(value: object) -> str | None:
+    """A web link fit to draw, from text Keen did not check as it arrived
+    (imported guidance, fields of an event's evidence), or None for anything
+    ``external_url`` refuses."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return external_url(value)
+    except ValueError:
+        return None

@@ -59,8 +59,6 @@ from app.services.audits.validation import (
     FINDING_STATUSES,
     MUTABLE_AUDIT_STATUSES,
     clean_audit_type,
-    clean_framework,
-    clean_rich_text,
     clean_status,
     clean_url,
     event_id_from_url,
@@ -68,14 +66,16 @@ from app.services.audits.validation import (
     require_mutable_audit,
     validate_dates,
 )
+from app.services.frameworks import framework_parameter
 from app.services.isms.related_records import resolve_target
 from app.services.people import mail_address
+from app.services.rich_text import clean_rich_text
 
 
 def create_audit(*, payload: AuditCreatePayload, db: Session, user: User):
     if not can_manage_audits(db, user):
         raise DomainError(403, "audits.manage permission required")
-    framework = clean_framework(payload.framework_slug)
+    framework = framework_parameter(payload.framework_slug)
     validate_dates(payload.start_date, payload.end_date)
     a = Audit(
         title=clean_text(
@@ -168,7 +168,7 @@ def update_audit(
             payload.title, max_len=256, required=True, label="title", single_line=True
         )
     if "framework_slug" in fields:
-        a.framework_slug = clean_framework(payload.framework_slug)
+        a.framework_slug = framework_parameter(payload.framework_slug)
     if "status" in fields:
         a.status = clean_status(
             payload.status, AUDIT_STATUSES, default=a.status or "open"

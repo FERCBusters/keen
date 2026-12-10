@@ -8,9 +8,10 @@ from dataclasses import dataclass
 from typing import Any, Literal, overload
 
 from mosp.security.json_shape import MAX_DEPTH
-from mosp.security.regex import UNMATCHABLE, scan_pattern
+from mosp.security.regex import UNMATCHABLE
 
 from app.core.config import settings
+from app.core.references import FRAMEWORK_SLUG
 from app.mapping.collector import matches_collector
 from app.mapping.fields import field_matches, validate_fields
 
@@ -197,7 +198,6 @@ _INTEGER_CONDITIONS = {
 }
 _TEXT_LIMIT = 512
 _REF_LIMIT = 64
-_FRAMEWORK = scan_pattern(r"[A-Za-z0-9._:-]{1,64}")
 _WARNED: set[tuple[str, str]] = set()
 # The rules this process last read: the default framework they were read with,
 # a digest of their document, and the parsed rules. load_rules reuses them until
@@ -286,7 +286,8 @@ def _condition(when: Any) -> Condition:
 def _framework_names(value: Any, label: str) -> list[str]:
     names = value if isinstance(value, list) else [value]
     if not names or not all(
-        isinstance(name, str) and _FRAMEWORK.fullmatch(name.strip()) for name in names
+        isinstance(name, str) and FRAMEWORK_SLUG.fullmatch(name.strip())
+        for name in names
     ):
         raise _Invalid(f"{label} must name frameworks by their identifiers")
     return [name.strip() for name in names]

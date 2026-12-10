@@ -30,7 +30,6 @@ from sqlalchemy.orm import Session
 
 from app.core.cache import cache_delete_prefix
 from app.core.config import settings
-from app.core.references import absolute_http_url
 from app.db.models import (
     Artifact,
     AuditLog,
@@ -69,6 +68,7 @@ from app.schemas import (
     PermissionOut,
     UpstreamUrlPayload,
 )
+from app.security.links import checked_link
 from app.services.control_evidence_stats import (
     clear_stats_caches,
     rebuild_framework_event_stats,
@@ -82,6 +82,7 @@ from app.services.entity_changelog import (
     list_entity_changelogs,
     record_change,
 )
+from app.services.frameworks import upstream_url
 from app.services.presentation import (
     normalize_diary_details as _normalize_diary_details,
 )
@@ -123,41 +124,6 @@ def _is_intermediate_clause_parent(db: Session, clause: FrameworkClause) -> bool
     )
 
 
-def _validate_upstream_url(raw: str | None) -> str | None:
-    value = (raw or "").strip()
-    if not value:
-        return None
-    if absolute_http_url(value) is None:
-        raise DomainError(
-            status_code=400, detail="upstream_url must start with http:// or https://"
-        )
-    return value
-
-
-def _validate_clause_evidence_url(raw: str | None) -> str | None:
-    value = (raw or "").strip()
-    if not value:
-        return None
-    # Browsers read a backslash as "/" and drop tabs and newlines, so such a path
-    # can resolve off-site while looking local.
-    if "\\" in value or any(ord(c) < 32 or ord(c) == 127 for c in value):
-        raise DomainError(
-            status_code=400,
-            detail="Evidence URLs must not contain backslashes or control characters",
-        )
-    lowered = value.lower()
-    if lowered.startswith(("javascript:", "data:", "vbscript:")) or value.startswith(
-        "//"
-    ):
-        raise DomainError(status_code=400, detail="Unsupported evidence URL scheme")
-    if value.startswith("/") or lowered.startswith(("https://", "http://")):
-        return value
-    raise DomainError(
-        status_code=400,
-        detail="Evidence URLs must start with http://, https://, or / for Keen pages",
-    )
-
-
 def _validate_clause_evidence_title(raw: str | None, fallback_url: str) -> str:
     # The request schema bounds the title's length.
     title = (raw or "").strip()
@@ -174,7 +140,11 @@ def _validate_clause_evidence_mappings(
         {"title": item.title, "url": item.url} for item in payload.evidence_mappings
     ]
     for raw in rows:
-        url = _validate_clause_evidence_url(raw.get("url"))
+        url = checked_link(
+            raw.get("url"),
+            refusal="Evidence URLs must start with http://, https://, or / for Keen pages",
+            allow_relative=True,
+        )
         if not url or url in seen:
             continue
         title = _validate_clause_evidence_title(raw.get("title"), url)
@@ -315,7 +285,7 @@ def admin_update_control_upstream_url(
     if not control:
         raise DomainError(status_code=404, detail="Control not found")
     before_control = control_changelog_state(db, control)
-    url = _validate_upstream_url(payload.upstream_url)
+    url = upstream_url(payload.upstream_url)
     _set_metadata_url(control, url)
     db.add(control)
     db.flush()
@@ -348,7 +318,7 @@ def admin_update_clause_upstream_url(
     if not clause:
         raise DomainError(status_code=404, detail="Clause not found")
     before_clause = clause_changelog_state(db, clause)
-    url = _validate_upstream_url(payload.upstream_url)
+    url = upstream_url(payload.upstream_url)
     _set_metadata_url(clause, url)
     db.add(clause)
     db.flush()

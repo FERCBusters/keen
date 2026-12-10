@@ -191,6 +191,9 @@ Search for a helper before writing one. The usual homes:
 | Control and clause lookups and summaries | `services/control_refs.py` |
 | A record type's names, model, feature, labels and page | `services/record_types.py` (`record_type`, `page`, `link`) |
 | Record a change in a record's history | `services/entity_changelog.py` (`record_change`) |
+| Sanitise and bound rich text | `services/rich_text.py` (`clean_rich_text`) |
+| Check a link someone stores, or one Keen draws from text it did not check | `security/links.py` (`checked_link`, `shown_link`) |
+| A framework slug, or the framework a request names | `core/references.py` (`FRAMEWORK_SLUG`), `services/frameworks.py` (`framework_parameter`) |
 | Refuse an edit made from an older version | `services/concurrency.py` (`require_version`, `stale`) |
 | Store an event with its artifact | `ingest/common.py` |
 | Per-address rate limits | `security/rate_limit.py` |
@@ -627,6 +630,7 @@ These fail when a rule of the codebase is broken, whatever the feature. When one
 | `test_source_registry.py` | Every source is declared once and fully |
 | `test_record_types.py` | Every record type, and every link to a record's page, is named once |
 | `test_concurrency.py` | Versions are compared, and changes recorded, only by the shared helpers |
+| `test_text_and_link_checks.py` | Request text, rich text, framework slugs and stored links each have one check |
 | `test_link_migrations.py` | Migrations carry real data forward |
 | `test_mcp_access.py` | MCP reaches only `INNER_ROUTES` |
 | `test_redaction_contracts.py` | Secrets are redacted before storage |
