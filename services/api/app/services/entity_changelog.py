@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Iterable
 
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.services.context import ChangeContext
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session, defer
@@ -367,7 +367,7 @@ def control_changelog_state(
         **control_summary(control),
         "clauses": _control_clause_links(db, control.id),
         "owners": _owner_names(db, ControlOwner.control_item_id, control.id),
-        "created_at": control.created_at.isoformat() if control.created_at else None,
+        "created_at": iso_or_none(control.created_at),
     }
 
 
@@ -443,8 +443,8 @@ def clause_changelog_state(
         "evidence_mappings": _clause_evidence_mappings(clause),
         "controls": _clause_controls(db, clause.id),
         "owners": _owner_names(db, ControlOwner.clause_id, clause.id),
-        "created_at": clause.created_at.isoformat() if clause.created_at else None,
-        "updated_at": clause.updated_at.isoformat() if clause.updated_at else None,
+        "created_at": iso_or_none(clause.created_at),
+        "updated_at": iso_or_none(clause.updated_at),
     }
 
 
@@ -521,9 +521,7 @@ def risk_changelog_state(
         "treatment_strategy": risk.treatment_strategy or "",
         "treatment_status": risk.treatment_status or "open",
         "treatment_plan": risk.treatment_plan or "",
-        "treatment_due_at": (
-            risk.treatment_due_at.isoformat() if risk.treatment_due_at else None
-        ),
+        "treatment_due_at": (iso_or_none(risk.treatment_due_at)),
         "owner": owner.username if owner else None,
         "owner_role": risk.owner_role.name if risk.owner_role else None,
         "owner_role_id": str(risk.risk_owner_role_id)
@@ -536,8 +534,8 @@ def risk_changelog_state(
         "mitigator_context": risk.mitigator_context or {},
         "controls": _risk_controls(db, risk.id, framework=framework),
         "clauses": _risk_clauses(db, risk.id, framework=framework),
-        "created_at": risk.created_at.isoformat() if risk.created_at else None,
-        "updated_at": risk.updated_at.isoformat() if risk.updated_at else None,
+        "created_at": iso_or_none(risk.created_at),
+        "updated_at": iso_or_none(risk.updated_at),
     }
 
 
@@ -609,8 +607,8 @@ def pestle_item_changelog_state(
         "clauses": _pestle_clause_links(db, item.id),
         "controls": _pestle_control_links(db, item.id),
         "affected": affected_labels(list(item.affected_links)),
-        "created_at": item.created_at.isoformat() if item.created_at else None,
-        "updated_at": item.updated_at.isoformat() if item.updated_at else None,
+        "created_at": iso_or_none(item.created_at),
+        "updated_at": iso_or_none(item.updated_at),
     }
 
 
@@ -624,7 +622,7 @@ def changelog_item_out(row: EntityChangelog) -> dict[str, Any]:
         "action": row.action,
         "summary": row.summary,
         "changes": row.changes or [],
-        "changed_at": row.changed_at.isoformat() if row.changed_at else None,
+        "changed_at": iso_or_none(row.changed_at),
         "changed_by_user_id": (
             str(row.changed_by_user_id) if row.changed_by_user_id else None
         ),

@@ -426,7 +426,7 @@ def _compute(src, framework, window_days, db, user, clock, watch, *, shown) -> d
         "average_events_per_day": average,
         "sample_size": len(sample),
         "sampled": total_in_window > len(sample),
-        "last_seen": last_seen.isoformat() if last_seen else None,
+        "last_seen": iso_or_none(last_seen),
         "since_last_seconds": round(since_last) if last_seen else None,
         "status": judgement.status,
         "baseline_weeks": SILENCE_BASELINE_DAYS // 7,

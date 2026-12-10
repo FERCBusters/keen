@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qsl, quote, urlencode, urlparse, urlunparse
 
-from mosp.core.datetime_utils import to_utc_naive, utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, to_utc_naive, utc_now_naive
 from mosp.security.errors import collection_error
 from mosp.security.json_shape import decode_json
 from mosp.security.redaction import redact_url
@@ -334,7 +334,7 @@ class GiteaCompatibleCollector:
             "feed": feed_url,
             "created_events": created,
             "invalid_records": reader.invalid,
-            "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+            "cursor_last_ts": iso_or_none(cur.last_ts),
             "mode": mode,
         }
 
@@ -394,7 +394,7 @@ class GiteaCompatibleCollector:
                 return {
                     "feed": feed_url,
                     "created_events": created,
-                    "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+                    "cursor_last_ts": iso_or_none(cur.last_ts),
                     "mode": "failed",
                     "error": (
                         f"{error}; activity before that day is collected and the "
@@ -406,7 +406,7 @@ class GiteaCompatibleCollector:
         return {
             "feed": feed_url,
             "created_events": created,
-            "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+            "cursor_last_ts": iso_or_none(cur.last_ts),
             "mode": "api",
         }
 
@@ -608,7 +608,7 @@ class GiteaCompatibleCollector:
                 "feed": feed_url,
                 "created_events": created,
                 "invalid_records": reader.invalid,
-                "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+                "cursor_last_ts": iso_or_none(cur.last_ts),
                 "mode": "rss_fallback",
                 # The fallback runs only after the API attempt has failed.
                 "api_error": api_error,
@@ -620,7 +620,7 @@ class GiteaCompatibleCollector:
         return {
             "feed": feed_url,
             "created_events": 0,
-            "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+            "cursor_last_ts": iso_or_none(cur.last_ts),
             "mode": "failed",
             "api_error": api_error,
             "rss_error": rss_error,

@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 import httpx2 as httpx
 import yaml
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.security.redaction import redact_url
 from mosp.security.regex import scan_pattern
 from mosp.services.errors import DomainError
@@ -775,7 +775,7 @@ def source_catalogue(*, db: Session):
     collectors = definition_data["collectors"]
     rules = definition_data["rules"]
     observed = {
-        key: (int(count), last.isoformat() if last else None)
+        key: (int(count), iso_or_none(last))
         for key, count, last in db.query(
             Event.source, func.count(Event.id), func.max(Event.timestamp)
         )

@@ -4,7 +4,7 @@ import json
 from typing import Any, cast
 
 import httpx2 as httpx
-from mosp.core.datetime_utils import to_utc_naive, utc_from_timestamp_naive
+from mosp.core.datetime_utils import iso_or_none, to_utc_naive, utc_from_timestamp_naive
 from mosp.security.errors import collection_error
 from mosp.security.json_shape import decode_json
 from sqlalchemy import Table
@@ -362,7 +362,7 @@ def ingest_jenkins_job(
         "job": job_name,
         "created_events": created,
         "invalid_records": reader.invalid,
-        "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+        "cursor_last_ts": iso_or_none(cur.last_ts),
         **(
             {
                 "error": f"{unfollowed} running builds beyond the {MAX_PENDING} "

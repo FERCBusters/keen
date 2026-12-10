@@ -8,7 +8,7 @@ import os
 import uuid
 from datetime import date, datetime, time, timezone
 
-from mosp.core.datetime_utils import to_utc_naive, utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, to_utc_naive, utc_now_naive
 from mosp.core.identifiers import try_uuid as _try_uuid
 from mosp.security.auth import ROLE_ADMIN, ROLE_NORMAL
 from mosp.security.permissions import (
@@ -1149,7 +1149,7 @@ def admin_audit_trail(
     items = [
         {
             "id": str(r.id),
-            "ts": r.ts.isoformat() if r.ts else None,
+            "ts": iso_or_none(r.ts),
             "username": r.username,
             "method": r.method,
             "path": r.path,

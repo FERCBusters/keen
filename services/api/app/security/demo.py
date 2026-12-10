@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 
+from mosp.core.datetime_utils import iso_or_none
 from starlette.responses import JSONResponse
 
 from app.core.config import settings
@@ -19,7 +20,7 @@ def demo_metadata():
     expiry = settings.demo_expires_at if settings.demo_mode else None
     return {
         "enabled": settings.demo_mode,
-        "expires_at": expiry.isoformat() if expiry else None,
+        "expires_at": iso_or_none(expiry),
         "consultation_url": settings.demo_consultation_url
         if settings.demo_mode
         else None,

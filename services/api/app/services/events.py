@@ -11,6 +11,7 @@ from functools import partial
 from types import SimpleNamespace
 from typing import Any
 
+from mosp.core.datetime_utils import iso_or_none
 from mosp.core.identifiers import try_uuid as _try_uuid
 from mosp.security.csv import spreadsheet_cell
 from mosp.security.redaction import mask_event_data_obj as _mask_event_data_obj
@@ -482,7 +483,7 @@ def get_event(*, event_id: str, framework: str, sample_export: bool, db: Session
             "method": mp.method,
             "rationale": mp.rationale,
             "rule_id": rule_id_of(mp, ci.framework_slug),
-            "mapped_at": mp.mapped_at.isoformat() if mp.mapped_at else None,
+            "mapped_at": iso_or_none(mp.mapped_at),
         }
         for mp, ci in mapped
     ]
@@ -501,9 +502,7 @@ def get_event(*, event_id: str, framework: str, sample_export: bool, db: Session
                 "confidence": mapping.confidence,
                 "method": "cross_framework",
                 "rationale": inherited_event_rationale(link.rationale),
-                "mapped_at": mapping.mapped_at.isoformat()
-                if mapping.mapped_at
-                else None,
+                "mapped_at": iso_or_none(mapping.mapped_at),
                 # The control the event was mapped to, and the rule that mapped
                 # it, explain why this control lists the event.
                 "inherited_from": {
@@ -559,7 +558,7 @@ def get_event(*, event_id: str, framework: str, sample_export: bool, db: Session
                 "sha256": a.sha256,
                 "content_type": a.content_type,
                 "size_bytes": a.size_bytes,
-                "captured_at": a.captured_at.isoformat() if a.captured_at else None,
+                "captured_at": iso_or_none(a.captured_at),
             }
             for a in arts
         ],

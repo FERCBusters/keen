@@ -6,6 +6,7 @@ import uuid
 from datetime import date
 from typing import Any
 
+from mosp.core.datetime_utils import iso_or_none
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid as _try_uuid
 from mosp.security.permissions import has_any_permission, has_permission
@@ -565,12 +566,8 @@ def _asset_out(asset: RiskAsset | None) -> dict[str, Any]:
         ),
         "owner_org_node": _org_node_summary(asset.owner_org_node if asset else None),
         "description": asset.description if asset else "",
-        "created_at": (
-            asset.created_at.isoformat() if asset and asset.created_at else None
-        ),
-        "updated_at": (
-            asset.updated_at.isoformat() if asset and asset.updated_at else None
-        ),
+        "created_at": iso_or_none(asset.created_at) if asset else None,
+        "updated_at": iso_or_none(asset.updated_at) if asset else None,
     }
     return out
 
@@ -676,9 +673,7 @@ def _risk_out(
         "treatment_strategy": risk.treatment_strategy or "",
         "treatment_status": risk.treatment_status or "open",
         "treatment_plan": risk.treatment_plan or "",
-        "treatment_due_at": (
-            risk.treatment_due_at.isoformat() if risk.treatment_due_at else None
-        ),
+        "treatment_due_at": (iso_or_none(risk.treatment_due_at)),
         "register_likelihood": risk.register_likelihood,
         "register_impact": risk.register_impact,
         "register_residual_likelihood": risk.register_residual_likelihood,
@@ -690,8 +685,8 @@ def _risk_out(
         "note": risk.note or "",
         "mitigator_context": risk.mitigator_context or {},
         "created_by": getattr(risk.created_by, "username", None),
-        "created_at": risk.created_at.isoformat() if risk.created_at else None,
-        "updated_at": risk.updated_at.isoformat() if risk.updated_at else None,
+        "created_at": iso_or_none(risk.created_at),
+        "updated_at": iso_or_none(risk.updated_at),
         "framework": fw,
         "control_count": control_count,
         "controls": [control_reference(c) for c in controls]
@@ -827,8 +822,8 @@ def list_risk_categories(*, user, db: Session):
                         c.asset_subcategories, key=lambda x: x.name.lower()
                     )
                 ],
-                "created_at": c.created_at.isoformat() if c.created_at else None,
-                "updated_at": c.updated_at.isoformat() if c.updated_at else None,
+                "created_at": iso_or_none(c.created_at),
+                "updated_at": iso_or_none(c.updated_at),
             }
             for c in rows
         ]

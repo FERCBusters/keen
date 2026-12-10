@@ -1,5 +1,6 @@
 """Named quiz assignments and history, restricted to quiz managers."""
 
+from mosp.core.datetime_utils import iso_utc
 from mosp.services.errors import DomainError
 from sqlalchemy import and_, or_, select
 
@@ -86,9 +87,7 @@ def person_quizzes(*, db, user, person_id, offset=0, assignments_offset=0):
                 "due_on": round_.due_on.isoformat(),
                 "round_status": round_.status,
                 "status": attempt.status if attempt else "not_started",
-                "completed_at": attempt.completed_at.isoformat() + "Z"
-                if attempt and attempt.completed_at
-                else None,
+                "completed_at": iso_utc(attempt.completed_at) if attempt else None,
                 "score": score,
                 "passed": passed(score, quiz.pass_mark),
             }

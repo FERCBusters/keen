@@ -36,7 +36,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from mosp.core.datetime_utils import to_utc_naive
+from mosp.core.datetime_utils import iso_or_none, to_utc_naive
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
 from mosp.security.permissions import has_permission
@@ -394,7 +394,7 @@ def _item_out(db, user, item: StoryItem, framework: str, controls_by_event: dict
             "entity_id": None,
             "label": item.label,
             "note": item.note,
-            "occurred_at": item.occurred_at.isoformat() if item.occurred_at else None,
+            "occurred_at": iso_or_none(item.occurred_at),
             "title": item.label or "Note",
             "url": None,
             "withheld": False,
@@ -429,7 +429,7 @@ def _item_out(db, user, item: StoryItem, framework: str, controls_by_event: dict
         "entity_id": str(item.entity_id),
         "label": item.label,
         "note": item.note,
-        "occurred_at": occurred.isoformat() if occurred else None,
+        "occurred_at": iso_or_none(occurred),
         "withheld": False,
         **detail,
     }

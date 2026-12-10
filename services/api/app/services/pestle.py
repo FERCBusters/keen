@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+from mosp.core.datetime_utils import iso_or_none
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid as _try_uuid
 from mosp.security.permissions import has_any_permission, has_permission
@@ -255,8 +256,8 @@ def _item_out(
         ),
         "rationale": row.rationale or "",
         "created_by": getattr(row.created_by, "username", None),
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "created_at": iso_or_none(row.created_at),
+        "updated_at": iso_or_none(row.updated_at),
         "clause_count": len(clause_links),
         "control_count": len(control_links),
         "affected": affected_list(list(row.affected_links), readable=readable),
@@ -267,7 +268,7 @@ def _item_out(
                 "clause": clause_summary(link.clause),
                 "relevance": relevance_summary(link.relevance),
                 "relevance_id": str(link.relevance_id),
-                "updated_at": link.updated_at.isoformat() if link.updated_at else None,
+                "updated_at": iso_or_none(link.updated_at),
             }
             for link in sorted(
                 clause_links,
@@ -282,7 +283,7 @@ def _item_out(
                 "control": control_reference(link.control),
                 "relevance": relevance_summary(link.relevance),
                 "relevance_id": str(link.relevance_id),
-                "updated_at": link.updated_at.isoformat() if link.updated_at else None,
+                "updated_at": iso_or_none(link.updated_at),
             }
             for link in sorted(
                 control_links,

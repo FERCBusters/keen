@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Optional
 
-from mosp.core.datetime_utils import after_inclusive_date
+from mosp.core.datetime_utils import after_inclusive_date, iso_or_none
 from mosp.security.permissions import has_permission
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
@@ -202,8 +202,8 @@ def graph_control_source(
     breakdown = parse_breakdown(breakdown)
     cache_parts = {
         "framework": framework,
-        "start_date": start_date.isoformat() if start_date else None,
-        "end_date": end_date.isoformat() if end_date else None,
+        "start_date": iso_or_none(start_date),
+        "end_date": iso_or_none(end_date),
         "scope": scope.cache_parts(),
         "breakdown": breakdown,
         "user": user_cache_scope(user),
@@ -367,8 +367,8 @@ def graph_clause_source(
     breakdown = parse_breakdown(breakdown)
     cache_parts = {
         "framework": framework,
-        "start_date": start_date.isoformat() if start_date else None,
-        "end_date": end_date.isoformat() if end_date else None,
+        "start_date": iso_or_none(start_date),
+        "end_date": iso_or_none(end_date),
         "scope": scope.cache_parts(),
         "breakdown": breakdown,
         "user": user_cache_scope(user),

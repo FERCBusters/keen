@@ -19,7 +19,7 @@ from xml.etree import ElementTree as ET
 
 import httpx2 as httpx
 from dateutil import parser as dtparser
-from mosp.core.datetime_utils import to_utc_naive, utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, to_utc_naive, utc_now_naive
 from mosp.security.errors import collection_error
 from mosp.security.redaction import redact_url
 from mosp.security.regex import scan_pattern
@@ -195,7 +195,7 @@ def _parse_feed(xml_bytes: bytes) -> tuple[dict[str, Any], list[dict[str, Any]]]
                     "author": author,
                     "published": pub,
                     "updated": updated,
-                    "timestamp": ts.isoformat() if ts else None,
+                    "timestamp": iso_or_none(ts),
                     "summary": desc,
                 }
             )
@@ -247,7 +247,7 @@ def _parse_feed(xml_bytes: bytes) -> tuple[dict[str, Any], list[dict[str, Any]]]
                     "author": author,
                     "published": published,
                     "updated": updated,
-                    "timestamp": ts.isoformat() if ts else None,
+                    "timestamp": iso_or_none(ts),
                     "summary": summary,
                 }
             )
@@ -503,7 +503,7 @@ def ingest_rss_feed(db: Session, feed_cfg: dict[str, Any]) -> dict[str, Any]:
         "system": system,
         "created_events": created,
         "invalid_records": reader.invalid,
-        "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+        "cursor_last_ts": iso_or_none(cur.last_ts),
         "feed_type": feed_meta.get("type"),
     }
 

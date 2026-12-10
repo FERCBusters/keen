@@ -33,6 +33,7 @@ from google_auth_httplib2 import AuthorizedHttp
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from mosp.core.datetime_utils import (
+    iso_or_none,
     parse_iso_datetime_or_none,
     utc_now_naive,
 )
@@ -648,7 +649,7 @@ def ingest_google_workspace_stream(
         "system": system,
         "created_events": created,
         "invalid_records": reader.invalid,
-        "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+        "cursor_last_ts": iso_or_none(cur.last_ts),
         "start_time": start_time,
         "fetched_items": fetched,
         # Volume above max_items each poll is read over several runs.

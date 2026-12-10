@@ -631,6 +631,7 @@ These fail when a rule of the codebase is broken, whatever the feature. When one
 | `test_record_types.py` | Every record type, and every link to a record's page, is named once |
 | `test_concurrency.py` | Versions are compared, and changes recorded, only by the shared helpers |
 | `test_text_and_link_checks.py` | Request text, rich text, framework slugs and stored links each have one check |
+| `test_iso_serialisers.py` | Optional dates and times are serialised by `iso_or_none` and `iso_utc` |
 | `test_link_migrations.py` | Migrations carry real data forward |
 | `test_mcp_access.py` | MCP reaches only `INNER_ROUTES` |
 | `test_redaction_contracts.py` | Secrets are redacted before storage |

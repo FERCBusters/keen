@@ -7,7 +7,7 @@ from datetime import date, datetime
 from typing import Any, NoReturn
 
 from cryptography.fernet import InvalidToken
-from mosp.core.datetime_utils import parse_iso_datetime, utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, parse_iso_datetime, utc_now_naive
 from mosp.security.json_shape import json_depth
 from mosp.security.rate_limit import address_window_allow
 from mosp.security.redaction import (
@@ -360,9 +360,9 @@ def record_metric(
         "source_url": row.source_url,
         "source_reference": row.source_reference,
         "source_event_id": str(row.source_event_id) if row.source_event_id else None,
-        "recorded_at": row.recorded_at.isoformat() if row.recorded_at else None,
-        "period_start": row.period_start.isoformat() if row.period_start else None,
-        "period_end": row.period_end.isoformat() if row.period_end else None,
+        "recorded_at": iso_or_none(row.recorded_at),
+        "period_start": iso_or_none(row.period_start),
+        "period_end": iso_or_none(row.period_end),
     }
     record_change(
         db, "effectiveness_metric", row.id, "created", None, out, None, context

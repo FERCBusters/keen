@@ -5,7 +5,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import boto3
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.security.errors import collection_error
 from mosp.security.regex import scan_pattern
 from sqlalchemy.orm import Session
@@ -402,7 +402,7 @@ def ingest_cloudwatch_logs_once(
         "created_artifacts": created_artifacts,
         "created_mappings": created_mappings,
         "invalid_records": reader.invalid,
-        "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+        "cursor_last_ts": iso_or_none(cur.last_ts),
         "pages": page,
     }
 

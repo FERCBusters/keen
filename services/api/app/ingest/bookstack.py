@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import httpx2 as httpx
-from mosp.core.datetime_utils import parse_iso_datetime_or_none
+from mosp.core.datetime_utils import iso_or_none, parse_iso_datetime_or_none
 from mosp.security.errors import collection_error
 from mosp.security.json_shape import decode_json
 from mosp.security.redaction import utf8_bytes
@@ -1301,7 +1301,7 @@ def ingest_bookstack_all(db: Session) -> list[dict[str, Any]]:
                 "config_mappings_created": config_mappings_created,
                 "invalid_records": reader.invalid,
                 "errors": errors,
-                "cursor_set_to": cur.last_ts.isoformat() if cur.last_ts else None,
+                "cursor_set_to": iso_or_none(cur.last_ts),
             },
         )
 

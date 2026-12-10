@@ -15,7 +15,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.security.permissions import has_permission
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
@@ -109,9 +109,7 @@ def linked(db: Session, origin: str, origin_keys, *, titles: bool) -> dict:
                 "accepted": accepted,
                 "acceptance_expired": risk.treatment_strategy == "accept"
                 and not accepted,
-                "due": risk.treatment_due_at.isoformat()
-                if risk.treatment_due_at
-                else None,
+                "due": iso_or_none(risk.treatment_due_at),
                 "closed": risk.treatment_status == "closed",
                 "closed_at": risk.closed_at
                 if risk.treatment_status == "closed"

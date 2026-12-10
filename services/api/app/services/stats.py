@@ -5,7 +5,12 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 
-from mosp.core.datetime_utils import after_inclusive_date, to_utc_naive, utc_now_naive
+from mosp.core.datetime_utils import (
+    after_inclusive_date,
+    iso_or_none,
+    to_utc_naive,
+    utc_now_naive,
+)
 from mosp.security.roles import is_active_user
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
@@ -746,8 +751,8 @@ def _stats_events_timeseries(
         "framework": framework,
         "source": source,
         "breakdown": "source" if want_source_breakdown else None,
-        "start_date": start_date.isoformat() if start_date else None,
-        "end_date": end_date.isoformat() if end_date else None,
+        "start_date": iso_or_none(start_date),
+        "end_date": iso_or_none(end_date),
         "start_ts": _iso_z(start_bucket) if start_bucket else None,
         "end_ts": _iso_z(end_excl) if end_excl else None,
         "interval": interval_eff,

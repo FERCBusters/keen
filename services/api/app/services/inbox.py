@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from datetime import timedelta
 from typing import Any
 
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.core.identifiers import try_uuid
 from mosp.services import outbox
 from mosp.services.errors import DomainError
@@ -478,7 +478,7 @@ def _audit_views(db: Session, ids: set, subjects: Any) -> dict:
             "title": row.title,
             "href": record_types.page("audit", row.id),
             "date_label": "Starts",
-            "date": row.start_date.isoformat() if row.start_date else None,
+            "date": iso_or_none(row.start_date),
         }
         for row in rows
     }
@@ -512,7 +512,7 @@ def _meeting_views(db: Session, ids: set, subjects: Any) -> dict:
             "title": row.title,
             "href": record_types.page("meeting", row.id),
             "date_label": "Meeting on",
-            "date": row.date.isoformat() if row.date else None,
+            "date": iso_or_none(row.date),
         }
         for row in rows
     }
@@ -608,7 +608,7 @@ def _shown(db: Session, user: User, items: list[InboxItem]) -> list[dict[str, An
                 **view,
                 "actor": actors.get(item.actor_user_id),
                 "created_at": item.created_at.isoformat(),
-                "read_at": item.read_at.isoformat() if item.read_at else None,
+                "read_at": iso_or_none(item.read_at),
             }
         )
     return shown

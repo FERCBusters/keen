@@ -19,7 +19,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.security.regex import scan_pattern, validate_pattern
 from mosp.services.errors import DomainError
 from sqlalchemy import BigInteger, cast, extract, func, text
@@ -307,7 +307,7 @@ def _status(rule, activity, sources, read, window, window_days, outranked_by) ->
         "since_last_seconds": None,
         "usual_longest_gap_seconds": None,
         "quiet_threshold_seconds": None,
-        "source_last_seen": source_last.isoformat() if source_last else None,
+        "source_last_seen": iso_or_none(source_last),
         "source_window_events": source_events,
     }
     period = f"the last {window_days} days"

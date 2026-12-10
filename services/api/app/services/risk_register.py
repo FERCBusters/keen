@@ -8,7 +8,7 @@ import uuid
 from datetime import date
 from typing import Any
 
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.security.csv import spreadsheet_cell
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
@@ -140,9 +140,7 @@ def _register_out(db, row, framework, *, readable: bool):
         "treatment_plan",
     ):
         item[field] = getattr(row, field)
-    item["treatment_due_at"] = (
-        row.treatment_due_at.isoformat() if row.treatment_due_at else None
-    )
+    item["treatment_due_at"] = iso_or_none(row.treatment_due_at)
     item["register_inherent_score"] = _score(
         row.register_likelihood, row.register_impact
     )

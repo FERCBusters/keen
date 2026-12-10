@@ -13,7 +13,7 @@ import uuid
 from datetime import date, timedelta
 from typing import Any
 
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.core.email_address import single_mailbox
 from mosp.services.mailer import smtp_configured, user_email
 from sqlalchemy import ColumnElement
@@ -176,7 +176,7 @@ def _audit_email_fields(audit: Audit) -> dict[str, Any]:
         "audit_type": audit.audit_type or "internal",
         "framework_slug": audit.framework_slug,
         "scheduled_for": audit.start_date.isoformat() if audit.start_date else "today",
-        "scheduled_until": audit.end_date.isoformat() if audit.end_date else None,
+        "scheduled_until": iso_or_none(audit.end_date),
         "audit_url": _audit_url(audit.id),
         "uid": f"keen-audit-{audit.id}",
     }
