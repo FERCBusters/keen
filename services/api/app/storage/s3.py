@@ -8,7 +8,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Generator, Tuple
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import boto3
 from botocore.config import Config
@@ -263,8 +263,6 @@ def parse_s3_uri(uri: str) -> Tuple[str, str]:
         # URIs from a versioned bucket pin the object version; URIs from an
         # unversioned bucket name the key alone.
         if p.query:
-            from urllib.parse import unquote
-
             query = parse_qs(p.query, strict_parsing=True)
             if set(query) != {"versionId"} or len(query["versionId"]) != 1:
                 raise ValueError("Invalid S3 artifact version")

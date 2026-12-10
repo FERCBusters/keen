@@ -16,7 +16,7 @@ from app.db.models import (
     IsmsVendor,
     Risk,
 )
-from app.services.isms.common import _record
+from app.services.entity_changelog import record_change
 from app.services.isms.swot import summary
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 
@@ -314,14 +314,15 @@ def seed_swot(seeder, frameworks):
             after = summary(row)
             after["source"] = "fictional_demo_seed"
             # Avoid copying restricted relationship identities into general history.
-            _record(
+            record_change(
                 db,
                 "swot",
-                row,
+                row.id,
                 "created" if created else "updated",
                 before,
                 after,
                 seeder.user,
+                None,
             )
         else:
             seeder.stats["isms_swot.unchanged"] += 1

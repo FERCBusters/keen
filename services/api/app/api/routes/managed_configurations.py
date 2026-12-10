@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import Depends
+from fastapi.responses import Response
 from mosp.api.routing import Router
 from mosp.security.auth import require_admin
 from sqlalchemy.orm import Session
@@ -113,8 +114,6 @@ def save_evidence_definition(
 @router.get("/v1/admin/mapping-rules/export.yaml")
 def export_rules(source: str = "", db: Session = Depends(get_db)):
     """Export effective rules in the same format consumed by KEEN_RULES_PATH."""
-    from fastapi.responses import Response
-
     content, filename = service.export_rules(source=source, db=db)
     return Response(
         content,

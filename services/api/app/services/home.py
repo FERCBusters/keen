@@ -21,6 +21,7 @@ from app.db.models import (
     IsmsEffectivenessMeasure,
     IsmsEffectivenessMetricEntry,
 )
+from app.services import record_types
 from app.services.anomalies import access as anomaly_access
 from app.services.anomalies import records as anomaly_records
 from app.services.control_evidence_stats import get_control_evidence_stats_by_id
@@ -28,6 +29,7 @@ from app.services.control_inheritance import (
     evidenced_control_ids,
     has_inherited_evidence,
 )
+from app.services.features import state
 from app.services.isms.metric_values import threshold_status
 from app.services.rule_suggestions import suggestion_summary
 from app.services.stats import stats_event_counts
@@ -57,7 +59,6 @@ def home_overview(
         or permitted("audits.admin")
     )
     events = permitted("events.read")
-    from app.services.features import state
 
     features = state(db)
     risk = risk and features.enabled("risk_cia")
@@ -114,7 +115,7 @@ def home_overview(
                     "kind": "gap",
                     "label": f"{c.ref} {c.title}",
                     "detail": "In-scope control without evidence",
-                    "href": f"/control.html?id={c.id}",
+                    "href": record_types.page("control", c.id),
                 }
             )
     if audit:
@@ -130,7 +131,7 @@ def home_overview(
                     "kind": "audit",
                     "label": row.title,
                     "detail": f"Audit end date passed · {row.end_date}",
-                    "href": f"/audit.html?id={row.id}",
+                    "href": record_types.page("audit", row.id),
                 }
             )
     if isms:
@@ -179,7 +180,7 @@ def home_overview(
                     "kind": "measure",
                     "label": m.summary or "Effectiveness measure",
                     "detail": f"Latest value {v:g} {u} is outside its threshold",
-                    "href": f"/isms-effectiveness-measure.html?id={m.id}",
+                    "href": record_types.page("effectiveness_measure", m.id),
                 }
             )
     if features.enabled("anomalies") and anomaly_access.can_read(db, user):
@@ -196,7 +197,7 @@ def home_overview(
                     f"Open anomaly · {'spike' if row.direction == 'spike' else 'drop'}"
                     f" detected {row.detected_at:%Y-%m-%d %H:%M} UTC"
                 ),
-                "href": f"/anomaly.html?id={row.id}",
+                "href": record_types.page("anomaly", row.id),
             }
             for row in rows
         ]

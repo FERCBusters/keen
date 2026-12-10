@@ -6,18 +6,20 @@ import uuid
 
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
+from mosp.security.permissions import permission_refused
 from mosp.security.rich_text import rich_text_has_text
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
-from mosp.services.text import clean_text
+from mosp.services.text import clean_rich_text, clean_text
 from sqlalchemy.orm import Session
 
 from app.db.models import IsmsMeeting, User
 from app.services import inbox
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 
 from .access import can_read_isms, can_read_meeting
-from .common import _by_id_or_404, _clean_minutes_html, _record
+from .common import _by_id_or_404
 from .mutations import (
     _apply_links,
     _delete_entity_links,
@@ -52,7 +54,9 @@ def create_meeting(
         date=payload.date,
         start_time=payload.start_time,
         end_time=payload.end_time,
-        agenda_minutes_notes=_clean_minutes_html(payload.agenda_minutes_notes),
+        agenda_minutes_notes=clean_rich_text(
+            payload.agenda_minutes_notes, max_len=50000, label="agenda/minutes/notes"
+        ),
         created_by_user_id=user.id,
         created_at=_utcnow(),
         updated_at=_utcnow(),
@@ -68,7 +72,7 @@ def create_meeting(
     _replace_meeting_links(db, row, payload.links or [])
     _apply_links(db, "meeting", row.id, fw, payload, user)
     after = _meeting_out(db, row, fw)
-    _record(db, "meeting", row, "created", None, after, user, context)
+    record_change(db, "meeting", row.id, "created", None, after, user, context)
     # Notified last, just before the commit: notify holds the notification
     # lock until then.
     if rich_text_has_text(row.agenda_minutes_notes):
@@ -97,7 +101,7 @@ def get_meeting(*, meeting_id: str, framework: str, user: User, db: Session):
     # or none at all, is refused alike.
     mid = try_uuid(meeting_id)
     if mid is None or not can_read_meeting(db, user, mid):
-        raise DomainError(status_code=403, detail="isms.read permission required")
+        raise permission_refused("isms.read")
     row = _by_id_or_404(db, IsmsMeeting, meeting_id, "Meeting")
     return meeting_for_attendee(_meeting_out(db, row, fw))
 
@@ -128,7 +132,9 @@ def update_meeting(
     if "end_time" in fields:
         row.end_time = payload.end_time
     if "agenda_minutes_notes" in fields:
-        row.agenda_minutes_notes = _clean_minutes_html(payload.agenda_minutes_notes)
+        row.agenda_minutes_notes = clean_rich_text(
+            payload.agenda_minutes_notes, max_len=50000, label="agenda/minutes/notes"
+        )
     row.updated_at = _utcnow()
     db.add(row)
     db.flush()
@@ -156,7 +162,7 @@ def update_meeting(
         _replace_meeting_links(db, row, payload.links or [])
     _apply_links(db, "meeting", row.id, fw, payload, user)
     after = _meeting_out(db, row, fw)
-    _record(db, "meeting", row, "updated", before, after, user, context)
+    record_change(db, "meeting", row.id, "updated", before, after, user, context)
     if rich_text_has_text(row.agenda_minutes_notes):
         # Attendees hear once that minutes are there: all of them when the
         # minutes first appear, and attendees added later when they join.
@@ -177,7 +183,7 @@ def delete_meeting(
     fw = framework_parameter(framework)
     row = _by_id_or_404(db, IsmsMeeting, meeting_id, "Meeting")
     before = _meeting_out(db, row, fw)
-    _record(db, "meeting", row, "deleted", before, None, user, context)
+    record_change(db, "meeting", row.id, "deleted", before, None, user, context)
     _delete_entity_links(db, "meeting", row.id, fw)
     db.delete(row)
     db.commit()

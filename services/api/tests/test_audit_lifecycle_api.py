@@ -293,7 +293,7 @@ def test_completed_audits_are_locked_until_reopened(aud):
     "fields,detail",
     [
         ({"title": "  "}, "title is required"),
-        ({"framework_slug": "bad slug!"}, "Invalid framework_slug"),
+        ({"framework_slug": "bad slug!"}, "Invalid framework"),
         ({"status": "pending"}, "Invalid status"),
         ({"audit_type": "self-assessed"}, "Invalid audit_type"),
         (

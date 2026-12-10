@@ -5,13 +5,14 @@ from __future__ import annotations
 import uuid
 from functools import partial
 
-from fastapi import Depends, File, UploadFile
+from fastapi import Depends, File, Request, UploadFile
 from fastapi.responses import StreamingResponse
+from mosp.api.context import change_context
 from mosp.api.routing import Router
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.api.routes.risks import require_risk_manage, require_risk_read
+from app.api.dependencies.guards import require_risk_manage, require_risk_read
 from app.db.session import get_db
 from app.services import risk_register as service
 from app.services.risk_register import LibraryInput, RegisterRating, RegisterThresholds
@@ -37,10 +38,17 @@ def update_settings(
 def rate_risk(
     risk_id: uuid.UUID,
     payload: RegisterRating,
+    request: Request,
     user=Depends(require_risk_manage),
     db: Session = Depends(get_db),
 ):
-    return service.rate_risk(risk_id=risk_id, payload=payload, user=user, db=db)
+    return service.rate_risk(
+        risk_id=risk_id,
+        payload=payload,
+        user=user,
+        db=db,
+        context=change_context(request),
+    )
 
 
 @router.get("/v1/risks/register/export.csv")
@@ -58,6 +66,7 @@ def export_register(
 
 @router.post("/v1/risks/register/import.csv")
 async def import_register(
+    request: Request,
     file: UploadFile = File(...),
     framework: str = "iso_27001_2022",
     user=Depends(require_risk_manage),
@@ -66,7 +75,14 @@ async def import_register(
     raw = await file.read(2_000_001)
     # Parsing and importing the register runs in the thread pool.
     return await run_in_threadpool(
-        partial(service.import_register, raw=raw, framework=framework, user=user, db=db)
+        partial(
+            service.import_register,
+            raw=raw,
+            framework=framework,
+            user=user,
+            db=db,
+            context=change_context(request),
+        )
     )
 
 

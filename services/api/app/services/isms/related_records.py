@@ -33,6 +33,8 @@ from app.db.models import (
     Risk,
     RiskAsset,
 )
+from app.services import record_types
+from app.services.features import ENTITY_FEATURES, state
 
 from .access import can_read_isms
 
@@ -49,16 +51,19 @@ TargetRecord = (
     | IsmsLegalItem
 )
 TARGETS: dict[str, type[TargetRecord]] = {
-    "objective": IsmsObjective,
-    "document": IsmsDocument,
-    "asset": RiskAsset,
-    "person": IsmsPerson,
-    "vendor": IsmsVendor,
-    "risk": Risk,
-    "swot": IsmsSwot,
-    "effectiveness_measure": IsmsEffectivenessMeasure,
-    "meeting": IsmsMeeting,
-    "legal_item": IsmsLegalItem,
+    kind: record_types.BY_KEY[kind].model
+    for kind in (
+        "objective",
+        "document",
+        "asset",
+        "person",
+        "vendor",
+        "risk",
+        "swot",
+        "effectiveness_measure",
+        "meeting",
+        "legal_item",
+    )
 }
 SEARCH_FIELDS = {
     "objective": "goal",
@@ -69,25 +74,12 @@ SEARCH_FIELDS = {
     "meeting": "title",
     "legal_item": "title",
 }
-PAGES = {
-    "objective": "/isms-objective.html?id={id}",
-    "document": "/isms-document.html?id={id}",
-    "asset": "/isms-asset.html?id={id}",
-    "risk": "/risk.html?id={id}",
-    "person": "/person.html?id={id}",
-    "vendor": "/vendor.html?id={id}",
-    "swot": "/swot.html?id={id}",
-    "effectiveness_measure": "/isms-effectiveness-measure.html?id={id}",
-    "meeting": "/isms-meeting.html?id={id}",
-    "legal_item": "/legal-register.html?id={id}",
-}
 
 
 def resolve_target(db, user, kind, target_id, *, required=True):
     """The record, or ``None`` (``required=False``) when it is missing or withheld."""
     if kind not in TARGETS:
         raise DomainError(400, "Unknown relationship type")
-    from app.services.features import ENTITY_FEATURES, state
 
     if not state(db).enabled(ENTITY_FEATURES[kind]):
         if required:
@@ -130,7 +122,7 @@ def target_summary(kind, row):
         "target_type": kind,
         "target_id": str(row.id),
         "title": str(_title(kind, row))[:TITLE_CHARS],
-        "url": PAGES[kind].format(id=row.id),
+        "url": record_types.page(kind, row.id),
     }
 
 

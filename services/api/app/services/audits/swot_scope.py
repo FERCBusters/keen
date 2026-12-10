@@ -3,7 +3,10 @@
 from mosp.services.errors import DomainError
 
 from app.db.models import AuditSwotScope, IsmsSwot
-from app.services.isms.swot import _lock, require_access
+from app.services import record_types
+from app.services.features import state
+from app.services.isms.access import require_isms
+from app.services.isms.swot import _lock
 
 
 def scope_items(db, audit_id):
@@ -22,7 +25,7 @@ def scope_items(db, audit_id):
             "id": str(row.id),
             "title": row.title,
             "kind": row.kind,
-            "url": f"/swot.html?id={row.id}",
+            "url": record_types.page("swot", row.id),
         }
         for row in rows
     ]
@@ -31,11 +34,10 @@ def scope_items(db, audit_id):
 def set_scope(db, audit, ids, user):
     if ids is None:
         return
-    from app.services.features import state
 
     if ids:
         state(db).require("swot")
-    require_access(db, user)
+    require_isms(db, user)
     _lock(db)
     ids = set(ids)
     rows = db.query(IsmsSwot).filter(IsmsSwot.id.in_(ids)).all() if ids else []

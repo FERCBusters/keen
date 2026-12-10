@@ -18,6 +18,7 @@ import anyio
 import httpx2 as httpx
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_access_token, get_http_request
+from mosp.core.datetime_utils import iso_or_none
 from mosp.security.client_ip import request_ip
 from pydantic import Field
 
@@ -577,8 +578,8 @@ async def search_evidence(
         q=q,
         control=control,
         source=source,
-        start_date=start_date.isoformat() if start_date else None,
-        end_date=end_date.isoformat() if end_date else None,
+        start_date=iso_or_none(start_date),
+        end_date=iso_or_none(end_date),
         framework=await _framework(framework),
         limit=limit,
         offset=offset,

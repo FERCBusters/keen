@@ -374,7 +374,7 @@ test('scope coverage summarises included items and gaps with links and a gap mat
   assert.match(included[2].textContent, /policy · approved[\s\S]*2026-05-01 Planned Scheduled/);
   assert.match(
     included[2].querySelector('a').getAttribute('href'),
-    /isms\.html\?tab=documents&edit=document/,
+    /^\/isms-document\.html\?id=d1&framework=A$/,
   );
   const gaps = [...ui.el('coverageGapRows').querySelectorAll('tr')];
   assert.equal(gaps.length, 3);

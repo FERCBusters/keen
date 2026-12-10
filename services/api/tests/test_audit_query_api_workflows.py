@@ -432,9 +432,7 @@ def test_scoping_documents_needs_isms_read_and_refuses_guesses_alike(
                 headers=unsafe(client),
             )
             assert response.status_code == 403, (path, value, response.text)
-            assert response.json()["detail"] == (
-                "ISMS read access is required to scope documents"
-            )
+            assert response.json()["detail"] == "isms.read permission required"
             assert value not in response.text
     audits.db.expire_all()
     assert audits.db.query(Audit).filter_by(title="Probe").count() == 0
@@ -717,7 +715,17 @@ def test_sampled_records_are_described_with_their_controls(audits):
         entity, controls = one(entity_type)
         assert (entity["title"], entity["subtitle"]) == (title, subtitle), entity_type
         assert [c["ref"] for c in controls] == refs, entity_type
-    assert one("isms_objective")[0]["href"] == "/isms.html?framework=A&tab=objectives"
+    # A sample opens its record's own page; an organisation chart node, which
+    # has none, opens the chart.
+    for entity_type, page in (
+        ("isms_objective", "isms-objective"),
+        ("isms_document", "isms-document"),
+        ("isms_asset", "isms-asset"),
+        ("isms_access_control_matrix", "isms-access"),
+    ):
+        row = samples[entity_type]
+        assert one(entity_type)[0]["href"] == f"/{page}.html?id={row.id}&framework=A"
+    assert one("isms_org_node")[0]["href"] == "/isms.html?tab=org&framework=A"
     assert (
         one("bookstack_section")[0]["href"]
         == f"/api/v1/isms/bookstack-sections/{section.id}/snapshot"

@@ -110,7 +110,7 @@ def test_a_collector_is_saved_published_and_run(api):
         },
         status=409,
     )
-    assert stale["detail"] == "This item changed. Reload before saving."
+    assert stale["detail"] == "This collector changed. Reload before saving."
     assert api.call("GET", f"/collectors/{key}/revisions") == {"items": []}
     # Running before anything is published is refused.
     unpublished = api.call("POST", f"/collectors/{key}/run", {"version": 2}, 409)
@@ -364,7 +364,7 @@ def test_saved_credentials_never_follow_an_edit_elsewhere(api, monkeypatch):
     cleared = edit(auth_kind="none", auth_name="")
     assert cleared["has_secret"] is False
     stale = api.call("PUT", f"/connections/{key}", {**current, "version": 1}, 409)
-    assert stale["detail"] == "This item changed. Reload before saving."
+    assert stale["detail"] == "This connection changed. Reload before saving."
 
 
 def test_a_new_base_or_token_path_needs_the_oauth_secret_again(api, monkeypatch):

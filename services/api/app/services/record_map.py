@@ -72,7 +72,7 @@ from app.db.models import (
     StoryItem,
 )
 from app.security.permissions import can_read_events
-from app.services import incidents
+from app.services import incidents, record_types
 from app.services.audits.access import attends, can_read_audits
 from app.services.event_filters import EventFilters
 from app.services.features import state as feature_state
@@ -105,39 +105,35 @@ class Kind:
     page: str
 
 
-KINDS = (
-    Kind("control", "Controls", ("controls",), "/control.html?id={id}"),
-    Kind("clause", "Clauses", ("clauses",), "/clause.html?id={id}"),
-    Kind("risk", "Risks", ("risk_cia",), "/risk.html?id={id}"),
-    Kind("pestle_item", "PESTLE(E) items", ("pestle",), "/pestle_item.html?id={id}"),
-    Kind(
+# The records the Map draws.
+_RECORDS = frozenset(
+    {
+        "control",
+        "clause",
+        "risk",
+        "pestle_item",
         "document",
-        "Policies and processes",
-        ("documents",),
-        "/isms-document.html?id={id}",
-    ),
-    Kind("objective", "Objectives", ("objectives",), "/isms-objective.html?id={id}"),
-    Kind("asset", "Assets", ("assets",), "/isms-asset.html?id={id}"),
-    Kind("person", "People", ("people",), "/person.html?id={id}"),
-    Kind("vendor", "Vendors / 3rd parties", ("vendors",), "/vendor.html?id={id}"),
-    Kind("swot", "SWOT items", ("swot",), "/swot.html?id={id}"),
-    Kind(
+        "objective",
+        "asset",
+        "person",
+        "vendor",
+        "swot",
         "legal_item",
-        "Legal register",
-        ("legal_register",),
-        "/legal-register.html?id={id}",
-    ),
-    Kind(
         "effectiveness_measure",
-        "Effectiveness measures",
-        ("effectiveness",),
-        "/isms-effectiveness-measure.html?id={id}",
+        "meeting",
+        "org_node",
+        "story",
+        "incident",
+        "audit",
+    }
+)
+KINDS = (
+    *(
+        Kind(kind.key, kind.plural, (kind.feature,), kind.page)
+        for kind in record_types.TYPES
+        if kind.key in _RECORDS and kind.page is not None
     ),
-    Kind("meeting", "Meetings", ("meetings",), "/isms-meeting.html?id={id}"),
-    Kind("org_node", "Organisation", ("organisation",), "/isms.html?tab=org"),
-    Kind("story", "Stories", ("stories",), "/story.html?id={id}"),
-    Kind("incident", "Incidents", ("incidents",), "/incident.html?id={id}"),
-    Kind("audit", "Audits", ("audits",), "/audit.html?id={id}"),
+    # Evidence sources are not records: their page takes the source's name.
     Kind(
         "source",
         "Evidence sources",

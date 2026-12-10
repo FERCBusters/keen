@@ -4,6 +4,7 @@ import json
 import uuid
 from typing import Any, cast
 
+from mosp.core.datetime_utils import iso_or_none
 from mosp.core.valkey import get_valkey
 from redis.typing import EncodableT, FieldT
 from sqlalchemy import CursorResult, func, text
@@ -170,7 +171,7 @@ def get_control_evidence_stats_by_id(
     for control_id, evidence_count, last_evidence in rows:
         stats[control_id] = {
             "evidence_count": int(evidence_count or 0),
-            "last_evidence": last_evidence.isoformat() if last_evidence else None,
+            "last_evidence": iso_or_none(last_evidence),
         }
 
     _store_in_cache(framework, stats)

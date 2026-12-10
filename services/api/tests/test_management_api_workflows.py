@@ -265,7 +265,7 @@ def test_document_revision_scope_and_optimistic_lock(api):
         path,
         {"content_html": "<p>Stale</p>", "expected_content_version": 1},
         status=409,
-    ) == {"detail": "Document changed since it was opened. Reload before saving."}
+    ) == {"detail": "This document changed. Reload before saving."}
     revisions = request(api, "GET", path + "/revisions")
     assert len(revisions) == 2
     assert (

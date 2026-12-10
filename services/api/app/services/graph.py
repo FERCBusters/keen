@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Optional
 
-from mosp.core.datetime_utils import after_inclusive_date
-from mosp.security.permissions import has_permission
+from mosp.core.datetime_utils import after_inclusive_date, iso_or_none
+from mosp.security.permissions import has_permission, permission_refused
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from sqlalchemy import func
@@ -197,13 +197,13 @@ def graph_control_source(
 
     user = context.actor
     if user is None or not can_read_events(db, user):
-        raise DomainError(status_code=403, detail="events.read permission required")
+        raise permission_refused("events.read")
     scope = scope or EventFilters(framework=framework)
     breakdown = parse_breakdown(breakdown)
     cache_parts = {
         "framework": framework,
-        "start_date": start_date.isoformat() if start_date else None,
-        "end_date": end_date.isoformat() if end_date else None,
+        "start_date": iso_or_none(start_date),
+        "end_date": iso_or_none(end_date),
         "scope": scope.cache_parts(),
         "breakdown": breakdown,
         "user": user_cache_scope(user),
@@ -362,13 +362,13 @@ def graph_clause_source(
 
     user = context.actor
     if user is None or not can_read_events(db, user):
-        raise DomainError(status_code=403, detail="events.read permission required")
+        raise permission_refused("events.read")
     scope = scope or EventFilters(framework=framework)
     breakdown = parse_breakdown(breakdown)
     cache_parts = {
         "framework": framework,
-        "start_date": start_date.isoformat() if start_date else None,
-        "end_date": end_date.isoformat() if end_date else None,
+        "start_date": iso_or_none(start_date),
+        "end_date": iso_or_none(end_date),
         "scope": scope.cache_parts(),
         "breakdown": breakdown,
         "user": user_cache_scope(user),
@@ -594,7 +594,7 @@ def graph_risk_control(
     if not (
         has_permission(db, user, "risk.manage") or has_permission(db, user, "risk.read")
     ):
-        raise DomainError(status_code=403, detail="risk.read permission required")
+        raise permission_refused("risk.read")
 
     with_pestle_items = feature_state(db).enabled("pestle") and can_read_pestle(
         db, user

@@ -37,9 +37,10 @@ from app.core.config import settings
 from app.db.models import IsmsDocument, IsmsDocumentDiagram, User
 from app.ingest.http import client as ingestion_client
 from app.ingest.http import no_cookies
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 
-from .common import _by_id_or_404, _record
+from .common import _by_id_or_404
 from .serializers import _document_out, _user_summary
 
 MAX_DIAGRAMS_PER_DOCUMENT = 20
@@ -282,10 +283,10 @@ def attach_diagram(
     document.updated_at = now
     db.flush()
     db.expire(document, ["diagrams"])
-    _record(
+    record_change(
         db,
         "document",
-        document,
+        document.id,
         "updated",
         before,
         _document_out(db, document, fw),
@@ -325,7 +326,9 @@ def refresh_diagram(
     after = _document_out(db, document, fw)
     if after != before:
         document.updated_at = now
-        _record(db, "document", document, "updated", before, after, user, context)
+        record_change(
+            db, "document", document.id, "updated", before, after, user, context
+        )
     db.commit()
     db.refresh(row)
     return _out(row)
@@ -348,10 +351,10 @@ def detach_diagram(
     document.updated_at = utc_now_naive()
     db.flush()
     db.expire(document, ["diagrams"])
-    _record(
+    record_change(
         db,
         "document",
-        document,
+        document.id,
         "updated",
         before,
         _document_out(db, document, fw),

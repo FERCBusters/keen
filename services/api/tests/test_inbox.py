@@ -849,7 +849,7 @@ def test_read_all_neither_counts_nor_marks_what_the_person_cannot_open(people):
     hidden = _post(owner, "/v1/me/inbox/read-all")
 
     assert hidden.json() == {"marked": 0, "unread_count": 0}
-    opened = f"/v1/me/inbox/records/measure/{measure['id']}/read"
+    opened = f"/v1/me/inbox/records/effectiveness_measure/{measure['id']}/read"
     assert _post(owner, opened).json() == {"marked": 0}
     app.db.expire_all()
     assert app.db.get(InboxItem, stored.id).read_at is None

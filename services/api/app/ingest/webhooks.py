@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
+import time as time_module
 from datetime import datetime, timezone
 from typing import Any, cast
 
@@ -83,8 +85,6 @@ def verify_secret(provider: str, headers: dict[str, str]) -> bool:
     if not secret_header or not secret_env:
         return False
 
-    import os
-
     expected = os.environ.get(secret_env)
 
     if not expected:
@@ -112,8 +112,6 @@ def _check_replay_protection(
     Validates timestamp headers if present and rejects payloads outside the tolerance window.
     Returns True if the webhook should be rejected as a potential replay.
     """
-    import time as time_module
-
     r = get_valkey()
 
     timestamp_header = headers.get("x-webhook-timestamp") or headers.get("x-timestamp")

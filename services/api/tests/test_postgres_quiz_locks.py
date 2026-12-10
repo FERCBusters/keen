@@ -247,7 +247,7 @@ def test_a_person_removed_while_their_start_waits_cannot_sit_the_round(race):  #
         remove,
         start,
         # The change holds here, with the participant removed and the round locked.
-        pause_at=(audience, "record_quiz_change"),
+        pause_at=(audience, "record_change"),
     )
 
     assert outcome == ("done", (404, "Quiz round not found"))
@@ -278,7 +278,7 @@ def test_a_person_still_in_the_audience_starts_while_it_is_being_saved(race):  #
             round_id=state.round_id, db=db, user=db.get(User, account_id)
         )
 
-    outcome = race.run(keep, start, pause_at=(audience, "record_quiz_change"))
+    outcome = race.run(keep, start, pause_at=(audience, "record_change"))
 
     assert outcome == ("done", "done")
     assert _started(race, state.round_id, person_id) == 1

@@ -8,7 +8,9 @@ import uuid
 from urllib.parse import urlsplit
 
 from mosp.core.datetime_utils import utc_now_naive
+from mosp.security.redaction import redact_obj
 from mosp.security.regex import scan_pattern
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
 from pydantic import Field
 from sqlalchemy import select
@@ -20,8 +22,9 @@ from app.db.models import IntegrationConnection as Connection
 from app.db.models import IntegrationRevision as Revision
 from app.db.models import IntegrationRun as Run
 from app.db.models import IsmsEffectivenessMeasure as Measure
+from app.integrations.engine import normalize
 from app.integrations.runtime import dispatch, fail, queue_run
-from app.integrations.schema import Definition, Strict, has_dot_segment
+from app.integrations.schema import Definition, Strict, has_dot_segment, pointer
 from app.integrations.templates import templates
 from app.integrations.transport import encrypt
 
@@ -58,11 +61,6 @@ def require(db, model, key, lock=False):
     if not value:
         raise DomainError(404, "Not found")
     return value
-
-
-def match_version(obj, version):
-    if obj.version != version:
-        raise DomainError(409, "This item changed. Reload before saving.")
 
 
 def connection_view(c):
@@ -236,7 +234,7 @@ def _save_connection(key, body, db, new=False):
             422, "OAuth token path cannot contain . or .. segments, encoded or not"
         )
     c = Connection(id=key, version=0) if new else require(db, Connection, key, True)
-    match_version(c, body.version)
+    require_version(c.version, body.version, "connection")
     if body.auth_kind != "none" and not body.secret and not c.encrypted_secret:
         raise DomainError(422, "A credential is required")
     if (
@@ -323,7 +321,7 @@ def create_collector(*, body: CollectorInput, db: Session):
 
 def save_collector(*, key: str, body: CollectorInput, db: Session):
     c = require(db, Collector, key, True)
-    match_version(c, body.version)
+    require_version(c.version, body.version, "collector")
     validate_definition(db, body.definition)
     require(db, Connection, body.connection_id, True)
     c.name, c.connection_id, c.draft = (
@@ -355,7 +353,7 @@ def revisions(*, key: str, db: Session):
 
 def action_collector(*, key: str, action: str, body: Action, db: Session):
     c = require(db, Collector, key, True)
-    match_version(c, body.version)
+    require_version(c.version, body.version, "collector")
     active = (
         db.query(Run)
         .filter(Run.collector_id == key, Run.status.in_(["queued", "running"]))
@@ -427,11 +425,6 @@ class SampleInput(Strict):
 
 
 def preview_sample(*, body: SampleInput, db: Session):
-    from mosp.security.redaction import redact_obj
-
-    from app.integrations.engine import normalize
-    from app.integrations.schema import pointer
-
     if len(json.dumps(body.response)) > 1024 * 1024:
         raise DomainError(422, "Sample response exceeds 1 MiB")
     source = "integration:" + (body.collector_id or "draft")

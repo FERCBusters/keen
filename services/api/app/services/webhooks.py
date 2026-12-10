@@ -7,7 +7,7 @@ from datetime import date, datetime
 from typing import Any, NoReturn
 
 from cryptography.fernet import InvalidToken
-from mosp.core.datetime_utils import parse_iso_datetime, utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, parse_iso_datetime, utc_now_naive
 from mosp.security.json_shape import json_depth
 from mosp.security.rate_limit import address_window_allow
 from mosp.security.redaction import (
@@ -17,8 +17,10 @@ from mosp.security.redaction import (
     redact_str,
     redact_url,
 )
+from mosp.security.urls import checked_link
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
+from mosp.services.text import clean_text
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -35,8 +37,10 @@ from app.integrations.transport import decrypt
 from app.security import signed_webhooks
 from app.security.request_policy import MAX_JSON_VALUES, MAX_METRIC_SUBMISSION
 from app.services import inbox
-from app.services.entity_changelog import record_entity_changelog
+from app.services.entity_changelog import record_change
+from app.services.features import state
 from app.services.ingestion_pause import require_receiving
+from app.services.isms.effectiveness import measure_quiz
 from app.services.isms.metric_values import (
     inherited_metric_source_type,
     submitted_metric_source_type,
@@ -100,10 +104,10 @@ def _webhook_parse_datetime(value: Any) -> datetime | None:
 
 
 def _webhook_clean_text(value: Any, limit: int) -> str:
-    text = "" if value is None else str(value).strip()
-    if len(text) > limit:
-        raise DomainError(status_code=400, detail="Payload text field is too long")
-    return text
+    # A payload value may be a number; it is kept as its text.
+    return clean_text(
+        None if value is None else str(value), max_len=limit, label="Payload text field"
+    )
 
 
 def _webhook_metric_value(value: Any) -> float | None:
@@ -227,7 +231,6 @@ def submit_signed_metric(
 def record_metric(
     *, db, measure: IsmsEffectivenessMeasure, payload, context: ChangeContext
 ):
-    from app.services.features import state
 
     state(db).require("effectiveness")
     if not isinstance(payload, dict):
@@ -241,7 +244,6 @@ def record_metric(
     # A measure is reached within its own framework only.
     if measure.framework_slug != framework:
         raise DomainError(status_code=404, detail="Effectiveness measure not found")
-    from app.services.isms.effectiveness import measure_quiz
 
     if measure_quiz(db, measure.id) is not None:
         raise DomainError(
@@ -282,12 +284,10 @@ def record_metric(
         and not db.query(Event.id).filter(Event.id == source_event_id).first()
     ):
         raise DomainError(status_code=400, detail="Unknown source_event_id")
-    from app.security.links import external_url
-
-    try:
-        source_url = external_url(payload.get("source_url") or payload.get("url"))
-    except (ValueError, TypeError, AttributeError):
-        raise DomainError(400, "Use an HTTP or HTTPS source URL") from None
+    raw_url = payload.get("source_url") or payload.get("url")
+    if raw_url is not None and not isinstance(raw_url, str):
+        raise DomainError(400, "Use an HTTP or HTTPS source URL")
+    source_url = checked_link(raw_url, refusal="Use an HTTP or HTTPS source URL")
     # Extracted columns, the link, the payload copy and the changelog receive
     # the same protection as the shared ingestion path.
     mask = (settings.event_data_masking or "false") == "true"
@@ -360,20 +360,12 @@ def record_metric(
         "source_url": row.source_url,
         "source_reference": row.source_reference,
         "source_event_id": str(row.source_event_id) if row.source_event_id else None,
-        "recorded_at": row.recorded_at.isoformat() if row.recorded_at else None,
-        "period_start": row.period_start.isoformat() if row.period_start else None,
-        "period_end": row.period_end.isoformat() if row.period_end else None,
+        "recorded_at": iso_or_none(row.recorded_at),
+        "period_start": iso_or_none(row.period_start),
+        "period_end": iso_or_none(row.period_end),
     }
-    record_entity_changelog(
-        db,
-        entity_type="isms_effectiveness_metric",
-        entity_id=row.id,
-        action="created",
-        before=None,
-        after=out,
-        user=None,
-        request_method=context.method,
-        request_path=context.path,
+    record_change(
+        db, "effectiveness_metric", row.id, "created", None, out, None, context
     )
     inbox.measure_result(db, measure, None)
     db.commit()

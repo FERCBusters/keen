@@ -36,12 +36,13 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from mosp.core.datetime_utils import to_utc_naive
+from mosp.core.datetime_utils import iso_or_none, to_utc_naive
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
-from mosp.security.permissions import has_permission
-from mosp.services.context import ChangeContext
+from mosp.security.permissions import has_permission, permission_refused
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
+from mosp.services.text import clean_text
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -59,10 +60,12 @@ from app.db.models import (
     User,
 )
 from app.security.diary_visibility import is_diary_event_visible
+from app.services import record_types
 from app.services.entity_changelog import (
     list_entity_changelogs,
-    record_entity_changelog,
+    record_change,
 )
+from app.services.features import require_entity, state
 from app.services.framework_assignments import (
     MAX_ASSIGNED,
     Assignments,
@@ -101,17 +104,7 @@ MAX_COORDINATE = 20000
 # Boxes a new item lands on before the author arranges the flow chart.
 COLUMNS, COLUMN_WIDTH, ROW_HEIGHT, MARGIN = 4, 240, 130, 40
 KIND_LABELS = {
-    "event": "Event",
-    "risk": "Risk",
-    "document": "Document",
-    "asset": "Asset",
-    "objective": "Objective",
-    "swot": "SWOT item",
-    "person": "Person",
-    "vendor": "Vendor / 3rd party",
-    "effectiveness_measure": "Effectiveness measure",
-    "meeting": "Meeting minutes",
-    "legal_item": "Legal register item",
+    **record_types.labels(("event", *RECORD_KINDS)),
     "note": "Note",
 }
 # The stories that include one record are listed on its page, up to this many.
@@ -216,12 +209,12 @@ def can_admin_stories(db: Session, user: User) -> bool:
 
 def require_read(db: Session, user: User) -> None:
     if not can_read_stories(db, user):
-        raise DomainError(403, "stories.read permission required")
+        raise permission_refused("stories.read")
 
 
 def require_manage(db: Session, user: User) -> None:
     if not can_manage_stories(db, user):
-        raise DomainError(403, "stories.manage permission required")
+        raise permission_refused("stories.manage")
 
 
 def can_edit(db: Session, user: User, story: Story) -> bool:
@@ -250,21 +243,6 @@ def _editable_story(db: Session, user: User, story_id) -> Story:
     return row
 
 
-def _version(row: Story, expected) -> None:
-    if expected is None or row.version != expected:
-        raise DomainError(409, "This story changed. Reload before saving.")
-
-
-def _text(value, *, max_len, label, required=False) -> str:
-    text = " ".join(str(value or "").split()) if label == "title" else str(value or "")
-    text = text.strip()
-    if required and not text:
-        raise DomainError(400, f"{label} is required")
-    if len(text) > max_len:
-        raise DomainError(400, f"{label} is too long")
-    return text
-
-
 def _naive(value: datetime | None) -> datetime | None:
     return None if value is None else to_utc_naive(value)
 
@@ -273,8 +251,6 @@ def _naive(value: datetime | None) -> datetime | None:
 
 
 def _reads_events(db: Session, user: User) -> bool:
-    from app.services.features import state
-
     return state(db).enabled("evidence") and has_permission(db, user, "events.read")
 
 
@@ -319,11 +295,9 @@ def _require_record(db: Session, user: User, draft: DraftItem) -> None:
     if draft.entity_id is None:
         raise DomainError(400, f"{KIND_LABELS[draft.kind]} items need a record")
     if draft.kind == "event":
-        from app.services.features import require_entity
-
         require_entity(db, "event")
         if not has_permission(db, user, "events.read"):
-            raise DomainError(403, "events.read permission required")
+            raise permission_refused("events.read")
         if readable_event(db, user, draft.entity_id) is None:
             raise DomainError(404, "Event not found")
         return
@@ -417,7 +391,7 @@ def _item_out(db, user, item: StoryItem, framework: str, controls_by_event: dict
             "entity_id": None,
             "label": item.label,
             "note": item.note,
-            "occurred_at": item.occurred_at.isoformat() if item.occurred_at else None,
+            "occurred_at": iso_or_none(item.occurred_at),
             "title": item.label or "Note",
             "url": None,
             "withheld": False,
@@ -439,7 +413,7 @@ def _item_out(db, user, item: StoryItem, framework: str, controls_by_event: dict
         occurred = occurred or record.timestamp
         detail = {
             "title": record.summary,
-            "url": f"/event.html?id={record.id}",
+            "url": record_types.page("event", record.id),
             "source": record.source,
             "system": record.system,
             "controls": controls_by_event.get(record.id, []),
@@ -452,7 +426,7 @@ def _item_out(db, user, item: StoryItem, framework: str, controls_by_event: dict
         "entity_id": str(item.entity_id),
         "label": item.label,
         "note": item.note,
-        "occurred_at": occurred.isoformat() if occurred else None,
+        "occurred_at": iso_or_none(occurred),
         "withheld": False,
         **detail,
     }
@@ -527,29 +501,15 @@ def output(db: Session, user: User, row: Story, framework: str) -> dict:
 
 def _note(db, row, action, detail, user, context):
     """A changelog entry for a change inside the story, named by its title."""
-    _record(
+    record_change(
         db,
-        row,
+        "story",
+        row.id,
         action,
         {"title": row.title},
         {"title": row.title, **detail},
         user,
         context,
-    )
-
-
-def _record(db, row, action, before, after, user, context: ChangeContext | None):
-    """Story changes are evidence of how the story was assembled."""
-    record_entity_changelog(
-        db,
-        entity_type="story",
-        entity_id=row.id,
-        action=action,
-        before=before,
-        after=after,
-        user=user,
-        request_method=context.method if context else None,
-        request_path=context.path if context else None,
     )
 
 
@@ -736,8 +696,8 @@ def _add_items(db: Session, user: User, row: Story, drafts: list[DraftItem]) -> 
                 story_id=row.id,
                 kind=draft.kind,
                 entity_id=draft.entity_id,
-                label=_text(draft.label, max_len=256, label="label"),
-                note=_text(draft.note, max_len=4000, label="note"),
+                label=clean_text(draft.label, max_len=256, label="label"),
+                note=clean_text(draft.note, max_len=4000, label="note"),
                 occurred_at=_naive(draft.occurred_at),
                 position=position,
                 x=MARGIN + (position % COLUMNS) * COLUMN_WIDTH,
@@ -763,8 +723,10 @@ def build_story(*, payload: StoryPayload, framework, user, db, context) -> Story
     require_manage(db, user)
     now = _utcnow()
     row = Story(
-        title=_text(payload.title, max_len=256, label="title", required=True),
-        summary=_text(payload.summary, max_len=20000, label="summary"),
+        title=clean_text(
+            payload.title, max_len=256, label="title", required=True, single_line=True
+        ),
+        summary=clean_text(payload.summary, max_len=20000, label="summary"),
         status=payload.status or "open",
         version=1,
         created_by_user_id=user.id,
@@ -777,35 +739,39 @@ def build_story(*, payload: StoryPayload, framework, user, db, context) -> Story
     added = _add_items(db, user, row, payload.items or [])
     _assign(db, row, fw, payload)
     after = _history(db, row, fw, item_count=added)
-    _record(db, row, "created", None, after, user, context)
+    record_change(db, "story", row.id, "created", None, after, user, context)
     return row
 
 
 def update_story(*, story_id, payload: StoryPayload, framework, user, db, context):
     row = _editable_story(db, user, story_id)
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "story")
     if payload.items is not None:
         raise DomainError(400, "Use the items action to add items to a story")
     fw = framework_parameter(framework)
     before = _history(db, row, fw)
     if payload.title is not None:
-        row.title = _text(payload.title, max_len=256, label="title", required=True)
+        row.title = clean_text(
+            payload.title, max_len=256, label="title", required=True, single_line=True
+        )
     if payload.summary is not None:
-        row.summary = _text(payload.summary, max_len=20000, label="summary")
+        row.summary = clean_text(payload.summary, max_len=20000, label="summary")
     if payload.status is not None:
         row.status = payload.status
     _assign(db, row, fw, payload)
     row.version += 1
     row.updated_at = _utcnow()
-    _record(db, row, "updated", before, _history(db, row, fw), user, context)
+    record_change(
+        db, "story", row.id, "updated", before, _history(db, row, fw), user, context
+    )
     db.commit()
     return output(db, user, row, fw)
 
 
 def delete_story(*, story_id, expected_version, user, db, context):
     row = _editable_story(db, user, story_id)
-    _version(row, expected_version)
-    _record(db, row, "deleted", summary(row), None, user, context)
+    require_version(row.version, expected_version, "story")
+    record_change(db, "story", row.id, "deleted", summary(row), None, user, context)
     # Items and links cascade with the story; its comment threads go with it
     # through the database's trigger.
     db.delete(row)
@@ -815,7 +781,7 @@ def delete_story(*, story_id, expected_version, user, db, context):
 
 def add_items(*, story_id, payload: ItemsPayload, framework, user, db, context):
     row = _editable_story(db, user, story_id)
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "story")
     added = _add_items(db, user, row, payload.items)
     row.version += 1
     row.updated_at = _utcnow()
@@ -849,12 +815,12 @@ def update_item(
     *, story_id, item_id, payload: ItemPayload, framework, user, db, context
 ):
     row = _editable_story(db, user, story_id)
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "story")
     item = _item_or_404(db, row, item_id)
     if payload.label is not None:
-        item.label = _text(payload.label, max_len=256, label="label")
+        item.label = clean_text(payload.label, max_len=256, label="label")
     if payload.note is not None:
-        item.note = _text(payload.note, max_len=4000, label="note")
+        item.note = clean_text(payload.note, max_len=4000, label="note")
     if payload.clear_occurred_at:
         item.occurred_at = None
     elif payload.occurred_at is not None:
@@ -877,7 +843,7 @@ def update_item(
 
 def remove_item(*, story_id, item_id, expected_version, framework, user, db, context):
     row = _editable_story(db, user, story_id)
-    _version(row, expected_version)
+    require_version(row.version, expected_version, "story")
     item = _item_or_404(db, row, item_id)
     db.query(StoryLink).filter(
         StoryLink.story_id == row.id,
@@ -895,7 +861,7 @@ def remove_item(*, story_id, item_id, expected_version, framework, user, db, con
 def save_layout(*, story_id, payload: LayoutPayload, framework, user, db, context):
     """Replace box positions and links; every id must belong to this story."""
     row = _editable_story(db, user, story_id)
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "story")
     items = {
         item.id: item
         for item in db.query(StoryItem).filter(StoryItem.story_id == row.id).all()
@@ -924,7 +890,7 @@ def save_layout(*, story_id, payload: LayoutPayload, framework, user, db, contex
                 story_id=row.id,
                 from_item_id=link.from_item_id,
                 to_item_id=link.to_item_id,
-                label=_text(link.label, max_len=128, label="link label"),
+                label=clean_text(link.label, max_len=128, label="link label"),
             )
         )
     row.version += 1

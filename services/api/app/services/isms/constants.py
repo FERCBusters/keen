@@ -2,19 +2,7 @@
 
 from __future__ import annotations
 
-from app.db.models import (
-    IsmsAccessControlMatrixEntry,
-    IsmsDocument,
-    IsmsEffectivenessMeasure,
-    IsmsEffectivenessMetricEntry,
-    IsmsLegalItem,
-    IsmsLicense,
-    IsmsMeeting,
-    IsmsObjective,
-    IsmsOrgNode,
-    IsmsSwot,
-    RiskAsset,
-)
+from app.services.record_types import BY_KEY
 
 ISMS_MANAGE_PERMISSION = "isms.manage"
 
@@ -96,25 +84,21 @@ ISMS_SECTION_ALIASES = {
 }
 
 
+# The ISMS records framework controls and clauses link to, by the name the
+# links store, with each one's model and the name its changelog stores.
 ENTITY_TYPES = {
-    "swot": (IsmsSwot, "isms_swot"),
-    "objective": (IsmsObjective, "isms_objective"),
-    "document": (IsmsDocument, "isms_document"),
-    "org_node": (IsmsOrgNode, "isms_org_node"),
-    "asset": (RiskAsset, "isms_asset"),
-    "license": (IsmsLicense, "isms_license"),
-    "access_control_matrix": (
-        IsmsAccessControlMatrixEntry,
-        "isms_access_control_matrix",
-    ),
-    "meeting": (IsmsMeeting, "isms_meeting"),
-    "legal_item": (IsmsLegalItem, "isms_legal_item"),
-    "effectiveness_measure": (
-        IsmsEffectivenessMeasure,
-        "isms_effectiveness_measure",
-    ),
-    "effectiveness_metric": (
-        IsmsEffectivenessMetricEntry,
-        "isms_effectiveness_metric",
-    ),
+    key: (BY_KEY[key].model, BY_KEY[key].entity_type)
+    for key in (
+        "swot",
+        "objective",
+        "document",
+        "org_node",
+        "asset",
+        "license",
+        "access_control_matrix",
+        "meeting",
+        "legal_item",
+        "effectiveness_measure",
+        "effectiveness_metric",
+    )
 }

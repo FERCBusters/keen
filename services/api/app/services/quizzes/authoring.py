@@ -25,6 +25,7 @@ from app.db.models import (
     QuizRound,
     User,
 )
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 from app.services.isms.serializers import _linked_controls
 from app.services.schedules import revise_schedule
@@ -34,7 +35,6 @@ from .audience import audience_out, audience_size, queue_invitations
 from .common import (
     quiz_or_404,
     quiz_snapshot,
-    record_quiz_change,
     result_ready,
     schedule_out,
 )
@@ -241,7 +241,9 @@ def create_quiz(
     create_measure(db, quiz, controls=payload.controls, user=user, context=context)
     db.add(quiz)
     db.flush()
-    record_quiz_change(db, quiz, "created", None, quiz_snapshot(quiz), user, context)
+    record_change(
+        db, "quiz", quiz.id, "created", None, quiz_snapshot(quiz), user, context
+    )
     db.commit()
     db.refresh(quiz)
     return quiz_out(db, quiz, manager=True)
@@ -282,7 +284,9 @@ def update_quiz(
     )
     controls = payload.controls if "controls" in fields else None
     sync_measure(db, quiz, controls=controls, user=user, context=context)
-    record_quiz_change(db, quiz, "updated", before, quiz_snapshot(quiz), user, context)
+    record_change(
+        db, "quiz", quiz.id, "updated", before, quiz_snapshot(quiz), user, context
+    )
     db.commit()
     if opened is not None:
         queue_invitations([opened.id])
@@ -322,7 +326,9 @@ def delete_quiz(
             status_code=409,
             detail="People have sat this quiz; archive it to keep their results",
         )
-    record_quiz_change(db, quiz, "deleted", quiz_snapshot(quiz), None, user, context)
+    record_change(
+        db, "quiz", quiz.id, "deleted", quiz_snapshot(quiz), None, user, context
+    )
     measure = quiz.measure
     db.delete(quiz)
     db.flush()
@@ -418,7 +424,9 @@ def replace_questions(
         kept.append(question)
     quiz.questions = kept
     db.flush()
-    record_quiz_change(db, quiz, "updated", before, quiz_snapshot(quiz), user, context)
+    record_change(
+        db, "quiz", quiz.id, "updated", before, quiz_snapshot(quiz), user, context
+    )
     db.commit()
     db.refresh(quiz)
     return quiz_out(db, quiz, manager=True)

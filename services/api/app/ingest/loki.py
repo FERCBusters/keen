@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx2 as httpx
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.security.errors import collection_error
 from mosp.security.json_shape import decode_json
 from sqlalchemy.orm import Session
@@ -321,9 +321,7 @@ def ingest_loki_once(
             {
                 "last_reset_at": now.isoformat(),
                 "last_reset_reason": "loki query range exceeded configured maximum",
-                "last_reset_previous_cursor": (
-                    cur_last_ts.isoformat() if cur_last_ts else None
-                ),
+                "last_reset_previous_cursor": (iso_or_none(cur_last_ts)),
                 "last_reset_max_query_range_hours": max_query_range_hours,
             }
         )
@@ -339,7 +337,7 @@ def ingest_loki_once(
             "reason": "cursor was older than the configured Loki query range limit",
             "requested_range_seconds": requested_seconds,
             "max_query_range_seconds": max_seconds,
-            "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+            "cursor_last_ts": iso_or_none(cur.last_ts),
         }
 
     severity = (
@@ -550,9 +548,7 @@ def ingest_loki_once(
                     "created_events": chunk_created_events,
                     "created_artifacts": chunk_created_artifacts,
                     "created_mappings": chunk_created_mappings,
-                    "advanced_cursor_to": (
-                        cur.last_ts.isoformat() if cur.last_ts else None
-                    ),
+                    "advanced_cursor_to": (iso_or_none(cur.last_ts)),
                 }
             )
 
@@ -571,7 +567,7 @@ def ingest_loki_once(
         "created_artifacts": created_artifacts,
         "created_mappings": created_mappings,
         "invalid_records": reader.invalid,
-        "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+        "cursor_last_ts": iso_or_none(cur.last_ts),
         "strategy": overlong_strategy,
         "caught_up": caught_up,
         "chunks_processed": processed_chunks,

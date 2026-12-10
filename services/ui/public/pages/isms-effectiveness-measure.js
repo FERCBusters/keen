@@ -444,7 +444,7 @@ async function load() {
       `/api/v1/isms/effectiveness-measures/${encodeURIComponent(measureId)}?framework=${encodeURIComponent(framework)}`,
     );
     renderMeasure(row);
-    markRecordNotificationsRead('measure', row.id);
+    markRecordNotificationsRead('effectiveness_measure', row.id);
     const metricData = await apiGet(
       `/api/v1/isms/effectiveness-measures/${encodeURIComponent(measureId)}/metrics?framework=${encodeURIComponent(framework)}`,
     );

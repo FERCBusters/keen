@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.core.valkey import get_valkey
 from mosp.security.encoding import digest
 from mosp.security.regex import UNMATCHABLE, compile_pattern, scan_pattern
@@ -751,7 +751,7 @@ def _item(row: RuleSuggestion, events: dict, users: dict) -> dict:
             if sample.get("id") in events
         ],
         "rule_id": row.rule_id,
-        "decided_at": row.decided_at.isoformat() if row.decided_at else None,
+        "decided_at": iso_or_none(row.decided_at),
         "decided_by": users.get(row.decided_by),
         "updated_at": row.updated_at.isoformat(),
     }

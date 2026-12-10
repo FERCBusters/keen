@@ -8,8 +8,9 @@ import uuid
 from datetime import date
 from typing import Any
 
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.security.csv import spreadsheet_cell
+from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func
@@ -23,7 +24,7 @@ from app.db.models import (
     RiskRegisterSettings,
 )
 from app.services.entity_changelog import (
-    record_entity_changelog,
+    record_change,
     risk_changelog_state,
 )
 from app.services.frameworks import framework_parameter
@@ -139,9 +140,7 @@ def _register_out(db, row, framework, *, readable: bool):
         "treatment_plan",
     ):
         item[field] = getattr(row, field)
-    item["treatment_due_at"] = (
-        row.treatment_due_at.isoformat() if row.treatment_due_at else None
-    )
+    item["treatment_due_at"] = iso_or_none(row.treatment_due_at)
     item["register_inherent_score"] = _score(
         row.register_likelihood, row.register_impact
     )
@@ -187,7 +186,14 @@ def update_settings(*, payload: RegisterThresholds, user, db: Session):
     return _settings(db)
 
 
-def rate_risk(*, risk_id: uuid.UUID, payload: RegisterRating, user, db: Session):
+def rate_risk(
+    *,
+    risk_id: uuid.UUID,
+    payload: RegisterRating,
+    user,
+    db: Session,
+    context: ChangeContext | None,
+):
     row = _risk_or_404(db, str(risk_id))
     if payload.treatment_strategy not in TREATMENT_STRATEGIES:
         raise DomainError(400, "Invalid treatment strategy")
@@ -205,18 +211,15 @@ def rate_risk(*, risk_id: uuid.UUID, payload: RegisterRating, user, db: Session)
     )
     db.add(row)
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="risk",
-        entity_id=row.id,
-        action="updated",
-        before=before,
-        after=_register_out(
-            db, row, "iso_27001_2022", readable=can_read_isms(db, user)
-        ),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/risks/{risk_id}/register",
+        "risk",
+        row.id,
+        "updated",
+        before,
+        _register_out(db, row, "iso_27001_2022", readable=can_read_isms(db, user)),
+        user,
+        context,
     )
     db.commit()
     return _register_out(db, row, "iso_27001_2022", readable=can_read_isms(db, user))
@@ -325,7 +328,12 @@ def remove_library(*, item_id: uuid.UUID, user, db: Session):
 
 
 def import_register(
-    *, raw: bytes, framework: str = "iso_27001_2022", user, db: Session
+    *,
+    raw: bytes,
+    framework: str = "iso_27001_2022",
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     fw = framework_parameter(framework)
     if len(raw) > 2_000_000:
@@ -409,16 +417,15 @@ def import_register(
             if payload.controls or payload.clauses:
                 linked_risk_ids.append(row.id)
             db.flush()  # the recorded state reads the new links
-            record_entity_changelog(
+            record_change(
                 db,
-                entity_type="risk",
-                entity_id=row.id,
-                action="created",
-                before=None,
-                after=risk_changelog_state(db, row, framework=fw),
-                user=user,
-                request_method="POST",
-                request_path="/v1/risks/register/import.csv",
+                "risk",
+                row.id,
+                "created",
+                None,
+                risk_changelog_state(db, row, framework=fw),
+                user,
+                context,
                 changed_at=imported_at,
             )
     except (ValueError, DomainError, TypeError, ValidationError) as exc:

@@ -15,8 +15,9 @@ from datetime import datetime, timedelta
 
 from mosp.core.datetime_utils import iso_utc, utc_now_naive
 from mosp.security.auth import ROLE_ADMIN
-from mosp.security.permissions import has_permission
+from mosp.security.permissions import permission_refused
 from mosp.security.roles import compute_effective_role
+from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from pydantic import Field
 from sqlalchemy import func
@@ -32,11 +33,12 @@ from app.db.models import (
 from app.ingest.cloud import KEYS
 from app.ingest.cloud import provider as cloud_provider
 from app.ingest.cloud.base import REASONS, held_record
-from app.ingest.cloud.runner import activity_read_to, enabled, scope_asset
-from app.services import posture_risks
+from app.ingest.cloud.runner import activity_read_to, enabled, provider_row, scope_asset
+from app.services import ingestion_pause, posture_risks
 from app.services.event_payloads import without_payloads
 from app.services.features import state as feature_state
 from app.services.frameworks import framework_parameter
+from app.services.isms.access import require_posture_read
 
 ACTIVITY_SHOWN = 20
 # One refresh request per provider in this window.
@@ -44,11 +46,7 @@ REFRESH_SPACING = timedelta(minutes=2)
 
 
 def _require_read(db, user):
-    # Posture is derived evidence; Vendor access alone never discloses it.
-    from app.services.isms.access import can_read_isms
-
-    if not can_read_isms(db, user) or not has_permission(db, user, "events.read"):
-        raise DomainError(403, "ISMS read access and events.read are required")
+    require_posture_read(db, user)
     feature_state(db).require("vendors", "evidence")
 
 
@@ -285,10 +283,8 @@ NOT_QUEUED = (
 def _claim(db, row: CloudProvider, now) -> bool:
     """Whether a refresh of the provider may be queued now; claims the
     request window when it may. The caller holds the row's lock."""
-    from app.services.ingestion_pause import is_paused
-
     provider = cloud_provider(row.provider)
-    if not enabled(provider) or is_paused(db, provider.key):
+    if not enabled(provider) or ingestion_pause.is_paused(db, provider.key):
         return False
     if row.refresh_requested_at and now - row.refresh_requested_at < REFRESH_SPACING:
         return False
@@ -332,8 +328,6 @@ def run_provider(*, db, key: str) -> dict:
     """Queue one provider's refresh and activity read from Admin's ingest
     runners, before any Vendor shows it. The route admits administrators
     only, and the same request window applies as on the Vendor page."""
-    from app.ingest.cloud.runner import provider_row
-
     if key not in KEYS:
         raise DomainError(404, "Cloud provider not found")
     provider = cloud_provider(key)
@@ -359,11 +353,13 @@ class CloudRiskInput(posture_risks.PostureRiskInput):
     subject_key: str = Field(default="", max_length=256)
 
 
-def create_cloud_risk(*, db, user, vendor_id, body: CloudRiskInput):
+def create_cloud_risk(
+    *, db, user, vendor_id, body: CloudRiskInput, context: ChangeContext | None
+):
     """Record a risk for a cloud check, or one subject within it."""
     _require_read(db, user)
     if not posture_risks.can_record(db, user):
-        raise DomainError(403, "risk.manage is required to record a risk")
+        raise permission_refused("risk.manage")
     feature_state(db).require("risk_cia")
     _vendor(db, vendor_id)
     row = db.get(CloudProvider, body.provider)
@@ -401,7 +397,7 @@ def create_cloud_risk(*, db, user, vendor_id, body: CloudRiskInput):
             db, [check["event_id"]] if check.get("event_id") else [], framework
         ),
         framework=framework,
-        request_path=f"/v1/isms/vendors/{vendor_id}/cloud-posture/risks",
+        context=context,
     )
     db.commit()
     return {"risk_id": str(risk.id), "asset_id": str(asset.id)}

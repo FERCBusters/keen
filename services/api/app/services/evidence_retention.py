@@ -14,6 +14,7 @@ from mosp.core.task_deadline import TIME_LIMITS
 from mosp.core.valkey import get_valkey
 from sqlalchemy import bindparam, text
 
+from app.db.models import Event
 from app.db.session import SessionLocal, queue_stored_objects
 from app.services.control_evidence_stats import clear_stats_caches
 from app.storage.s3 import delete_stored_object
@@ -59,8 +60,6 @@ def is_referenced(db, event_id) -> bool:
     Uses the retention predicate's own reference checks, so callers deleting an
     event outside retention keep the same audit and lineage guarantees.
     """
-    from app.db.models import Event
-
     statement = text(
         # UNREFERENCED is a module constant; the event id is bound.
         f"SELECT 1 FROM events e WHERE e.id = :event_id AND NOT ({UNREFERENCED})"  # noqa: S608
@@ -77,8 +76,6 @@ def oldest_deletable(db, source: str, clock):
     between are deleted evidence, not silence. The source and timestamp index
     reads the events in order and stops at the first one retention may delete.
     """
-    from app.db.models import Event
-
     statement = text(
         # UNPROTECTED is a module constant; the source and clock are bound.
         "SELECT e.timestamp FROM events e WHERE e.source = :source"  # noqa: S608

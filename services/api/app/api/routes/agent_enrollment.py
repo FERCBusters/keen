@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.agents import server_keys
+from app.agents.credentials import live_only
 from app.db.session import get_db
 from app.services import agent_enrollment as service
 from app.services.agent_enrollment import Enrollment, ProfileInput, Renewal
@@ -78,8 +79,6 @@ def _open_enrollment(request, body, db):
 async def enroll(request: Request, db: Session = Depends(get_db)):
     """Bind an agent key. The request, credential included, is encrypted to
     KEEN, and the grant is encrypted with the key the agent sent inside it."""
-    from app.agents.credentials import live_only
-
     from .agents import bounded_body, sealed
 
     live_only()
@@ -96,8 +95,6 @@ async def enroll(request: Request, db: Session = Depends(get_db)):
 def server_key(response: Response, db: Session = Depends(get_db)):
     """KEEN's identity key and its signed current encryption key. Agents check
     the identity against the fingerprint in their credential before use."""
-    from app.agents.credentials import live_only
-
     live_only()
     response.headers["Cache-Control"] = "no-store"
     return service.server_key_document(db=db)
@@ -105,8 +102,6 @@ def server_key(response: Response, db: Session = Depends(get_db)):
 
 @router.post("/v1/agents/renew")
 async def renew(request: Request, db: Session = Depends(get_db)):
-    from app.agents.credentials import live_only
-
     from .agents import authenticate_agent, bounded_body, sealed
 
     live_only()

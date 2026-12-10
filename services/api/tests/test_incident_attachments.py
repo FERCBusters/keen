@@ -349,7 +349,7 @@ def test_a_failed_save_leaves_its_objects_for_cleanup(world, files, monkeypatch)
     def broken(*args, **kwargs):
         raise RuntimeError("changelog unavailable")
 
-    monkeypatch.setattr(service, "_record", broken)
+    monkeypatch.setattr(service, "record_change", broken)
     failed = files.attach(files.manager, ("report.pdf", PDF, "application/pdf"))
     assert failed.status_code == 500
     assert files.rows() == []

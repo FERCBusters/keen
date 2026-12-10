@@ -68,7 +68,7 @@ def test_record_details_need_isms_read_whoever_calls_them(registers, kind):
         )
     assert (refused.value.status_code, refused.value.detail) == (
         403,
-        "ISMS read access required",
+        "isms.read permission required",
     )
     # Risk readers read ISMS records, as the route guard admits them.
     risk_reader = keen.user("risk.read")
@@ -116,7 +116,7 @@ def test_recording_a_cloud_risk_needs_risk_manage_beyond_isms_management(keen, c
     refused = manager.post(path, json=body, headers=unsafe(manager))
     assert (refused.status_code, refused.json()["detail"]) == (
         403,
-        "risk.manage is required to record a risk",
+        "risk.manage permission required",
     )
     keen.db.expire_all()
     assert keen.db.query(Risk).count() == 0

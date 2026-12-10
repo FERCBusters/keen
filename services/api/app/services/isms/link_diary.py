@@ -47,6 +47,7 @@ from app.security.diary_visibility import (
     LINK_ENTRY_SYSTEM,
     link_entry_external_id,
 )
+from app.services import record_types
 from app.services.control_refs import CLAUSE_ROW_TYPE
 from app.services.evidence_retention import is_referenced, queue_object
 from app.services.ingestion_pause import purge_pause_status
@@ -61,6 +62,9 @@ _ACTION = "isms_link"
 _MAX_LISTED_REFS = 100
 _MAX_DETAIL_TEXT = 4096
 
+# The diary names each record in its own words. These are stored in each
+# entry, and a save compares the stored entry with the one it would write, so
+# a new wording would add a revision to every entry.
 _LABELS = {
     "swot": "SWOT",
     "objective": "Objective",
@@ -72,24 +76,10 @@ _LABELS = {
     "legal_item": "Legal register item",
     "risk": "Risk",
 }
-# Record pages take only the record UUID. Organisation chart nodes have no
-# page of their own, so their entries open the organisation chart.
-_RECORD_PAGES = {
-    "swot": "/swot.html?id={id}",
-    "objective": "/isms-objective.html?id={id}",
-    "document": "/isms-document.html?id={id}",
-    "asset": "/isms-asset.html?id={id}",
-    "meeting": "/isms-meeting.html?id={id}",
-    "effectiveness_measure": "/isms-effectiveness-measure.html?id={id}",
-    "legal_item": "/legal-register.html?id={id}",
-    "risk": "/risk.html?id={id}",
-}
-# Risks keep their control links in a table of their own.
 # Risks keep their control and clause links in their own tables.
 _DIRECT_LINKS: dict[str, tuple[type[RiskControlLink], type[RiskClauseLink]]] = {
     "risk": (RiskControlLink, RiskClauseLink),
 }
-_SECTION_PAGES = {"org_node": "/isms.html?tab=org"}
 
 _PURGE_PAUSED = (
     "Framework link changes are paused while an evidence purge runs and for "
@@ -104,10 +94,8 @@ def _record_type(entity_type: str) -> str:
 
 
 def _record_url(entity_type: str, entity_id: uuid.UUID) -> str:
-    page = _RECORD_PAGES.get(entity_type)
-    if page:
-        return page.format(id=entity_id)
-    return _SECTION_PAGES[entity_type]
+    """The record's page. Organisation chart nodes open the chart."""
+    return record_types.page(entity_type, entity_id)
 
 
 def _ref_text(refs: list[str]) -> str:

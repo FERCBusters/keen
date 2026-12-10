@@ -23,7 +23,7 @@ from app.db.models import (
     StoryLink,
 )
 from app.services.control_refs import clause_by_id_or_ref, control_by_id_or_ref
-from app.services.entity_changelog import record_entity_changelog
+from app.services.entity_changelog import record_change
 from app.services.stories import MARGIN, summary
 
 # An item: (name, kind, record key, label, note, column, row). A note names
@@ -623,16 +623,17 @@ def seed_stories(seeder, events, docs, assets, risks, objectives, legal):
             )
         if created:
             _assign(seeder, story, spec)
-            record_entity_changelog(
+            record_change(
                 db,
-                entity_type="story",
-                entity_id=story.id,
-                action="created",
-                before=None,
-                after={
+                "story",
+                story.id,
+                "created",
+                None,
+                {
                     **summary(story, item_count=len(spec["items"])),
                     "source": "fictional_demo_seed",
                 },
-                user=seeder.user,
+                seeder.user,
+                None,
                 changed_at=story.created_at,
             )

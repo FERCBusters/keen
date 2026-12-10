@@ -326,7 +326,7 @@ class ManagedConfigurationTests(unittest.TestCase):
             _save(DB(), "jenkins", {"jobs": []}, 1, SimpleNamespace(id="admin"))
         self.assertEqual(
             (error.exception.status_code, error.exception.detail),
-            (409, "Configuration changed in another session. Reload before saving."),
+            (409, "This configuration changed. Reload before saving."),
         )
 
     def test_connector_checks_rss_url_and_tls(self):

@@ -12,9 +12,10 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.db.models import IsmsObjective, User
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 
-from .common import _by_id_or_404, _list_response, _record
+from .common import _by_id_or_404, _list_response
 from .constants import OBJECTIVE_STATUSES
 from .mutations import _apply_links, _delete_entity_links, _replace_objective_resources
 from .schemas import ObjectivePayload
@@ -65,7 +66,7 @@ def create_objective(
     _replace_objective_resources(db, row, payload.resource_user_ids or [])
     _apply_links(db, "objective", row.id, fw, payload, user)
     after = _objective_out(db, row, fw)
-    _record(db, "objective", row, "created", None, after, user, context)
+    record_change(db, "objective", row.id, "created", None, after, user, context)
     db.commit()
     db.refresh(row)
     return _objective_out(db, row, fw)
@@ -172,7 +173,7 @@ def update_objective(
     _validate_dates(row)
     _apply_links(db, "objective", row.id, fw, payload, user)
     after = _objective_out(db, row, fw)
-    _record(db, "objective", row, "updated", before, after, user, context)
+    record_change(db, "objective", row.id, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
     return _objective_out(db, row, fw)
@@ -189,7 +190,7 @@ def delete_objective(
     fw = framework_parameter(framework)
     row = _by_id_or_404(db, IsmsObjective, objective_id, "Objective")
     before = _objective_out(db, row, fw)
-    _record(db, "objective", row, "deleted", before, None, user, context)
+    record_change(db, "objective", row.id, "deleted", before, None, user, context)
     _delete_entity_links(db, "objective", row.id, fw)
     db.delete(row)
     db.commit()

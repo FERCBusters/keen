@@ -14,10 +14,10 @@ import tracemalloc
 
 import pytest
 import regex
+from app.mapping import rules as mapping_rules
 from app.mapping.rules import evaluate_by_framework, parse_rules
 from app.services.managed_configurations import _validate_regex
 from app.services.rule_sources import reads_source
-from mosp.security import regex as regex_boundary
 from mosp.security.redaction import mask_event_data_str, redact_bytes, redact_str
 from mosp.security.regex import (
     SCAN_REPEATS_HELD,
@@ -452,7 +452,7 @@ def test_a_rule_whose_pattern_cannot_compile_never_stops_the_other_rules(
     # The shared parser refuses the pattern, so the rule is skipped.
     assert [rule.id for rule in parse_rules(document)] == ["ordinary"]
     # A rule that reached matching anyway is contained to itself.
-    monkeypatch.setattr(regex_boundary, "validate_pattern", lambda pattern: None)
+    monkeypatch.setattr(mapping_rules, "validate_pattern", lambda pattern: None)
     saved_earlier = parse_rules(document)
     monkeypatch.undo()
     assert [rule.id for rule in saved_earlier] == ["uncompilable", "ordinary"]

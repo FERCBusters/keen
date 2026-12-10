@@ -8,7 +8,7 @@ import os
 import uuid
 from datetime import date, datetime, time, timezone
 
-from mosp.core.datetime_utils import to_utc_naive, utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, to_utc_naive, utc_now_naive
 from mosp.core.identifiers import try_uuid as _try_uuid
 from mosp.security.auth import ROLE_ADMIN, ROLE_NORMAL
 from mosp.security.permissions import (
@@ -23,6 +23,7 @@ from mosp.security.roles import (
     lock_admin_changes,
     normalize_role,
 )
+from mosp.security.urls import checked_link
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from sqlalchemy import desc, distinct, func
@@ -30,7 +31,6 @@ from sqlalchemy.orm import Session
 
 from app.core.cache import cache_delete_prefix
 from app.core.config import settings
-from app.core.references import absolute_http_url
 from app.db.models import (
     Artifact,
     AuditLog,
@@ -47,6 +47,7 @@ from app.db.models import (
     user_groups,
 )
 from app.db.session import track_unpublished_object
+from app.ingest import connections as ingest_connections
 from app.ingest import registry
 from app.ingest.bookstack import apply_bookstack_config_mappings
 from app.ingest.cloud import providers as cloud_providers
@@ -69,6 +70,7 @@ from app.schemas import (
     PermissionOut,
     UpstreamUrlPayload,
 )
+from app.services import ingestion_pause
 from app.services.control_evidence_stats import (
     clear_stats_caches,
     rebuild_framework_event_stats,
@@ -80,8 +82,9 @@ from app.services.entity_changelog import (
     clause_changelog_state,
     control_changelog_state,
     list_entity_changelogs,
-    record_entity_changelog,
+    record_change,
 )
+from app.services.frameworks import upstream_url
 from app.services.presentation import (
     normalize_diary_details as _normalize_diary_details,
 )
@@ -123,41 +126,6 @@ def _is_intermediate_clause_parent(db: Session, clause: FrameworkClause) -> bool
     )
 
 
-def _validate_upstream_url(raw: str | None) -> str | None:
-    value = (raw or "").strip()
-    if not value:
-        return None
-    if absolute_http_url(value) is None:
-        raise DomainError(
-            status_code=400, detail="upstream_url must start with http:// or https://"
-        )
-    return value
-
-
-def _validate_clause_evidence_url(raw: str | None) -> str | None:
-    value = (raw or "").strip()
-    if not value:
-        return None
-    # Browsers read a backslash as "/" and drop tabs and newlines, so such a path
-    # can resolve off-site while looking local.
-    if "\\" in value or any(ord(c) < 32 or ord(c) == 127 for c in value):
-        raise DomainError(
-            status_code=400,
-            detail="Evidence URLs must not contain backslashes or control characters",
-        )
-    lowered = value.lower()
-    if lowered.startswith(("javascript:", "data:", "vbscript:")) or value.startswith(
-        "//"
-    ):
-        raise DomainError(status_code=400, detail="Unsupported evidence URL scheme")
-    if value.startswith("/") or lowered.startswith(("https://", "http://")):
-        return value
-    raise DomainError(
-        status_code=400,
-        detail="Evidence URLs must start with http://, https://, or / for Keen pages",
-    )
-
-
 def _validate_clause_evidence_title(raw: str | None, fallback_url: str) -> str:
     # The request schema bounds the title's length.
     title = (raw or "").strip()
@@ -174,7 +142,11 @@ def _validate_clause_evidence_mappings(
         {"title": item.title, "url": item.url} for item in payload.evidence_mappings
     ]
     for raw in rows:
-        url = _validate_clause_evidence_url(raw.get("url"))
+        url = checked_link(
+            raw.get("url"),
+            refusal="Evidence URLs must start with http://, https://, or / for Keen pages",
+            allow_relative=True,
+        )
         if not url or url in seen:
             continue
         title = _validate_clause_evidence_title(raw.get("title"), url)
@@ -195,7 +167,12 @@ def _set_metadata_url(obj, upstream_url: str | None) -> None:
 
 
 def admin_update_control_clauses(
-    *, control_id: str, payload: ControlClauseLinksPayload, user, db: Session
+    *,
+    control_id: str,
+    payload: ControlClauseLinksPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     cid = _try_uuid(control_id)
     if not cid:
@@ -269,28 +246,26 @@ def admin_update_control_clauses(
             )
         )
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="control",
-        entity_id=control.id,
-        action="updated",
-        before=before_control,
-        after=control_changelog_state(db, control.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/admin/controls/{control_id}/clauses",
+        "control",
+        control.id,
+        "updated",
+        before_control,
+        control_changelog_state(db, control.id),
+        user,
+        context,
     )
     for affected_clause_id, before_clause in before_clause_states.items():
-        record_entity_changelog(
+        record_change(
             db,
-            entity_type="clause",
-            entity_id=affected_clause_id,
-            action="updated",
-            before=before_clause,
-            after=clause_changelog_state(db, affected_clause_id),
-            user=user,
-            request_method="PATCH",
-            request_path=f"/v1/admin/controls/{control_id}/clauses",
+            "clause",
+            affected_clause_id,
+            "updated",
+            before_clause,
+            clause_changelog_state(db, affected_clause_id),
+            user,
+            context,
         )
     db.commit()
     cache_delete_prefix()
@@ -298,7 +273,12 @@ def admin_update_control_clauses(
 
 
 def admin_update_control_upstream_url(
-    *, control_id: str, payload: UpstreamUrlPayload, user, db: Session
+    *,
+    control_id: str,
+    payload: UpstreamUrlPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     cid = _try_uuid(control_id)
     if not cid:
@@ -307,27 +287,31 @@ def admin_update_control_upstream_url(
     if not control:
         raise DomainError(status_code=404, detail="Control not found")
     before_control = control_changelog_state(db, control)
-    url = _validate_upstream_url(payload.upstream_url)
+    url = upstream_url(payload.upstream_url)
     _set_metadata_url(control, url)
     db.add(control)
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="control",
-        entity_id=control.id,
-        action="updated",
-        before=before_control,
-        after=control_changelog_state(db, control.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/admin/controls/{control_id}/upstream-url",
+        "control",
+        control.id,
+        "updated",
+        before_control,
+        control_changelog_state(db, control.id),
+        user,
+        context,
     )
     db.commit()
     return {"ok": True, "upstream_url": url}
 
 
 def admin_update_clause_upstream_url(
-    *, clause_id: str, payload: UpstreamUrlPayload, user, db: Session
+    *,
+    clause_id: str,
+    payload: UpstreamUrlPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     cid = _try_uuid(clause_id)
     if not cid:
@@ -336,27 +320,31 @@ def admin_update_clause_upstream_url(
     if not clause:
         raise DomainError(status_code=404, detail="Clause not found")
     before_clause = clause_changelog_state(db, clause)
-    url = _validate_upstream_url(payload.upstream_url)
+    url = upstream_url(payload.upstream_url)
     _set_metadata_url(clause, url)
     db.add(clause)
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="clause",
-        entity_id=clause.id,
-        action="updated",
-        before=before_clause,
-        after=clause_changelog_state(db, clause.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/admin/clauses/{clause_id}/upstream-url",
+        "clause",
+        clause.id,
+        "updated",
+        before_clause,
+        clause_changelog_state(db, clause.id),
+        user,
+        context,
     )
     db.commit()
     return {"ok": True, "upstream_url": url}
 
 
 def admin_update_clause_evidence_urls(
-    *, clause_id: str, payload: ClauseEvidenceUrlsPayload, user, db: Session
+    *,
+    clause_id: str,
+    payload: ClauseEvidenceUrlsPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     cid = _try_uuid(clause_id)
     if not cid:
@@ -375,16 +363,15 @@ def admin_update_clause_evidence_urls(
     clause.meta = meta
     db.add(clause)
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="clause",
-        entity_id=clause.id,
-        action="updated",
-        before=before_clause,
-        after=clause_changelog_state(db, clause.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/admin/clauses/{clause_id}/evidence-urls",
+        "clause",
+        clause.id,
+        "updated",
+        before_clause,
+        clause_changelog_state(db, clause.id),
+        user,
+        context,
     )
     db.commit()
     return {
@@ -395,7 +382,12 @@ def admin_update_clause_evidence_urls(
 
 
 def admin_update_clause_controls(
-    *, clause_id: str, payload: ClauseControlLinksPayload, user, db: Session
+    *,
+    clause_id: str,
+    payload: ClauseControlLinksPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
 ):
     cid = _try_uuid(clause_id)
     if not cid:
@@ -419,28 +411,26 @@ def admin_update_clause_controls(
         )
         db.flush()
         if deleted:
-            record_entity_changelog(
+            record_change(
                 db,
-                entity_type="clause",
-                entity_id=clause.id,
-                action="updated",
-                before=before_clause,
-                after=clause_changelog_state(db, clause.id),
-                user=user,
-                request_method="PATCH",
-                request_path=f"/v1/admin/clauses/{clause_id}/controls",
+                "clause",
+                clause.id,
+                "updated",
+                before_clause,
+                clause_changelog_state(db, clause.id),
+                user,
+                context,
             )
             for affected_control_id, before_control in before_control_states.items():
-                record_entity_changelog(
+                record_change(
                     db,
-                    entity_type="control",
-                    entity_id=affected_control_id,
-                    action="updated",
-                    before=before_control,
-                    after=control_changelog_state(db, affected_control_id),
-                    user=user,
-                    request_method="PATCH",
-                    request_path=f"/v1/admin/clauses/{clause_id}/controls",
+                    "control",
+                    affected_control_id,
+                    "updated",
+                    before_control,
+                    control_changelog_state(db, affected_control_id),
+                    user,
+                    context,
                 )
         db.commit()
         if deleted:
@@ -506,28 +496,26 @@ def admin_update_clause_controls(
             )
         )
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="clause",
-        entity_id=clause.id,
-        action="updated",
-        before=before_clause,
-        after=clause_changelog_state(db, clause.id),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/admin/clauses/{clause_id}/controls",
+        "clause",
+        clause.id,
+        "updated",
+        before_clause,
+        clause_changelog_state(db, clause.id),
+        user,
+        context,
     )
     for affected_control_id, before_control in before_control_states.items():
-        record_entity_changelog(
+        record_change(
             db,
-            entity_type="control",
-            entity_id=affected_control_id,
-            action="updated",
-            before=before_control,
-            after=control_changelog_state(db, affected_control_id),
-            user=user,
-            request_method="PATCH",
-            request_path=f"/v1/admin/clauses/{clause_id}/controls",
+            "control",
+            affected_control_id,
+            "updated",
+            before_control,
+            control_changelog_state(db, affected_control_id),
+            user,
+            context,
         )
     db.commit()
     cache_delete_prefix()
@@ -535,12 +523,11 @@ def admin_update_clause_controls(
 
 
 def admin_run_imap_ingest(*, user, db: Session):
-    from app.services.ingestion_pause import is_paused
     from app.worker.tasks import dispatch_imap_task
 
     if not settings.imap_enabled or settings.demo_mode:
         raise DomainError(409, "IMAP collection is disabled")
-    if is_paused(db, "imap"):
+    if ingestion_pause.is_paused(db, "imap"):
         raise DomainError(409, "IMAP ingestion is paused")
     # Only dispatch on the request path; mail is collected by the isolated worker.
     task = dispatch_imap_task.apply_async(expires=240)
@@ -553,7 +540,6 @@ def admin_run_imap_ingest(*, user, db: Session):
 
 def admin_run_ingest(*, source: str, user, db: Session):
     """Queue a collection of every connection of one source type."""
-    from app.services.ingestion_pause import is_paused
     from app.worker import tasks
 
     if source == "imap":
@@ -565,7 +551,7 @@ def admin_run_ingest(*, source: str, user, db: Session):
         raise DomainError(409, "Source type is disabled")
     if settings.demo_mode and not declared.demo:
         raise DomainError(409, "Source type is unavailable in demo mode")
-    if is_paused(db, source):
+    if ingestion_pause.is_paused(db, source):
         raise DomainError(409, "Ingestion is paused")
     task = tasks.COLLECTION_TASKS[source].apply_async(expires=300)
     return {
@@ -587,19 +573,19 @@ def admin_reset_loki_cursors(
     now = datetime.now(timezone.utc)
     raw_query_name = (query_name or "").strip()
 
-    from app.ingest.connections import connection_scope, connections, namespace
-
     selected = [
-        c for c in connections(db, "loki") if not connection_id or c.id == connection_id
+        c
+        for c in ingest_connections.connections(db, "loki")
+        if not connection_id or c.id == connection_id
     ]
     if connection_id and not selected:
         raise DomainError(404, "Connection not found")
     cursor_names = []
     for connection in selected:
-        with connection_scope(connection):
+        with ingest_connections.connection_scope(connection):
             if raw_query_name:
                 cursor_names.append(
-                    namespace(
+                    ingest_connections.namespace(
                         raw_query_name
                         if raw_query_name.startswith("loki:")
                         else "loki:" + raw_query_name
@@ -608,7 +594,7 @@ def admin_reset_loki_cursors(
             else:
                 cfg = load_loki_queries(settings.loki_queries_path)
                 cursor_names.extend(
-                    namespace("loki:" + q["name"])
+                    ingest_connections.namespace("loki:" + q["name"])
                     for q in cfg.get("queries", [])
                     if q.get("name")
                 )
@@ -1163,7 +1149,7 @@ def admin_audit_trail(
     items = [
         {
             "id": str(r.id),
-            "ts": r.ts.isoformat() if r.ts else None,
+            "ts": iso_or_none(r.ts),
             "username": r.username,
             "method": r.method,
             "path": r.path,

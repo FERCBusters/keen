@@ -751,7 +751,7 @@ def test_creating_a_suggestion_saves_the_rule_and_maps_past_events(
 
     with pytest.raises(
         DomainError,
-        match=r"^Configuration changed in another session\. Reload before saving\.$",
+        match=r"^This configuration changed\. Reload before saving\.$",
     ) as stale:
         suggestions.apply_suggestion(
             suggestion_id=str(row.id),

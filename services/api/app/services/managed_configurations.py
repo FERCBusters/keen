@@ -2,21 +2,26 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
-from contextlib import AbstractContextManager
+import uuid
+from contextlib import AbstractContextManager, nullcontext
 from copy import deepcopy
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
 from urllib.parse import urlparse
 
 import httpx2 as httpx
 import yaml
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.security.redaction import redact_url
-from mosp.security.regex import scan_pattern
+from mosp.security.regex import scan_pattern, validate_pattern
+from mosp.services.concurrency import require_version, stale
 from mosp.services.errors import DomainError
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -25,15 +30,31 @@ from app.core.config import settings
 from app.core.managed_configuration import load_document
 from app.core.source_meta import get_source_meta
 from app.db.models import (
+    CloudPostureScope,
     ControlItem,
     Event,
+    IntegrationCollector,
+    IntegrationConnection,
+    IntegrationRevision,
+    IntegrationRun,
+    KeenAgent,
     ManagedConfiguration,
     ManagedConfigurationRevision,
+    Mapping,
+    RuleBackfillJob,
     SourceConnection,
+    SourceIngestionState,
     User,
 )
-from app.ingest import registry
+from app.ingest import bookstack, registry
+from app.ingest import connections as ingest_connections
 from app.ingest.bookstack import book_scope
+from app.ingest.cloud import providers as cloud_providers
+from app.ingest.elasticsearch import (
+    ElasticsearchInputError,
+    validate_config,
+    validate_input,
+)
 from app.ingest.webhooks import PROVIDER_NAME, PROVIDER_NAME_HELP
 from app.mapping.collector import collector_id, collector_pointer_filter
 from app.mapping.fields import observed_fields, validate_fields
@@ -49,7 +70,14 @@ from app.mapping.rules import (
     rule_problem,
 )
 from app.security.diary_visibility import diary_filter_condition
+from app.services.control_evidence_stats import (
+    clear_stats_caches,
+    rebuild_framework_event_stats,
+)
+from app.services.control_suggestions import rank_controls
 from app.services.event_payloads import payloads, without_payloads
+from app.services.ingestion_pause import pausable_sources
+from app.services.mapping_provenance import rule_owned_event_ids
 from app.services.rule_sources import distinct_sources, reads_source, rule_sources
 
 
@@ -194,7 +222,6 @@ class ControlSuggestionInput(BaseModel):
 
 def suggest_controls(*, payload: ControlSuggestionInput, db: Session):
     """Explainable catalogue and related-concept suggestions, for human review."""
-    from app.services.control_suggestions import rank_controls
     from app.services.frameworks import list_frameworks
 
     enabled = {item["slug"] for item in list_frameworks(db=db)["items"]}
@@ -285,11 +312,7 @@ def _save(db: Session, name: str, document: dict, version: int, user: Any):
         .with_for_update()
         .one_or_none()
     )
-    current = row.version if row else 0
-    if current != version:
-        raise DomainError(
-            409, "Configuration changed in another session. Reload before saving."
-        )
+    require_version(row.version if row else 0, version, "configuration")
     if row is None:
         row = ManagedConfiguration(
             name=name, document=document, version=1, updated_by=user.id
@@ -311,9 +334,7 @@ def _save(db: Session, name: str, document: dict, version: int, user: Any):
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise DomainError(
-            409, "Configuration changed in another session. Reload before saving."
-        ) from exc
+        raise stale("configuration") from exc
     return {"version": row.version, "document": document}
 
 
@@ -407,8 +428,6 @@ def _validate_connector(name: str, document: dict):
                     "RSS credentials and custom headers require administrator review outside the web editor",
                 )
     if name == "elasticsearch":
-        from app.ingest.elasticsearch import ElasticsearchInputError, validate_config
-
         try:
             validate_config(document)
         except ElasticsearchInputError as exc:
@@ -616,8 +635,6 @@ def _check_linked_collectors(adapter: str, document: dict, db: Session):
 
 def _validate_collection_entry(adapter: str, section: str, entry: dict, key: str):
     if adapter == "elasticsearch":
-        from app.ingest.elasticsearch import ElasticsearchInputError, validate_input
-
         try:
             validate_input(entry)
         except ElasticsearchInputError as exc:
@@ -722,9 +739,8 @@ def get_evidence_definitions(*, db: Session):
                             "version": _version(db, adapter),
                         }
                     )
-    from app.ingest.connections import connections
 
-    for connection in connections(db):
+    for connection in ingest_connections.connections(db):
         if connection.managed_by == "environment":
             continue
         for section in sections.get(connection.source, []):
@@ -780,7 +796,7 @@ def source_catalogue(*, db: Session):
     collectors = definition_data["collectors"]
     rules = definition_data["rules"]
     observed = {
-        key: (int(count), last.isoformat() if last else None)
+        key: (int(count), iso_or_none(last))
         for key, count, last in db.query(
             Event.source, func.count(Event.id), func.max(Event.timestamp)
         )
@@ -819,7 +835,6 @@ def source_catalogue(*, db: Session):
                 ),
             }
         )
-    from app.db.models import KeenAgent
 
     agents_count = db.query(KeenAgent).filter(KeenAgent.enabled.is_(True)).count()
     agent_events, agent_last = observed.get("keen-agent", (0, None))
@@ -835,13 +850,6 @@ def source_catalogue(*, db: Session):
             "description": "Register scoped identities under Admin → Keen Agents.",
         }
     )
-    from app.db.models import (
-        CloudPostureScope,
-        IntegrationCollector,
-        SourceIngestionState,
-    )
-    from app.ingest.cloud import providers as cloud_providers
-    from app.services.ingestion_pause import pausable_sources
 
     pausable = pausable_sources()
 
@@ -922,22 +930,25 @@ def bookstack_catalog(
         raise DomainError(400, "Select a book first")
     if offset < 0 or offset > 100_000:
         raise DomainError(400, "Invalid catalogue offset")
-    from contextlib import nullcontext
-
-    from app.ingest.bookstack import _client
-    from app.ingest.connections import connection_scope, connections, resolve
 
     scope: AbstractContextManager[object] = nullcontext()
     if connection_id:
         connection = next(
-            (c for c in connections(db, "bookstack") if c.id == connection_id), None
+            (
+                c
+                for c in ingest_connections.connections(db, "bookstack")
+                if c.id == connection_id
+            ),
+            None,
         )
         if connection is None:
             raise DomainError(404, "Connection not found")
-        scope = connection_scope(resolve(connection))
+        scope = ingest_connections.connection_scope(
+            ingest_connections.resolve(connection)
+        )
     db.commit()  # No database transaction spans the remote wait.
     try:
-        with scope, _client() as client:
+        with scope, bookstack._client() as client:
             params = {"count": 100, "offset": offset}
             if book_id is not None and kind != "books":
                 params["filter[book_id]"] = book_id
@@ -989,10 +1000,12 @@ def save_evidence_definition(
     adapter, section = payload.adapter, payload.section
     connection = None
     if payload.connection_id and payload.connection_id.startswith("file:"):
-        from app.ingest.connections import connections
-
         managed = next(
-            (c for c in connections(None, adapter) if c.id == payload.connection_id),
+            (
+                c
+                for c in ingest_connections.connections(None, adapter)
+                if c.id == payload.connection_id
+            ),
             None,
         )
         if not managed:
@@ -1041,8 +1054,8 @@ def save_evidence_definition(
         )
         if not connection or connection.source != adapter:
             raise DomainError(400, "Choose a connection belonging to this source")
-        if section != "source" and connection.version != payload.connector_version:
-            raise DomainError(409, "Connection changed; reload before saving")
+        if section != "source":
+            require_version(connection.version, payload.connector_version, "connection")
     if payload.connection_id:
         payload.rule.setdefault("when", {})["connection_id"] = payload.connection_id
     if section == "source":
@@ -1164,11 +1177,14 @@ def save_evidence_definition(
             .with_for_update()
             .one_or_none()
         )
-        if (row.version if row else 0) != expected[name]:
-            db.rollback()
-            raise DomainError(
-                409, f"{name} changed in another session. Reload before saving."
+        try:
+            require_version(
+                row.version if row else 0, expected[name], f"{name} configuration"
             )
+        except DomainError:
+            # Leave nothing staged, the connection's inputs included.
+            db.rollback()
+            raise
         staged[name] = row
     for name in sorted(docs):
         row = staged[name]
@@ -1193,9 +1209,7 @@ def save_evidence_definition(
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise DomainError(
-            409, "Configuration changed in another session. Reload before saving."
-        ) from exc
+        raise stale("configuration") from exc
     version = expected["rules"] + 1
     backfill = (
         _queue_rule_backfill(db, rule, version) if payload.apply_existing else None
@@ -1209,8 +1223,6 @@ def save_evidence_definition(
 
 
 def _validate_regex(pattern: str, key: str):
-    from mosp.security.regex import validate_pattern
-
     try:
         validate_pattern(pattern)
     except ValueError as exc:
@@ -1372,7 +1384,6 @@ def rule_descriptions(db: Session) -> dict[str, dict]:
 def _queue_rule_backfill(db: Session, rule: dict, version: int) -> dict | None:
     if rule.get("enabled") is False:
         return None
-    from app.db.models import RuleBackfillJob
     from app.worker.tasks import backfill_rule_task
 
     when = rule["when"]
@@ -1391,7 +1402,6 @@ def _queue_rule_backfill(db: Session, rule: dict, version: int) -> dict | None:
             "total_estimate": current.total_estimate,
         }
     cutoff = utc_now_naive()
-    from app.services.mapping_provenance import rule_owned_event_ids
 
     exists = (
         db.query(Event.id)
@@ -1717,10 +1727,6 @@ def restore_rule_revision(
 
 
 def get_rule_backfill(*, job_id: str, db: Session):
-    import uuid
-
-    from app.db.models import RuleBackfillJob
-
     try:
         job = db.get(RuleBackfillJob, uuid.UUID(job_id))
     except ValueError:
@@ -1741,10 +1747,6 @@ def get_rule_backfill(*, job_id: str, db: Session):
 
 
 def cancel_rule_backfill(*, job_id: str, db: Session):
-    import uuid
-
-    from app.db.models import RuleBackfillJob
-
     try:
         job_uuid = uuid.UUID(job_id)
     except ValueError as exc:
@@ -1772,8 +1774,6 @@ def start_rule_backfill(*, rule_id: str, user, db: Session):
 
 
 def list_rule_backfills(*, rule_id: str | None = None, db: Session):
-    from app.db.models import RuleBackfillJob
-
     query = db.query(RuleBackfillJob)
     if rule_id:
         query = query.filter(RuleBackfillJob.rule_id == rule_id)
@@ -1801,16 +1801,6 @@ class ConnectionRemovalInput(BaseModel):
 
 def _connection_plan(key: str, db: Session):
     """Preview exact source ownership; broad cross-source regex rules are shared."""
-    import hashlib
-
-    from app.db.models import (
-        IntegrationCollector,
-        IntegrationConnection,
-        IntegrationRevision,
-        IntegrationRun,
-        Mapping,
-    )
-
     kind, _, identity = key.partition(":")
     document = None
     if kind == "builtin" and identity in connectors():
@@ -1942,18 +1932,6 @@ def preview_connection_removal(*, key: str, db: Session):
 def remove_evidence_connection(
     *, key: str, payload: ConnectionRemovalInput, user, db: Session
 ):
-    from app.db.models import (
-        IntegrationCollector,
-        IntegrationConnection,
-        IntegrationRevision,
-        IntegrationRun,
-        Mapping,
-        RuleBackfillJob,
-    )
-    from app.services.control_evidence_stats import (
-        clear_stats_caches,
-        rebuild_framework_event_stats,
-    )
 
     if settings.demo_mode:
         raise DomainError(403, "Connection removal is unavailable in demo environments")
@@ -2090,12 +2068,6 @@ class SourcePauseInput(BaseModel):
 def set_source_ingestion_state(
     *, source: str, payload: SourcePauseInput, db: Session, user
 ):
-    from datetime import datetime, timezone
-
-    from sqlalchemy.dialects.postgresql import insert
-
-    from app.db.models import SourceIngestionState
-    from app.services.ingestion_pause import pausable_sources
 
     if source not in pausable_sources():
         raise DomainError(404, "Unknown ingestion source type")

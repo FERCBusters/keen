@@ -96,7 +96,7 @@ def get_control(*, control_id: str, db: Session):
         "metadata": c.meta,
         "clauses": clauses,
         "owners": owners_of(db, control_id=c.id),
-        "created_at": c.created_at.isoformat() if c.created_at else None,
+        "created_at": iso_or_none(c.created_at),
     }
 
 

@@ -3,27 +3,14 @@
 from fastapi import Depends, Query, Request
 from mosp.api.context import change_context
 from mosp.api.routing import Router
-from mosp.security.auth import require_authenticated
 from sqlalchemy.orm import Session
 
+from app.api.dependencies.guards import require_stories_manage, require_stories_read
 from app.core.config import settings
-from app.db.models import User
 from app.db.session import get_db
 from app.services import stories as service
 
 router = Router()
-
-
-def _reader(request: Request, db: Session = Depends(get_db)) -> User:
-    user = require_authenticated(request)
-    service.require_read(db, user)
-    return user
-
-
-def _author(request: Request, db: Session = Depends(get_db)) -> User:
-    user = require_authenticated(request)
-    service.require_manage(db, user)
-    return user
 
 
 @router.get("/v1/stories")
@@ -32,7 +19,7 @@ def list_stories(
     status: str = Query("", max_length=16),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    user=Depends(_reader),
+    user=Depends(require_stories_read),
     db: Session = Depends(get_db),
 ):
     return service.list_stories(
@@ -45,7 +32,7 @@ def create_story(
     payload: service.StoryPayload,
     request: Request,
     framework: str = settings.default_framework_slug,
-    user=Depends(_author),
+    user=Depends(require_stories_manage),
     db: Session = Depends(get_db),
 ):
     return service.create_story(
@@ -61,7 +48,7 @@ def create_story(
 def story_choices(
     kind: str,
     q: str = Query("", max_length=256),
-    user=Depends(_author),
+    user=Depends(require_stories_manage),
     db: Session = Depends(get_db),
 ):
     return service.choices(kind=kind, q=q, user=user, db=db)
@@ -71,7 +58,7 @@ def story_choices(
 def related_stories(
     kind: str,
     entity_id: str,
-    user=Depends(_reader),
+    user=Depends(require_stories_read),
     db: Session = Depends(get_db),
 ):
     return service.related_stories(kind=kind, entity_id=entity_id, user=user, db=db)
@@ -81,7 +68,7 @@ def related_stories(
 def get_story(
     story_id: str,
     framework: str = settings.default_framework_slug,
-    user=Depends(_reader),
+    user=Depends(require_stories_read),
     db: Session = Depends(get_db),
 ):
     return service.get_story(story_id=story_id, framework=framework, user=user, db=db)
@@ -93,7 +80,7 @@ def update_story(
     payload: service.StoryPayload,
     request: Request,
     framework: str = settings.default_framework_slug,
-    user=Depends(_author),
+    user=Depends(require_stories_manage),
     db: Session = Depends(get_db),
 ):
     return service.update_story(
@@ -111,7 +98,7 @@ def delete_story(
     story_id: str,
     request: Request,
     expected_version: int = Query(..., ge=1),
-    user=Depends(_author),
+    user=Depends(require_stories_manage),
     db: Session = Depends(get_db),
 ):
     return service.delete_story(
@@ -128,7 +115,7 @@ def story_changelog(
     story_id: str,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    user=Depends(_reader),
+    user=Depends(require_stories_read),
     db: Session = Depends(get_db),
 ):
     return service.changelog(
@@ -142,7 +129,7 @@ def add_items(
     payload: service.ItemsPayload,
     request: Request,
     framework: str = settings.default_framework_slug,
-    user=Depends(_author),
+    user=Depends(require_stories_manage),
     db: Session = Depends(get_db),
 ):
     return service.add_items(
@@ -162,7 +149,7 @@ def update_item(
     payload: service.ItemPayload,
     request: Request,
     framework: str = settings.default_framework_slug,
-    user=Depends(_author),
+    user=Depends(require_stories_manage),
     db: Session = Depends(get_db),
 ):
     return service.update_item(
@@ -183,7 +170,7 @@ def remove_item(
     request: Request,
     expected_version: int = Query(..., ge=1),
     framework: str = settings.default_framework_slug,
-    user=Depends(_author),
+    user=Depends(require_stories_manage),
     db: Session = Depends(get_db),
 ):
     return service.remove_item(
@@ -203,7 +190,7 @@ def save_layout(
     payload: service.LayoutPayload,
     request: Request,
     framework: str = settings.default_framework_slug,
-    user=Depends(_author),
+    user=Depends(require_stories_manage),
     db: Session = Depends(get_db),
 ):
     return service.save_layout(

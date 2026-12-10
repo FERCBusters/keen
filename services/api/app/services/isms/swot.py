@@ -6,16 +6,26 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, text
 
-from app.db.models import AuditSwotScope, IsmsSwot, IsmsSwotLink, User
+from app.db.models import (
+    AuditSwotScope,
+    IsmsEntityClauseLink,
+    IsmsEntityControlLink,
+    IsmsSwot,
+    IsmsSwotLink,
+    User,
+)
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
+from app.services.isms.common import _clause_by_ref_or_id, _control_by_ref_or_id
 from app.services.record_imports import IMPORT_ROWS, import_rows, row_payload
 
-from .access import can_manage_isms, can_read_isms
-from .common import _by_id_or_404, _record
+from .access import require_isms
+from .common import _by_id_or_404
 from .link_diary import remove_entity_link_diary
 from .mutations import _apply_links
 from .related_records import (
@@ -101,20 +111,10 @@ class LinkPayload(BaseModel):
     expected_version: int = Field(ge=1)
 
 
-def require_access(db, user, *, write=False):
-    if not (can_manage_isms(db, user) if write else can_read_isms(db, user)):
-        raise DomainError(403, "ISMS access required")
-
-
 def _lock(db):
     # Serialize structural edits, including reparenting and deletion. Row locks
     # alone cannot prevent two simultaneous edits from introducing a cycle.
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": SWOT_LOCK})
-
-
-def _version(row, expected):
-    if expected is None or row.version != expected:
-        raise DomainError(409, "This SWOT item changed. Reload before saving.")
 
 
 def summary(row):
@@ -160,7 +160,7 @@ def output(db, row, framework, user):
 
 
 def get_item(*, item_id, framework, user, db):
-    require_access(db, user)
+    require_isms(db, user)
     return output(
         db,
         _by_id_or_404(db, IsmsSwot, item_id, "SWOT"),
@@ -186,7 +186,7 @@ def list_items(
     clause="",
     framework=None,
 ):
-    require_access(db, user)
+    require_isms(db, user)
     qry = db.query(IsmsSwot)
     if kind:
         if kind not in KINDS:
@@ -215,10 +215,6 @@ def list_items(
             qry, IsmsSwotLink.swot_id, IsmsSwot.id, "swot", target_type, target_id
         )
     if control or clause:
-        from app.db.models import IsmsEntityClauseLink, IsmsEntityControlLink
-
-        from .common import _clause_by_ref_or_id, _control_by_ref_or_id
-
         fw = framework_parameter(framework)
         for value, model, resolve, column in (
             (
@@ -276,7 +272,7 @@ def save_item(*, payload, framework, user, db, context, item_id=None):
 
 def write_item(*, payload, framework, user, db, context, item_id=None):
     """Add or change one SWOT item with its links and history; no commit."""
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     fw = framework_parameter(framework)
     # Validate every draft target before adding the item or any mappings/history.
     # The session dependency rolls back the complete transaction on any failure.
@@ -304,7 +300,7 @@ def write_item(*, payload, framework, user, db, context, item_id=None):
         _attach_links(db, summary(row), "swot", row.id, fw, True) if item_id else None
     )
     if item_id:
-        _version(row, payload.expected_version)
+        require_version(row.version, payload.expected_version, "SWOT item")
     for key in payload.model_fields_set - {
         "controls",
         "clauses",
@@ -394,10 +390,10 @@ def write_item(*, payload, framework, user, db, context, item_id=None):
     after["framework"] = fw
     if changed:
         after["relationship_types"] = sorted({kind for kind, _ in changed})
-    _record(
+    record_change(
         db,
         "swot",
-        row,
+        row.id,
         "updated" if item_id else "created",
         before,
         after,
@@ -434,7 +430,7 @@ SWOT_IMPORT_FIELDS = (
 
 def import_items(*, payload, framework, user, db, context):
     """Add many SWOT items at once, all or none; a dry run keeps none."""
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
 
     def add(row):
         item = write_item(
@@ -450,10 +446,10 @@ def import_items(*, payload, framework, user, db, context):
 
 
 def delete_item(*, item_id, expected_version, user, db, context):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     _lock(db)
     row = _by_id_or_404(db, IsmsSwot, item_id, "SWOT")
-    _version(row, expected_version)
+    require_version(row.version, expected_version, "SWOT item")
     if (
         db.query(IsmsSwot.id).filter_by(parent_id=row.id).first()
         or db.query(AuditSwotScope.audit_id).filter_by(swot_id=row.id).first()
@@ -461,7 +457,6 @@ def delete_item(*, item_id, expected_version, user, db, context):
         raise DomainError(
             409, "Move child items and remove audit scopes before deleting"
         )
-    from app.db.models import IsmsEntityClauseLink, IsmsEntityControlLink
 
     for model in (IsmsEntityControlLink, IsmsEntityClauseLink):
         db.query(model).filter_by(entity_type="swot", entity_id=row.id).delete(
@@ -471,17 +466,17 @@ def delete_item(*, item_id, expected_version, user, db, context):
     forget_record(db, "swot", row.id)
     # Withdraw the automatic diary entry that recorded the deleted item's links.
     remove_entity_link_diary(db, "swot", row.id)
-    _record(db, "swot", row, "deleted", summary(row), None, user, context)
+    record_change(db, "swot", row.id, "deleted", summary(row), None, user, context)
     db.delete(row)
     db.commit()
     return {"ok": True}
 
 
 def change_link(*, item_id, payload, remove, user, db, context):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     _lock(db)
     row = _by_id_or_404(db, IsmsSwot, item_id, "SWOT")
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "SWOT item")
     _target(db, user, payload.target_type, payload.target_id)
     owner = {"swot_id": row.id}
     pair = (payload.target_type, payload.target_id)
@@ -502,10 +497,10 @@ def change_link(*, item_id, payload, remove, user, db, context):
     # entry records the item's relationship collection as its path.
     if context is not None:
         context = replace(context, path=f"/v1/isms/swot/{row.id}/links")
-    _record(
+    record_change(
         db,
         "swot",
-        row,
+        row.id,
         "relationship_removed" if remove else "relationship_added",
         None,
         {"relationship_type": payload.target_type, "version": row.version},
@@ -517,7 +512,7 @@ def change_link(*, item_id, payload, remove, user, db, context):
 
 
 def choices(*, target_type, q, user, db):
-    require_access(db, user)
+    require_isms(db, user)
     if target_type not in LINK_TYPES:
         raise DomainError(400, "Unknown relationship type")
     return {"items": search_targets(db, user, target_type, q)}

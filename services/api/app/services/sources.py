@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from mosp.core.datetime_utils import iso_or_none
 from sqlalchemy import exists, func
 from sqlalchemy.orm import Session, aliased
 
@@ -123,7 +124,7 @@ def list_sources(*, framework: str, limit: int, offset: int, db: Session, user):
                     "total_events": int(total),
                     "mapped_events": mapped,
                     "unmapped_events": int(total) - mapped,
-                    "last_seen": last_seen.isoformat() if last_seen else None,
+                    "last_seen": iso_or_none(last_seen),
                 }
             )
         total = len(items)

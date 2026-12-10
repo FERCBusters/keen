@@ -342,7 +342,7 @@ def test_a_connection_keeps_its_source_type_and_version(admin):
     )
     assert (stale.status_code, stale.json()["detail"]) == (
         409,
-        "Connection changed; reload before saving",
+        "This connection changed. Reload before saving.",
     )
     missing = admin.send(
         "PUT", f"{ROOT}/no-such-connection", {**_connection(), "version": 1}

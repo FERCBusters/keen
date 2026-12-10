@@ -4,11 +4,13 @@ from dataclasses import dataclass
 from threading import RLock
 from weakref import WeakKeyDictionary
 
+from mosp.services.concurrency import require_version, stale
 from mosp.services.errors import DomainError
 from sqlalchemy import Connection, Engine, select
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models import ManagedConfiguration, ManagedConfigurationRevision
+from app.services import record_types
 
 CONFIG_NAME = "features"
 
@@ -51,41 +53,8 @@ DEFINITIONS = (
     ("incidents", "Incidents", None),
 )
 KEYS = frozenset(key for key, _, _ in DEFINITIONS)
-ENTITY_FEATURES = {
-    "event": "evidence",
-    "risk": "risk_cia",
-    "pestle_item": "pestle",
-    "isms_swot": "swot",
-    "isms_objective": "objectives",
-    "isms_document": "documents",
-    "bookstack_section": "documents",
-    "isms_org_node": "organisation",
-    "isms_asset": "assets",
-    "isms_license": "assets",
-    "isms_access_control_matrix": "access_control",
-    "isms_effectiveness_measure": "effectiveness",
-    "isms_effectiveness_metric": "effectiveness",
-    "isms_meeting": "meetings",
-    "isms_legal_item": "legal_register",
-    "person": "people",
-    "vendor": "vendors",
-    "isms_person": "people",
-    "isms_vendor": "vendors",
-    "objective": "objectives",
-    "document": "documents",
-    "asset": "assets",
-    "effectiveness_measure": "effectiveness",
-    "effectiveness_metric": "effectiveness",
-    "meeting": "meetings",
-    "access_control_matrix": "access_control",
-    "license": "assets",
-    "swot": "swot",
-    "legal_item": "legal_register",
-    "org_node": "organisation",
-    "story": "stories",
-    "incident": "incidents",
-    "quiz": "quizzes",
-}
+# Each name of each record type, with the feature that switches it on.
+ENTITY_FEATURES = record_types.features()
 SECTION_FEATURES = {
     "objectives": "objectives",
     "documents": "documents",
@@ -203,10 +172,7 @@ def update(db, user, version, changes):
         .with_for_update()
         .one_or_none()
     )
-    if (row.version if row else 0) != version:
-        raise DomainError(
-            409, "Features changed in another session. Reload before saving."
-        )
+    require_version(row.version if row else 0, version, "feature configuration")
     document = dict(compile_state(version, row.document if row else {}).configured)
     document.update(changes)
     updated = compile_state(version + 1, document)
@@ -232,9 +198,7 @@ def update(db, user, version, changes):
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise DomainError(
-            409, "Features changed in another session. Reload before saving."
-        ) from None
+        raise stale("feature configuration") from None
     db.info.pop("keen_features", None)
     with _cache_lock:
         _cache.pop(db.get_bind(), None)

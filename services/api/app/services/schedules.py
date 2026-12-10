@@ -21,7 +21,7 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from mosp.core import task_deadline
-from mosp.core.datetime_utils import add_months, utc_now_naive
+from mosp.core.datetime_utils import add_months, iso_or_none, utc_now_naive
 from mosp.core.task_deadline import TIME_LIMITS
 from mosp.services.errors import DomainError
 from mosp.services.mailer import smtp_configured
@@ -523,7 +523,7 @@ def materialise_one(
         # A next run date before today is always skipped, so missed is never empty.
         skipped = {
             "skipped_run_dates": missed,
-            "next_run_date": run_date.isoformat() if run_date else None,
+            "next_run_date": iso_or_none(run_date),
         }
         if not run_date or run_date > latest_create_date:
             return None, skipped

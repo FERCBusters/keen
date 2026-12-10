@@ -98,7 +98,7 @@ def test_upload_object_extensions_are_safe(monkeypatch, kind, filename, extensio
     else:
         monkeypatch.setattr(documents, "_by_id_or_404", lambda *a, **k: row)
         monkeypatch.setattr(documents, "_document_out", lambda *args: {})
-        monkeypatch.setattr(documents, "_record", lambda *args: None)
+        monkeypatch.setattr(documents, "record_change", lambda *args: None)
         monkeypatch.setattr(documents, "put_file", store)
         documents.upload_document_file(
             document_id=str(row.id),

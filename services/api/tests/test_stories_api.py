@@ -593,7 +593,7 @@ def test_layout_names_only_the_story_own_items(world):
 # --- Comments -------------------------------------------------------------------
 
 
-def test_a_story_needs_a_title(world):
+def test_a_story_title_is_one_line_within_its_limit(world):
     author = world.client("stories.manage")
     refused = author.post(
         f"/v1/stories?framework={FW}", json={"title": "  \n "}, headers=unsafe(author)
@@ -602,6 +602,8 @@ def test_a_story_needs_a_title(world):
         400,
         {"detail": "title is required"},
     )
+    folded = world.create(author, title="  Payroll\n  export  ")
+    assert folded["title"] == "Payroll export"
 
 
 def test_story_comments_are_shared_comment_threads_that_leave_the_story_alone(world):
@@ -1108,12 +1110,7 @@ def test_an_event_item_needs_an_existing_event(world):
     assert world.db.query(StoryItem).count() == 0
 
 
-def test_text_and_author_helpers_guard_their_bounds(world):
-    from mosp.services.errors import DomainError
-
-    with pytest.raises(DomainError, match="note is too long"):
-        service._text("x" * 11, max_len=10, label="note")
-    assert service._text("  a   b  ", max_len=10, label="title") == "a b"
+def test_the_author_helper_names_only_a_known_account(world):
     assert service._username(world.db, None) is None
     author = world.keen.user("stories.manage")
     assert service._username(world.db, author.id) == author.username

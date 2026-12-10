@@ -837,7 +837,7 @@ def test_organisation_framework_selection(db, monkeypatch):
     ]
     with pytest.raises(
         DomainError,
-        match="^Configuration changed in another session. Reload before saving.$",
+        match="^This configuration changed. Reload before saving.$",
     ) as error:
         frameworks.save_framework_selection(
             frameworks.FrameworkSelectionInput(

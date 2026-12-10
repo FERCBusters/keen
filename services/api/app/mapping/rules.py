@@ -8,9 +8,11 @@ from dataclasses import dataclass
 from typing import Any, Literal, overload
 
 from mosp.security.json_shape import MAX_DEPTH
-from mosp.security.regex import UNMATCHABLE, scan_pattern
+from mosp.security.regex import UNMATCHABLE, compile_pattern, validate_pattern
 
+from app.core import managed_configuration
 from app.core.config import settings
+from app.core.references import FRAMEWORK_SLUG
 from app.mapping.collector import matches_collector
 from app.mapping.fields import field_matches, validate_fields
 
@@ -77,7 +79,6 @@ def rule_rationale(rule_id: str, framework_slug: str) -> str:
 def _match_regex(pat: str | None, val: str | None) -> bool:
     if not pat:
         return True
-    from mosp.security.regex import compile_pattern
 
     return bool(compile_pattern(pat).search(val or ""))
 
@@ -197,7 +198,6 @@ _INTEGER_CONDITIONS = {
 }
 _TEXT_LIMIT = 512
 _REF_LIMIT = 64
-_FRAMEWORK = scan_pattern(r"[A-Za-z0-9._:-]{1,64}")
 _WARNED: set[tuple[str, str]] = set()
 # The rules this process last read: the default framework they were read with,
 # a digest of their document, and the parsed rules. load_rules reuses them until
@@ -246,8 +246,6 @@ def _collector(value: str) -> None:
 
 
 def _condition(when: Any) -> Condition:
-    from mosp.security.regex import validate_pattern
-
     if not isinstance(when, dict):
         raise _Invalid("when must be an object of conditions")
     unknown = sorted(str(key) for key in when if key not in _KNOWN_WHEN_KEYS)
@@ -286,7 +284,8 @@ def _condition(when: Any) -> Condition:
 def _framework_names(value: Any, label: str) -> list[str]:
     names = value if isinstance(value, list) else [value]
     if not names or not all(
-        isinstance(name, str) and _FRAMEWORK.fullmatch(name.strip()) for name in names
+        isinstance(name, str) and FRAMEWORK_SLUG.fullmatch(name.strip())
+        for name in names
     ):
         raise _Invalid(f"{label} must name frameworks by their identifiers")
     return [name.strip() for name in names]
@@ -407,10 +406,8 @@ def load_rules(path: str, *, db: Any = None) -> list[Rule]:
     afresh. The pickled document is only hashed; nothing is unpickled.
     """
 
-    from app.core.managed_configuration import load_document
-
     try:
-        raw = load_document("rules", path, db=db)
+        raw = managed_configuration.load_document("rules", path, db=db)
     except FileNotFoundError:
         return []
     digest = hashlib.sha256(pickle.dumps(raw, pickle.HIGHEST_PROTOCOL)).digest()

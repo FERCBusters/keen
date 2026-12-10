@@ -8,14 +8,16 @@ from mosp.api.routing import Router
 from mosp.security.auth import require_authenticated
 from sqlalchemy.orm import Session
 
+from app.api.dependencies.guards import (
+    require_audit_admin,
+    require_audit_manage,
+    require_audit_read,
+)
 from app.db.models import User
 from app.db.session import get_db
 from app.services.audits import operations, queries, reports, scheduling
 from app.services.audits.access import (
     audit_or_404,
-    can_admin_audits,
-    can_manage_audits,
-    can_read_audits,
     require_audit_access,
 )
 from app.services.audits.schemas import (
@@ -37,27 +39,6 @@ from app.storage.filenames import (
 from app.storage.s3 import get_object_stream, iter_stream, parse_s3_uri
 
 router = Router()
-
-
-def require_audit_read(request: Request, db: Session = Depends(get_db)) -> User:
-    user = require_authenticated(request)
-    if not can_read_audits(db, user):
-        raise HTTPException(status_code=403, detail="audits.read permission required")
-    return user
-
-
-def require_audit_manage(request: Request, db: Session = Depends(get_db)) -> User:
-    user = require_authenticated(request)
-    if not can_manage_audits(db, user):
-        raise HTTPException(status_code=403, detail="audits.manage permission required")
-    return user
-
-
-def require_audit_admin(request: Request, db: Session = Depends(get_db)) -> User:
-    user = require_authenticated(request)
-    if not can_admin_audits(db, user):
-        raise HTTPException(status_code=403, detail="audits.admin permission required")
-    return user
 
 
 @router.get("/v1/me/audits")

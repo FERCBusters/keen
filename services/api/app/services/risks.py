@@ -6,6 +6,7 @@ import uuid
 from datetime import date
 from typing import Any
 
+from mosp.core.datetime_utils import iso_or_none
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid as _try_uuid
 from mosp.security.permissions import has_any_permission, has_permission
@@ -52,11 +53,11 @@ from app.services.control_refs import (
 )
 from app.services.entity_changelog import (
     list_entity_changelogs,
-    record_entity_changelog,
+    record_change,
     risk_changelog_state,
     without_changes_to,
 )
-from app.services.frameworks import framework_parameter
+from app.services.frameworks import framework_parameter, list_frameworks
 from app.services.isms.access import can_read_isms
 from app.services.isms.link_diary import (
     remove_entity_link_diary,
@@ -565,12 +566,8 @@ def _asset_out(asset: RiskAsset | None) -> dict[str, Any]:
         ),
         "owner_org_node": _org_node_summary(asset.owner_org_node if asset else None),
         "description": asset.description if asset else "",
-        "created_at": (
-            asset.created_at.isoformat() if asset and asset.created_at else None
-        ),
-        "updated_at": (
-            asset.updated_at.isoformat() if asset and asset.updated_at else None
-        ),
+        "created_at": iso_or_none(asset.created_at) if asset else None,
+        "updated_at": iso_or_none(asset.updated_at) if asset else None,
     }
     return out
 
@@ -676,9 +673,7 @@ def _risk_out(
         "treatment_strategy": risk.treatment_strategy or "",
         "treatment_status": risk.treatment_status or "open",
         "treatment_plan": risk.treatment_plan or "",
-        "treatment_due_at": (
-            risk.treatment_due_at.isoformat() if risk.treatment_due_at else None
-        ),
+        "treatment_due_at": (iso_or_none(risk.treatment_due_at)),
         "register_likelihood": risk.register_likelihood,
         "register_impact": risk.register_impact,
         "register_residual_likelihood": risk.register_residual_likelihood,
@@ -690,8 +685,8 @@ def _risk_out(
         "note": risk.note or "",
         "mitigator_context": risk.mitigator_context or {},
         "created_by": getattr(risk.created_by, "username", None),
-        "created_at": risk.created_at.isoformat() if risk.created_at else None,
-        "updated_at": risk.updated_at.isoformat() if risk.updated_at else None,
+        "created_at": iso_or_none(risk.created_at),
+        "updated_at": iso_or_none(risk.updated_at),
         "framework": fw,
         "control_count": control_count,
         "controls": [control_reference(c) for c in controls]
@@ -827,8 +822,8 @@ def list_risk_categories(*, user, db: Session):
                         c.asset_subcategories, key=lambda x: x.name.lower()
                     )
                 ],
-                "created_at": c.created_at.isoformat() if c.created_at else None,
-                "updated_at": c.updated_at.isoformat() if c.updated_at else None,
+                "created_at": iso_or_none(c.created_at),
+                "updated_at": iso_or_none(c.updated_at),
             }
             for c in rows
         ]
@@ -1151,7 +1146,7 @@ def create_risk(
     *, payload: RiskUpsertPayload, context: ChangeContext, user, db: Session
 ):
     fw = framework_parameter(payload.framework)
-    risk = insert_risk(payload=payload, user=user, db=db)
+    risk = insert_risk(payload=payload, user=user, db=db, context=context)
     db.commit()
     db.refresh(risk)
     return _risk_out(
@@ -1160,7 +1155,7 @@ def create_risk(
 
 
 def insert_risk(
-    *, payload: RiskUpsertPayload, user, db: Session, request_path: str = "/v1/risks"
+    *, payload: RiskUpsertPayload, user, db: Session, context: ChangeContext | None
 ) -> Risk:
     """Add a risk with its links, diary entry and change record; no commit.
 
@@ -1173,7 +1168,6 @@ def insert_risk(
         if template is None:
             raise DomainError(status_code=400, detail="Unknown risk library template")
         refs = (template.suggested_assessment or {}).get("keen_af_control_refs", [])
-        from app.services.frameworks import list_frameworks
 
         enabled = {item["slug"] for item in list_frameworks(db=db)["items"]}
         if "KEEN-AF:1.0" in enabled and isinstance(refs, list):
@@ -1222,16 +1216,15 @@ def insert_risk(
     db.flush()
     # One entry records every framework's links, including template links.
     sync_entity_link_diary(db, "risk", risk.id, user)
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="risk",
-        entity_id=risk.id,
-        action="created",
-        before=None,
-        after=risk_changelog_state(db, risk.id, framework=fw),
-        user=user,
-        request_method="POST",
-        request_path=request_path,
+        "risk",
+        risk.id,
+        "created",
+        None,
+        risk_changelog_state(db, risk.id, framework=fw),
+        user,
+        context,
     )
     return risk
 
@@ -1273,7 +1266,14 @@ RISK_IMPORT_FIELDS = (
 )
 
 
-def import_risks(*, payload: RiskImportPayload, framework: str, user, db: Session):
+def import_risks(
+    *,
+    payload: RiskImportPayload,
+    framework: str,
+    user,
+    db: Session,
+    context: ChangeContext | None,
+):
     """Add many risks at once, all or none; a dry run checks them and keeps none."""
     fw = framework_parameter(framework)
 
@@ -1284,7 +1284,7 @@ def import_risks(*, payload: RiskImportPayload, framework: str, user, db: Sessio
             ),
             user=user,
             db=db,
-            request_path="/v1/risks/import",
+            context=context,
         )
         out = _risk_out(
             db,
@@ -1353,7 +1353,14 @@ def risk_changelog(
     return without_changes_to(page, {"affected"})
 
 
-def update_risk(*, risk_id: str, payload: RiskUpsertPayload, user, db: Session):
+def update_risk(
+    *,
+    risk_id: str,
+    payload: RiskUpsertPayload,
+    user,
+    db: Session,
+    context: ChangeContext | None,
+):
     risk = _risk_or_404(db, risk_id)
     fw = framework_parameter(payload.framework)
     before_risk = risk_changelog_state(db, risk.id, framework=fw)
@@ -1372,16 +1379,15 @@ def update_risk(*, risk_id: str, payload: RiskUpsertPayload, user, db: Session):
         sync_entity_link_diary(db, "risk", risk.id, user)
     db.add(risk)
     db.flush()
-    record_entity_changelog(
+    record_change(
         db,
-        entity_type="risk",
-        entity_id=risk.id,
-        action="updated",
-        before=before_risk,
-        after=risk_changelog_state(db, risk.id, framework=fw),
-        user=user,
-        request_method="PATCH",
-        request_path=f"/v1/risks/{risk_id}",
+        "risk",
+        risk.id,
+        "updated",
+        before_risk,
+        risk_changelog_state(db, risk.id, framework=fw),
+        user,
+        context,
     )
     db.commit()
     db.refresh(risk)
@@ -1390,20 +1396,10 @@ def update_risk(*, risk_id: str, payload: RiskUpsertPayload, user, db: Session):
     )
 
 
-def delete_risk(*, risk_id: str, user, db: Session):
+def delete_risk(*, risk_id: str, user, db: Session, context: ChangeContext | None):
     risk = _risk_or_404(db, risk_id)
     before_risk = risk_changelog_state(db, risk.id, framework=None)
-    record_entity_changelog(
-        db,
-        entity_type="risk",
-        entity_id=risk.id,
-        action="deleted",
-        before=before_risk,
-        after=None,
-        user=user,
-        request_method="DELETE",
-        request_path=f"/v1/risks/{risk_id}",
-    )
+    record_change(db, "risk", risk.id, "deleted", before_risk, None, user, context)
     db.delete(risk)
     db.flush()
     # Risk control links cascade with the row; withdraw the automatic diary

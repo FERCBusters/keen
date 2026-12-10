@@ -846,7 +846,7 @@ test('deleting a definition asks first and keeps its collection', async (t) => {
     'Evidence definition deleted. Collection and existing evidence retained.',
   );
 
-  ui.state.failDelete = 'Rules changed in another session. Reload before saving.';
+  ui.state.failDelete = 'This rules configuration changed. Reload before saving.';
   deleteButton().click();
   await ui.idle();
   assert.equal(ui.$('status').textContent, ui.state.failDelete);
@@ -1219,7 +1219,7 @@ test('pausing a rule from the library asks first and keeps its definition', asyn
     2,
   );
 
-  ui.state.failSave = 'Rules changed in another session. Reload before saving.';
+  ui.state.failSave = 'This rules configuration changed. Reload before saving.';
   rowButton(ui, 1, 'Pause').click();
   await ui.idle();
   assert.equal(ui.$('status').textContent, ui.state.failSave);
@@ -2195,7 +2195,7 @@ test('a refused historical run is reported, and only enabled live integrations a
   assert.equal(ui.$('status').getAttribute('role'), 'alert');
 
   // A refused deletion from the editor is reported the same way.
-  ui.state.failDelete = 'Rules changed in another session. Reload before saving.';
+  ui.state.failDelete = 'This rules configuration changed. Reload before saving.';
   await ui.click('delete-rule');
   assert.equal(ui.$('status').textContent, ui.state.failDelete);
   assert.equal(ui.$('editor').hidden, false);

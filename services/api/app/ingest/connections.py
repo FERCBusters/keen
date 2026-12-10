@@ -19,6 +19,7 @@ import yaml
 from mosp.core import task_deadline
 from mosp.core.task_deadline import TIME_LIMITS
 from mosp.core.valkey import get_valkey
+from mosp.security.redaction import redact_obj
 from mosp.security.regex import scan_pattern
 from sqlalchemy import select, text
 
@@ -431,8 +432,6 @@ def connection_runs(source):
                                     # spans the collector's first remote wait.
                                     db.commit()
                                 rows = function(db, *args, **kwargs)
-                        from mosp.security.redaction import redact_obj
-
                         results.extend(
                             redact_obj({**row, **identity()}) for row in rows
                         )

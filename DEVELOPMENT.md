@@ -172,7 +172,8 @@ These are the rules a reviewer, human or automated, will hold you to. `AGENTS.md
 - **Coroutines await only asynchronous calls.** Most routes are plain `def`, which FastAPI runs in a thread pool. An `async def` route must hand database and Valkey work to `run_in_threadpool`. A test scans for violations.
 - **Imports go at the top of the module.** A few function-level imports exist to break import cycles; do not add one for convenience.
 - **Read settings directly.** Write `settings.loki_enabled`, never `getattr(settings, "loki_enabled", False)`. Every setting is declared in `core/config.py` with a default.
-- **Record changes.** A write to a user-visible record calls `record_entity_changelog(...)` with the state before and after, so the record's history tab can show it.
+- **Record changes.** A write to a user-visible record calls `record_change(...)` with the state before and after and the request's `ChangeContext` (`change_context(request)` in the route; `None` for work Keen does itself), so the record's history tab can show it and the request that made it.
+- **Refuse stale edits.** A record two people may edit at once carries a version, which each change raises. The service takes the row lock and calls `require_version(...)` with the version the editor read, so the second of two editors reloads.
 - **British or Australian spelling** in text a user reads.
 
 ### Reuse before you write
@@ -181,15 +182,23 @@ Search for a helper before writing one. The usual homes:
 
 | Need | Where |
 | --- | --- |
-| Permission and role checks | `security/permissions.py`, `security/roles.py` |
-| Route guards | `api/dependencies/` |
-| Clean or bound user text, validate an email | `services/text.py`, `core/email_address.py` |
-| Dates and ISO serialisation | `core/datetime_utils.py` (`utc_now_naive`, `iso_or_none`, `iso_utc`) |
-| SHA-256 digests and base64url | `security/encoding.py` |
-| Compile a regular expression | `security/regex.py` only (`scan_pattern`), which bounds match time |
+| Permission and role checks | `security/permissions.py` (Keen's catalogue), `mosp.security.permissions`, `mosp.security.roles` |
+| Refuse a caller without a permission | `mosp.security.permissions` (`permission_refused`), `services/isms/access.py` (`require_isms`, `require_posture_read`) |
+| Route guards | `api/dependencies/guards.py`, made with `mosp.api.guards` (`permission_guard`, `guard_with`) |
+| Clean or bound user text, validate an email | `mosp.services.text`, `mosp.core.email_address` |
+| Dates and ISO serialisation | `mosp.core.datetime_utils` (`utc_now_naive`, `iso_or_none`, `iso_utc`) |
+| SHA-256 digests and base64url | `mosp.security.encoding` |
+| Compile a regular expression | `mosp.security.regex` only (`scan_pattern`), which bounds match time |
 | Control and clause lookups and summaries | `services/control_refs.py` |
+| A record type's names, model, feature, labels and page | `services/record_types.py` (`record_type`, `page`, `link`) |
+| Record a change in a record's history | `services/entity_changelog.py` (`record_change`) |
+| Sanitise and bound rich text | `mosp.services.text` (`clean_rich_text`) |
+| Check a link someone stores, or one Keen draws from text it did not check | `mosp.security.urls` (`checked_link`, `shown_link`) |
+| Remove what draws as nothing from text Keen keeps from outside | `mosp.security.invisible` (`drawn`, `spaced`) |
+| A framework slug, or the framework a request names | `core/references.py` (`FRAMEWORK_SLUG`), `services/frameworks.py` (`framework_parameter`) |
+| Refuse an edit made from an older version | `mosp.services.concurrency` (`require_version`, `stale`) |
 | Store an event with its artifact | `ingest/common.py` |
-| Per-address rate limits | `security/rate_limit.py` |
+| Per-address rate limits | `mosp.security.rate_limit` |
 
 ### Recipe: add an endpoint
 
@@ -221,7 +230,7 @@ Every table is a SQLAlchemy model in the single file `app/db/models.py`, and eve
 | `ManagedConfiguration` | A named JSON document an administrator saved in the UI: feature switches, collector settings, mapping rules. |
 | `SourceConnection` | One named connection to a source, with its credentials encrypted. |
 
-Timestamps are stored as naive UTC. Use `utc_now_naive()` from `core/datetime_utils.py`; do not call `datetime.utcnow()`.
+Timestamps are stored as naive UTC. Use `utc_now_naive()` from `mosp.core.datetime_utils`; do not call `datetime.utcnow()`.
 
 ### How the schema is built
 
@@ -245,8 +254,8 @@ Three separate checks decide whether a request may proceed: is the caller signed
 
 An account is either an administrator or it is not. Beyond that it holds permission codes, granted directly or through its groups. Codes come in read and manage pairs per domain: `events.read`, `isms.read` and `isms.manage`, `risk.read` and `risk.manage`, `pestle.read` and `pestle.manage`, `audits.read`, `audits.manage` and `audits.admin`, and a few more. A manage permission implies its read permission.
 
-- `security/permissions.py` resolves what an account effectively holds (`has_permission`, `with_implied_permissions`).
-- `api/dependencies/` wraps those checks as route guards. Use a guard; do not check permissions by hand in a route.
+- `mosp.security.permissions` resolves what an account effectively holds (`has_permission`, `with_implied_permissions`), with Keen's catalogue and implications from `security/permissions.py`.
+- `api/dependencies/guards.py` wraps those checks as route guards, with mosp's factories (`mosp.api.guards`): `permission_guard(check, code)` for a predicate, `guard_with(require)` for a domain's own access check. Use a guard; do not check permissions by hand in a route.
 - The UI receives the same answers as booleans on the signed-in user (`me.can_view_risks`, `me.can_manage_pestle`, `me.is_admin`) and uses them only to hide things. The API check is the one that counts.
 
 ### Feature switches
@@ -254,6 +263,10 @@ An account is either an administrator or it is not. Beyond that it holds permiss
 An administrator can switch whole areas off: risks, PESTLE(E), each ISMS register, quizzes, stories and so on. `services/features.py` defines the features and reads their state from the `features` managed configuration. `security/feature_policy.py` maps each route module to the feature it needs and refuses the request when that feature is off.
 
 In the UI, `featureEnabled(me, 'pestle')` from `pages/feature-availability.js` answers the same question, so a page can skip a request it knows will be refused.
+
+### Record types
+
+`services/record_types.py` names each kind of record once. A record type has two names, both stored in the database: `key`, which record links, stories, the Map, relationships and the inbox use (`effectiveness_measure`), and `entity_type`, which changelogs, comment threads and audit samples store (`isms_effectiveness_measure`). For most records the two are the same. `record_type(name)` finds a type by either name. Each type also names its model, its feature, its label and plural, and its page: `page(name, id)` gives the page and `link(name, id)` the absolute address mail and webhooks use. The feature map the route policy reads (`features.ENTITY_FEATURES`), the changelog's and audit samples' labels, comment targets, the Map's kinds and every link to a record's page are read from here, and `tests/test_record_types.py` refuses a record page written anywhere else. The link diary keeps its own wording, since every entry it stores is compared with the entry it would write now.
 
 ### The route inventory
 
@@ -361,7 +374,7 @@ for event in reader.each(builds, read):
 return {"created_events": created, "invalid_records": reader.invalid}
 ```
 
-A record whose shape or values `read` cannot handle (a missing member, a value of another type, a number out of range, nesting deeper than Python recurses) is counted in `reader.invalid` and the next record is read. A storage or upstream failure is raised from the loop body, so the input fails with its cursor kept, as before. Decode an upstream response with `security/json_shape.decode_json(response.content)`, never `response.json()` or `json.loads`: a value nested past the interpreter's recursion limit would otherwise make the whole page unreadable, while `decode_json` keeps the page and stores that value's deeper parts as `[nested too deeply]`. `tests/test_record_containment.py` scans the whole application and fails on any loop that writes events without going through `RecordReader.each`, and on an ingester that decodes upstream JSON any other way. The Keen Agent receivers are the only exception: an agent keeps its evidence queued until Keen accepts it, so they store a request whole or refuse it.
+A record whose shape or values `read` cannot handle (a missing member, a value of another type, a number out of range, nesting deeper than Python recurses) is counted in `reader.invalid` and the next record is read. A storage or upstream failure is raised from the loop body, so the input fails with its cursor kept, as before. Decode an upstream response with `mosp.security.json_shape.decode_json(response.content)`, never `response.json()` or `json.loads`: a value nested past the interpreter's recursion limit would otherwise make the whole page unreadable, while `decode_json` keeps the page and stores that value's deeper parts as `[nested too deeply]`. `tests/test_record_containment.py` scans the whole application and fails on any loop that writes events without going through `RecordReader.each`, and on an ingester that decodes upstream JSON any other way. The Keen Agent receivers are the only exception: an agent keeps its evidence queued until Keen accepts it, so they store a request whole or refuse it.
 
 ### Recipe: add a polled source
 
@@ -415,13 +428,13 @@ Each row is a feature area, the service that owns it and its pages. Routes live 
 | Comments and stories | `services/comments/`, `stories.py` | `comments.html`, `pages/comment-threads.js`, `stories.html`, `story.html` |
 | Graphs | `services/graph.py`, `stats.py` | The Visualisations tab of several pages |
 | Administration | `services/admin.py`, `managed_configurations.py`, `users.py` | `admin.html` |
-| Accounts and sign-in | `services/login.py`, `me.py`, `mfa_management.py` | `login.html`, `mfa.html`, `account.html` |
+| Accounts and sign-in | `services/me.py`, with `mosp.services.login` and `mosp.services.mfa_management` | `login.html`, `mfa.html`, `account.html` |
 
 ### Comments on records
 
 Comment threads live in one set of tables (`comment_threads`, `comment_posts`, `comment_post_attachments`, `comment_reads`) and name their record by `target_type` and `target_id`. `services/comments/targets.py` lists the record types that take comments. Each entry names the model, the feature switch, the page that shows the record, and paired rules for who reads the record and who answers for it, once for a loaded row and once as a SQL condition for lists and counts; a contract test holds each pair in step. To give another record type a Comments tab:
 
-1. Add a `Target` to `TARGETS` with both forms of each rule.
+1. Add a `_target(entity_type, ...)` to `TARGETS` with both forms of each rule. Its model, feature, label and page are the record type's own in `services/record_types.py`.
 2. Add a migration that installs the `comment_threads_cleanup` trigger on the record's table, so deleting a record deletes its threads, and add the type to the migration's list of targets.
 3. Mount the panel from `pages/comment-threads.js` in a **Comments** tab on the record's page, and fixture its request in the page's tests.
 4. Describe the new tab in the Help, and run `bash build-help-index.sh`.
@@ -541,7 +554,7 @@ Pass text as strings and it is written as text. Where a card needs markup of its
 
 ### The Map
 
-`app/services/record_map.py` builds the Map's graph: `load_records` adds a node for every record the reader can open and `load_links` adds a link for every relationship, which `link()` keeps only when both ends are nodes. To put a new kind of record on the Map, add it to `KINDS`, load its rows in `load_records` with the same access rule its own page uses, and add its relationships to `load_links`; then give it a colour in `pages/map.js`. To draw a new relationship between existing kinds, add it to `load_links` and name it in `RELATIONS` in `pages/map.js`.
+`app/services/record_map.py` builds the Map's graph: `load_records` adds a node for every record the reader can open and `load_links` adds a link for every relationship, which `link()` keeps only when both ends are nodes. To put a new kind of record on the Map, add its record type to `_RECORDS`, load its rows in `load_records` with the same access rule its own page uses, and add its relationships to `load_links`; then give it a colour in `pages/map.js`. To draw a new relationship between existing kinds, add it to `load_links` and name it in `RELATIONS` in `pages/map.js`.
 
 ### Recipe: add a page
 
@@ -617,6 +630,12 @@ These fail when a rule of the codebase is broken, whatever the feature. When one
 | `test_authorization_contracts.py`, `test_shared_route_guards.py` | Routes use the shared guards; no hand-rolled permission check |
 | `test_event_loop_blocking.py` | No `async def` makes a blocking call |
 | `test_source_registry.py` | Every source is declared once and fully |
+| `test_record_types.py` | Every record type, and every link to a record's page, is named once |
+| `test_concurrency.py` | Versions are compared, and changes recorded, only by the shared helpers |
+| `test_text_and_link_checks.py` | Request text, rich text, framework slugs and stored links each have one check |
+| `test_iso_serialisers.py` | Optional dates and times are serialised by `iso_or_none` and `iso_utc` |
+| `test_permission_refusals.py` | A caller without a permission is refused in one wording, naming the permission |
+| `test_module_structure.py` | Imports sit at the top unless a cycle or late loading needs them; route guards come from one factory |
 | `test_link_migrations.py` | Migrations carry real data forward |
 | `test_mcp_access.py` | MCP reaches only `INNER_ROUTES` |
 | `test_redaction_contracts.py` | Secrets are redacted before storage |

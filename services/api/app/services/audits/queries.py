@@ -45,11 +45,11 @@ from app.services.audits.serializers import (
 from app.services.audits.swot_scope import scope_items as swot_scope_items
 from app.services.audits.validation import (
     AUDIT_STATUSES,
-    clean_framework,
     clean_status,
     date_overlaps,
 )
 from app.services.event_payloads import without_payloads
+from app.services.frameworks import framework_parameter
 from app.services.isms.access import can_read_isms
 from app.services.schedules import occurrences_between
 
@@ -142,7 +142,7 @@ def list_audits(
     offset = max(0, int(offset or 0))
     qry = db.query(Audit)
     if framework:
-        qry = qry.filter(Audit.framework_slug == clean_framework(framework))
+        qry = qry.filter(Audit.framework_slug == framework_parameter(framework))
     if status:
         qry = qry.filter(
             Audit.status == clean_status(status, AUDIT_STATUSES, default="open")
@@ -174,7 +174,7 @@ def get_audit_scope_coverage(
     db: Session,
     user: User,
 ):
-    fw = clean_framework(framework)
+    fw = framework_parameter(framework)
     today = date.today()
     window_end = end or today
     window_start = start or (window_end - timedelta(days=365))

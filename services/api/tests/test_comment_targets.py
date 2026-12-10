@@ -402,7 +402,7 @@ def test_meeting_attendees_discuss_the_minutes_they_attended(cm):
     refused = cm.start(absent, "isms_meeting")
     assert (refused.status_code, refused.json()["detail"]) == (404, NOT_FOUND)
     (item,) = cm.listed(client, "mine")
-    assert item["target_label"] == "Meeting: 2026-05-02 - Security committee"
+    assert item["target_label"] == "Meeting minutes: 2026-05-02 - Security committee"
     # Attending does not make a person answer for the minutes.
     assert cm.listed(cm.admin, "unread")[0]["thread_id"] == item["thread_id"]
 

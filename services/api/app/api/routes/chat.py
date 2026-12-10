@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from mosp.api.routing import Router
 from mosp.security.auth import require_admin, require_authenticated
 from mosp.security.client_ip import request_ip
+from mosp.security.permissions import permission_refused
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -36,7 +37,7 @@ def require_chat(request: Request, db: Session = Depends(get_db)) -> User:
         raise HTTPException(404, "Keen chat is not enabled")
     user = require_authenticated(request)
     if not can_chat(db, user):
-        raise HTTPException(403, "chat.use permission required")
+        raise permission_refused("chat.use")
     return user
 
 

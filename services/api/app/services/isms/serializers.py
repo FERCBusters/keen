@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, overload
 
+from mosp.core.datetime_utils import iso_or_none
 from mosp.services.errors import DomainError
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -32,6 +33,7 @@ from app.db.models import (
     RiskCategory,
     User,
 )
+from app.services import record_types
 from app.services.control_refs import control_reference
 
 from .constants import EFFECTIVENESS_METRIC_OTHER_SOURCE_TYPE
@@ -70,8 +72,8 @@ def _org_node_out(row: IsmsOrgNode, *, include_people: bool = True) -> dict[str,
         "description": row.description or "",
         "sort_order": int(row.sort_order or 0),
         "people": people,
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "created_at": iso_or_none(row.created_at),
+        "updated_at": iso_or_none(row.updated_at),
     }
 
 
@@ -149,12 +151,12 @@ def _objective_out(
         "resource_user_ids": [u["id"] for u in resource_users if u],
         "owner": _user_summary(row.owner),
         "owner_user_id": str(row.owner_user_id) if row.owner_user_id else None,
-        "start_date": row.start_date.isoformat() if row.start_date else None,
+        "start_date": iso_or_none(row.start_date),
         "completion_target_date": row.completion_target_date or None,
         "evaluation_method": row.evaluation_method or "",
         "status": row.status or "not_started",
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "created_at": iso_or_none(row.created_at),
+        "updated_at": iso_or_none(row.updated_at),
         "display": row.goal or row.requirement or "ISMS objective",
     }
     return _attach_links(db, out, "objective", row.id, framework, include_links)
@@ -177,10 +179,10 @@ def _document_out(
         "filename": row.filename,
         "content_type": row.content_type,
         "size_bytes": row.size_bytes,
-        "uploaded_at": row.uploaded_at.isoformat() if row.uploaded_at else None,
+        "uploaded_at": iso_or_none(row.uploaded_at),
         "uploaded_by": _user_summary(row.uploaded_by),
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "created_at": iso_or_none(row.created_at),
+        "updated_at": iso_or_none(row.updated_at),
         "display": row.title,
         # The MIDENA diagram versions the document shows (app.services.isms.
         # diagrams), so its history records each version shown.
@@ -218,8 +220,8 @@ def _asset_categories_out(db: Session) -> list[dict[str, Any]]:
                     row.asset_subcategories or [], key=lambda x: x.name.lower()
                 )
             ],
-            "created_at": row.created_at.isoformat() if row.created_at else None,
-            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            "created_at": iso_or_none(row.created_at),
+            "updated_at": iso_or_none(row.updated_at),
         }
         for row in rows
     ]
@@ -230,8 +232,8 @@ def _license_out(row: IsmsLicense) -> dict[str, Any]:
         "id": str(row.id),
         "name": row.name,
         "description": row.description or "",
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "created_at": iso_or_none(row.created_at),
+        "updated_at": iso_or_none(row.updated_at),
         "display": row.name,
         "asset_count": len(row.assets or []),
     }
@@ -269,8 +271,8 @@ def _asset_out(
         ),
         "description": row.description or "",
         "risk_count": len(row.risks or []),
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "created_at": iso_or_none(row.created_at),
+        "updated_at": iso_or_none(row.updated_at),
         "display": row.name,
     }
     return _attach_links(db, out, "asset", row.id, framework, include_links)
@@ -308,8 +310,8 @@ def _access_control_matrix_out(
         "roles": roles,
         "role_org_node_ids": [role["id"] for role in roles if role],
         "notes": row.notes or "",
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "created_at": iso_or_none(row.created_at),
+        "updated_at": iso_or_none(row.updated_at),
         "display": f"{row.task_action or 'Access control'} × {service.get('asset') if service else 'Service'}",
     }
     return out
@@ -421,9 +423,9 @@ def _metric_entry_out(
     out: dict[str, Any] = {
         "id": str(row.id),
         "measure_id": str(row.measure_id),
-        "recorded_at": row.recorded_at.isoformat() if row.recorded_at else None,
-        "period_start": row.period_start.isoformat() if row.period_start else None,
-        "period_end": row.period_end.isoformat() if row.period_end else None,
+        "recorded_at": iso_or_none(row.recorded_at),
+        "period_start": iso_or_none(row.period_start),
+        "period_end": iso_or_none(row.period_end),
         "period": period,
         "metric_value": row.metric_value,
         "metric_unit": row.metric_unit or "",
@@ -435,12 +437,14 @@ def _metric_entry_out(
         "source_reference": row.source_reference or "",
         "source_event_id": str(row.source_event_id) if row.source_event_id else None,
         "source_event_url": (
-            f"/event.html?id={row.source_event_id}" if row.source_event_id else None
+            record_types.page("event", row.source_event_id)
+            if row.source_event_id
+            else None
         ),
         "notes": row.notes or "",
         "threshold_status": _entry_threshold_status(row, measure),
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "created_at": iso_or_none(row.created_at),
+        "updated_at": iso_or_none(row.updated_at),
         "display": _metric_entry_value_display(row)
         or row.source_title
         or "Metric entry",
@@ -482,8 +486,8 @@ def _effectiveness_measure_out(
         "metric_entry_count": len(entries),
         "latest_entry": _metric_entry_out(latest, row, with_payload=False),
         "latest_threshold_status": _entry_threshold_status(latest, row),
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "created_at": iso_or_none(row.created_at),
+        "updated_at": iso_or_none(row.updated_at),
         "display": row.summary or "Effectiveness measure",
     }
     # A quiz's measure records the quiz's round averages and changes with it.
@@ -495,7 +499,7 @@ def _effectiveness_measure_out(
         .filter(IsmsEffectivenessMeasureSecret.measure_id == row.id)
         .scalar()
     )
-    out["submission_secret_issued_at"] = issued.isoformat() if issued else None
+    out["submission_secret_issued_at"] = iso_or_none(issued)
     if include_entries:
         out["metric_entries"] = [
             _metric_entry_out(entry, row, with_payload=False)
@@ -553,9 +557,10 @@ def _meeting_out(
     out = {
         "id": str(row.id),
         "title": row.title,
-        "date": row.date.isoformat() if row.date else None,
-        "start_time": row.start_time.isoformat() if row.start_time else None,
-        "end_time": row.end_time.isoformat() if row.end_time else None,
+        "date": iso_or_none(row.date),
+        # Times of day: mosp's iso_or_none takes dates and date-times only.
+        "start_time": iso_or_none(row.start_time),
+        "end_time": iso_or_none(row.end_time),
         "attendees": attendees,
         "apologies": apologies,
         "attendee_user_ids": [
@@ -568,8 +573,8 @@ def _meeting_out(
         "apology_person_ids": apology_person_ids,
         "links": support_links,
         "agenda_minutes_notes": row.agenda_minutes_notes or "",
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "created_at": iso_or_none(row.created_at),
+        "updated_at": iso_or_none(row.updated_at),
         "display": row.title,
     }
     return _attach_links(db, out, "meeting", row.id, framework, include_links)

@@ -13,7 +13,7 @@ import uuid
 from datetime import date, timedelta
 from typing import Any
 
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.core.email_address import single_mailbox
 from mosp.services.mailer import smtp_configured, user_email
 from sqlalchemy import ColumnElement
@@ -30,7 +30,8 @@ from app.db.models import (
     IsmsPerson,
     User,
 )
-from app.services import inbox
+from app.services import inbox, record_types
+from app.services.features import state
 from app.services.mailer import (
     send_audit_reminder_email,
     send_scheduled_audit_created_email,
@@ -81,7 +82,7 @@ def end_attendee_mail(db: Session, named: ColumnElement[bool]) -> None:
 
 
 def _audit_url(audit_id: uuid.UUID) -> str:
-    return f"{settings.public_base_url}/audit.html?id={audit_id}"
+    return record_types.link("audit", audit_id)
 
 
 def _audit_end_for_run(template: Audit, run_date: date) -> date | None:
@@ -176,7 +177,7 @@ def _audit_email_fields(audit: Audit) -> dict[str, Any]:
         "audit_type": audit.audit_type or "internal",
         "framework_slug": audit.framework_slug,
         "scheduled_for": audit.start_date.isoformat() if audit.start_date else "today",
-        "scheduled_until": audit.end_date.isoformat() if audit.end_date else None,
+        "scheduled_until": iso_or_none(audit.end_date),
         "audit_url": _audit_url(audit.id),
         "uid": f"keen-audit-{audit.id}",
     }
@@ -260,7 +261,6 @@ def _audit_run(db: Session):
 def materialize_due_scheduled_audits(
     db: Session, *, today: date | None = None
 ) -> dict[str, Any]:
-    from app.services.features import state
 
     if not state(db, refresh=True).enabled("audit_scheduling"):
         return {"enabled": False, "created": [], "skipped_past": []}
@@ -296,8 +296,6 @@ def materialize_due_scheduled_audits(
 
 def send_audit_reminders(db: Session, *, today: date | None = None) -> dict[str, Any]:
     """Remind each attendee of an open audit once before it starts."""
-    from app.services.features import state
-
     window = reminder_window(today)
     if window is None or not state(db, refresh=True).enabled("audits"):
         return {"enabled": False, "sent": 0}

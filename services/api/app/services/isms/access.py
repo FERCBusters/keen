@@ -2,7 +2,11 @@
 
 import uuid
 
-from mosp.security.permissions import has_any_permission, has_permission
+from mosp.security.permissions import (
+    has_any_permission,
+    has_permission,
+    permission_refused,
+)
 from mosp.security.roles import is_active_user
 from sqlalchemy import CompoundSelect, select
 from sqlalchemy.orm import Session
@@ -29,6 +33,24 @@ def can_manage_isms(db: Session, user: User | None) -> bool:
     return has_permission(db, user, ISMS_MANAGE_PERMISSION) or has_shared_permission(
         db, user, RISK_MANAGE_PERMISSION
     )
+
+
+def require_isms(db: Session, user: User | None, *, write: bool = False) -> None:
+    """Refuse a caller who cannot read the ISMS registers, or, for a
+    ``write``, manage them."""
+    if not (can_manage_isms(db, user) if write else can_read_isms(db, user)):
+        raise permission_refused("isms.manage" if write else "isms.read")
+
+
+def require_posture_read(db: Session, user: User | None) -> None:
+    """Refuse a caller who cannot read a workstation's or a cloud vendor's
+    posture. Posture is derived evidence, so access to the People or Vendor
+    register alone never discloses it: it needs ISMS read access and
+    events.read."""
+    if not can_read_isms(db, user):
+        raise permission_refused("isms.read")
+    if not has_permission(db, user, "events.read"):
+        raise permission_refused("events.read")
 
 
 def meeting_ids_for(user: User) -> CompoundSelect:

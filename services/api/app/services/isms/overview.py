@@ -23,6 +23,7 @@ from app.db.models import (
     User,
 )
 from app.services.control_refs import control_reference
+from app.services.features import SECTION_FEATURES, state
 from app.services.frameworks import framework_parameter
 
 from .access import can_manage_isms, can_read_isms
@@ -51,8 +52,6 @@ def _section_scope(db: Session, framework: str, section: str | None):
     One section is refused when its feature is switched off; with none named,
     every section whose feature is on is wanted.
     """
-    from app.services.features import SECTION_FEATURES, state
-
     fw = framework_parameter(framework)
     section_key = _clean_isms_section(section)
     features = state(db)

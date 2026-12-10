@@ -277,7 +277,7 @@ def coverage_source_out(
             if occurrence_date
             else iso_or_none(audit.start_date)
         ),
-        "occurrence_date": occurrence_date.isoformat() if occurrence_date else None,
+        "occurrence_date": iso_or_none(occurrence_date),
         "end_date": iso_or_none(audit.end_date),
         "framework_slug": audit.framework_slug,
     }

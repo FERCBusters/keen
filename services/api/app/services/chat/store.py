@@ -26,6 +26,7 @@ from typing import Any
 from mosp.core.datetime_utils import iso_utc, utc_now_naive
 from mosp.core.identifiers import try_uuid
 from mosp.core.valkey import get_valkey
+from mosp.security.invisible import drawn, spaced
 from mosp.security.rate_limit import fixed_window_allow, fixed_window_spend
 from mosp.security.redaction import storable_text
 from mosp.services.errors import DomainError
@@ -41,7 +42,6 @@ from app.db.models import (
     ChatUpload,
     User,
 )
-from app.security.invisible import drawn, spaced
 from app.security.mcp_tokens import WRITE_SCOPES
 from app.security.request_policy import MAX_CHAT_UPLOAD
 from app.services.mcp_oauth import chat_scopes
@@ -89,7 +89,7 @@ _DAY = 24 * 3600
 
 # Control characters other than tab and newline, C1 included. Characters that
 # draw as nothing (reordering, tag and variation-selector runs among them) are
-# removed by app.security.invisible: they can spell text a model reads, which
+# removed by mosp.security.invisible: they can spell text a model reads, which
 # a person reviewing the conversation could not see.
 _HIDDEN = {
     **{code: None for code in range(32) if code not in (9, 10)},

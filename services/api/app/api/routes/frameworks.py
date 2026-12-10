@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from fastapi import Depends
+from fastapi import Depends, Request
+from mosp.api.context import change_context
 from mosp.api.routing import Router
 from mosp.security.auth import require_admin
 from sqlalchemy.orm import Session
@@ -48,11 +49,18 @@ def save_framework_node(
     kind: str,
     ref: str,
     payload: FrameworkNodeInput,
+    request: Request,
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return service.save_framework_node(
-        slug=slug, kind=kind, ref=ref, payload=payload, user=user, db=db
+        slug=slug,
+        kind=kind,
+        ref=ref,
+        payload=payload,
+        user=user,
+        db=db,
+        context=change_context(request),
     )
 
 

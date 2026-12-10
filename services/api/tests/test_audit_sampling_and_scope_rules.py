@@ -354,7 +354,7 @@ def test_clearing_a_swot_scope_needs_isms_access_but_not_the_swot_feature(
     denied = aud.call(outsider, "PUT", "/scope", json={"swot_ids": []})
     assert (denied.status_code, denied.json()["detail"]) == (
         403,
-        "ISMS access required",
+        "isms.read permission required",
     )
     assert scoped() == [item.id]
 

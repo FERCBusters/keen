@@ -904,21 +904,26 @@ def test_ipv6_refusals_share_one_audit_allowance_per_network(keen):
     "url", ["/\\outside.example/login", "/\t/outside.example", "/\n/outside.example"]
 )
 def test_evidence_paths_cannot_leave_the_origin(url):
-    from app.services.admin import _validate_clause_evidence_url
+    from app.schemas import ClauseEvidenceUrlsPayload
+    from app.services.admin import _validate_clause_evidence_mappings
     from app.services.audits.validation import clean_url
 
-    for validate, label in (
-        (clean_url, "evidence_url"),
-        (_validate_clause_evidence_url, "Evidence URLs"),
+    def clause(link):
+        payload = ClauseEvidenceUrlsPayload(evidence_mappings=[{"url": link}])
+        return _validate_clause_evidence_mappings(payload)[0]["url"]
+
+    for validate, detail in (
+        (clean_url, "evidence_url must be http(s) or a same-origin path"),
+        (
+            clause,
+            "Evidence URLs must start with http://, https://, or / for Keen pages",
+        ),
     ):
         with pytest.raises(DomainError) as refused:
             validate(url)
-        assert (refused.value.status_code, refused.value.detail) == (
-            400,
-            f"{label} must not contain backslashes or control characters",
-        )
+        assert (refused.value.status_code, refused.value.detail) == (400, detail)
     assert clean_url("/event.html?id=1") == "/event.html?id=1"
-    assert _validate_clause_evidence_url("/clause.html?id=1") == "/clause.html?id=1"
+    assert clause("/clause.html?id=1") == "/clause.html?id=1"
 
 
 @pytest.mark.parametrize(
@@ -928,15 +933,15 @@ def test_imported_upstream_urls_must_be_web_links(value):
     from types import SimpleNamespace
 
     from app.core.references import control_upstream_url
-    from app.services.admin import _validate_upstream_url
+    from app.services.frameworks import upstream_url
 
     control = SimpleNamespace(meta={"upstream_url": value}, ref="", framework_slug="")
     assert control_upstream_url(control) is None
     with pytest.raises(DomainError) as refused:
-        _validate_upstream_url(value)
+        upstream_url(value)
     assert (refused.value.status_code, refused.value.detail) == (
         400,
-        "upstream_url must start with http:// or https://",
+        "Upstream URL must be an absolute HTTP(S) URL",
     )
     control.meta["upstream_url"] = "https://guidance.example/a"
     assert control_upstream_url(control) == "https://guidance.example/a"

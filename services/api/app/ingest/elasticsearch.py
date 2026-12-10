@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote, urlsplit
 
-from mosp.core.datetime_utils import parse_iso_datetime, utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, parse_iso_datetime, utc_now_naive
 from mosp.security.errors import collection_error
 from mosp.security.json_shape import decode_json
 from mosp.security.redaction import utf8_bytes
@@ -429,7 +429,7 @@ def ingest_elasticsearch_once(db, client, entry, deadline):
         "invalid_records": skipped,
         "windows_completed": windows,
         "caught_up": start >= now,
-        "cursor_last_ts": cursor.last_ts.isoformat() if cursor.last_ts else None,
+        "cursor_last_ts": iso_or_none(cursor.last_ts),
     }
 
 

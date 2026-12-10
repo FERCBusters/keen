@@ -261,7 +261,7 @@ def test_sign_out_follows_the_sign_in_method(
         ),
         (
             {"default_visualisation": {"sunburst_focus": {"source_key": "x" * 129}}},
-            "default_visualisation.sunburst_focus.source_key too long",
+            "default_visualisation.sunburst_focus.source_key is too long",
         ),
         (
             {"default_visualisation": {"sunburst_focus": {"control_id": "not-a-uuid"}}},

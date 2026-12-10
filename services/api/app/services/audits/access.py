@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 
 from mosp.core.identifiers import try_uuid
-from mosp.security.permissions import has_permission
+from mosp.security.permissions import has_permission, permission_refused
 from mosp.security.roles import is_active_user
 from mosp.services.errors import DomainError
 from sqlalchemy import ColumnElement, or_, select
@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Audit, AuditAttendee, Event, IsmsPerson, Risk, User
 from app.security.diary_visibility import is_diary_event_visible
+from app.services.features import require_entity
+from app.services.isms.access import can_read_isms
+from app.services.stories import can_read_stories
 
 AUDIT_MANAGE_PERMISSION = "audits.manage"
 AUDIT_ADMIN_PERMISSION = "audits.admin"
@@ -76,7 +79,7 @@ def audit_or_404(db: Session, audit_id: str, *, lock=False) -> Audit:
 
 def can_see_event(db: Session, user: User, event_id: uuid.UUID) -> Event:
     if not has_permission(db, user, "events.read"):
-        raise DomainError(403, "events.read permission required")
+        raise permission_refused("events.read")
     row = db.query(Event).filter(Event.id == event_id).one_or_none()
     if not row:
         raise DomainError(status_code=404, detail="Event not found")
@@ -89,24 +92,18 @@ def require_sample_source_access(
     db: Session, user: User, entity_type: str, entity_id: uuid.UUID
 ) -> None:
     """Adding a sample requires source access before audit sharing is established."""
-    from app.services.features import require_entity
-
     require_entity(db, entity_type)
     if entity_type == "risk":
         from app.services.risks import _can_read_specific_risk
 
         allowed = _can_read_specific_risk(db, user, db.get(Risk, entity_id))
     elif entity_type == "isms_swot":
-        from app.services.isms.access import can_read_isms
-
         allowed = can_read_isms(db, user)
     elif entity_type == "pestle_item":
         from app.services.pestle import can_read_pestle
 
         allowed = can_read_pestle(db, user)
     elif entity_type == "story":
-        from app.services.stories import can_read_stories
-
         allowed = can_read_stories(db, user)
     elif entity_type == "bookstack_section" or entity_type.startswith("isms_"):
         allowed = has_permission(db, user, "isms.read")
@@ -122,7 +119,7 @@ def can_admin_audits(db: Session, user: User | None) -> bool:
 
 def require_audit_admin(db: Session, user: User) -> None:
     if not can_admin_audits(db, user):
-        raise DomainError(403, "audits.admin permission required")
+        raise permission_refused("audits.admin")
 
 
 def editable_audit_or_404(db: Session, user: User, audit_id: str) -> Audit:

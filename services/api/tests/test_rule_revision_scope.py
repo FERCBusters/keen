@@ -74,7 +74,7 @@ def test_restore_changes_only_selected_rule_and_checks_conflicts(db):
     user = SimpleNamespace(id=None)
     with pytest.raises(
         DomainError,
-        match=r"^Configuration changed in another session\. Reload before saving\.$",
+        match=r"^This configuration changed\. Reload before saving\.$",
     ) as exc:
         restore_rule_revision("a", 1, RestoreInput(version=2), user, db)
     assert exc.value.status_code == 409

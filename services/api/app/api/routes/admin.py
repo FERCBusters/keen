@@ -45,11 +45,16 @@ router = Router()
 def admin_update_control_clauses(
     control_id: str,
     payload: ControlClauseLinksPayload,
+    request: Request,
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return service.admin_update_control_clauses(
-        control_id=control_id, payload=payload, user=user, db=db
+        context=change_context(request),
+        control_id=control_id,
+        payload=payload,
+        user=user,
+        db=db,
     )
 
 
@@ -57,11 +62,13 @@ def admin_update_control_clauses(
 def admin_set_control_owners(
     control_id: str,
     payload: OwnersPayload,
+    request: Request,
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     "Choose the people answerable for a control."
     return control_owners.set_owners(
+        context=change_context(request),
         kind="control",
         target_id=control_id,
         user_ids=payload.user_ids,
@@ -74,12 +81,18 @@ def admin_set_control_owners(
 def admin_set_clause_owners(
     clause_id: str,
     payload: OwnersPayload,
+    request: Request,
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     "Choose the people answerable for a clause."
     return control_owners.set_owners(
-        kind="clause", target_id=clause_id, user_ids=payload.user_ids, user=user, db=db
+        context=change_context(request),
+        kind="clause",
+        target_id=clause_id,
+        user_ids=payload.user_ids,
+        user=user,
+        db=db,
     )
 
 
@@ -87,11 +100,16 @@ def admin_set_clause_owners(
 def admin_update_control_upstream_url(
     control_id: str,
     payload: UpstreamUrlPayload,
+    request: Request,
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return service.admin_update_control_upstream_url(
-        control_id=control_id, payload=payload, user=user, db=db
+        context=change_context(request),
+        control_id=control_id,
+        payload=payload,
+        user=user,
+        db=db,
     )
 
 
@@ -99,11 +117,16 @@ def admin_update_control_upstream_url(
 def admin_update_clause_upstream_url(
     clause_id: str,
     payload: UpstreamUrlPayload,
+    request: Request,
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return service.admin_update_clause_upstream_url(
-        clause_id=clause_id, payload=payload, user=user, db=db
+        context=change_context(request),
+        clause_id=clause_id,
+        payload=payload,
+        user=user,
+        db=db,
     )
 
 
@@ -111,11 +134,16 @@ def admin_update_clause_upstream_url(
 def admin_update_clause_evidence_urls(
     clause_id: str,
     payload: ClauseEvidenceUrlsPayload,
+    request: Request,
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return service.admin_update_clause_evidence_urls(
-        clause_id=clause_id, payload=payload, user=user, db=db
+        context=change_context(request),
+        clause_id=clause_id,
+        payload=payload,
+        user=user,
+        db=db,
     )
 
 
@@ -123,11 +151,16 @@ def admin_update_clause_evidence_urls(
 def admin_update_clause_controls(
     clause_id: str,
     payload: ClauseControlLinksPayload,
+    request: Request,
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return service.admin_update_clause_controls(
-        clause_id=clause_id, payload=payload, user=user, db=db
+        context=change_context(request),
+        clause_id=clause_id,
+        payload=payload,
+        user=user,
+        db=db,
     )
 
 

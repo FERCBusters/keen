@@ -102,10 +102,7 @@ def test_the_organisation_chooses_enabled_frameworks_and_a_default(keen, admin):
         {"enabled": ["A", "B"], "default": "A", "version": 0},
         status=409,
     )
-    assert (
-        stale["detail"]
-        == "Configuration changed in another session. Reload before saving."
-    )
+    assert stale["detail"] == "This configuration changed. Reload before saving."
     for body, detail in (
         (
             {"enabled": ["A", "A"], "default": "A", "version": 1},
@@ -184,6 +181,31 @@ def test_frameworks_are_created_and_updated_by_slug(keen, admin):  # noqa: F811
         == "slug is required"
     )
     assert keen.db.query(Framework).count() == 3
+
+
+@pytest.mark.parametrize(
+    "field,value,detail",
+    [
+        (
+            "upstream_url",
+            "javascript:alert(1)",
+            "Upstream URL must be an absolute HTTP(S) URL",
+        ),
+        ("upstream_url", "/standards", "Upstream URL must be an absolute HTTP(S) URL"),
+        ("name", "x" * 257, "name is too long"),
+        ("version", "x" * 129, "version is too long"),
+    ],
+)
+def test_a_framework_is_saved_only_with_a_web_link_and_bounded_names(
+    keen,  # noqa: F811
+    admin,
+    field,
+    value,
+    detail,
+):
+    response = admin("POST", "/v1/frameworks", {"slug": "CUSTOM", field: value}, 400)
+    assert response["detail"] == detail
+    assert keen.db.query(Framework).count() == 2
 
 
 @pytest.mark.parametrize("slug", ["ISO 27001", "x" * 65, "a/b", HOSTILE])

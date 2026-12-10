@@ -9,6 +9,7 @@ from typing import Any
 from urllib.parse import quote, urljoin, urlsplit
 
 from mosp.security.regex import scan_pattern
+from mosp.security.urls import external_url
 
 from .errors import IntegrationError, UnusableRecord
 from .schema import Definition, has_dot_segment, pointer
@@ -96,12 +97,18 @@ def normalize(record, definition):
             fields[name] = date.fromisoformat(fields[name]).isoformat()
         if fields["period_start"] > fields["period_end"]:
             raise IntegrationError("Measurement period ends before it starts")
-    if fields.get("url") and urlsplit(fields["url"]).scheme not in ("http", "https"):
-        raise IntegrationError("Source link must be HTTP or HTTPS")
-    if len(fields.get("url") or "") > MAX_LINK_CHARS:
-        # A measurement stores its link in a column of this width; a longer
-        # one would be refused by the database and fail the whole run.
-        raise IntegrationError("Source link is too long")
+    if fields.get("url"):
+        # A mapped number is no link; its text is refused as one.
+        link = str(fields["url"])
+        if len(link) > MAX_LINK_CHARS:
+            # A measurement stores its link in a column of this width; a longer
+            # one would be refused by the database and fail the whole run.
+            raise IntegrationError("Source link is too long")
+        # Checked as every stored link is.
+        try:
+            external_url(link)
+        except ValueError:
+            raise IntegrationError("Source link must be HTTP or HTTPS") from None
     return fields
 
 

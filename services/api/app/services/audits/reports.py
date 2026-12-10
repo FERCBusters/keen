@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.db.models import User
 from app.db.session import track_unpublished_object
 from app.security.request_policy import MAX_FILE_UPLOAD
+from app.services import evidence_retention
 from app.services.audits.access import editable_audit_or_404
 from app.services.audits.serializers import report_dict
 from app.services.audits.validation import require_mutable_audit
@@ -45,9 +46,10 @@ def save_final_report(
     key = f"audit-reports/{a.id}/{uuid.uuid4()}{ext}"
     stored = put_file(key, content, content_type)
     track_unpublished_object(db, stored.uri)
-    from app.services.evidence_retention import queue_object
 
-    queue_object(db, a.final_report_storage_uri)  # replaced report is unreachable
+    evidence_retention.queue_object(
+        db, a.final_report_storage_uri
+    )  # replaced report is unreachable
     now = utcnow()
     a.final_report_storage_uri = stored.uri
     a.final_report_filename = filename or "audit-report"

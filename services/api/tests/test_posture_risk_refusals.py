@@ -30,7 +30,7 @@ def test_recording_a_workstation_risk_needs_risk_manage_beyond_isms_management(k
     refused = manager.post(path, json=body(agent), headers=unsafe(manager))
     assert (refused.status_code, refused.json()["detail"]) == (
         403,
-        "risk.manage is required to record a risk",
+        "risk.manage permission required",
     )
     keen.db.expire_all()
     assert keen.db.query(Risk).count() == 0
@@ -55,7 +55,7 @@ def test_a_risk_is_never_linked_to_an_unknown_posture_origin(keen):
             asset_id=uuid.uuid4(),
             controls=[],
             framework="A",
-            request_path=f"/v1/isms/vendors/{uuid.uuid4()}/cloud-posture/risks",
+            context=None,
         )
     assert (refused.value.status_code, refused.value.detail) == (
         400,

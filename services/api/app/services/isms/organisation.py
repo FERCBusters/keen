@@ -11,9 +11,10 @@ from mosp.services.text import clean_text
 from sqlalchemy.orm import Session
 
 from app.db.models import IsmsOrgNode, IsmsOrgNodeUser, QuizAudience, Risk, User
+from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 
-from .common import _by_id_or_404, _record
+from .common import _by_id_or_404
 from .mutations import _apply_links, _delete_entity_links, _replace_org_node_users
 from .schemas import OrgNodePayload
 from .serializers import _entity_out
@@ -98,7 +99,7 @@ def create_org_node(
     _replace_org_node_users(db, row, payload.user_ids or [], payload.relationship_type)
     _apply_links(db, "org_node", row.id, fw, payload, user)
     after = _entity_out(db, "org_node", row, fw)
-    _record(db, "org_node", row, "created", None, after, user, context)
+    record_change(db, "org_node", row.id, "created", None, after, user, context)
     db.commit()
     db.refresh(row)
     return _entity_out(db, "org_node", row, fw)
@@ -171,7 +172,7 @@ def update_org_node(
         )
     _apply_links(db, "org_node", row.id, fw, payload, user)
     after = _entity_out(db, "org_node", row, fw)
-    _record(db, "org_node", row, "updated", before, after, user, context)
+    record_change(db, "org_node", row.id, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
     return _entity_out(db, "org_node", row, fw)
@@ -185,7 +186,7 @@ def delete_org_node(
     _require_risk_authority_for_owner_role(db, user, row, "delete")
     require_quiz_authority_for_audience_roles(db, user, [row.id], "delete")
     before = _entity_out(db, "org_node", row, fw)
-    _record(db, "org_node", row, "deleted", before, None, user, context)
+    record_change(db, "org_node", row.id, "deleted", before, None, user, context)
     _delete_entity_links(db, "org_node", row.id, fw)
     db.delete(row)
     db.commit()

@@ -323,6 +323,17 @@ UNUSABLE = [
         "Source link must be HTTP or HTTPS",
     ),
     (
+        "credential-link",
+        LINKED,
+        {
+            "id": 2,
+            "created_at": "2026-01-01T12:00:00Z",
+            "title": "x",
+            "link": "https://user:secret@reports.example/1",
+        },
+        "Source link must be HTTP or HTTPS",
+    ),
+    (
         "long-link",
         LINKED,
         {

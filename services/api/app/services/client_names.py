@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import unicodedata
 
-from app.security.invisible import drawn, spaced
+from mosp.security.invisible import drawn, spaced
 
 # McpClient.client_name holds at most this many characters, mark included.
 NAME_LIMIT = 128

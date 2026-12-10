@@ -19,7 +19,7 @@ from xml.etree import ElementTree as ET
 
 import httpx2 as httpx
 from dateutil import parser as dtparser
-from mosp.core.datetime_utils import to_utc_naive, utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, to_utc_naive, utc_now_naive
 from mosp.security.errors import collection_error
 from mosp.security.redaction import redact_url
 from mosp.security.regex import scan_pattern
@@ -29,8 +29,16 @@ from sqlalchemy.orm import Session
 from app.core.config import settings as deployment_settings
 from app.db.models import IngestionCursor
 from app.ingest.common import RecordReader, is_safe_url, store_event_with_artifact
-from app.ingest.connections import connection_runs, load_document, namespace, settings
+from app.ingest.connections import (
+    connection_runs,
+    current_connection,
+    load_document,
+    namespace,
+    settings,
+)
+from app.ingest.demo_rss import FEED
 from app.ingest.http import client as ingestion_client
+from app.ingest.http import require_origin
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.services.ingestion_pause import pausable
 
@@ -195,7 +203,7 @@ def _parse_feed(xml_bytes: bytes) -> tuple[dict[str, Any], list[dict[str, Any]]]
                     "author": author,
                     "published": pub,
                     "updated": updated,
-                    "timestamp": ts.isoformat() if ts else None,
+                    "timestamp": iso_or_none(ts),
                     "summary": desc,
                 }
             )
@@ -247,7 +255,7 @@ def _parse_feed(xml_bytes: bytes) -> tuple[dict[str, Any], list[dict[str, Any]]]
                     "author": author,
                     "published": published,
                     "updated": updated,
-                    "timestamp": ts.isoformat() if ts else None,
+                    "timestamp": iso_or_none(ts),
                     "summary": summary,
                 }
             )
@@ -270,8 +278,6 @@ def _safe_label_from_url(url: str) -> str:
 
 def ingest_rss_feed(db: Session, feed_cfg: dict[str, Any]) -> dict[str, Any]:
     if settings.demo_mode:
-        from app.ingest.demo_rss import FEED
-
         if feed_cfg.get("url") != FEED["url"]:
             return {
                 "ok": False,
@@ -340,12 +346,8 @@ def ingest_rss_feed(db: Session, feed_cfg: dict[str, Any]) -> dict[str, Any]:
         if u and p:
             auth = (u, p)
 
-    from app.ingest.connections import current_connection
-
     connection = current_connection()
     if connection and connection.managed_by != "environment" and connection.credentials:
-        from app.ingest.http import require_origin
-
         require_origin(url, connection.configuration.get("base_url", ""))
         if connection.credentials.get("password"):
             auth = (
@@ -503,7 +505,7 @@ def ingest_rss_feed(db: Session, feed_cfg: dict[str, Any]) -> dict[str, Any]:
         "system": system,
         "created_events": created,
         "invalid_records": reader.invalid,
-        "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+        "cursor_last_ts": iso_or_none(cur.last_ts),
         "feed_type": feed_meta.get("type"),
     }
 
@@ -512,8 +514,6 @@ def ingest_rss_feed(db: Session, feed_cfg: dict[str, Any]) -> dict[str, Any]:
 @connection_runs("rss")
 def ingest_rss_all(db: Session) -> list[dict[str, Any]]:
     if settings.demo_mode:
-        from app.ingest.demo_rss import FEED
-
         feeds = [dict(FEED)]
     else:
         cfg = load_rss_config(settings.rss_config_path)

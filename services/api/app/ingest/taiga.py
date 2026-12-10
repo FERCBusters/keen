@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 import httpx2 as httpx
-from mosp.core.datetime_utils import parse_iso_datetime, utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, parse_iso_datetime, utc_now_naive
 from mosp.security.errors import collection_error
 from mosp.security.json_shape import decode_json
 from mosp.security.regex import scan_pattern
@@ -373,7 +373,7 @@ def ingest_taiga_project_timeline(
         "project_id": project_id,
         "created_events": created,
         "invalid_records": reader.invalid,
-        "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+        "cursor_last_ts": iso_or_none(cur.last_ts),
     }
 
 

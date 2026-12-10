@@ -3,6 +3,7 @@
 from fastapi import HTTPException
 
 from app.core.config import settings
+from app.db.models import UserIdentity
 
 
 def enforce_hosted_identity(provider_key: str, issuer: str, subject: str) -> None:
@@ -23,7 +24,6 @@ def hosted_session_allowed(db, user, session: dict) -> bool:
         return True
     if session.get("auth_method") != "oidc":
         return False
-    from app.db.models import UserIdentity
 
     return (
         db.query(UserIdentity)

@@ -11,7 +11,9 @@ from zoneinfo import ZoneInfo
 import yaml
 from mosp.security.redaction import redact_url
 from mosp.security.regex import scan_pattern
+from mosp.security.urls import checked_link, misleading, shown_link
 from mosp.services.errors import DomainError
+from mosp.services.text import clean_text
 
 from app.core.config import settings
 from app.core.references import CONTROL_JUSTIFICATION_IDS, CONTROL_JUSTIFICATIONS
@@ -238,19 +240,23 @@ def normalize_saved_search_url(url: str | None) -> str:
     ):
         raise DomainError(status_code=400, detail="Invalid saved search URL")
 
-    pairs = []
-    # Without keep_blank_values, parse_qsl returns only non-empty string values.
-    for k, v in parse_qsl(parts.query or "", keep_blank_values=False):
-        if not k:
-            continue
-        if k == "offset":
-            continue
-        pairs.append((k, v))
+    return local_link(path, parts.query, label="Saved search URL")
 
+
+def local_link(path: str, query: str, *, label: str) -> str:
+    """A path on this site with its query written out again, without blank
+    values or ``offset``, so the page it opens starts at the top of its list.
+    The link as written is refused when longer than 2048 characters."""
+    pairs = [
+        (k, v)
+        # Without keep_blank_values, parse_qsl returns only non-empty values.
+        for k, v in parse_qsl(query or "", keep_blank_values=False)
+        if k and k != "offset"
+    ]
     query = urlencode(pairs, doseq=True)
     out = path + (("?" + query) if query else "")
     if len(out) > 2048:
-        raise DomainError(status_code=400, detail="Saved search URL is too long")
+        raise DomainError(status_code=400, detail=f"{label} is too long")
     return out
 
 
@@ -263,25 +269,11 @@ def _validate_event_source_url(url: str) -> Optional[str]:
     makes the browser resolve them against the Keen origin, producing misleading
     buttons like ``https://keen.example/home/miguel``.
 
-    Source links shown in evidence tables therefore need to be full web URLs.
-    Manual diary links use ``validate_diary_link_url`` below and remain separate.
+    Source links shown in evidence tables therefore need to be full web URLs,
+    checked as every stored link is. Manual diary links use
+    ``validate_diary_link_url`` below and remain separate.
     """
-
-    s = (url or "").strip()
-    if not s or len(s) > 2048:
-        return None
-
-    # Block dangerous schemes and protocol-relative URLs.
-    if scan_pattern(r"^(?:javascript|data|vbscript):", re.IGNORECASE).match(s):
-        return None
-    if scan_pattern(r"^//").match(s):
-        return None
-
-    parts = urlsplit(s)
-    scheme = (parts.scheme or "").lower()
-    if scheme in ("http", "https") and parts.netloc:
-        return s
-    return None
+    return shown_link(url)
 
 
 def extract_source_url(
@@ -396,17 +388,20 @@ def normalize_diary_details(details: Any) -> dict | None:
     return {"value": details}
 
 
+_DIARY_LINK = (
+    "Link URL must include a hostname, without credentials or hidden characters"
+)
+
+
 def validate_diary_link_url(url: str) -> str:
     """Validate and normalize a diary link URL.
 
     We intentionally only allow safe schemes to avoid XSS via javascript: URLs.
     """
 
-    u = (url or "").strip()
+    u = clean_text(url, max_len=2048, label="Link URL")
     if not u:
         raise DomainError(status_code=400, detail="Link URL is blank")
-    if len(u) > 2048:
-        raise DomainError(status_code=400, detail="Link URL is too long")
 
     parts = urlsplit(u)
     scheme = (parts.scheme or "").lower()
@@ -415,12 +410,18 @@ def validate_diary_link_url(url: str) -> str:
             status_code=400,
             detail=f"Unsupported link scheme: {scheme or 'none'}",
         )
-
-    if scheme in ("http", "https") and not parts.netloc:
-        raise DomainError(status_code=400, detail="Link URL must include a hostname")
-    if scheme == "mailto" and not parts.path:
+    if scheme != "mailto":
+        # Checked as every stored link is: a host, and no credentials,
+        # backslashes or characters drawn as something else.
+        checked_link(u, refusal=_DIARY_LINK)
+        return u
+    if not parts.path:
         raise DomainError(status_code=400, detail="mailto: URL must include an address")
-
+    if misleading(u):
+        raise DomainError(
+            status_code=400,
+            detail="Link URL must not contain hidden or look-alike characters",
+        )
     return u
 
 

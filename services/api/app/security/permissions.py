@@ -1,5 +1,6 @@
 """KEEN's permission catalogue and the checks that depend on it; mosp holds the
-permission mechanism (``mosp.security.permissions``)."""
+permission mechanism and the refusal for a missing permission
+(``mosp.security.permissions``)."""
 
 from __future__ import annotations
 

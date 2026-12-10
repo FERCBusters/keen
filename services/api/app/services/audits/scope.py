@@ -4,6 +4,7 @@ import uuid
 
 from mosp.core.datetime_utils import utc_now_naive as utcnow
 from mosp.core.identifiers import try_uuid
+from mosp.security.permissions import permission_refused
 from mosp.services.errors import DomainError
 from sqlalchemy.orm import Session
 
@@ -21,6 +22,7 @@ from app.db.models import (
     User,
 )
 from app.services.control_refs import control_by_id_or_ref
+from app.services.features import state
 from app.services.isms.access import can_read_isms
 
 
@@ -68,7 +70,7 @@ def require_document_scope_access(db: Session, user: User) -> None:
     one are refused alike.
     """
     if not can_read_isms(db, user):
-        raise DomainError(403, "ISMS read access is required to scope documents")
+        raise permission_refused("isms.read")
 
 
 def document_or_404(
@@ -198,7 +200,6 @@ def set_audit_scope(
     replace_clauses: bool = True,
     replace_documents: bool = True,
 ) -> tuple[list[ControlItem], list[FrameworkClause], list[IsmsDocument]]:
-    from app.services.features import state
 
     if document_values:
         state(db).require("documents")

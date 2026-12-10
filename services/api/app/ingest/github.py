@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 import httpx2 as httpx
 from mosp.core.datetime_utils import (
+    iso_or_none,
     parse_iso_datetime_or_none,
     to_utc_naive,
     utc_now_naive,
@@ -21,7 +22,7 @@ from app.db.models import IngestionCursor
 from app.ingest.common import RecordReader, fingerprint, store_event_with_artifact
 from app.ingest.connections import connection_runs, load_document, namespace, settings
 from app.ingest.http import client as ingestion_client
-from app.ingest.http import retained_listing
+from app.ingest.http import require_origin, retained_listing
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.integrations.schema import has_dot_segment
 from app.services.ingestion_pause import pausable
@@ -346,7 +347,7 @@ def ingest_github_repo(
         "repo": f"{owner}/{repo}",
         "created_events": created,
         "invalid_records": reader.invalid,
-        "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+        "cursor_last_ts": iso_or_none(cur.last_ts),
     }
 
 
@@ -490,7 +491,7 @@ def ingest_github_org_events(
         "created_events": created,
         "invalid_records": reader.invalid,
         "events_seen": len(events),
-        "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+        "cursor_last_ts": iso_or_none(cur.last_ts),
     }
 
 
@@ -746,7 +747,7 @@ def ingest_github_org_auditlog(
         "invalid_records": reader.invalid,
         "pages": pages,
         "more": bool(url),
-        "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+        "cursor_last_ts": iso_or_none(cur.last_ts),
     }
 
 
@@ -761,8 +762,6 @@ def ingest_github_atom_feed(
 
     Note: private GitHub feeds require Basic Auth.
     """
-
-    from app.ingest.http import require_origin
 
     if _basic_auth():
         # Public GitHub feeds live on github.com; Enterprise feeds share their
@@ -934,9 +933,9 @@ def ingest_github_atom_feed(
         "feed": feed_url,
         "created_events": created,
         "invalid_records": reader.invalid,
-        "cursor_last_ts": cur.last_ts.isoformat() if cur.last_ts else None,
+        "cursor_last_ts": iso_or_none(cur.last_ts),
         "entries_seen": len(entries),
-        "newest_in_feed_ts": newest_in_feed.isoformat() if newest_in_feed else None,
+        "newest_in_feed_ts": iso_or_none(newest_in_feed),
     }
 
 

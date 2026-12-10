@@ -288,7 +288,7 @@ function coverageItemHref(type, item) {
     return withFramework(`/controls.html?selected=${encodeURIComponent(item.id)}`, fw);
   if (type === 'clauses')
     return withFramework(`/clauses.html?selected=${encodeURIComponent(item.id)}`, fw);
-  return withFramework(`/isms.html?tab=documents&edit=document:${encodeURIComponent(item.id)}`, fw);
+  return withFramework(`/isms-document.html?id=${encodeURIComponent(item.id)}`, fw);
 }
 
 function flattenCoverage(group, type) {

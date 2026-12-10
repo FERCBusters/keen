@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from cryptography.fernet import InvalidToken
 from mosp.core.email_address import single_mailbox
 from mosp.security.regex import scan_pattern
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
@@ -15,12 +16,18 @@ from sqlalchemy import select
 from app.core.source_meta import get_source_meta
 from app.db.models import SourceConnection
 from app.ingest import registry
+from app.ingest.cloudflare import ACCOUNT_ID
 from app.ingest.connections import connections, deployment_settings
+from app.ingest.imap_support.config import configuration
+from app.ingest.imap_support.config import configuration as imap_configuration
+from app.ingest.op_events import SERVERS
 from app.ingest.webhooks import PROVIDER_NAME, PROVIDER_NAME_HELP
 from app.integrations.errors import IntegrationError
 from app.integrations.transport import decrypt, encrypt
 from app.services.managed_configurations import (
     WITHHELD,
+    _safe_document,
+    _validate_connector,
     credential_name,
     withheld_inputs,
 )
@@ -85,11 +92,8 @@ def validate(payload):
         or (set(payload.credentials) | set(payload.clear_credentials)) - secret
     ):
         raise DomainError(422, "Unsupported connection field")
-    from app.services.managed_configurations import _safe_document, _validate_connector
 
     if payload.source == "imap":
-        from app.ingest.imap_support.config import configuration
-
         try:
             configuration(payload.configuration)
             password = payload.credentials.get("password", "")
@@ -135,8 +139,6 @@ def validate(payload):
     ):
         raise DomainError(422, "Elasticsearch requires an HTTPS endpoint")
     if payload.source == "op_events":
-        from app.ingest.op_events import SERVERS
-
         # The token is sent to 1Password's own Events API servers alone.
         if (url or "").strip().rstrip("/") not in SERVERS:
             raise DomainError(
@@ -148,8 +150,6 @@ def validate(payload):
     ):
         raise DomainError(422, "Bitwarden requires HTTPS API and identity URLs")
     if payload.source == "cloudflare":
-        from app.ingest.cloudflare import ACCOUNT_ID
-
         # The account ID is a segment of every request's path.
         account = payload.configuration.get("account_id")
         if account and not ACCOUNT_ID.fullmatch(account):
@@ -236,8 +236,6 @@ DESTINATION_FIELDS = ("base_url", "identity_url", "auth_mode", "header_name")
 def _destination(configuration, source=None):
     values = dict(configuration or {})
     if source == "imap":
-        from app.ingest.imap_support.config import configuration as imap_configuration
-
         # Use exactly the account identity sent on the wire. Whitespace and a
         # trailing slash are significant inside a quoted IMAP username.
         parsed = imap_configuration(values)
@@ -295,8 +293,7 @@ def require(db, key, version):
     )
     if row is None:
         raise DomainError(404, "Connection not found")
-    if row.version != version:
-        raise DomainError(409, "Connection changed; reload before saving")
+    require_version(row.version, version, "connection")
     return row
 
 

@@ -25,7 +25,7 @@ from typing import Any
 
 from mosp.core.datetime_utils import utc_now_naive
 from mosp.core.identifiers import try_uuid
-from mosp.security.permissions import has_permission
+from mosp.security.permissions import has_permission, permission_refused
 from mosp.security.roles import is_effective_admin
 from mosp.services.activity_log import record_action
 from mosp.services.context import ChangeContext, signed_in_user
@@ -45,6 +45,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import track_unpublished_object
+from app.services import evidence_retention
 from app.services.attachments import checked_attachments
 from app.services.events import COMMENT_ATTACHMENT_KIND
 from app.services.features import state as feature_state
@@ -510,7 +511,7 @@ def create_comment(
 ) -> dict:
     user = signed_in_user(context)
     if not _can_create(db, user):
-        raise DomainError(403, "comment.create permission required")
+        raise permission_refused("comment.create")
     text = _body(body)
     kind, row = _record(db, user, target_type, target_id, lock=True)
     held = db.scalar(
@@ -602,7 +603,7 @@ def reply(
 def delete_thread(*, thread_id: str, context: ChangeContext, db: Session) -> dict:
     user = signed_in_user(context)
     if not _can_delete(db, user):
-        raise DomainError(403, "comment.delete permission required")
+        raise permission_refused("comment.delete")
     thread, kind, row = _thread(db, user, thread_id, lock=True)
     attached = (
         db.query(CommentPostAttachment, Artifact)
@@ -614,7 +615,6 @@ def delete_thread(*, thread_id: str, context: ChangeContext, db: Session) -> dic
     posts = db.scalar(
         select(func.count(CommentPost.id)).where(CommentPost.thread_id == thread.id)
     )
-    from app.services.evidence_retention import queue_object
 
     for attachment, _artifact in attached:
         db.delete(attachment)
@@ -623,7 +623,7 @@ def delete_thread(*, thread_id: str, context: ChangeContext, db: Session) -> dic
         a.id: a for _, a in attached if a.kind == COMMENT_ATTACHMENT_KIND
     }.values():
         # The stored file goes too; the cleanup worker keeps a shared object.
-        queue_object(db, artifact.storage_uri)
+        evidence_retention.queue_object(db, artifact.storage_uri)
         db.delete(artifact)
     record_action(
         db,

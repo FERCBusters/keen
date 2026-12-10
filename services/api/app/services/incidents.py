@@ -42,10 +42,11 @@ from typing import Annotated, Any, Literal
 from mosp.core.datetime_utils import iso_or_none
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
-from mosp.security.permissions import has_permission
-from mosp.services.context import ChangeContext
+from mosp.security.permissions import has_permission, permission_refused
+from mosp.security.urls import external_url as validate_external_url
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
-from mosp.services.text import clean_text
+from mosp.services.text import clean_rich_text, clean_text
 from mosp.services.uploads import Upload
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import ColumnElement, exists, false, func, true
@@ -71,14 +72,14 @@ from app.db.models import (
     User,
 )
 from app.db.session import track_unpublished_object
-from app.security.links import external_url as validate_external_url
+from app.services import evidence_retention, record_types
 from app.services.attachments import checked_attachments
-from app.services.audits.validation import clean_rich_text
 from app.services.entity_changelog import (
     list_entity_changelogs,
-    record_entity_changelog,
+    record_change,
 )
 from app.services.exports import Export
+from app.services.features import state
 from app.services.framework_assignments import (
     MAX_ASSIGNED,
     Assignments,
@@ -276,7 +277,7 @@ def can_delete(db: Session, user: User, row: Incident) -> bool:
 
 def require_manage(db: Session, user: User) -> None:
     if not can_manage(db, user):
-        raise DomainError(403, "incident.manage permission required")
+        raise permission_refused("incident.manage")
 
 
 def _incident(db: Session, incident_id, *, lock: bool = False) -> Incident:
@@ -300,8 +301,7 @@ def _editable(db: Session, user: User, incident_id, expected: int | None) -> Inc
     """
     require_manage(db, user)
     row = _incident(db, incident_id, lock=True)
-    if expected is None or row.version != expected:
-        raise DomainError(409, "This incident changed. Reload before saving.")
+    require_version(row.version, expected, "incident")
     return row
 
 
@@ -309,8 +309,6 @@ def _editable(db: Session, user: User, incident_id, expected: int | None) -> Inc
 
 
 def _reads_stories(db: Session, user: User) -> bool:
-    from app.services.features import state
-
     return state(db).enabled("stories") and can_read_stories(db, user)
 
 
@@ -381,7 +379,7 @@ def _event_out(db: Session, user: User, event_id) -> dict[str, Any]:
     return {
         **reference(event, "source", "system", "timestamp"),
         "title": event.summary[:TITLE_CHARS],
-        "url": f"/event.html?id={event.id}",
+        "url": record_types.page("event", event.id),
         "withheld": False,
     }
 
@@ -392,7 +390,7 @@ def _story_out(db: Session, user: User, story_id) -> dict[str, Any]:
         return {"id": None, "title": "Story you cannot view", "withheld": True}
     return {
         **reference(story, "title", "status"),
-        "url": f"/story.html?id={story.id}",
+        "url": record_types.page("story", story.id),
         "withheld": False,
     }
 
@@ -607,9 +605,10 @@ def add_attachments(
             )
         )
     row.updated_at = now
-    _record(
+    record_change(
         db,
-        row,
+        ENTITY,
+        row.id,
         "attachments_added",
         {"title": row.title},
         {"title": row.title, "attachments": [name for name, _, _ in stored]},
@@ -645,17 +644,16 @@ def remove_attachment(
     *, incident_id, attachment_id, framework: str, user: User, db: Session, context
 ):
     """Remove a file from an incident; its stored object goes with it."""
-    from app.services.evidence_retention import queue_object
-
     require_manage(db, user)
     incident = _incident(db, incident_id, lock=True)
     row = _attachment(db, incident, attachment_id)
-    queue_object(db, row.storage_uri)
+    evidence_retention.queue_object(db, row.storage_uri)
     db.delete(row)
     incident.updated_at = _utcnow()
-    _record(
+    record_change(
         db,
-        incident,
+        ENTITY,
+        incident.id,
         "attachment_removed",
         {"title": incident.title, "attachment": row.filename},
         {"title": incident.title},
@@ -753,20 +751,6 @@ def _history(db: Session, row: Incident, framework: str) -> dict[str, Any]:
         "controls": [control["ref"] for control in controls],
         "clauses": [clause["ref"] for clause in clauses],
     }
-
-
-def _record(db, row, action, before, after, user, context: ChangeContext | None):
-    record_entity_changelog(
-        db,
-        entity_type=ENTITY,
-        entity_id=row.id,
-        action=action,
-        before=before,
-        after=after,
-        user=user,
-        request_method=context.method if context else None,
-        request_path=context.path if context else None,
-    )
 
 
 # --- Reads ----------------------------------------------------------------------
@@ -934,7 +918,7 @@ def choices(*, kind: str, q: str, user: User, db: Session):
     require_manage(db, user)
     if kind == "story":
         if not _reads_stories(db, user):
-            raise DomainError(403, "stories.read permission required")
+            raise permission_refused("stories.read")
         qry = db.query(Story)
         if q:
             qry = qry.filter(Story.title.ilike(f"%{q[:256]}%"))
@@ -1030,7 +1014,9 @@ def build_incident(
         updated_at=now,
     )
     _apply(db, user, row, payload, fw, new=True)
-    _record(db, row, "created", None, _history(db, row, fw), user, context)
+    record_change(
+        db, ENTITY, row.id, "created", None, _history(db, row, fw), user, context
+    )
     return row
 
 
@@ -1053,7 +1039,7 @@ def update_incident(
     after = _history(db, row, fw)
     if changed:
         after["changed"] = changed
-    _record(db, row, "updated", before, after, user, context)
+    record_change(db, ENTITY, row.id, "updated", before, after, user, context)
     db.commit()
     return output(db, user, row, fw)
 
@@ -1099,9 +1085,10 @@ def add_records(
         added["relationship"] = len(current_links | links) - before
     row.version += 1
     row.updated_at = _utcnow()
-    _record(
+    record_change(
         db,
-        row,
+        ENTITY,
+        row.id,
         "records_added",
         {"title": row.title},
         {"title": row.title, "added": added},
@@ -1117,25 +1104,24 @@ def delete_incident(
 ):
     row = _readable(db, user, incident_id)
     if not has_permission(db, user, "incident.delete"):
-        raise DomainError(403, "incident.delete permission required")
+        raise permission_refused("incident.delete")
     row = _incident(db, row.id, lock=True)
-    if row.version != expected_version:
-        raise DomainError(409, "This incident changed. Reload before saving.")
-    _record(
+    require_version(row.version, expected_version, "incident")
+    record_change(
         db,
-        row,
+        ENTITY,
+        row.id,
         "deleted",
         {"title": row.title, "status": row.status},
         None,
         user,
         context,
     )
-    from app.services.evidence_retention import queue_object
 
     # People, records, links, controls, clauses and attachments cascade with
     # the incident; the attachments' stored objects are queued for deletion.
     for attachment in db.query(IncidentAttachment).filter_by(incident_id=row.id):
-        queue_object(db, attachment.storage_uri)
+        evidence_retention.queue_object(db, attachment.storage_uri)
     db.delete(row)
     db.commit()
     return {"ok": True}

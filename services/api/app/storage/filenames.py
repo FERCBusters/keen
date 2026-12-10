@@ -6,9 +6,8 @@ import unicodedata
 from typing import Any
 from urllib.parse import quote
 
+from mosp.security.invisible import drawn, spaced
 from mosp.security.regex import scan_pattern
-
-from app.security.invisible import drawn, spaced
 
 # ---------------------------------------------------------------------------
 # Display helpers

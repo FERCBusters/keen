@@ -5,17 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from mosp.core.identifiers import try_uuid as _try_uuid
-from mosp.security.rich_text import sanitize_rich_text_html
-from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
-from mosp.services.text import clean_text
 from sqlalchemy.orm import Session
 
-from app.db.models import ControlItem, FrameworkClause, User
+from app.db.models import ControlItem, FrameworkClause
 from app.services.control_refs import clause_by_id_or_ref, control_by_id_or_ref
-from app.services.entity_changelog import record_entity_changelog
 
-from .constants import ENTITY_TYPES, ISMS_SECTION_ALIASES
+from .constants import ISMS_SECTION_ALIASES
 
 
 def _clean_isms_section(section: str | None) -> str | None:
@@ -30,17 +26,6 @@ def _clean_isms_section(section: str | None) -> str | None:
     if not value:
         raise DomainError(status_code=400, detail="Unknown ISMS section")
     return value
-
-
-def _clean_minutes_html(raw: str | None) -> str:
-    # Trim/length-check the raw input, then apply the shared server-side
-    # rich-text allowlist sanitiser (single source of truth for all Keen
-    # rich-text fields; see mosp.security.rich_text).
-    value = clean_text(raw, max_len=50000)
-    cleaned = sanitize_rich_text_html(value)
-    if len(cleaned) > 50000:
-        raise DomainError(status_code=400, detail="agenda/minutes/notes is too long")
-    return cleaned
 
 
 def _by_id_or_404(db: Session, model, raw_id: str, label: str, *, lock=False):
@@ -68,30 +53,6 @@ def _clause_by_ref_or_id(db: Session, raw: str, framework: str) -> FrameworkClau
     if not row:
         raise DomainError(status_code=400, detail=f"Unknown clause: {value}")
     return row
-
-
-def _record(
-    db: Session,
-    entity_type: str,
-    row: Any,
-    action: str,
-    before: dict[str, Any] | None,
-    after: dict[str, Any] | None,
-    user: User,
-    context: ChangeContext | None = None,
-) -> None:
-    _, changelog_type = ENTITY_TYPES[entity_type]
-    record_entity_changelog(
-        db,
-        entity_type=changelog_type,
-        entity_id=row.id,
-        action=action,
-        before=before,
-        after=after,
-        user=user,
-        request_method=context.method if context else None,
-        request_path=context.path if context else None,
-    )
 
 
 def _list_response(

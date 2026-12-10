@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from typing import Annotated
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.security.auth import ROLE_NORMAL
 from mosp.security.encoding import digest
 from mosp.security.permissions import get_effective_permission_codes
@@ -717,9 +717,7 @@ def grants_for(db: Session, *, user: User) -> dict:
                 # The scopes that add and update records.
                 "changes": [code for code in grant.scopes if code in WRITE_SCOPES],
                 "created_at": grant.created_at.isoformat(),
-                "last_used_at": grant.last_used_at.isoformat()
-                if grant.last_used_at
-                else None,
+                "last_used_at": iso_or_none(grant.last_used_at),
                 "expires_at": grant.expires_at.isoformat(),
             }
             for grant in rows

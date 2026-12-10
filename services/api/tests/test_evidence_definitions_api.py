@@ -230,7 +230,7 @@ def test_collection_documents_are_saved_against_the_version_read(defs):
 
     assert stale.status_code == 409
     assert stale.json()["detail"] == (
-        "Configuration changed in another session. Reload before saving."
+        "This configuration changed. Reload before saving."
     )
     current = defs.document("jenkins")
     assert (current["version"], current["origin"], current["document"]) == (
@@ -746,7 +746,7 @@ def test_a_stale_definition_changes_neither_document(defs, stale):
 
     assert refused.status_code == 409
     assert refused.json()["detail"] == (
-        f"{stale} changed in another session. Reload before saving."
+        f"This {stale} configuration changed. Reload before saving."
     )
     current = defs.versions()
     assert (current["jenkins"], current["rules"]) == (
@@ -972,7 +972,7 @@ def test_definitions_for_a_named_connection_stay_with_that_connection(defs):
         ("github-main", 1, 400, "Choose a connection belonging to this source"),
         ("jenkins-missing", 1, 400, "Choose a connection belonging to this source"),
         ("env:github", 0, 400, "Connection does not belong to this source"),
-        ("jenkins-prod", 3, 409, "Connection changed; reload before saving"),
+        ("jenkins-prod", 3, 409, "This connection changed. Reload before saving."),
     ):
         refused = defs.definition(
             "nightlies",
@@ -986,6 +986,25 @@ def test_definitions_for_a_named_connection_stay_with_that_connection(defs):
     defs.db.refresh(production)
     assert (production.inputs, production.version) == (jobs, 4)
     assert defs.versions()["rules"] == 1
+
+    # A whole-source rule for the connection leaves its inputs alone, so only
+    # the rules' version is checked.
+    whole = defs.definition(
+        "all-prod",
+        section="source",
+        entry={},
+        rule=_rule("all-prod", source="jenkins"),
+        connection_id="jenkins-prod",
+        connector_version=1,
+        rules_version=1,
+    )
+    assert whole.status_code == 200, whole.text
+    assert whole.json()["rule"]["when"] == {
+        "source": "jenkins",
+        "connection_id": "jenkins-prod",
+    }
+    defs.db.refresh(production)
+    assert (production.inputs, production.version) == (jobs, 4)
 
 
 def test_a_connection_removed_after_the_listing_is_left_out(defs, monkeypatch):
@@ -1691,7 +1710,7 @@ def test_a_colliding_collection_save_rolls_back_and_reports_a_conflict(
 
     assert refused.status_code == 409, refused.text
     assert refused.json()["detail"] == (
-        "Configuration changed in another session. Reload before saving."
+        "This configuration changed. Reload before saving."
     )
     assert defs.document("jenkins") == {
         "name": "jenkins",
@@ -1709,7 +1728,7 @@ def test_a_colliding_definition_save_rolls_back_both_documents(
 
     assert refused.status_code == 409, refused.text
     assert refused.json()["detail"] == (
-        "Configuration changed in another session. Reload before saving."
+        "This configuration changed. Reload before saving."
     )
     assert (defs.versions()["jenkins"], defs.versions()["rules"]) == (0, 0)
     listing = defs.admin.get("/v1/admin/evidence-definitions").json()

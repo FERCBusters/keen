@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, Request
 from mosp.api.context import change_context
 from mosp.api.routing import Router
 from mosp.security.auth import require_authenticated
 from sqlalchemy.orm import Session
 
+from app.api.dependencies.guards import require_risk_manage, require_risk_read
 from app.core.config import settings
 from app.db.models import User
 from app.db.session import get_db
@@ -14,25 +15,9 @@ from app.services.risks import (
     RiskImportPayload,
     RiskMitigatorAnalysePayload,
     RiskUpsertPayload,
-    can_manage_risks,
-    can_read_risks,
 )
 
 router = Router()
-
-
-def require_risk_read(request: Request, db: Session = Depends(get_db)) -> User:
-    user = require_authenticated(request)
-    if not can_read_risks(db, user):
-        raise HTTPException(status_code=403, detail="risk.read permission required")
-    return user
-
-
-def require_risk_manage(request: Request, db: Session = Depends(get_db)) -> User:
-    user = require_authenticated(request)
-    if not can_manage_risks(db, user):
-        raise HTTPException(status_code=403, detail="risk.manage permission required")
-    return user
 
 
 @router.get("/v1/risks/categories")
@@ -146,12 +131,19 @@ def create_risk(
 @router.post("/v1/risks/import")
 def import_risks(
     payload: RiskImportPayload,
+    request: Request,
     framework: str = settings.default_framework_slug,
     user=Depends(require_risk_manage),
     db: Session = Depends(get_db),
 ):
     "Add up to 500 risks at once, all or none; a dry run checks them only."
-    return service.import_risks(payload=payload, framework=framework, user=user, db=db)
+    return service.import_risks(
+        context=change_context(request),
+        payload=payload,
+        framework=framework,
+        user=user,
+        db=db,
+    )
 
 
 @router.get("/v1/risks/{risk_id}")
@@ -187,19 +179,29 @@ def risk_changelog(
 def update_risk(
     risk_id: str,
     payload: RiskUpsertPayload,
+    request: Request,
     user=Depends(require_risk_manage),
     db: Session = Depends(get_db),
 ):
-    return service.update_risk(risk_id=risk_id, payload=payload, user=user, db=db)
+    return service.update_risk(
+        context=change_context(request),
+        risk_id=risk_id,
+        payload=payload,
+        user=user,
+        db=db,
+    )
 
 
 @router.delete("/v1/risks/{risk_id}")
 def delete_risk(
     risk_id: str,
+    request: Request,
     user=Depends(require_risk_manage),
     db: Session = Depends(get_db),
 ):
-    return service.delete_risk(risk_id=risk_id, user=user, db=db)
+    return service.delete_risk(
+        context=change_context(request), risk_id=risk_id, user=user, db=db
+    )
 
 
 @router.get("/v1/risks/{risk_id}/controls")

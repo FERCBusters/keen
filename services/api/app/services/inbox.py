@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from datetime import timedelta
 from typing import Any
 
-from mosp.core.datetime_utils import utc_now_naive
+from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.core.identifiers import try_uuid
 from mosp.services import outbox
 from mosp.services.errors import DomainError
@@ -47,6 +47,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import SessionLocal
+from app.services import record_types
 from app.services.anomalies import access as anomaly_access
 from app.services.anomalies import records as anomaly_records
 from app.services.audits.access import attends, can_read_audits
@@ -475,9 +476,9 @@ def _audit_views(db: Session, ids: set, subjects: Any) -> dict:
         row.id: {
             "summary": "New audit",
             "title": row.title,
-            "href": f"/audit.html?id={row.id}",
+            "href": record_types.page("audit", row.id),
             "date_label": "Starts",
-            "date": row.start_date.isoformat() if row.start_date else None,
+            "date": iso_or_none(row.start_date),
         }
         for row in rows
     }
@@ -493,7 +494,7 @@ def _quiz_views(db: Session, ids: set, subjects: Any) -> dict:
         round_.id: {
             "summary": "Quiz to take",
             "title": quiz.title,
-            "href": f"/quiz-take.html?round={round_.id}",
+            "href": record_types.page("quiz_round", round_.id),
             "date_label": "Due",
             "date": round_.due_on.isoformat(),
         }
@@ -509,9 +510,9 @@ def _meeting_views(db: Session, ids: set, subjects: Any) -> dict:
         row.id: {
             "summary": "Minutes added",
             "title": row.title,
-            "href": f"/isms-meeting.html?id={row.id}",
+            "href": record_types.page("meeting", row.id),
             "date_label": "Meeting on",
-            "date": row.date.isoformat() if row.date else None,
+            "date": iso_or_none(row.date),
         }
         for row in rows
     }
@@ -533,7 +534,7 @@ def _measure_views(db: Session, ids: set, subjects: Any) -> dict:
         entry.id: {
             "summary": "Measure outside its threshold",
             "title": measure.summary or "Effectiveness measure",
-            "href": f"/isms-effectiveness-measure.html?id={measure.id}",
+            "href": record_types.page("effectiveness_measure", measure.id),
             "date_label": "Recorded",
             "date": entry.recorded_at.date().isoformat(),
         }
@@ -553,7 +554,7 @@ def _anomaly_views(summary: str):
             row.id: {
                 "summary": summary,
                 "title": anomaly_records.title(row, members[row.id]),
-                "href": f"/anomaly.html?id={row.id}",
+                "href": record_types.page("anomaly", row.id),
                 "date_label": "Started",
                 "date": row.started_at.date().isoformat(),
             }
@@ -607,7 +608,7 @@ def _shown(db: Session, user: User, items: list[InboxItem]) -> list[dict[str, An
                 **view,
                 "actor": actors.get(item.actor_user_id),
                 "created_at": item.created_at.isoformat(),
-                "read_at": item.read_at.isoformat() if item.read_at else None,
+                "read_at": iso_or_none(item.read_at),
             }
         )
     return shown
@@ -688,7 +689,7 @@ OPENED_BY = {
     "audit": ((AUDIT_STARTED,), _subject_is),
     "quiz_round": ((QUIZ_ROUND,), _subject_is),
     "meeting": ((MEETING_MINUTES,), _subject_is),
-    "measure": ((MEASURE_OUTSIDE,), _entry_of_measure),
+    "effectiveness_measure": ((MEASURE_OUTSIDE,), _entry_of_measure),
     "anomaly": ((ANOMALY_OPENED, ANOMALY_CORRELATED), _subject_is),
 }
 

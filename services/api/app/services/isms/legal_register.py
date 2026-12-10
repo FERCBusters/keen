@@ -23,6 +23,8 @@ from uuid import UUID
 from mosp.core.datetime_utils import iso_or_none
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.security.csv import spreadsheet_cell
+from mosp.security.urls import external_url as validate_external_url
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
 from mosp.services.mailer import user_email
 from mosp.services.text import clean_text
@@ -31,7 +33,6 @@ from sqlalchemy import exists, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.db.models import (
     IsmsEntityClauseLink,
     IsmsEntityControlLink,
@@ -41,14 +42,16 @@ from app.db.models import (
     IsmsLegalItemLink,
     User,
 )
-from app.security.links import external_url as validate_external_url
+from app.services import record_types
 from app.services.control_refs import control_by_id_or_ref, control_reference
+from app.services.entity_changelog import record_change
+from app.services.features import state
 from app.services.frameworks import framework_parameter
 from app.services.mailer import send_legal_assessment_reminder_email
 from app.services.schedules import deliver_once, reminder_window, today_for_schedule
 
-from .access import can_manage_isms, can_read_isms
-from .common import _by_id_or_404, _clause_by_ref_or_id, _control_by_ref_or_id, _record
+from .access import can_manage_isms, require_isms
+from .common import _by_id_or_404, _clause_by_ref_or_id, _control_by_ref_or_id
 from .mutations import _apply_links, _delete_entity_links
 from .related_records import (
     add_link,
@@ -137,18 +140,6 @@ class CategoryPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=128)
     description: str | None = Field(None, max_length=2000)
-
-
-def require_access(db: Session, user: User | None, *, write: bool = False) -> None:
-    if not (can_manage_isms(db, user) if write else can_read_isms(db, user)):
-        raise DomainError(403, "ISMS access required")
-
-
-def _version(row: IsmsLegalItem, expected: int | None) -> None:
-    if expected is None or row.version != expected:
-        raise DomainError(
-            409, "This legal register item changed. Reload before saving."
-        )
 
 
 def _item(db: Session, item_id: Any, *, lock: bool = False) -> IsmsLegalItem:
@@ -334,7 +325,7 @@ def _category_for(
 def save_category(
     *, payload: CategoryPayload, user: User, db: Session, category_id=None
 ):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     name = clean_text(
         payload.name, max_len=128, required=True, single_line=True, label="name"
     )
@@ -363,7 +354,7 @@ def save_category(
 
 
 def delete_category(*, category_id, user: User, db: Session):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     row = _by_id_or_404(db, IsmsLegalCategory, str(category_id), "Category", lock=True)
     if db.query(IsmsLegalItem.id).filter_by(category_id=row.id).first():
         raise DomainError(
@@ -387,7 +378,7 @@ def default_controls(db: Session, framework: str) -> list[dict[str, Any]]:
 
 
 def meta(*, framework: str, user: User, db: Session):
-    require_access(db, user)
+    require_isms(db, user)
     fw = framework_parameter(framework)
     return {
         "framework": fw,
@@ -488,7 +479,7 @@ _ORDER = (func.lower(IsmsLegalItem.title), IsmsLegalItem.id)
 def list_items(
     *, user: User, db: Session, limit: int = 100, offset: int = 0, **filters
 ):
-    require_access(db, user)
+    require_isms(db, user)
     qry = _filtered(db, user, **filters)
     total = qry.count()
     limit, offset = min(max(limit, 1), 200), max(offset, 0)
@@ -502,12 +493,12 @@ def list_items(
 
 
 def get_item(*, item_id, framework: str, user: User, db: Session):
-    require_access(db, user)
+    require_isms(db, user)
     return output(db, _item(db, item_id), framework_parameter(framework), user)
 
 
 def choices(*, target_type: str, q: str, user: User, db: Session):
-    require_access(db, user)
+    require_isms(db, user)
     if target_type not in LINK_TYPES:
         raise DomainError(400, "Unknown relationship type")
     return {"items": search_targets(db, user, target_type, q)}
@@ -615,7 +606,7 @@ def export_register(
     Related documents, assets, risks and SWOT items are left out: the file is read by
     whoever it is passed to, without the access checks a page applies.
     """
-    require_access(db, user)
+    require_isms(db, user)
     fw = framework_parameter(framework)
     qry = _filtered(db, user, framework=fw, **filters).order_by(*_ORDER)
 
@@ -661,7 +652,7 @@ _TEXT_FIELDS = {
 
 def save_item(*, payload: LegalItemPayload, framework, user, db, context, item_id=None):
     """Add an item, or change the fields a save names; the rest stay."""
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     fw = framework_parameter(framework)
     fields = payload.model_fields_set
     # Every related record is checked before anything is written.
@@ -672,7 +663,7 @@ def save_item(*, payload: LegalItemPayload, framework, user, db, context, item_i
     lock_readers(db, (kind for kind, _ in draft_links))
     if item_id:
         row = _item(db, item_id, lock=True)
-        _version(row, payload.expected_version)
+        require_version(row.version, payload.expected_version, "legal register item")
         before = _history(db, row, fw)
     else:
         row = IsmsLegalItem(
@@ -756,10 +747,10 @@ def save_item(*, payload: LegalItemPayload, framework, user, db, context, item_i
     after = _history(db, row, fw)
     if changed:
         after["relationship_types"] = sorted({kind for kind, _ in changed})
-    _record(
+    record_change(
         db,
         ENTITY,
-        row,
+        row.id,
         "updated" if item_id else "created",
         before,
         after,
@@ -777,11 +768,13 @@ def _set_next_assessment(row: IsmsLegalItem, due: date | None) -> None:
 
 
 def delete_item(*, item_id, expected_version: int, framework, user, db, context):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     fw = framework_parameter(framework)
     row = _item(db, item_id, lock=True)
-    _version(row, expected_version)
-    _record(db, ENTITY, row, "deleted", _history(db, row, fw), None, user, context)
+    require_version(row.version, expected_version, "legal register item")
+    record_change(
+        db, ENTITY, row.id, "deleted", _history(db, row, fw), None, user, context
+    )
     _delete_entity_links(db, ENTITY, row.id, fw)
     db.query(IsmsLegalItemLink).filter_by(item_id=row.id).delete(
         synchronize_session=False
@@ -795,10 +788,10 @@ def delete_item(*, item_id, expected_version: int, framework, user, db, context)
 
 
 def change_link(*, item_id, payload: LinkPayload, remove: bool, user, db, context):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     lock_readers(db, [payload.target_type])
     row = _item(db, item_id, lock=True)
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "legal register item")
     _target(db, user, payload.target_type, payload.target_id)
     qry = db.query(IsmsLegalItemLink).filter_by(
         item_id=row.id, target_type=payload.target_type, target_id=payload.target_id
@@ -823,10 +816,10 @@ def change_link(*, item_id, payload: LinkPayload, remove: bool, user, db, contex
     # The history names the kind of record, never the record: its title is
     # read with the reader's own access. A removal names its target in the
     # request path, so each entry records the item's relationships as its path.
-    _record(
+    record_change(
         db,
         ENTITY,
-        row,
+        row.id,
         "relationship_removed" if remove else "relationship_added",
         None,
         {"relationship_type": payload.target_type, "version": row.version},
@@ -850,10 +843,10 @@ def _apply_latest_assessment(db: Session, row: IsmsLegalItem) -> None:
 def add_assessment(
     *, item_id, payload: AssessmentPayload, framework, user, db, context
 ):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     fw = framework_parameter(framework)
     row = _item(db, item_id, lock=True)
-    _version(row, payload.expected_version)
+    require_version(row.version, payload.expected_version, "legal register item")
     # A day's grace covers an assessor ahead of the server's date.
     if payload.assessed_on > today_for_schedule() + timedelta(days=1):
         raise DomainError(400, "An assessment cannot be dated in the future")
@@ -892,7 +885,7 @@ def add_assessment(
         "assessed_on": assessment.assessed_on.isoformat(),
         "outcome": assessment.outcome,
     }
-    _record(db, ENTITY, row, "assessed", before, after, user, context)
+    record_change(db, ENTITY, row.id, "assessed", before, after, user, context)
     db.commit()
     return output(db, row, fw, user)
 
@@ -901,10 +894,10 @@ def delete_assessment(
     *, item_id, assessment_id, expected_version: int, framework, user, db, context
 ):
     """Remove an assessment recorded in error; the item follows the newest left."""
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     fw = framework_parameter(framework)
     row = _item(db, item_id, lock=True)
-    _version(row, expected_version)
+    require_version(row.version, expected_version, "legal register item")
     assessment = (
         db.query(IsmsLegalAssessment)
         .filter_by(id=assessment_id, item_id=row.id)
@@ -919,10 +912,10 @@ def delete_assessment(
     row.version += 1
     row.updated_at = _utcnow()
     db.flush()
-    _record(
+    record_change(
         db,
         ENTITY,
-        row,
+        row.id,
         "assessment_removed",
         before,
         _history(db, row, fw),
@@ -941,7 +934,7 @@ REMINDERS_PER_OWNER = 10
 
 
 def item_url(item_id: UUID) -> str:
-    return f"{settings.public_base_url}/legal-register.html?id={item_id}"
+    return record_types.link("legal_item", item_id)
 
 
 def send_assessment_reminders(
@@ -952,8 +945,6 @@ def send_assessment_reminders(
     An item is due a reminder from the configured number of days before its
     next assessment date, and stays due while that date has passed without one.
     """
-    from app.services.features import state
-
     window = reminder_window(today)
     if window is None or not state(db, refresh=True).enabled("legal_register"):
         return {"enabled": False, "sent": 0}

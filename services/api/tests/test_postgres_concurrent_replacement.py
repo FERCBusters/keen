@@ -28,7 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 CONTEXT = ChangeContext(method="POST", path="/v1/isms/documents")
-STALE = "Document changed since it was opened. Reload before saving."
+STALE = "This document changed. Reload before saving."
 
 
 @pytest.fixture
@@ -238,7 +238,7 @@ def test_an_upload_overlapping_a_deletion_leaves_no_file_behind(race, first):
         outcome = race.run(
             delete(document_id),
             upload(document_id, b"replacement"),
-            pause_at=(documents, "_record"),
+            pause_at=(documents, "record_change"),
         )
         assert outcome == ("done", (404, "Document not found"))
     else:

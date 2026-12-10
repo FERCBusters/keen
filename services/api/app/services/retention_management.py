@@ -10,7 +10,12 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core import managed_configuration
+from app.core.config import settings
+from app.core.source_meta import SOURCE_LABELS
+from app.db.models import IntegrationCollector, SourceConnection
 from app.services import evidence_retention as retention
+from app.services import ingestion_pause, managed_configurations
 
 
 class PolicyPayload(BaseModel):
@@ -67,17 +72,14 @@ class PurgePayload(BaseModel):
 
 def override_choices(db: Session):
     """Exact event source IDs and current rule IDs; never connection display names."""
-    from app.core.config import settings
-    from app.core.managed_configuration import load_document
-    from app.core.source_meta import SOURCE_LABELS
-    from app.db.models import IntegrationCollector, SourceConnection
-    from app.services.managed_configurations import _normalized_rules
-
     sources = {key: label for key, label in SOURCE_LABELS.items() if key != "webhooks"}
     for source in db.execute(text("SELECT DISTINCT source FROM events")).scalars():
         sources.setdefault(source, source)
     providers = (
-        load_document("webhooks", settings.webhooks_path, db=db).get("providers") or {}
+        managed_configuration.load_document(
+            "webhooks", settings.webhooks_path, db=db
+        ).get("providers")
+        or {}
     )
     for provider in providers:
         sources["webhook:" + provider] = "Webhook: " + provider
@@ -87,7 +89,7 @@ def override_choices(db: Session):
             sources["webhook:" + provider] = "Webhook: " + provider
     for collector in db.query(IntegrationCollector):
         sources["integration:" + collector.id] = collector.name
-    rules = _normalized_rules(db)
+    rules = managed_configurations._normalized_rules(db)
     return {
         "source": [
             {"key": key, "label": label} for key, label in sorted(sources.items())
@@ -146,7 +148,6 @@ def get_status(*, db: Session):
         ).scalars()
     )
     counts = retention.preview(db, "disabled", None, overrides=[])
-    from app.services.ingestion_pause import purge_pause_status
 
     return {
         "policy": p,
@@ -161,7 +162,7 @@ def get_status(*, db: Session):
         ],
         "jobs": jobs,
         "storage": cleanup,
-        "ingestion_pause": purge_pause_status(db),
+        "ingestion_pause": ingestion_pause.purge_pause_status(db),
         **counts,
     }
 
