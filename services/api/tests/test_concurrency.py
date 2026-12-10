@@ -1,7 +1,7 @@
 """Edits made from a version that has moved on are refused, by one check.
 
-services/concurrency.require_version is the one check that a record is still
-at the version its editor read, and services/entity_changelog.record_change
+mosp.services.concurrency.require_version is the one check that a record is
+still at the version its editor read, and services/entity_changelog.record_change
 the one way a change is recorded, with the request that made it. The sweeps
 below refuse a version compared by hand, a changelog entry written another
 way and a request path written into a service, and prove each would catch one.
@@ -10,7 +10,7 @@ way and a request path written into a service, and prove each would catch one.
 import ast
 
 import pytest
-from app.services.concurrency import require_version, stale
+from mosp.services.concurrency import require_version, stale
 from mosp.services.errors import DomainError
 
 from tests.source_tree import API
@@ -108,7 +108,6 @@ def test_versions_are_compared_only_by_the_shared_check():
     compared = {
         (name, function)
         for name, source in _modules()
-        if name != "services/concurrency.py"
         for function in _version_compares(source)
     }
     assert compared == NOT_AN_EDIT

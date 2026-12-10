@@ -63,7 +63,7 @@ function visible(text) {
   });
 }
 // What Keen keeps of text it shows as written (messages, answers, titles and
-// upload names), as the server keeps it (app/security/invisible.py): no
+// upload names), as the server keeps it (mosp.security.invisible): no
 // character that draws as nothing, bar a presentation selector right after a
 // symbol, a zero width joiner between symbols (as emoji need), and a joiner
 // or non-joiner between two letters of a script whose letters join.

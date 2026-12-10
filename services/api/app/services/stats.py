@@ -11,6 +11,7 @@ from mosp.core.datetime_utils import (
     to_utc_naive,
     utc_now_naive,
 )
+from mosp.security.permissions import permission_refused
 from mosp.security.roles import is_active_user
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
@@ -25,7 +26,7 @@ from app.core.references import ref_sort_key as _ref_sort_key
 from app.core.source_meta import apply_user_source_overrides, get_source_meta
 from app.db.models import ControlItem, Event, Mapping, User
 from app.security.diary_visibility import diary_filter_condition
-from app.security.permissions import can_read_events, permission_refused
+from app.security.permissions import can_read_events
 from app.services.control_evidence_stats import (
     get_control_evidence_stats_by_id,
     get_framework_event_counts,

@@ -42,9 +42,11 @@ from typing import Annotated, Any, Literal
 from mosp.core.datetime_utils import iso_or_none
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
-from mosp.security.permissions import has_permission
+from mosp.security.permissions import has_permission, permission_refused
+from mosp.security.urls import external_url as validate_external_url
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
-from mosp.services.text import clean_text
+from mosp.services.text import clean_rich_text, clean_text
 from mosp.services.uploads import Upload
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import ColumnElement, exists, false, func, true
@@ -70,11 +72,8 @@ from app.db.models import (
     User,
 )
 from app.db.session import track_unpublished_object
-from app.security.links import external_url as validate_external_url
-from app.security.permissions import permission_refused
 from app.services import evidence_retention, record_types
 from app.services.attachments import checked_attachments
-from app.services.concurrency import require_version
 from app.services.entity_changelog import (
     list_entity_changelogs,
     record_change,
@@ -97,7 +96,6 @@ from app.services.isms.related_records import (
     search_targets,
     target_summary,
 )
-from app.services.rich_text import clean_rich_text
 from app.services.stories import can_read_stories, readable_event
 from app.storage.filenames import (
     content_disposition_attachment,

@@ -4,13 +4,13 @@ from dataclasses import dataclass
 from threading import RLock
 from weakref import WeakKeyDictionary
 
+from mosp.services.concurrency import require_version, stale
 from mosp.services.errors import DomainError
 from sqlalchemy import Connection, Engine, select
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models import ManagedConfiguration, ManagedConfigurationRevision
 from app.services import record_types
-from app.services.concurrency import require_version, stale
 
 CONFIG_NAME = "features"
 

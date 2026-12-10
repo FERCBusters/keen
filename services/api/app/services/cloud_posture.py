@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 
 from mosp.core.datetime_utils import iso_utc, utc_now_naive
 from mosp.security.auth import ROLE_ADMIN
+from mosp.security.permissions import permission_refused
 from mosp.security.roles import compute_effective_role
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
@@ -33,7 +34,6 @@ from app.ingest.cloud import KEYS
 from app.ingest.cloud import provider as cloud_provider
 from app.ingest.cloud.base import REASONS, held_record
 from app.ingest.cloud.runner import activity_read_to, enabled, provider_row, scope_asset
-from app.security.permissions import permission_refused
 from app.services import ingestion_pause, posture_risks
 from app.services.event_payloads import without_payloads
 from app.services.features import state as feature_state

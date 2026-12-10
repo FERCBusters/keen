@@ -9,6 +9,7 @@ from typing import BinaryIO
 
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.security.rich_text import sanitize_rich_text_html
+from mosp.services.concurrency import require_version
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from mosp.services.hierarchy import refuse_sibling_name, validate_parent
@@ -27,7 +28,6 @@ from app.db.models import (
 from app.db.session import track_unpublished_object
 from app.security.request_policy import MAX_FILE_UPLOAD
 from app.services import evidence_retention
-from app.services.concurrency import require_version
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 from app.storage.filenames import kept_filename, safe_download_ext

@@ -39,7 +39,8 @@ from typing import Annotated, Literal
 from mosp.core.datetime_utils import iso_or_none, to_utc_naive
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
-from mosp.security.permissions import has_permission
+from mosp.security.permissions import has_permission, permission_refused
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
 from pydantic import BaseModel, ConfigDict, Field
@@ -59,9 +60,7 @@ from app.db.models import (
     User,
 )
 from app.security.diary_visibility import is_diary_event_visible
-from app.security.permissions import permission_refused
 from app.services import record_types
-from app.services.concurrency import require_version
 from app.services.entity_changelog import (
     list_entity_changelogs,
     record_change,

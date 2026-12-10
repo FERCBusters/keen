@@ -5,12 +5,12 @@ from datetime import date, timedelta
 from typing import Any
 
 from mosp.core.datetime_utils import utc_now_naive as utcnow
+from mosp.security.permissions import permission_refused
 from mosp.services.errors import DomainError
-from mosp.services.text import clean_email, clean_text
+from mosp.services.text import clean_email, clean_rich_text, clean_text
 from sqlalchemy.orm import Session
 
 from app.db.models import Audit, AuditAttendee, User
-from app.security.permissions import permission_refused
 from app.services import evidence_retention
 from app.services.audits.access import (
     audit_or_404,
@@ -30,7 +30,6 @@ from app.services.audits.validation import (
     validate_dates,
 )
 from app.services.frameworks import framework_parameter
-from app.services.rich_text import clean_rich_text
 from app.services.schedules import (
     FUZZY_MONTH_DATE_RULES,
     apply_schedule_fields,

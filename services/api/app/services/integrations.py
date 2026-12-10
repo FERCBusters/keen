@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from mosp.core.datetime_utils import utc_now_naive
 from mosp.security.redaction import redact_obj
 from mosp.security.regex import scan_pattern
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
 from pydantic import Field
 from sqlalchemy import select
@@ -26,7 +27,6 @@ from app.integrations.runtime import dispatch, fail, queue_run
 from app.integrations.schema import Definition, Strict, has_dot_segment, pointer
 from app.integrations.templates import templates
 from app.integrations.transport import encrypt
-from app.services.concurrency import require_version
 
 
 class ConnectionInput(Strict):

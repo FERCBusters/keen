@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from cryptography.fernet import InvalidToken
 from mosp.core.email_address import single_mailbox
 from mosp.security.regex import scan_pattern
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
@@ -23,7 +24,6 @@ from app.ingest.op_events import SERVERS
 from app.ingest.webhooks import PROVIDER_NAME, PROVIDER_NAME_HELP
 from app.integrations.errors import IntegrationError
 from app.integrations.transport import decrypt, encrypt
-from app.services.concurrency import require_version
 from app.services.managed_configurations import (
     WITHHELD,
     _safe_document,

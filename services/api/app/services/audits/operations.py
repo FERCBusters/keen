@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from mosp.core.datetime_utils import utc_now_naive as utcnow
 from mosp.core.identifiers import try_uuid
-from mosp.security.permissions import has_permission
+from mosp.security.permissions import has_permission, permission_refused
 from mosp.services.errors import DomainError
-from mosp.services.text import clean_email, clean_text
+from mosp.services.text import clean_email, clean_rich_text, clean_text
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -14,7 +14,6 @@ from app.db.models import (
     AuditFinding,
     User,
 )
-from app.security.permissions import permission_refused
 from app.services import evidence_retention, inbox
 from app.services.audits.access import (
     audit_or_404,
@@ -71,7 +70,6 @@ from app.services.features import state
 from app.services.frameworks import framework_parameter
 from app.services.isms.related_records import resolve_target
 from app.services.people import mail_address
-from app.services.rich_text import clean_rich_text
 
 
 def create_audit(*, payload: AuditCreatePayload, db: Session, user: User):

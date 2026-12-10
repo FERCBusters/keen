@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 
 from mosp.core.identifiers import try_uuid
-from mosp.security.permissions import has_permission
+from mosp.security.permissions import has_permission, permission_refused
 from mosp.security.roles import is_active_user
 from mosp.services.errors import DomainError
 from sqlalchemy import ColumnElement, or_, select
@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Audit, AuditAttendee, Event, IsmsPerson, Risk, User
 from app.security.diary_visibility import is_diary_event_visible
-from app.security.permissions import permission_refused
 from app.services.features import require_entity
 from app.services.isms.access import can_read_isms
 from app.services.stories import can_read_stories

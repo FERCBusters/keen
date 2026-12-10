@@ -7,8 +7,8 @@ the settings. The inventory below holds that set, so a new function-level
 import fails here until it is hoisted or recorded with its reason.
 
 api/dependencies/guards makes every route guard that admits a signed-in
-caller through a permission check, with ``permission_guard`` or
-``guard_with``; the sweep refuses one written by hand.
+caller through a permission check, with mosp's ``permission_guard`` or
+``guard_with`` (``mosp.api.guards``); the sweep refuses one written by hand.
 """
 
 import ast

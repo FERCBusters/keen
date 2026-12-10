@@ -25,7 +25,7 @@ from typing import Any
 
 from mosp.core.datetime_utils import utc_now_naive
 from mosp.core.identifiers import try_uuid
-from mosp.security.permissions import has_permission
+from mosp.security.permissions import has_permission, permission_refused
 from mosp.security.roles import is_effective_admin
 from mosp.services.activity_log import record_action
 from mosp.services.context import ChangeContext, signed_in_user
@@ -45,7 +45,6 @@ from app.db.models import (
     User,
 )
 from app.db.session import track_unpublished_object
-from app.security.permissions import permission_refused
 from app.services import evidence_retention
 from app.services.attachments import checked_attachments
 from app.services.events import COMMENT_ATTACHMENT_KIND

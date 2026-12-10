@@ -6,7 +6,7 @@ from datetime import date, datetime
 from typing import Any, Optional
 
 from mosp.core.datetime_utils import after_inclusive_date, iso_or_none
-from mosp.security.permissions import has_permission
+from mosp.security.permissions import has_permission, permission_refused
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from sqlalchemy import func
@@ -31,7 +31,7 @@ from app.db.models import (
     User,
 )
 from app.security.diary_visibility import diary_filter_condition
-from app.security.permissions import can_read_events, permission_refused
+from app.security.permissions import can_read_events
 from app.services.control_inheritance import evidence_pairs
 from app.services.event_filters import (
     EventFilters,

@@ -6,18 +6,17 @@ import uuid
 
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
+from mosp.security.permissions import permission_refused
 from mosp.security.rich_text import rich_text_has_text
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
-from mosp.services.text import clean_text
+from mosp.services.text import clean_rich_text, clean_text
 from sqlalchemy.orm import Session
 
 from app.db.models import IsmsMeeting, User
-from app.security.permissions import permission_refused
 from app.services import inbox
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
-from app.services.rich_text import clean_rich_text
 
 from .access import can_read_isms, can_read_meeting
 from .common import _by_id_or_404

@@ -1,11 +1,11 @@
 """KEEN's permission catalogue and the checks that depend on it; mosp holds the
-permission mechanism (``mosp.security.permissions``)."""
+permission mechanism and the refusal for a missing permission
+(``mosp.security.permissions``)."""
 
 from __future__ import annotations
 
 from mosp.security.permissions import has_any_permission, has_permission
 from mosp.security.roles import is_active_user, is_effective_admin
-from mosp.services.errors import DomainError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -21,12 +21,6 @@ PERMISSION_IMPLICATIONS: dict[str, frozenset[str]] = {
     "audits.manage": frozenset({EVENTS_READ_PERMISSION, ISMS_READ_PERMISSION}),
     "audits.admin": frozenset({EVENTS_READ_PERMISSION, ISMS_READ_PERMISSION}),
 }
-
-
-def permission_refused(*codes: str) -> DomainError:
-    """The refusal for a caller who holds none of ``codes``, worded as mosp's
-    route policy words its own: "events.read permission required"."""
-    return DomainError(403, f"{' or '.join(codes)} permission required")
 
 
 def has_shared_permission(db: Session, user: User | None, *codes: str) -> bool:

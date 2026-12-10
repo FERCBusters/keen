@@ -17,6 +17,7 @@ from mosp.security.redaction import (
     redact_str,
     redact_url,
 )
+from mosp.security.urls import checked_link
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
@@ -34,7 +35,6 @@ from app.ingest.common import masked_link
 from app.integrations.errors import IntegrationError
 from app.integrations.transport import decrypt
 from app.security import signed_webhooks
-from app.security.links import checked_link
 from app.security.request_policy import MAX_JSON_VALUES, MAX_METRIC_SUBMISSION
 from app.services import inbox
 from app.services.entity_changelog import record_change

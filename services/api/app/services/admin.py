@@ -23,6 +23,7 @@ from mosp.security.roles import (
     lock_admin_changes,
     normalize_role,
 )
+from mosp.security.urls import checked_link
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from sqlalchemy import desc, distinct, func
@@ -69,7 +70,6 @@ from app.schemas import (
     PermissionOut,
     UpstreamUrlPayload,
 )
-from app.security.links import checked_link
 from app.services import ingestion_pause
 from app.services.control_evidence_stats import (
     clear_stats_caches,

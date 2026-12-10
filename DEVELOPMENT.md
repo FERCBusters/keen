@@ -182,22 +182,23 @@ Search for a helper before writing one. The usual homes:
 
 | Need | Where |
 | --- | --- |
-| Permission and role checks | `security/permissions.py`, `security/roles.py` |
-| Refuse a caller without a permission | `security/permissions.py` (`permission_refused`), `services/isms/access.py` (`require_isms`, `require_posture_read`) |
-| Route guards | `api/dependencies/guards.py` (`permission_guard`, `guard_with`) |
-| Clean or bound user text, validate an email | `services/text.py`, `core/email_address.py` |
-| Dates and ISO serialisation | `core/datetime_utils.py` (`utc_now_naive`, `iso_or_none`, `iso_utc`) |
-| SHA-256 digests and base64url | `security/encoding.py` |
-| Compile a regular expression | `security/regex.py` only (`scan_pattern`), which bounds match time |
+| Permission and role checks | `security/permissions.py` (Keen's catalogue), `mosp.security.permissions`, `mosp.security.roles` |
+| Refuse a caller without a permission | `mosp.security.permissions` (`permission_refused`), `services/isms/access.py` (`require_isms`, `require_posture_read`) |
+| Route guards | `api/dependencies/guards.py`, made with `mosp.api.guards` (`permission_guard`, `guard_with`) |
+| Clean or bound user text, validate an email | `mosp.services.text`, `mosp.core.email_address` |
+| Dates and ISO serialisation | `mosp.core.datetime_utils` (`utc_now_naive`, `iso_or_none`, `iso_utc`) |
+| SHA-256 digests and base64url | `mosp.security.encoding` |
+| Compile a regular expression | `mosp.security.regex` only (`scan_pattern`), which bounds match time |
 | Control and clause lookups and summaries | `services/control_refs.py` |
 | A record type's names, model, feature, labels and page | `services/record_types.py` (`record_type`, `page`, `link`) |
 | Record a change in a record's history | `services/entity_changelog.py` (`record_change`) |
-| Sanitise and bound rich text | `services/rich_text.py` (`clean_rich_text`) |
-| Check a link someone stores, or one Keen draws from text it did not check | `security/links.py` (`checked_link`, `shown_link`) |
+| Sanitise and bound rich text | `mosp.services.text` (`clean_rich_text`) |
+| Check a link someone stores, or one Keen draws from text it did not check | `mosp.security.urls` (`checked_link`, `shown_link`) |
+| Remove what draws as nothing from text Keen keeps from outside | `mosp.security.invisible` (`drawn`, `spaced`) |
 | A framework slug, or the framework a request names | `core/references.py` (`FRAMEWORK_SLUG`), `services/frameworks.py` (`framework_parameter`) |
-| Refuse an edit made from an older version | `services/concurrency.py` (`require_version`, `stale`) |
+| Refuse an edit made from an older version | `mosp.services.concurrency` (`require_version`, `stale`) |
 | Store an event with its artifact | `ingest/common.py` |
-| Per-address rate limits | `security/rate_limit.py` |
+| Per-address rate limits | `mosp.security.rate_limit` |
 
 ### Recipe: add an endpoint
 
@@ -229,7 +230,7 @@ Every table is a SQLAlchemy model in the single file `app/db/models.py`, and eve
 | `ManagedConfiguration` | A named JSON document an administrator saved in the UI: feature switches, collector settings, mapping rules. |
 | `SourceConnection` | One named connection to a source, with its credentials encrypted. |
 
-Timestamps are stored as naive UTC. Use `utc_now_naive()` from `core/datetime_utils.py`; do not call `datetime.utcnow()`.
+Timestamps are stored as naive UTC. Use `utc_now_naive()` from `mosp.core.datetime_utils`; do not call `datetime.utcnow()`.
 
 ### How the schema is built
 
@@ -253,8 +254,8 @@ Three separate checks decide whether a request may proceed: is the caller signed
 
 An account is either an administrator or it is not. Beyond that it holds permission codes, granted directly or through its groups. Codes come in read and manage pairs per domain: `events.read`, `isms.read` and `isms.manage`, `risk.read` and `risk.manage`, `pestle.read` and `pestle.manage`, `audits.read`, `audits.manage` and `audits.admin`, and a few more. A manage permission implies its read permission.
 
-- `security/permissions.py` resolves what an account effectively holds (`has_permission`, `with_implied_permissions`).
-- `api/dependencies/guards.py` wraps those checks as route guards: `permission_guard(check, code)` for a predicate, `guard_with(require)` for a domain's own access check. Use a guard; do not check permissions by hand in a route.
+- `mosp.security.permissions` resolves what an account effectively holds (`has_permission`, `with_implied_permissions`), with Keen's catalogue and implications from `security/permissions.py`.
+- `api/dependencies/guards.py` wraps those checks as route guards, with mosp's factories (`mosp.api.guards`): `permission_guard(check, code)` for a predicate, `guard_with(require)` for a domain's own access check. Use a guard; do not check permissions by hand in a route.
 - The UI receives the same answers as booleans on the signed-in user (`me.can_view_risks`, `me.can_manage_pestle`, `me.is_admin`) and uses them only to hide things. The API check is the one that counts.
 
 ### Feature switches
@@ -373,7 +374,7 @@ for event in reader.each(builds, read):
 return {"created_events": created, "invalid_records": reader.invalid}
 ```
 
-A record whose shape or values `read` cannot handle (a missing member, a value of another type, a number out of range, nesting deeper than Python recurses) is counted in `reader.invalid` and the next record is read. A storage or upstream failure is raised from the loop body, so the input fails with its cursor kept, as before. Decode an upstream response with `security/json_shape.decode_json(response.content)`, never `response.json()` or `json.loads`: a value nested past the interpreter's recursion limit would otherwise make the whole page unreadable, while `decode_json` keeps the page and stores that value's deeper parts as `[nested too deeply]`. `tests/test_record_containment.py` scans the whole application and fails on any loop that writes events without going through `RecordReader.each`, and on an ingester that decodes upstream JSON any other way. The Keen Agent receivers are the only exception: an agent keeps its evidence queued until Keen accepts it, so they store a request whole or refuse it.
+A record whose shape or values `read` cannot handle (a missing member, a value of another type, a number out of range, nesting deeper than Python recurses) is counted in `reader.invalid` and the next record is read. A storage or upstream failure is raised from the loop body, so the input fails with its cursor kept, as before. Decode an upstream response with `mosp.security.json_shape.decode_json(response.content)`, never `response.json()` or `json.loads`: a value nested past the interpreter's recursion limit would otherwise make the whole page unreadable, while `decode_json` keeps the page and stores that value's deeper parts as `[nested too deeply]`. `tests/test_record_containment.py` scans the whole application and fails on any loop that writes events without going through `RecordReader.each`, and on an ingester that decodes upstream JSON any other way. The Keen Agent receivers are the only exception: an agent keeps its evidence queued until Keen accepts it, so they store a request whole or refuse it.
 
 ### Recipe: add a polled source
 
@@ -427,7 +428,7 @@ Each row is a feature area, the service that owns it and its pages. Routes live 
 | Comments and stories | `services/comments/`, `stories.py` | `comments.html`, `pages/comment-threads.js`, `stories.html`, `story.html` |
 | Graphs | `services/graph.py`, `stats.py` | The Visualisations tab of several pages |
 | Administration | `services/admin.py`, `managed_configurations.py`, `users.py` | `admin.html` |
-| Accounts and sign-in | `services/login.py`, `me.py`, `mfa_management.py` | `login.html`, `mfa.html`, `account.html` |
+| Accounts and sign-in | `services/me.py`, with `mosp.services.login` and `mosp.services.mfa_management` | `login.html`, `mfa.html`, `account.html` |
 
 ### Comments on records
 

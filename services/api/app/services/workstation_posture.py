@@ -18,6 +18,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 from mosp.core.datetime_utils import iso_utc, utc_now_naive
+from mosp.security.permissions import permission_refused
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from pydantic import Field
@@ -31,7 +32,6 @@ from app.db.models import (
     IsmsPersonAsset,
     KeenAgent,
 )
-from app.security.permissions import permission_refused
 from app.services import posture_risks
 from app.services.event_payloads import payloads, without_payloads
 from app.services.features import state as feature_state

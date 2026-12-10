@@ -21,12 +21,12 @@ from app.db.models import (
     RiskAssetSubcategory,
     RiskCategory,
 )
-from app.security import links
-from app.security.invisible import drawn
 from app.services import frameworks
 from app.services.audits.validation import clean_url
 from app.services.chat import names, store
 from mosp.core.datetime_utils import utc_now_naive
+from mosp.security import urls
+from mosp.security.invisible import drawn
 from mosp.services.errors import DomainError
 
 from tests.test_chat import chat as chat  # noqa: F401 - fixture
@@ -153,9 +153,9 @@ def test_text_stored_before_the_current_rule_is_shown_and_sent_as_it_requires(
     ],
 )
 def test_a_link_with_a_character_shown_as_something_it_is_not_is_refused(url):
-    assert links.misleading(url)
+    assert urls.misleading(url)
     with pytest.raises(ValueError):
-        links.external_url(url)
+        urls.external_url(url)
     with pytest.raises(DomainError):
         clean_url(url)
     with pytest.raises(DomainError):
@@ -164,10 +164,10 @@ def test_a_link_with_a_character_shown_as_something_it_is_not_is_refused(url):
 
 def test_an_ordinary_link_is_kept():
     for url in ("https://b\u00fccher.example/caf\u00e9", "https://example.test/a b"):
-        assert not links.misleading(url)
-    assert links.external_url("https://example.test/x") == "https://example.test/x"
+        assert not urls.misleading(url)
+    assert urls.external_url("https://example.test/x") == "https://example.test/x"
     # A link urlsplit cannot read has no host to check here; mosp refuses it.
-    assert not links.misleading("http://[::1")
+    assert not urls.misleading("http://[::1")
 
 
 def _risk_on(db, asset_name, category_name, **fields):

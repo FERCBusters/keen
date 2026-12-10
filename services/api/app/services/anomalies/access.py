@@ -16,7 +16,7 @@ from __future__ import annotations
 import uuid
 
 from mosp.security.auth import ROLE_ADMIN, ROLE_INHERIT
-from mosp.security.permissions import has_permission
+from mosp.security.permissions import has_permission, permission_refused
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
@@ -28,7 +28,6 @@ from app.db.models import (
     user_groups,
     user_permissions,
 )
-from app.security.permissions import permission_refused
 
 READ = "anomaly.read"
 MANAGE = "anomaly.manage"

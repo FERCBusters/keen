@@ -22,6 +22,7 @@ from mosp.security.redaction import (
     storable_text,
     utf8_bytes,
 )
+from mosp.security.urls import external_url
 
 from app.db.models import (
     ControlClauseLink,
@@ -46,7 +47,6 @@ from app.ingest.connections import (
 )
 from app.ingest.http import client as ingestion_client
 from app.ingest.registry import HTTP_QUEUE, Source, register
-from app.security.links import external_url
 from app.services.ingestion_pause import pausable
 from app.services.isms.link_diary import sync_entity_link_diary
 from app.services.risks import THREAT_SUMMARY_MAX

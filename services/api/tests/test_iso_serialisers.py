@@ -1,13 +1,13 @@
 """Dates and times reach the API through mosp's two ISO serialisers.
 
-iso_or_none writes a date or time as the API serialises it, and iso_utc a
-naive UTC time with the Z a browser needs to read it as UTC; both answer None
-for a missing value. The sweep below refuses either written out by hand, and
+iso_or_none writes a date, time or time of day as the API serialises it, and
+iso_utc a naive UTC time with the Z a browser needs to read it as UTC; both
+answer None for a missing value. The sweep below refuses either written out by hand, and
 proves it would catch each form.
 """
 
 import ast
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from mosp.core.datetime_utils import iso_or_none, iso_utc
 
@@ -62,17 +62,13 @@ def _written_by_hand(source: str) -> list[int]:
     return found
 
 
-# A meeting's times of day, which mosp's iso_or_none does not take.
-TIMES_OF_DAY = {"services/isms/serializers.py": 2}
-
-
 def test_optional_dates_and_times_are_serialised_only_by_the_helpers():
     found = {
         str(path.relative_to(APP)): len(lines)
         for path in sorted(APP.rglob("*.py"))
         if (lines := _written_by_hand(path.read_text(encoding="utf-8")))
     }
-    assert found == TIMES_OF_DAY
+    assert found == {}
 
 
 def test_the_sweep_finds_each_form_written_by_hand():
@@ -90,5 +86,8 @@ def test_the_helpers_write_what_the_api_has_always_written():
     moment = datetime(2026, 5, 1, 9, 30, 15, 120000)
     assert iso_or_none(moment) == "2026-05-01T09:30:15.120000"
     assert iso_or_none(date(2026, 5, 1)) == "2026-05-01"
+    # A meeting's start and end are times of day; midnight is one too.
+    assert iso_or_none(time(9, 30)) == "09:30:00"
+    assert iso_or_none(time(0, 0)) == "00:00:00"
     assert iso_utc(moment) == "2026-05-01T09:30:15.120000Z"
     assert iso_or_none(None) is None and iso_utc(None) is None

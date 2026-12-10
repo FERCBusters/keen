@@ -1,7 +1,7 @@
 """A caller without a permission is refused in one wording.
 
-security/permissions.permission_refused words the refusal as mosp's route
-policy words its own, "events.read permission required", naming the
+mosp.security.permissions.permission_refused words the refusal as mosp's
+route policy words its own, "events.read permission required", naming the
 permission the check needed. Refusals that explain a condition beyond a
 permission (ownership, a creator's own record, a demo environment) keep their
 own words. The sweep below refuses a permission refusal written out by hand,
@@ -12,8 +12,8 @@ import ast
 import re
 
 import pytest
-from app.security.permissions import permission_refused
 from app.services.isms.access import require_isms, require_posture_read
+from mosp.security.permissions import permission_refused
 from mosp.services.errors import DomainError
 
 from tests.source_tree import API
@@ -52,8 +52,7 @@ def test_permission_refusals_are_worded_only_by_the_shared_helper():
     found = {
         str(path.relative_to(APP)): refusals
         for path in sorted(APP.rglob("*.py"))
-        if path.relative_to(APP).as_posix() != "security/permissions.py"
-        and (refusals := _refusals(path.read_text(encoding="utf-8")))
+        if (refusals := _refusals(path.read_text(encoding="utf-8")))
     }
     assert found == {}
 

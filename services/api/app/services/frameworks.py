@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 
+from mosp.security.urls import checked_link
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
@@ -21,7 +22,6 @@ from app.db.models import (
     Mapping,
 )
 from app.schemas import FrameworkUpsert
-from app.security.links import checked_link
 from app.services.control_evidence_stats import clear_stats_caches
 from app.services.control_refs import (
     CLAUSE_ROW_TYPE,

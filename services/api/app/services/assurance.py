@@ -5,6 +5,8 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
+from mosp.security.permissions import permission_refused
+from mosp.security.urls import checked_link
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_email, clean_text
 from pydantic import BaseModel, Field
@@ -21,8 +23,6 @@ from app.db.models import (
     RiskAsset,
     User,
 )
-from app.security.links import checked_link
-from app.security.permissions import permission_refused
 from app.services.audit_schedules import end_attendee_mail
 from app.services.features import state as feature_state
 from app.services.isms.access import can_read_isms

@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from mosp.security.permissions import has_permission
+from mosp.security.permissions import has_permission, permission_refused
 from mosp.services.errors import DomainError
 from sqlalchemy.orm import Session
 
 from app.db.models import IsmsPerson, User
-from app.security.permissions import permission_refused
 from app.services.assurance import person_for_user
 
 READ = "quiz.read"

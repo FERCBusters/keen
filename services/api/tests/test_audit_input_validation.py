@@ -14,9 +14,8 @@ import pytest
 from app.core.config import settings
 from app.services.audits import validation as v
 from app.services.frameworks import framework_parameter
-from app.services.rich_text import clean_rich_text
 from mosp.services.errors import DomainError
-from mosp.services.text import clean_text
+from mosp.services.text import clean_rich_text, clean_text
 
 
 def refused(call, *args, **kwargs):

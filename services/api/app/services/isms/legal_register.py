@@ -23,6 +23,8 @@ from uuid import UUID
 from mosp.core.datetime_utils import iso_or_none
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.security.csv import spreadsheet_cell
+from mosp.security.urls import external_url as validate_external_url
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
 from mosp.services.mailer import user_email
 from mosp.services.text import clean_text
@@ -40,9 +42,7 @@ from app.db.models import (
     IsmsLegalItemLink,
     User,
 )
-from app.security.links import external_url as validate_external_url
 from app.services import record_types
-from app.services.concurrency import require_version
 from app.services.control_refs import control_by_id_or_ref, control_reference
 from app.services.entity_changelog import record_change
 from app.services.features import state

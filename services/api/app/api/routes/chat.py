@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from mosp.api.routing import Router
 from mosp.security.auth import require_admin, require_authenticated
 from mosp.security.client_ip import request_ip
+from mosp.security.permissions import permission_refused
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -24,7 +25,7 @@ from app.api.chat import agent
 from app.core.config import settings
 from app.db.models import User
 from app.db.session import get_db
-from app.security.permissions import can_chat, permission_refused
+from app.security.permissions import can_chat
 from app.services.chat import store
 from app.services.chat.store import DecisionIn, MessageIn, RetentionIn
 

@@ -5,11 +5,11 @@ from datetime import date
 from urllib.parse import parse_qs, urlsplit
 
 from mosp.core.identifiers import try_uuid
+from mosp.security.urls import checked_link
 from mosp.services.errors import DomainError
 from sqlalchemy import func
 
 from app.db.models import Audit
-from app.security.links import checked_link
 from app.services import record_types
 
 # What can be sampled into an audit, by the name each sample stores.

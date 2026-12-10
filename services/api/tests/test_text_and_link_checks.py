@@ -1,9 +1,9 @@
 """Request text, rich text, framework slugs and stored links have one check each.
 
-mosp's clean_text trims and bounds a request value, services/rich_text
-clean_rich_text sanitises rich text, core/references FRAMEWORK_SLUG is the
-form of a framework slug, and security/links checked_link and shown_link check
-every link Keen stores or draws. The sweeps below refuse a second copy of each
+mosp's clean_text trims and bounds a request value, and its clean_rich_text
+sanitises rich text, core/references FRAMEWORK_SLUG is the form of a
+framework slug, and mosp's checked_link and shown_link (mosp.security.urls)
+check every link Keen stores or draws. The sweeps below refuse a second copy of each
 and prove they would catch one; the contracts below hold every stored-link
 check to the same refusals.
 """
@@ -12,21 +12,20 @@ import ast
 
 import pytest
 from app.schemas import ClauseEvidenceUrlsPayload
-from app.security import links
 from app.services import admin, frameworks, presentation
 from app.services.audits.validation import clean_url
-from app.services.rich_text import clean_rich_text
+from mosp.security import urls
 from mosp.services.errors import DomainError
+from mosp.services.text import clean_rich_text
 
 from tests.source_tree import API
 
 APP = API / "app"
 
 # Refusals of a value Keen has written out again, so not the value as sent: a
-# sanitised rich text, a link re-encoded without its blank values, and a
-# source name matched as it is given.
+# link re-encoded without its blank values, and a source name matched as it is
+# given.
 REWRITTEN = {
-    ("services/rich_text.py", "clean_rich_text"),
     ("services/presentation.py", "local_link"),
     ("services/managed_configurations.py", "export_rules"),
 }
@@ -34,7 +33,7 @@ REWRITTEN = {
 SLUG_LIKE = {"core/references.py", "services/isms/metric_values.py"}
 # Document text is checked by its request schema and compared with the stored
 # text to decide whether it makes a new revision, so it is sanitised as sent.
-SANITISED = {"services/rich_text.py", "services/isms/documents.py"}
+SANITISED = {"services/isms/documents.py"}
 
 
 def _message(node: ast.Call) -> str:
@@ -163,7 +162,7 @@ STORED = {
     "clause evidence": (_clause_evidence, True),
     "upstream guidance": (frameworks.upstream_url, False),
     "diary link": (presentation.validate_diary_link_url, False),
-    "any stored link": (links.checked_link, False),
+    "any stored link": (urls.checked_link, False),
 }
 # Links that would lead somewhere other than they appear to.
 HOSTILE = [
@@ -189,7 +188,7 @@ def test_every_stored_link_refuses_one_that_misleads(name, url):
 
 @pytest.mark.parametrize("url", [*HOSTILE, "/.//outside.example", "/event.html"])
 def test_a_link_drawn_from_unchecked_text_is_left_out_when_it_misleads(url):
-    assert links.shown_link(url) is None
+    assert urls.shown_link(url) is None
     assert presentation._validate_event_source_url(url) is None
 
 
@@ -204,10 +203,8 @@ def test_every_stored_link_keeps_an_ordinary_one(name):
     else:
         with pytest.raises(DomainError):
             check("/event.html?id=1")
-    assert (
-        links.shown_link(" https://trusted.example/a ") == "https://trusted.example/a"
-    )
-    assert links.shown_link(7) is None
+    assert urls.shown_link(" https://trusted.example/a ") == "https://trusted.example/a"
+    assert urls.shown_link(7) is None
 
 
 def test_a_diary_link_may_be_an_address_drawn_as_it_is():

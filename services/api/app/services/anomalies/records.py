@@ -28,6 +28,7 @@ from typing import Any, Literal
 
 from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.core.identifiers import try_uuid
+from mosp.services.concurrency import require_version
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
@@ -47,7 +48,6 @@ from app.db.models import (
 )
 from app.services import incidents, stories
 from app.services.anomalies.access import can_manage, require_manage, require_read
-from app.services.concurrency import require_version
 from app.services.entity_changelog import list_entity_changelogs, record_change
 
 NOTE_MAX = 2000

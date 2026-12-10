@@ -8,9 +8,9 @@ from typing import Any
 
 import yaml
 from mosp.security.regex import scan_pattern
+from mosp.security.urls import shown_link
 
 from app.core.config import settings
-from app.security.links import shown_link
 
 log = logging.getLogger(__name__)
 

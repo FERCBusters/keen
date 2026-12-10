@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
+from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, text
@@ -18,7 +19,6 @@ from app.db.models import (
     IsmsSwotLink,
     User,
 )
-from app.services.concurrency import require_version
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 from app.services.isms.common import _clause_by_ref_or_id, _control_by_ref_or_id

@@ -559,8 +559,8 @@ def _meeting_out(
         "title": row.title,
         "date": iso_or_none(row.date),
         # Times of day: mosp's iso_or_none takes dates and date-times only.
-        "start_time": row.start_time.isoformat() if row.start_time else None,
-        "end_time": row.end_time.isoformat() if row.end_time else None,
+        "start_time": iso_or_none(row.start_time),
+        "end_time": iso_or_none(row.end_time),
         "attendees": attendees,
         "apologies": apologies,
         "attendee_user_ids": [

@@ -17,6 +17,7 @@ import yaml
 from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.security.redaction import redact_url
 from mosp.security.regex import scan_pattern, validate_pattern
+from mosp.services.concurrency import require_version, stale
 from mosp.services.errors import DomainError
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, text
@@ -69,7 +70,6 @@ from app.mapping.rules import (
     rule_problem,
 )
 from app.security.diary_visibility import diary_filter_condition
-from app.services.concurrency import require_version, stale
 from app.services.control_evidence_stats import (
     clear_stats_caches,
     rebuild_framework_event_stats,

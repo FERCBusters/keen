@@ -11,12 +11,12 @@ from zoneinfo import ZoneInfo
 import yaml
 from mosp.security.redaction import redact_url
 from mosp.security.regex import scan_pattern
+from mosp.security.urls import checked_link, misleading, shown_link
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
 
 from app.core.config import settings
 from app.core.references import CONTROL_JUSTIFICATION_IDS, CONTROL_JUSTIFICATIONS
-from app.security.links import checked_link, misleading, shown_link
 
 # ---------------------------------------------------------------------------
 # Display helpers
