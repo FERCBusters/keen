@@ -36,7 +36,7 @@ services:
     restart: unless-stopped
 
   valkey:
-    image: valkey/valkey:8@sha256:834e588e42f3fbed0a43899ce655e5426b5315752170c8f9d80056ec6b3f0c5f
+    image: valkey/valkey:8@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
     # The password reaches Valkey in a configuration file written as the
     # container starts. Process arguments are visible to every account on the
     # Docker host, so it is never passed as --requirepass. The image's own
