@@ -25,7 +25,7 @@ from app.core.references import ref_sort_key as _ref_sort_key
 from app.core.source_meta import apply_user_source_overrides, get_source_meta
 from app.db.models import ControlItem, Event, Mapping, User
 from app.security.diary_visibility import diary_filter_condition
-from app.security.permissions import can_read_events
+from app.security.permissions import can_read_events, permission_refused
 from app.services.control_evidence_stats import (
     get_control_evidence_stats_by_id,
     get_framework_event_counts,
@@ -514,7 +514,7 @@ def _stats_events_timeseries(
 
     user = context.actor
     if user is None or not can_read_events(db, user):
-        raise DomainError(status_code=403, detail="events.read permission required")
+        raise permission_refused("events.read")
     scope = scope or EventFilters(framework=framework)
     scope_filters = event_predicates(scope, db)
     source = ",".join(scope.sources) or None

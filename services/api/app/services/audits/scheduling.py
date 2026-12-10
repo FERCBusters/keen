@@ -10,6 +10,7 @@ from mosp.services.text import clean_email, clean_text
 from sqlalchemy.orm import Session
 
 from app.db.models import Audit, AuditAttendee, User
+from app.security.permissions import permission_refused
 from app.services.audits.access import (
     audit_or_404,
     can_manage_audits,
@@ -147,7 +148,7 @@ def list_scheduled_audits(
 
 def create_scheduled_audit(*, payload: ScheduledAuditPayload, db: Session, user: User):
     if not can_manage_audits(db, user):
-        raise DomainError(403, "audits.manage permission required")
+        raise permission_refused("audits.manage")
     framework = framework_parameter(payload.framework_slug)
     date_rule = clean_schedule_date_rule(payload.schedule_date_rule)
     anchor_month = clean_schedule_anchor_month(

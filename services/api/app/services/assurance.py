@@ -22,6 +22,7 @@ from app.db.models import (
     User,
 )
 from app.security.links import checked_link
+from app.security.permissions import permission_refused
 from app.services.audit_schedules import end_attendee_mail
 from app.services.isms.organisation import require_quiz_authority_for_audience_roles
 from app.services.people import ensure_person_for_user as ensure_person_for_user
@@ -409,7 +410,7 @@ def record_detail(*, db, user, record_id, kind):
     from app.services.isms.access import can_read_isms
 
     if not can_read_isms(db, user):
-        raise DomainError(403, "ISMS read access required")
+        raise permission_refused("isms.read")
     feature_state(db).require("people" if kind == "person" else "vendors")
     row = _row(db, IsmsPerson if kind == "person" else IsmsVendor, record_id)
     result = _person_out(row) if kind == "person" else _vendor_out(row)

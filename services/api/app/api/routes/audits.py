@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import User
 from app.db.session import get_db
+from app.security.permissions import permission_refused
 from app.services.audits import operations, queries, reports, scheduling
 from app.services.audits.access import (
     audit_or_404,
@@ -42,21 +43,21 @@ router = Router()
 def require_audit_read(request: Request, db: Session = Depends(get_db)) -> User:
     user = require_authenticated(request)
     if not can_read_audits(db, user):
-        raise HTTPException(status_code=403, detail="audits.read permission required")
+        raise permission_refused("audits.read")
     return user
 
 
 def require_audit_manage(request: Request, db: Session = Depends(get_db)) -> User:
     user = require_authenticated(request)
     if not can_manage_audits(db, user):
-        raise HTTPException(status_code=403, detail="audits.manage permission required")
+        raise permission_refused("audits.manage")
     return user
 
 
 def require_audit_admin(request: Request, db: Session = Depends(get_db)) -> User:
     user = require_authenticated(request)
     if not can_admin_audits(db, user):
-        raise HTTPException(status_code=403, detail="audits.admin permission required")
+        raise permission_refused("audits.admin")
     return user
 
 

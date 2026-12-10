@@ -59,6 +59,7 @@ from app.db.models import (
     User,
 )
 from app.security.diary_visibility import is_diary_event_visible
+from app.security.permissions import permission_refused
 from app.services import record_types
 from app.services.concurrency import require_version
 from app.services.entity_changelog import (
@@ -208,12 +209,12 @@ def can_admin_stories(db: Session, user: User) -> bool:
 
 def require_read(db: Session, user: User) -> None:
     if not can_read_stories(db, user):
-        raise DomainError(403, "stories.read permission required")
+        raise permission_refused("stories.read")
 
 
 def require_manage(db: Session, user: User) -> None:
     if not can_manage_stories(db, user):
-        raise DomainError(403, "stories.manage permission required")
+        raise permission_refused("stories.manage")
 
 
 def can_edit(db: Session, user: User, story: Story) -> bool:
@@ -300,7 +301,7 @@ def _require_record(db: Session, user: User, draft: DraftItem) -> None:
 
         require_entity(db, "event")
         if not has_permission(db, user, "events.read"):
-            raise DomainError(403, "events.read permission required")
+            raise permission_refused("events.read")
         if readable_event(db, user, draft.entity_id) is None:
             raise DomainError(404, "Event not found")
         return

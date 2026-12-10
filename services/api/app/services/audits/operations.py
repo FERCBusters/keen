@@ -14,6 +14,7 @@ from app.db.models import (
     AuditFinding,
     User,
 )
+from app.security.permissions import permission_refused
 from app.services import inbox
 from app.services.audits.access import (
     audit_or_404,
@@ -74,7 +75,7 @@ from app.services.rich_text import clean_rich_text
 
 def create_audit(*, payload: AuditCreatePayload, db: Session, user: User):
     if not can_manage_audits(db, user):
-        raise DomainError(403, "audits.manage permission required")
+        raise permission_refused("audits.manage")
     framework = framework_parameter(payload.framework_slug)
     validate_dates(payload.start_date, payload.end_date)
     a = Audit(
@@ -233,7 +234,7 @@ def add_audit_evidence(
         features.require("event_sampling")
     entity_type = clean_audit_sample_entity_type(payload.entity_type)
     if not entity_type and not has_permission(db, user, "events.read"):
-        raise DomainError(403, "events.read permission required")
+        raise permission_refused("events.read")
     a = editable_audit_or_404(db, user, audit_id)
     require_mutable_audit(a, action="sampled into")
     evidence_url = clean_url(payload.evidence_url)

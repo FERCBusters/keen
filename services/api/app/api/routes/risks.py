@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, Request
 from mosp.api.context import change_context
 from mosp.api.routing import Router
 from mosp.security.auth import require_authenticated
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.models import User
 from app.db.session import get_db
+from app.security.permissions import permission_refused
 from app.services import risks as service
 from app.services.risks import (
     RiskImportPayload,
@@ -24,14 +25,14 @@ router = Router()
 def require_risk_read(request: Request, db: Session = Depends(get_db)) -> User:
     user = require_authenticated(request)
     if not can_read_risks(db, user):
-        raise HTTPException(status_code=403, detail="risk.read permission required")
+        raise permission_refused("risk.read")
     return user
 
 
 def require_risk_manage(request: Request, db: Session = Depends(get_db)) -> User:
     user = require_authenticated(request)
     if not can_manage_risks(db, user):
-        raise HTTPException(status_code=403, detail="risk.manage permission required")
+        raise permission_refused("risk.manage")
     return user
 
 

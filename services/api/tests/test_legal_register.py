@@ -191,14 +191,17 @@ def test_the_domain_operations_check_access_themselves(keen):  # noqa: F811
         service.list_items(user=outsider, db=keen.db)
     assert (refused.value.status_code, refused.value.detail) == (
         403,
-        "ISMS access required",
+        "isms.read permission required",
     )
     reader = keen.user("isms.read")
     with pytest.raises(service.DomainError) as refused:
         service.save_category(
             payload=service.CategoryPayload(name="x"), user=reader, db=keen.db
         )
-    assert refused.value.status_code == 403
+    assert (refused.value.status_code, refused.value.detail) == (
+        403,
+        "isms.manage permission required",
+    )
     assert service.list_items(user=reader, db=keen.db)["total"] == 0
 
 

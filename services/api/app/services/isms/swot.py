@@ -16,7 +16,7 @@ from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 from app.services.record_imports import IMPORT_ROWS, import_rows, row_payload
 
-from .access import can_manage_isms, can_read_isms
+from .access import require_isms
 from .common import _by_id_or_404
 from .link_diary import remove_entity_link_diary
 from .mutations import _apply_links
@@ -103,11 +103,6 @@ class LinkPayload(BaseModel):
     expected_version: int = Field(ge=1)
 
 
-def require_access(db, user, *, write=False):
-    if not (can_manage_isms(db, user) if write else can_read_isms(db, user)):
-        raise DomainError(403, "ISMS access required")
-
-
 def _lock(db):
     # Serialize structural edits, including reparenting and deletion. Row locks
     # alone cannot prevent two simultaneous edits from introducing a cycle.
@@ -157,7 +152,7 @@ def output(db, row, framework, user):
 
 
 def get_item(*, item_id, framework, user, db):
-    require_access(db, user)
+    require_isms(db, user)
     return output(
         db,
         _by_id_or_404(db, IsmsSwot, item_id, "SWOT"),
@@ -183,7 +178,7 @@ def list_items(
     clause="",
     framework=None,
 ):
-    require_access(db, user)
+    require_isms(db, user)
     qry = db.query(IsmsSwot)
     if kind:
         if kind not in KINDS:
@@ -273,7 +268,7 @@ def save_item(*, payload, framework, user, db, context, item_id=None):
 
 def write_item(*, payload, framework, user, db, context, item_id=None):
     """Add or change one SWOT item with its links and history; no commit."""
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     fw = framework_parameter(framework)
     # Validate every draft target before adding the item or any mappings/history.
     # The session dependency rolls back the complete transaction on any failure.
@@ -431,7 +426,7 @@ SWOT_IMPORT_FIELDS = (
 
 def import_items(*, payload, framework, user, db, context):
     """Add many SWOT items at once, all or none; a dry run keeps none."""
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
 
     def add(row):
         item = write_item(
@@ -447,7 +442,7 @@ def import_items(*, payload, framework, user, db, context):
 
 
 def delete_item(*, item_id, expected_version, user, db, context):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     _lock(db)
     row = _by_id_or_404(db, IsmsSwot, item_id, "SWOT")
     require_version(row.version, expected_version, "SWOT item")
@@ -475,7 +470,7 @@ def delete_item(*, item_id, expected_version, user, db, context):
 
 
 def change_link(*, item_id, payload, remove, user, db, context):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     _lock(db)
     row = _by_id_or_404(db, IsmsSwot, item_id, "SWOT")
     require_version(row.version, payload.expected_version, "SWOT item")
@@ -514,7 +509,7 @@ def change_link(*, item_id, payload, remove, user, db, context):
 
 
 def choices(*, target_type, q, user, db):
-    require_access(db, user)
+    require_isms(db, user)
     if target_type not in LINK_TYPES:
         raise DomainError(400, "Unknown relationship type")
     return {"items": search_targets(db, user, target_type, q)}

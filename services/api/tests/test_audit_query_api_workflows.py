@@ -432,9 +432,7 @@ def test_scoping_documents_needs_isms_read_and_refuses_guesses_alike(
                 headers=unsafe(client),
             )
             assert response.status_code == 403, (path, value, response.text)
-            assert response.json()["detail"] == (
-                "ISMS read access is required to scope documents"
-            )
+            assert response.json()["detail"] == "isms.read permission required"
             assert value not in response.text
     audits.db.expire_all()
     assert audits.db.query(Audit).filter_by(title="Probe").count() == 0

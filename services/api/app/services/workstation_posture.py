@@ -18,7 +18,6 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 from mosp.core.datetime_utils import iso_utc, utc_now_naive
-from mosp.security.permissions import has_permission
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from pydantic import Field
@@ -32,6 +31,7 @@ from app.db.models import (
     IsmsPersonAsset,
     KeenAgent,
 )
+from app.security.permissions import permission_refused
 from app.services import posture_risks
 from app.services.event_payloads import payloads, without_payloads
 from app.services.features import state as feature_state
@@ -358,11 +358,9 @@ def _platform(agent, platforms):
 
 
 def person_posture(*, db, user, person_id, offset=0, include_revoked=True):
-    # Posture is derived evidence; People access alone never discloses it.
-    from app.services.isms.access import can_read_isms
+    from app.services.isms.access import require_posture_read
 
-    if not can_read_isms(db, user) or not has_permission(db, user, "events.read"):
-        raise DomainError(403, "ISMS read access and events.read are required")
+    require_posture_read(db, user)
     feature_state(db).require("people", "evidence")
     if offset < 0 or offset > 100000:
         raise DomainError(400, "Invalid device offset")
@@ -577,12 +575,11 @@ def create_workstation_risk(
     *, db, user, person_id, body: WorkstationRiskInput, context: ChangeContext | None
 ):
     """Record a risk for one of a person's workstation checks."""
-    from app.services.isms.access import can_read_isms
+    from app.services.isms.access import require_posture_read
 
-    if not can_read_isms(db, user) or not has_permission(db, user, "events.read"):
-        raise DomainError(403, "ISMS read access and events.read are required")
+    require_posture_read(db, user)
     if not posture_risks.can_record(db, user):
-        raise DomainError(403, "risk.manage is required to record a risk")
+        raise permission_refused("risk.manage")
     feature_state(db).require("people", "evidence", "risk_cia")
     if body.check not in CHECKS:
         raise DomainError(400, "Unknown posture check")

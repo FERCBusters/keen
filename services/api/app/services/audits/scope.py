@@ -20,6 +20,7 @@ from app.db.models import (
     IsmsEntityControlLink,
     User,
 )
+from app.security.permissions import permission_refused
 from app.services.control_refs import control_by_id_or_ref
 from app.services.isms.access import can_read_isms
 
@@ -68,7 +69,7 @@ def require_document_scope_access(db: Session, user: User) -> None:
     one are refused alike.
     """
     if not can_read_isms(db, user):
-        raise DomainError(403, "ISMS read access is required to scope documents")
+        raise permission_refused("isms.read")
 
 
 def document_or_404(

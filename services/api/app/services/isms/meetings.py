@@ -13,6 +13,7 @@ from mosp.services.text import clean_text
 from sqlalchemy.orm import Session
 
 from app.db.models import IsmsMeeting, User
+from app.security.permissions import permission_refused
 from app.services import inbox
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
@@ -101,7 +102,7 @@ def get_meeting(*, meeting_id: str, framework: str, user: User, db: Session):
     # or none at all, is refused alike.
     mid = try_uuid(meeting_id)
     if mid is None or not can_read_meeting(db, user, mid):
-        raise DomainError(status_code=403, detail="isms.read permission required")
+        raise permission_refused("isms.read")
     row = _by_id_or_404(db, IsmsMeeting, meeting_id, "Meeting")
     return meeting_for_attendee(_meeting_out(db, row, fw))
 

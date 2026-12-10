@@ -7,6 +7,7 @@ from mosp.services.errors import DomainError
 from sqlalchemy.orm import Session
 
 from app.db.models import IsmsPerson, User
+from app.security.permissions import permission_refused
 from app.services.assurance import person_for_user
 
 READ = "quiz.read"
@@ -26,12 +27,12 @@ def can_read_quizzes(db: Session, user: User) -> bool:
 
 def require_manage(db: Session, user: User) -> None:
     if not can_manage_quizzes(db, user):
-        raise DomainError(status_code=403, detail="quiz.manage permission required")
+        raise permission_refused("quiz.manage")
 
 
 def require_read(db: Session, user: User) -> None:
     if not can_read_quizzes(db, user):
-        raise DomainError(status_code=403, detail="quiz.read permission required")
+        raise permission_refused("quiz.read")
 
 
 def own_person(db: Session, user: User) -> IsmsPerson:

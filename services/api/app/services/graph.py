@@ -31,7 +31,7 @@ from app.db.models import (
     User,
 )
 from app.security.diary_visibility import diary_filter_condition
-from app.security.permissions import can_read_events
+from app.security.permissions import can_read_events, permission_refused
 from app.services.control_inheritance import evidence_pairs
 from app.services.event_filters import (
     EventFilters,
@@ -197,7 +197,7 @@ def graph_control_source(
 
     user = context.actor
     if user is None or not can_read_events(db, user):
-        raise DomainError(status_code=403, detail="events.read permission required")
+        raise permission_refused("events.read")
     scope = scope or EventFilters(framework=framework)
     breakdown = parse_breakdown(breakdown)
     cache_parts = {
@@ -362,7 +362,7 @@ def graph_clause_source(
 
     user = context.actor
     if user is None or not can_read_events(db, user):
-        raise DomainError(status_code=403, detail="events.read permission required")
+        raise permission_refused("events.read")
     scope = scope or EventFilters(framework=framework)
     breakdown = parse_breakdown(breakdown)
     cache_parts = {
@@ -594,7 +594,7 @@ def graph_risk_control(
     if not (
         has_permission(db, user, "risk.manage") or has_permission(db, user, "risk.read")
     ):
-        raise DomainError(status_code=403, detail="risk.read permission required")
+        raise permission_refused("risk.read")
 
     with_pestle_items = feature_state(db).enabled("pestle") and can_read_pestle(
         db, user

@@ -49,7 +49,7 @@ from app.services.frameworks import framework_parameter
 from app.services.mailer import send_legal_assessment_reminder_email
 from app.services.schedules import deliver_once, reminder_window, today_for_schedule
 
-from .access import can_manage_isms, can_read_isms
+from .access import can_manage_isms, require_isms
 from .common import _by_id_or_404, _clause_by_ref_or_id, _control_by_ref_or_id
 from .mutations import _apply_links, _delete_entity_links
 from .related_records import (
@@ -139,11 +139,6 @@ class CategoryPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=128)
     description: str | None = Field(None, max_length=2000)
-
-
-def require_access(db: Session, user: User | None, *, write: bool = False) -> None:
-    if not (can_manage_isms(db, user) if write else can_read_isms(db, user)):
-        raise DomainError(403, "ISMS access required")
 
 
 def _item(db: Session, item_id: Any, *, lock: bool = False) -> IsmsLegalItem:
@@ -329,7 +324,7 @@ def _category_for(
 def save_category(
     *, payload: CategoryPayload, user: User, db: Session, category_id=None
 ):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     name = clean_text(
         payload.name, max_len=128, required=True, single_line=True, label="name"
     )
@@ -358,7 +353,7 @@ def save_category(
 
 
 def delete_category(*, category_id, user: User, db: Session):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     row = _by_id_or_404(db, IsmsLegalCategory, str(category_id), "Category", lock=True)
     if db.query(IsmsLegalItem.id).filter_by(category_id=row.id).first():
         raise DomainError(
@@ -382,7 +377,7 @@ def default_controls(db: Session, framework: str) -> list[dict[str, Any]]:
 
 
 def meta(*, framework: str, user: User, db: Session):
-    require_access(db, user)
+    require_isms(db, user)
     fw = framework_parameter(framework)
     return {
         "framework": fw,
@@ -483,7 +478,7 @@ _ORDER = (func.lower(IsmsLegalItem.title), IsmsLegalItem.id)
 def list_items(
     *, user: User, db: Session, limit: int = 100, offset: int = 0, **filters
 ):
-    require_access(db, user)
+    require_isms(db, user)
     qry = _filtered(db, user, **filters)
     total = qry.count()
     limit, offset = min(max(limit, 1), 200), max(offset, 0)
@@ -497,12 +492,12 @@ def list_items(
 
 
 def get_item(*, item_id, framework: str, user: User, db: Session):
-    require_access(db, user)
+    require_isms(db, user)
     return output(db, _item(db, item_id), framework_parameter(framework), user)
 
 
 def choices(*, target_type: str, q: str, user: User, db: Session):
-    require_access(db, user)
+    require_isms(db, user)
     if target_type not in LINK_TYPES:
         raise DomainError(400, "Unknown relationship type")
     return {"items": search_targets(db, user, target_type, q)}
@@ -610,7 +605,7 @@ def export_register(
     Related documents, assets, risks and SWOT items are left out: the file is read by
     whoever it is passed to, without the access checks a page applies.
     """
-    require_access(db, user)
+    require_isms(db, user)
     fw = framework_parameter(framework)
     qry = _filtered(db, user, framework=fw, **filters).order_by(*_ORDER)
 
@@ -656,7 +651,7 @@ _TEXT_FIELDS = {
 
 def save_item(*, payload: LegalItemPayload, framework, user, db, context, item_id=None):
     """Add an item, or change the fields a save names; the rest stay."""
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     fw = framework_parameter(framework)
     fields = payload.model_fields_set
     # Every related record is checked before anything is written.
@@ -772,7 +767,7 @@ def _set_next_assessment(row: IsmsLegalItem, due: date | None) -> None:
 
 
 def delete_item(*, item_id, expected_version: int, framework, user, db, context):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     fw = framework_parameter(framework)
     row = _item(db, item_id, lock=True)
     require_version(row.version, expected_version, "legal register item")
@@ -792,7 +787,7 @@ def delete_item(*, item_id, expected_version: int, framework, user, db, context)
 
 
 def change_link(*, item_id, payload: LinkPayload, remove: bool, user, db, context):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     lock_readers(db, [payload.target_type])
     row = _item(db, item_id, lock=True)
     require_version(row.version, payload.expected_version, "legal register item")
@@ -847,7 +842,7 @@ def _apply_latest_assessment(db: Session, row: IsmsLegalItem) -> None:
 def add_assessment(
     *, item_id, payload: AssessmentPayload, framework, user, db, context
 ):
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     fw = framework_parameter(framework)
     row = _item(db, item_id, lock=True)
     require_version(row.version, payload.expected_version, "legal register item")
@@ -898,7 +893,7 @@ def delete_assessment(
     *, item_id, assessment_id, expected_version: int, framework, user, db, context
 ):
     """Remove an assessment recorded in error; the item follows the newest left."""
-    require_access(db, user, write=True)
+    require_isms(db, user, write=True)
     fw = framework_parameter(framework)
     row = _item(db, item_id, lock=True)
     require_version(row.version, expected_version, "legal register item")

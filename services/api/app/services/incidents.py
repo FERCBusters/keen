@@ -71,6 +71,7 @@ from app.db.models import (
 )
 from app.db.session import track_unpublished_object
 from app.security.links import external_url as validate_external_url
+from app.security.permissions import permission_refused
 from app.services import record_types
 from app.services.attachments import checked_attachments
 from app.services.concurrency import require_version
@@ -277,7 +278,7 @@ def can_delete(db: Session, user: User, row: Incident) -> bool:
 
 def require_manage(db: Session, user: User) -> None:
     if not can_manage(db, user):
-        raise DomainError(403, "incident.manage permission required")
+        raise permission_refused("incident.manage")
 
 
 def _incident(db: Session, incident_id, *, lock: bool = False) -> Incident:
@@ -922,7 +923,7 @@ def choices(*, kind: str, q: str, user: User, db: Session):
     require_manage(db, user)
     if kind == "story":
         if not _reads_stories(db, user):
-            raise DomainError(403, "stories.read permission required")
+            raise permission_refused("stories.read")
         qry = db.query(Story)
         if q:
             qry = qry.filter(Story.title.ilike(f"%{q[:256]}%"))
@@ -1108,7 +1109,7 @@ def delete_incident(
 ):
     row = _readable(db, user, incident_id)
     if not has_permission(db, user, "incident.delete"):
-        raise DomainError(403, "incident.delete permission required")
+        raise permission_refused("incident.delete")
     row = _incident(db, row.id, lock=True)
     require_version(row.version, expected_version, "incident")
     record_change(

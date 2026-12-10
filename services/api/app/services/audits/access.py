@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Audit, AuditAttendee, Event, IsmsPerson, Risk, User
 from app.security.diary_visibility import is_diary_event_visible
+from app.security.permissions import permission_refused
 
 AUDIT_MANAGE_PERMISSION = "audits.manage"
 AUDIT_ADMIN_PERMISSION = "audits.admin"
@@ -76,7 +77,7 @@ def audit_or_404(db: Session, audit_id: str, *, lock=False) -> Audit:
 
 def can_see_event(db: Session, user: User, event_id: uuid.UUID) -> Event:
     if not has_permission(db, user, "events.read"):
-        raise DomainError(403, "events.read permission required")
+        raise permission_refused("events.read")
     row = db.query(Event).filter(Event.id == event_id).one_or_none()
     if not row:
         raise DomainError(status_code=404, detail="Event not found")
@@ -122,7 +123,7 @@ def can_admin_audits(db: Session, user: User | None) -> bool:
 
 def require_audit_admin(db: Session, user: User) -> None:
     if not can_admin_audits(db, user):
-        raise DomainError(403, "audits.admin permission required")
+        raise permission_refused("audits.admin")
 
 
 def editable_audit_or_404(db: Session, user: User, audit_id: str) -> Audit:

@@ -24,7 +24,7 @@ from app.api.chat import agent
 from app.core.config import settings
 from app.db.models import User
 from app.db.session import get_db
-from app.security.permissions import can_chat
+from app.security.permissions import can_chat, permission_refused
 from app.services.chat import store
 from app.services.chat.store import DecisionIn, MessageIn, RetentionIn
 
@@ -36,7 +36,7 @@ def require_chat(request: Request, db: Session = Depends(get_db)) -> User:
         raise HTTPException(404, "Keen chat is not enabled")
     user = require_authenticated(request)
     if not can_chat(db, user):
-        raise HTTPException(403, "chat.use permission required")
+        raise permission_refused("chat.use")
     return user
 
 

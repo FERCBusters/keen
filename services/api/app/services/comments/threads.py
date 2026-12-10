@@ -45,6 +45,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import track_unpublished_object
+from app.security.permissions import permission_refused
 from app.services.attachments import checked_attachments
 from app.services.events import COMMENT_ATTACHMENT_KIND
 from app.services.features import state as feature_state
@@ -510,7 +511,7 @@ def create_comment(
 ) -> dict:
     user = signed_in_user(context)
     if not _can_create(db, user):
-        raise DomainError(403, "comment.create permission required")
+        raise permission_refused("comment.create")
     text = _body(body)
     kind, row = _record(db, user, target_type, target_id, lock=True)
     held = db.scalar(
@@ -602,7 +603,7 @@ def reply(
 def delete_thread(*, thread_id: str, context: ChangeContext, db: Session) -> dict:
     user = signed_in_user(context)
     if not _can_delete(db, user):
-        raise DomainError(403, "comment.delete permission required")
+        raise permission_refused("comment.delete")
     thread, kind, row = _thread(db, user, thread_id, lock=True)
     attached = (
         db.query(CommentPostAttachment, Artifact)

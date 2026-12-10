@@ -17,7 +17,6 @@ import uuid
 
 from mosp.security.auth import ROLE_ADMIN, ROLE_INHERIT
 from mosp.security.permissions import has_permission
-from mosp.services.errors import DomainError
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
@@ -29,6 +28,7 @@ from app.db.models import (
     user_groups,
     user_permissions,
 )
+from app.security.permissions import permission_refused
 
 READ = "anomaly.read"
 MANAGE = "anomaly.manage"
@@ -46,12 +46,12 @@ def can_read(db: Session, user: User) -> bool:
 
 def require_read(db: Session, user: User) -> None:
     if not can_read(db, user):
-        raise DomainError(403, "anomaly.read permission required")
+        raise permission_refused("anomaly.read")
 
 
 def require_manage(db: Session, user: User) -> None:
     if not can_manage(db, user):
-        raise DomainError(403, "anomaly.manage permission required")
+        raise permission_refused("anomaly.manage")
 
 
 def recipients(db: Session) -> list[uuid.UUID]:

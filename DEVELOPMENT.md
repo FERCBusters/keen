@@ -183,6 +183,7 @@ Search for a helper before writing one. The usual homes:
 | Need | Where |
 | --- | --- |
 | Permission and role checks | `security/permissions.py`, `security/roles.py` |
+| Refuse a caller without a permission | `security/permissions.py` (`permission_refused`), `services/isms/access.py` (`require_isms`, `require_posture_read`) |
 | Route guards | `api/dependencies/` |
 | Clean or bound user text, validate an email | `services/text.py`, `core/email_address.py` |
 | Dates and ISO serialisation | `core/datetime_utils.py` (`utc_now_naive`, `iso_or_none`, `iso_utc`) |
@@ -632,6 +633,7 @@ These fail when a rule of the codebase is broken, whatever the feature. When one
 | `test_concurrency.py` | Versions are compared, and changes recorded, only by the shared helpers |
 | `test_text_and_link_checks.py` | Request text, rich text, framework slugs and stored links each have one check |
 | `test_iso_serialisers.py` | Optional dates and times are serialised by `iso_or_none` and `iso_utc` |
+| `test_permission_refusals.py` | A caller without a permission is refused in one wording, naming the permission |
 | `test_link_migrations.py` | Migrations carry real data forward |
 | `test_mcp_access.py` | MCP reaches only `INNER_ROUTES` |
 | `test_redaction_contracts.py` | Secrets are redacted before storage |

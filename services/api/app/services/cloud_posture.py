@@ -15,7 +15,6 @@ from datetime import datetime, timedelta
 
 from mosp.core.datetime_utils import iso_utc, utc_now_naive
 from mosp.security.auth import ROLE_ADMIN
-from mosp.security.permissions import has_permission
 from mosp.security.roles import compute_effective_role
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
@@ -34,6 +33,7 @@ from app.ingest.cloud import KEYS
 from app.ingest.cloud import provider as cloud_provider
 from app.ingest.cloud.base import REASONS, held_record
 from app.ingest.cloud.runner import activity_read_to, enabled, scope_asset
+from app.security.permissions import permission_refused
 from app.services import posture_risks
 from app.services.event_payloads import without_payloads
 from app.services.features import state as feature_state
@@ -45,11 +45,9 @@ REFRESH_SPACING = timedelta(minutes=2)
 
 
 def _require_read(db, user):
-    # Posture is derived evidence; Vendor access alone never discloses it.
-    from app.services.isms.access import can_read_isms
+    from app.services.isms.access import require_posture_read
 
-    if not can_read_isms(db, user) or not has_permission(db, user, "events.read"):
-        raise DomainError(403, "ISMS read access and events.read are required")
+    require_posture_read(db, user)
     feature_state(db).require("vendors", "evidence")
 
 
@@ -366,7 +364,7 @@ def create_cloud_risk(
     """Record a risk for a cloud check, or one subject within it."""
     _require_read(db, user)
     if not posture_risks.can_record(db, user):
-        raise DomainError(403, "risk.manage is required to record a risk")
+        raise permission_refused("risk.manage")
     feature_state(db).require("risk_cia")
     _vendor(db, vendor_id)
     row = db.get(CloudProvider, body.provider)

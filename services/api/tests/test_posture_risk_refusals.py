@@ -30,7 +30,7 @@ def test_recording_a_workstation_risk_needs_risk_manage_beyond_isms_management(k
     refused = manager.post(path, json=body(agent), headers=unsafe(manager))
     assert (refused.status_code, refused.json()["detail"]) == (
         403,
-        "risk.manage is required to record a risk",
+        "risk.manage permission required",
     )
     keen.db.expire_all()
     assert keen.db.query(Risk).count() == 0

@@ -4,7 +4,8 @@ from mosp.services.errors import DomainError
 
 from app.db.models import AuditSwotScope, IsmsSwot
 from app.services import record_types
-from app.services.isms.swot import _lock, require_access
+from app.services.isms.access import require_isms
+from app.services.isms.swot import _lock
 
 
 def scope_items(db, audit_id):
@@ -36,7 +37,7 @@ def set_scope(db, audit, ids, user):
 
     if ids:
         state(db).require("swot")
-    require_access(db, user)
+    require_isms(db, user)
     _lock(db)
     ids = set(ids)
     rows = db.query(IsmsSwot).filter(IsmsSwot.id.in_(ids)).all() if ids else []
