@@ -30,7 +30,7 @@ Read "Run it and test it" and "Repository map" first. Then read "A request end t
 
 ## Run it and test it
 
-You need Python 3.11 or later, Poetry 2, Node 20 or later, PostgreSQL and Valkey (or Redis). The tests never touch a real provider; every external service is faked.
+You need Python 3.11 or later, Poetry 2, Node 20.19 or later, PostgreSQL and Valkey (or Redis). The tests never touch a real provider; every external service is faked.
 
 ### Set up once
 

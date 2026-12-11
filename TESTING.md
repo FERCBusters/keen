@@ -5,7 +5,7 @@ Valkey service. Never use production services or production credentials for CI.
 
 ## Local entry point
 
-Install Python 3.11 or later, Poetry 2.x, Node.js 20 or later, and the API/test dependencies:
+Install Python 3.11 or later, Poetry 2.x, Node.js 20.19 or later, and the API/test dependencies:
 
 ```sh
 cd services/api
@@ -41,6 +41,9 @@ Run frontend tests independently with `bash tests-ui.sh` after installing the
 locked dependencies above. `npm test --prefix services/ui` runs the same tests
 without collecting coverage. Test dependencies live under `services/ui/tests`,
 so they do not add DOM emulation or coverage packages to the production bundle.
+Their `package.json` overrides the `glob` and `minimatch` that c8's
+`test-exclude` asks for, because no `test-exclude` release yet accepts the
+patched majors. Remove the override once one does.
 
 The suite exercises mapping-editor draft creation and reset against the actual
 admin HTML, current-event versus other-sample field groups, sample changes,
