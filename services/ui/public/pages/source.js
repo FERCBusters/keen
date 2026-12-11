@@ -487,6 +487,12 @@ function dailyBarsHtml(series) {
     .join('')}</div>`;
 }
 
+// How long the source's anomaly watch is muted, after its sensitivity.
+function watchMute(watch) {
+  if (watch.muted_forever) return '; muted until someone unmutes it';
+  return watch.muted_until ? `; muted until ${fmtTs(watch.muted_until)}` : '';
+}
+
 function renderInsights(data) {
   const status = data.status;
   const [badgeClass, badgeLabel] = INSIGHT_STATUS[status];
@@ -525,12 +531,7 @@ function renderInsights(data) {
     ],
     ['Trend', trendText],
     ...(data?.watch
-      ? [
-          [
-            'Anomaly watch',
-            `${data.watch.sensitivity} sensitivity${data.watch.muted_until ? `; muted until ${fmtTs(data.watch.muted_until)}` : ''}`,
-          ],
-        ]
+      ? [['Anomaly watch', `${data.watch.sensitivity} sensitivity${watchMute(data.watch)}`]]
       : []),
   ];
   const quiet = Array.isArray(data?.quiet_periods) ? data.quiet_periods : [];

@@ -61,11 +61,31 @@ const DROP = {
 const WATCHES = [
   {
     source: 'ci',
+    label: 'CI <b>runner</b>',
+    color: '#1d4ed8',
     sensitivity: 'high',
     muted_until: '2026-10-12T00:00:00',
+    muted_forever: false,
     evaluated_through: '2026-10-10T11:00:00',
   },
-  { source: 'web', sensitivity: 'normal', muted_until: null, evaluated_through: null },
+  {
+    source: 'web/app',
+    label: 'web/app',
+    color: 'not a colour',
+    sensitivity: 'normal',
+    muted_until: null,
+    muted_forever: false,
+    evaluated_through: null,
+  },
+  {
+    source: 'deploys',
+    label: 'Deploys',
+    color: '#64748b',
+    sensitivity: 'low',
+    muted_until: null,
+    muted_forever: true,
+    evaluated_through: '2026-10-10T11:00:00',
+  },
 ];
 
 async function anomalies(
@@ -175,37 +195,73 @@ test('managers tune each source; readers see the watch only', async (t) => {
     },
   });
   const cells = (row) => [...row.cells].map((cell) => cell.textContent);
-  const [ci, web] = ui.el('watches').rows;
+  const [ci, web, deploys] = ui.el('watches').rows;
+  const periods = '24 hours1 week1 month3 months1 yearForeverMute';
   assert.deepEqual(cells(ci), [
-    'ci',
+    'CI <b>runner</b>',
     'LowNormalHigh',
     '2026-10-12T00:00:00',
     '2026-10-10T11:00:00',
     'Unmute',
   ]);
-  assert.deepEqual(cells(web).slice(2), ['-', 'Not yet', 'Mute for 24 hours']);
+  assert.deepEqual(cells(web).slice(2), ['-', 'Not yet', periods]);
+  assert.deepEqual(cells(deploys).slice(2), ['Forever', '2026-10-10T11:00:00', 'Unmute']);
+  // Each source is the badge the Sources page shows, opening the source's page.
+  const badges = [...ui.el('watches').querySelectorAll('a.badge-source')];
+  assert.equal(ui.el('watches').querySelector('b'), null);
+  assert.deepEqual(
+    badges.map((badge) => [
+      badge.getAttribute('href'),
+      badge.title,
+      badge.style.getPropertyValue('--src-rgb'),
+    ]),
+    [
+      ['/source.html?source=ci&framework=A', 'ci', '29,78,216'],
+      ['/source.html?source=web%2Fapp&framework=A', '', ''],
+      ['/source.html?source=deploys&framework=A', 'deploys', '100,116,139'],
+    ],
+  );
   const select = ci.querySelector('select');
   assert.equal(select.value, 'high');
-  assert.equal(select.getAttribute('aria-label'), 'Sensitivity for ci');
+  assert.equal(select.getAttribute('aria-label'), 'Sensitivity for CI <b>runner</b>');
   select.value = 'low';
   select.dispatchEvent(new ui.window.Event('change'));
-  await settle(() => ui.el('status').textContent === 'Watch for ci saved.');
+  await settle(() => ui.el('status').textContent === 'Watch for CI <b>runner</b> saved.');
+  // A muted source is unmuted at any time, whether its mute is timed or not.
   ci.querySelector('button').click();
-  web.querySelector('button').click();
-  await settle(() => saved.length === 3);
+  deploys.querySelector('button').click();
+  // Any other is muted for the period chosen, 24 hours unless another is.
+  const period = web.querySelectorAll('select')[1];
+  assert.equal(period.getAttribute('aria-label'), 'Mute web/app for');
+  const mute = web.querySelector('button');
+  mute.click();
+  for (const value of [String(24 * 7), String(24 * 30), String(24 * 90), String(24 * 365)]) {
+    period.value = value;
+    mute.click();
+  }
+  period.value = 'forever';
+  mute.click();
+  await settle(() => saved.length === 9);
+  const watch = (change) => ['/api/v1/anomalies/watches', change];
   assert.deepEqual(saved, [
-    ['/api/v1/anomalies/watches', { source: 'ci', sensitivity: 'low' }],
-    ['/api/v1/anomalies/watches', { source: 'ci', mute_hours: 0 }],
-    ['/api/v1/anomalies/watches', { source: 'web', mute_hours: 24 }],
+    watch({ source: 'ci', sensitivity: 'low' }),
+    watch({ source: 'ci', mute_hours: 0 }),
+    watch({ source: 'deploys', mute_hours: 0 }),
+    watch({ source: 'web/app', mute_hours: 24 }),
+    watch({ source: 'web/app', mute_hours: 168 }),
+    watch({ source: 'web/app', mute_hours: 720 }),
+    watch({ source: 'web/app', mute_hours: 2160 }),
+    watch({ source: 'web/app', mute_hours: 8760 }),
+    watch({ source: 'web/app', mute_forever: true }),
   ]);
-  await settle(() => requests.filter((r) => r.endsWith('/watches')).length === 4);
+  await settle(() => requests.filter((r) => r.endsWith('/watches')).length === 10);
   fail = true;
   ui.el('watches').rows[0].querySelector('button').click();
   await settle(() => ui.el('status').textContent.startsWith('Failed'));
   assert.equal(ui.el('status').textContent, 'Failed to save the watch: Source not found');
   const reader = await anomalies(t, { me: { can_view_anomalies: true } });
   assert.deepEqual(cells(reader.ui.el('watches').rows[0]), [
-    'ci',
+    'CI <b>runner</b>',
     'High',
     '2026-10-12T00:00:00',
     '2026-10-10T11:00:00',

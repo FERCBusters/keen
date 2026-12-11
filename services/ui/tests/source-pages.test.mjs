@@ -598,6 +598,19 @@ test('active and empty sources show no notice; the window selector reloads insig
   await settle(() => failed.el('sourceInsights').textContent.includes('Failed'));
   assert.equal(failed.el('status').style.display, 'none');
 });
+test('a source muted until someone unmutes it says so', async (t) => {
+  const forever = await sourcePage(t, {
+    insights: {
+      ...insights,
+      watch: { ...insights.watch, muted_until: null, muted_forever: true },
+    },
+  });
+  await settle(() => forever.el('sourceInsightStatus'));
+  assert.match(
+    forever.el('sourceInsights').textContent,
+    /high sensitivity; muted until someone unmutes it/,
+  );
+});
 test('a source whose collection fails says so; a usual lull and an unwatched source do not', async (t) => {
   const failing = await sourcePage(t, {
     insights: {

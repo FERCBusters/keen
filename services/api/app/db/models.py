@@ -4510,8 +4510,9 @@ class AnomalyWatch(Base):
     """How Keen watches one source for anomalies, and how far it has looked.
 
     An administrator or a holder of anomaly.manage sets the sensitivity and
-    may mute a source for a while; detection records the last hour it judged.
-    A source without a row is watched at normal sensitivity.
+    may mute a source until a time or until someone unmutes it; detection
+    records the last hour it judged. A source without a row is watched at
+    normal sensitivity.
     """
 
     __tablename__ = "anomaly_watches"
@@ -4520,6 +4521,7 @@ class AnomalyWatch(Base):
         String(8), nullable=False, default="normal"
     )
     muted_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    muted_forever: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     evaluated_through: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=utcnow
@@ -4531,6 +4533,10 @@ class AnomalyWatch(Base):
         CheckConstraint(
             f"sensitivity IN ({_sql_values(ANOMALY_SENSITIVITIES)})",
             name="ck_anomaly_watches_sensitivity",
+        ),
+        CheckConstraint(
+            "NOT (muted_forever AND muted_until IS NOT NULL)",
+            name="ck_anomaly_watches_one_mute",
         ),
     )
 

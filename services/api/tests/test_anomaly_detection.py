@@ -340,6 +340,15 @@ def test_a_muted_source_opens_nothing_and_its_changes_end(world):
     # A spike while muted opens nothing either.
     add(db, "ci", burst(datetime(2026, 10, 10, 13, 20), 40))
     assert run(db, NOW + 3 * HOUR)["opened"] == []
+    # Muted forever, a source is still passed over long after any timed mute
+    # would have ended.
+    watch.muted_until, watch.muted_forever = None, True
+    db.commit()
+    later = NOW + timedelta(days=400)
+    add(db, "ci", burst(later - 3 * HOUR, 40))
+    assert run(db, later)["opened"] == []
+    db.refresh(watch)
+    assert watch.evaluated_through == later.replace(minute=0) - HOUR
 
 
 def test_the_diary_is_not_watched_and_only_one_pass_runs(world):

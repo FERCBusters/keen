@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from app.core.source_meta import get_source_meta
 from app.db.models import (
     Anomaly,
     AnomalyMember,
@@ -149,6 +150,9 @@ def test_readers_list_and_open_anomalies_and_nobody_else_does(world):
         )
     assert world.keen.client().get("/v1/anomalies").status_code == 401
     reader = world.client("anomaly.read")
+    # Each source is coloured as the reader colours it on the Sources page.
+    reader.account.pref_source_colors = {"ci": "#123456"}
+    world.db.commit()
     listed = reader.get("/v1/anomalies?status=open")
     assert listed.status_code == 200, listed.text
     body = listed.json()
@@ -156,7 +160,10 @@ def test_readers_list_and_open_anomalies_and_nobody_else_does(world):
     item = next(row for row in body["items"] if row["id"] == str(world.anomaly.id))
     assert item["title"] == "Spikes in Ci and Web"
     assert item["correlated"] is True
-    assert [m["source"] for m in item["members"]] == ["ci", "web"]
+    assert [(m["source"], m["label"], m["color"]) for m in item["members"]] == [
+        ("ci", "Ci", "#123456"),
+        ("web", "Web", get_source_meta("web").color),
+    ]
     assert item["members"][0]["expected_events"] == 1.5
     assert item["members"][0]["score"] == 9.2
     assert item["members"][1]["ended_at"] is None
@@ -164,6 +171,7 @@ def test_readers_list_and_open_anomalies_and_nobody_else_does(world):
     bad = reader.get("/v1/anomalies?status=closed")
     assert (bad.status_code, bad.json()) == (400, {"detail": "Unknown status"})
     one = reader.get(f"/v1/anomalies/{world.anomaly.id}").json()
+    assert one["members"] == item["members"]
     assert one["can_manage"] is False
     assert (one["can_make_story"], one["can_make_incident"]) == (False, False)
     assert (one["story"], one["incident"], one["decided_by"]) == (None, None, None)
@@ -398,12 +406,22 @@ def test_watches_are_read_by_readers_and_changed_by_managers(world):
     body = saved.json()
     assert (body["source"], body["sensitivity"]) == ("ci", "high")
     assert body["muted_until"] is not None and body["evaluated_through"] is None
+    assert body["muted_forever"] is False
     row = world.db.get(AnomalyWatch, "ci")
     assert row.updated_by_user_id == manager.account.id
     unmuted = put(source="ci", mute_hours=0).json()
     assert (unmuted["sensitivity"], unmuted["muted_until"]) == ("high", None)
+    # Each watched source is named and coloured as the reader's Sources page
+    # shows it.
+    reader.account.pref_source_colors = {"ci": "#123456"}
+    world.db.commit()
     listed = reader.get("/v1/anomalies/watches").json()["items"]
-    assert [(w["source"], w["sensitivity"]) for w in listed] == [("ci", "high")]
+    assert [
+        (w["source"], w["label"], w["color"], w["sensitivity"]) for w in listed
+    ] == [("ci", "Ci", "#123456", "high")]
+    assert manager.get("/v1/anomalies/watches").json()["items"][0]["color"] == (
+        get_source_meta("ci").color
+    )
     # A source Keen holds no events from has no watch.
     for source in ("nowhere", "   "):
         missing = put(source=source)
@@ -412,8 +430,45 @@ def test_watches_are_read_by_readers_and_changed_by_managers(world):
     assert put(source="   ").json() == {
         "detail": "source must be between 1 and 64 characters"
     }
-    too_long = put(source="ci", mute_hours=24 * 91)
+    # A timed mute lasts a year at most.
+    day, year = (
+        datetime.fromisoformat(put(source="ci", mute_hours=hours).json()["muted_until"])
+        for hours in (24, 24 * 365)
+    )
+    assert timedelta(days=364) <= year - day < timedelta(days=364, minutes=1)
+    too_long = put(source="ci", mute_hours=24 * 365 + 1)
     assert too_long.status_code == 422
+
+
+def test_a_source_muted_forever_stays_muted_until_someone_unmutes_it(world):
+    manager = world.client("anomaly.manage")
+
+    def put(**body):
+        return manager.put("/v1/anomalies/watches", json=body, headers=unsafe(manager))
+
+    assert put(source="ci", mute_hours=6).json()["muted_until"] is not None
+    forever = put(source="ci", mute_forever=True).json()
+    assert (forever["muted_forever"], forever["muted_until"]) == (True, None)
+    row = world.db.get(AnomalyWatch, "ci")
+    world.db.refresh(row)
+    assert watches.muted(row, datetime(9999, 1, 1))
+    # Changing the sensitivity, or sending false, leaves the mute alone.
+    kept = put(source="ci", sensitivity="low", mute_forever=False).json()
+    assert (kept["sensitivity"], kept["muted_forever"]) == ("low", True)
+    listed = manager.get("/v1/anomalies/watches").json()["items"]
+    assert [(w["muted_forever"], w["muted_until"]) for w in listed] == [(True, None)]
+    # A timed mute replaces it, and unmuting ends either.
+    again = put(source="ci", mute_hours=6).json()
+    assert again["muted_forever"] is False and again["muted_until"] is not None
+    assert put(source="ci", mute_forever=True).json()["muted_forever"] is True
+    ended = put(source="ci", mute_hours=0).json()
+    assert (ended["muted_forever"], ended["muted_until"]) == (False, None)
+    world.db.refresh(row)
+    assert not watches.muted(row, datetime(2026, 10, 10))
+    # One mute at a time.
+    both = put(source="ci", mute_hours=24, mute_forever=True)
+    assert both.status_code == 422
+    assert "Give mute_hours or mute_forever, not both" in both.text
 
 
 def test_anomalies_follow_their_feature_switch(world):
@@ -500,6 +555,7 @@ def test_a_watch_keeps_its_mute_when_only_its_sensitivity_changes(world):
         "source": "ci",
         "sensitivity": "low",
         "muted_until": muted,
+        "muted_forever": False,
         "evaluated_through": None,
     }
 

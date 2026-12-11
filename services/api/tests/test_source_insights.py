@@ -462,6 +462,7 @@ def test_sensitivity_moves_the_quiet_threshold_and_the_spikes(db, user):
         "source": "ci",
         "sensitivity": "low",
         "muted_until": None,
+        "muted_forever": False,
         "evaluated_through": None,
     }
 

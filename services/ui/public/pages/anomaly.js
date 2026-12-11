@@ -11,6 +11,7 @@ import {
   node,
   toast,
   getCurrentFramework,
+  sourceBadge,
   withFramework,
   loadEntityChangelog,
   markRecordNotificationsRead,
@@ -53,12 +54,9 @@ function memberRow(member) {
     node(
       'td',
       {},
-      node(
-        'a',
-        {
-          href: withFramework(`/source.html?source=${enc(member.source)}&tab=insights`, framework),
-        },
-        member.label,
+      sourceBadge(
+        member,
+        withFramework(`/source.html?source=${enc(member.source)}&tab=insights`, framework),
       ),
     ),
     node('td', {}, member.usually_together ? `${kind} (usually moves with another source)` : kind),

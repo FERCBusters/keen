@@ -11,6 +11,7 @@ import {
   toast,
   getCurrentFramework,
   offsetPagerState,
+  sourceBadge,
   withFramework,
 } from '/app.js';
 
@@ -25,7 +26,16 @@ const STATUS = {
   promoted: ['text-bg-success', 'Made into a record'],
 };
 const SENSITIVITIES = { low: 'Low', normal: 'Normal', high: 'High' };
-const MUTE_HOURS = 24;
+// How long a source can be muted for, in hours; Forever lasts until someone
+// unmutes the source.
+const MUTES = [
+  [24, '24 hours'],
+  [24 * 7, '1 week'],
+  [24 * 30, '1 month'],
+  [24 * 90, '3 months'],
+  [24 * 365, '1 year'],
+  ['forever', 'Forever'],
+];
 const state = { status: 'open', limit: 50, offset: 0, total: 0 };
 
 const enc = encodeURIComponent;
@@ -106,10 +116,10 @@ async function load() {
 
 // --- Watches ----------------------------------------------------------------------
 
-async function saveWatch(body) {
+async function saveWatch(watch, change) {
   try {
-    await apiPut('/api/v1/anomalies/watches', body);
-    toast($('status'), `Watch for ${body.source} saved.`, 'success');
+    await apiPut('/api/v1/anomalies/watches', { source: watch.source, ...change });
+    toast($('status'), `Watch for ${watch.label} saved.`, 'success');
     loadWatches();
   } catch (error) {
     toast($('status'), `Failed to save the watch: ${errorText(error)}`, 'danger');
@@ -120,36 +130,58 @@ function sensitivityCell(watch) {
   if (!manager) return node('td', {}, SENSITIVITIES[watch.sensitivity]);
   const select = node(
     'select',
-    { class: 'form-select form-select-sm', 'aria-label': `Sensitivity for ${watch.source}` },
+    { class: 'form-select form-select-sm', 'aria-label': `Sensitivity for ${watch.label}` },
     ...Object.entries(SENSITIVITIES).map(([value, label]) => node('option', { value }, label)),
   );
   select.value = watch.sensitivity;
-  select.addEventListener('change', () =>
-    saveWatch({ source: watch.source, sensitivity: select.value }),
-  );
+  select.addEventListener('change', () => saveWatch(watch, { sensitivity: select.value }));
   return node('td', {}, select);
 }
 
+// A muted source can be unmuted at any time; any other is muted for the
+// period chosen.
 function muteCell(watch) {
   if (!manager) return node('td', {});
-  const button = node(
-    'button',
-    { class: 'btn btn-sm btn-outline-secondary', type: 'button' },
-    watch.muted_until ? 'Unmute' : `Mute for ${MUTE_HOURS} hours`,
+  if (watch.muted_until || watch.muted_forever) {
+    const unmute = node(
+      'button',
+      { class: 'btn btn-sm btn-outline-secondary', type: 'button' },
+      'Unmute',
+    );
+    unmute.addEventListener('click', () => saveWatch(watch, { mute_hours: 0 }));
+    return node('td', {}, unmute);
+  }
+  const period = node(
+    'select',
+    { class: 'form-select', 'aria-label': `Mute ${watch.label} for` },
+    ...MUTES.map(([value, label]) => node('option', { value: String(value) }, label)),
   );
-  button.addEventListener('click', () =>
-    saveWatch({ source: watch.source, mute_hours: watch.muted_until ? 0 : MUTE_HOURS }),
+  const mute = node('button', { class: 'btn btn-outline-secondary', type: 'button' }, 'Mute');
+  mute.addEventListener('click', () =>
+    saveWatch(
+      watch,
+      period.value === 'forever' ? { mute_forever: true } : { mute_hours: Number(period.value) },
+    ),
   );
-  return node('td', {}, button);
+  return node('td', {}, node('div', { class: 'input-group input-group-sm' }, period, mute));
+}
+
+function mutedText(watch) {
+  if (watch.muted_forever) return 'Forever';
+  return watch.muted_until ? fmtTs(watch.muted_until) : '-';
 }
 
 function watchRow(watch) {
   return node(
     'tr',
     { 'data-source': watch.source },
-    node('td', {}, watch.source),
+    node(
+      'td',
+      {},
+      sourceBadge(watch, withFramework(`/source.html?source=${enc(watch.source)}`, framework)),
+    ),
     sensitivityCell(watch),
-    node('td', { class: 'small-muted' }, watch.muted_until ? fmtTs(watch.muted_until) : '-'),
+    node('td', { class: 'small-muted' }, mutedText(watch)),
     node(
       'td',
       { class: 'small-muted' },

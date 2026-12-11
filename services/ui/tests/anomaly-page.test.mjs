@@ -11,6 +11,7 @@ const MEMBERS = [
   {
     source: 'ci',
     label: 'CI <b>runner</b>',
+    color: '#1d4ed8',
     kind: 'spike',
     started_at: '2026-10-10T09:00:00',
     ended_at: '2026-10-10T10:00:00',
@@ -21,6 +22,7 @@ const MEMBERS = [
   {
     source: 'web/app',
     label: 'Web',
+    color: '#fde68a',
     kind: 'spike',
     started_at: '2026-10-10T09:00:00',
     ended_at: null,
@@ -181,9 +183,19 @@ test('an anomaly shows each source with its events, the context and what its rev
     '/events.html?source=ci&start_ts=2026-10-10T09%3A00%3A00&end_ts=2026-10-10T10%3A00%3A00&framework=A',
     '/events.html?source=web%2Fapp&start_ts=2026-10-10T09%3A00%3A00&framework=A',
   ]);
-  assert.equal(
-    ui.el('members').querySelectorAll('a')[2].getAttribute('href'),
-    '/source.html?source=web%2Fapp&tab=insights&framework=A',
+  // Each source is the badge the Sources page shows, opening its Insights tab.
+  const [ci, web] = ui.el('members').querySelectorAll('a.badge-source');
+  assert.equal(web.getAttribute('href'), '/source.html?source=web%2Fapp&tab=insights&framework=A');
+  assert.deepEqual(
+    [ci, web].map((badge) => [
+      badge.title,
+      badge.style.getPropertyValue('--src-rgb'),
+      badge.style.color,
+    ]),
+    [
+      ['ci', '29,78,216', ''],
+      ['web/app', '253,230,138', 'rgb(17, 24, 39)'],
+    ],
   );
   assert.equal(ui.el('settled').hidden, true);
   assert.equal(ui.el('actions').hidden, false);

@@ -2,8 +2,10 @@
 
 import uuid
 
+import pytest
 from alembic import command
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from tests.test_comments_migration import T0, _scalars, _user
 from tests.test_incidents_migration import _group_codes
@@ -137,3 +139,47 @@ def test_anomalies_stored_before_announcements_count_as_announced():
             " WHERE table_name = 'anomalies' AND table_schema = :s",
             s=conn.info["schema"],
         )
+
+
+def test_a_source_can_be_muted_forever_and_a_downgrade_unmutes_it():
+    with release("0073_anomaly_comments") as (conn, config):
+        conn.execute(
+            text(
+                "INSERT INTO anomaly_watches (source, muted_until, updated_at)"
+                " VALUES ('ci', :t, :t)"
+            ),
+            {"t": T0},
+        )
+        conn.commit()
+        command.upgrade(config, "0074_anomaly_mute_forever")
+        # An existing mute is a timed one.
+        assert conn.execute(
+            text("SELECT muted_until, muted_forever FROM anomaly_watches")
+        ).all() == [(T0, False)]
+        conn.execute(
+            text(
+                "INSERT INTO anomaly_watches (source, muted_forever, updated_at)"
+                " VALUES ('web', true, :t)"
+            ),
+            {"t": T0},
+        )
+        conn.commit()
+        # A mute ends at a time or lasts until someone unmutes it, never both.
+        with pytest.raises(IntegrityError, match="ck_anomaly_watches_one_mute"):
+            conn.execute(
+                text(
+                    "UPDATE anomaly_watches SET muted_until = :t WHERE source = 'web'"
+                ),
+                {"t": T0},
+            )
+        conn.rollback()
+        command.downgrade(config, "0073_anomaly_comments")
+        assert "muted_forever" not in _scalars(
+            conn,
+            "SELECT column_name FROM information_schema.columns"
+            " WHERE table_name = 'anomaly_watches' AND table_schema = :s",
+            s=conn.info["schema"],
+        )
+        assert sorted(
+            conn.execute(text("SELECT source, muted_until FROM anomaly_watches")).all()
+        ) == [("ci", T0), ("web", None)]

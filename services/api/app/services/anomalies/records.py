@@ -36,7 +36,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, exists, or_, select
 from sqlalchemy.orm import Session, object_session
 
-from app.core.source_meta import get_source_meta
+from app.core.source_meta import apply_user_source_overrides, get_source_meta
 from app.db.models import (
     ANOMALY_STATUSES,
     Anomaly,
@@ -160,10 +160,14 @@ def members_of(db: Session, anomaly_ids) -> dict[uuid.UUID, list[AnomalyMember]]
     return found
 
 
-def _member_out(member: AnomalyMember) -> dict[str, Any]:
+def _member_out(member: AnomalyMember, colors: dict | None) -> dict[str, Any]:
+    """A source's change, its source named and coloured as the Sources page
+    shows it to the reader, or as configured when there is no reader."""
+    meta = apply_user_source_overrides(get_source_meta(member.source), colors)
     return {
         "source": member.source,
         "label": _label(member.source),
+        "color": meta.color,
         "kind": member.kind,
         "started_at": member.started_at.isoformat(),
         "ended_at": iso_or_none(member.ended_at),
@@ -201,7 +205,9 @@ def _linked(db: Session, user: User, row: Anomaly) -> dict[str, Any]:
     return out
 
 
-def summary(row: Anomaly, members: list[AnomalyMember]) -> dict[str, Any]:
+def summary(
+    row: Anomaly, members: list[AnomalyMember], colors: dict | None = None
+) -> dict[str, Any]:
     return {
         "id": str(row.id),
         "title": title(row, members),
@@ -215,7 +221,7 @@ def summary(row: Anomaly, members: list[AnomalyMember]) -> dict[str, Any]:
         "broad": row.broad,
         "dismissal": row.dismissal,
         "version": row.version,
-        "members": [_member_out(member) for member in members],
+        "members": [_member_out(member, colors) for member in members],
     }
 
 
@@ -223,7 +229,7 @@ def output(db: Session, user: User, row: Anomaly) -> dict[str, Any]:
     members = members_of(db, [row.id])[row.id]
     manage = can_manage(db, user)
     return {
-        **summary(row, members),
+        **summary(row, members, user.pref_source_colors),
         "note": row.note,
         "decided_by": _username(db, row.decided_by_user_id),
         "decided_at": iso_or_none(row.decided_at),
@@ -260,7 +266,9 @@ def list_anomalies(
     )
     members = members_of(db, [row.id for row in rows])
     return {
-        "items": [summary(row, members[row.id]) for row in rows],
+        "items": [
+            summary(row, members[row.id], user.pref_source_colors) for row in rows
+        ],
         "total": total,
         "open_count": db.query(Anomaly).filter(Anomaly.status == "open").count(),
         "limit": limit,
