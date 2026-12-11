@@ -2,7 +2,10 @@
 
 Source contracts hold for every module KEEN runs, wherever it lives. A path
 is named relative to its own package root, so ``security/regex.py`` names the
-module whether it sits in ``app`` or in ``mosp``.
+module whether it sits in ``app`` or in ``mosp``. Where KEEN and mosp each have
+a module of one name (KEEN's permission catalogue beside mosp's resolver), the
+mosp module is named with its package, ``mosp/security/permissions.py``, so
+both are scanned however the two are installed.
 """
 
 from __future__ import annotations
@@ -42,10 +45,17 @@ SOURCES = SourceTree()
 
 
 def relative(path: Path) -> PurePosixPath:
-    """``path`` named from its package root (``app`` or ``mosp``)."""
-    for root in ROOTS:
+    """``path`` named from its package root (``app`` or ``mosp``), and a mosp
+    module that shares its name with one of KEEN's from ``mosp``."""
+    app, *others = ROOTS
+    if path.is_relative_to(app):
+        return PurePosixPath(path.relative_to(app).as_posix())
+    for root in others:
         if path.is_relative_to(root):
-            return PurePosixPath(path.relative_to(root).as_posix())
+            name = PurePosixPath(path.relative_to(root).as_posix())
+            if app.joinpath(*name.parts).is_file():
+                return root.name / name
+            return name
     raise ValueError(f"{path} is outside KEEN's sources")
 
 

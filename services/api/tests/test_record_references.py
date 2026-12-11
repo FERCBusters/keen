@@ -18,6 +18,7 @@ import datetime
 import re
 import textwrap
 import uuid
+from pathlib import PurePosixPath
 from types import SimpleNamespace
 
 import pytest
@@ -95,6 +96,8 @@ REVIEWED_EMBEDS = {
     ),
     "services/isms/effectiveness.py:_metric_entry_detail_out -> "
     "_effectiveness_measure_out": "an entry's own page names its measure once",
+    "mosp/services/features.py:state -> compile_state": "feature switches, not a record",
+    "mosp/services/features.py:update -> compile_state": "feature switches, not a record",
     "services/isms/metric_values.py:_apply_effectiveness_measure_payload -> "
     "_metric_key_from_payload": "reads a request, not a record",
     "services/isms/metric_values.py:_validate_effectiveness_measure_payload -> "
@@ -130,6 +133,9 @@ REVIEWED_PROSE = {
         "a connection's client details, once per connection"
     ),
     "services/mfa_management.py:start_totp: qrcode.image.svg": "a QR code image",
+    "mosp/services/features.py:enabled: self.catalogue.keys": (
+        "the feature keys the application declares"
+    ),
 }
 
 # The helpers that answer a control's catalogue text (justification,
@@ -396,11 +402,18 @@ def inventory(sources: dict[str, str]) -> tuple[set[str], set[str]]:
     return embeds, prose
 
 
+def _package_part(name: PurePosixPath) -> str:
+    """The first directory of ``name`` within its package: ``services`` for
+    ``services/features.py`` and ``mosp/services/features.py`` alike."""
+    parts = name.parts[1:] if name.parts[0] == "mosp" else name.parts
+    return parts[0]
+
+
 def _app_sources() -> dict[str, str]:
     return {
-        name_in(path, APP).as_posix(): path.read_text()
+        name.as_posix(): path.read_text()
         for path in sorted(APP.rglob("*.py"))
-        if name_in(path, APP).parts[0] in ("services", "api", "core")
+        if _package_part(name := name_in(path, APP)) in ("services", "api", "core")
     }
 
 

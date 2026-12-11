@@ -40,7 +40,7 @@ def test_only_the_shared_helper_raises_authorisation_versions():
         if (lines := version_raises(path.read_text()))
     }
     assert {path: len(lines) for path, lines in found.items()} == {
-        "security/permissions.py": 1
+        "mosp/security/permissions.py": 1
     }
 
 
