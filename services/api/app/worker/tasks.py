@@ -7,6 +7,7 @@ import uuid
 from mosp.core.datetime_utils import iso_or_none
 from mosp.core.task_deadline import TIME_LIMITS
 from mosp.services.audit_retention import remove_expired as remove_expired_audit_logs
+from mosp.services.features import state as feature_state
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -53,7 +54,6 @@ from app.services.comments.targets import target
 from app.services.comments.threads import thread_label
 from app.services.control_evidence_stats import refresh_framework_event_counts_cache
 from app.services.effectiveness_metrics import materialize_missing_monthly_zero_metrics
-from app.services.features import state as feature_state
 from app.services.inbox import remove_old_items
 from app.services.isms.legal_register import send_assessment_reminders
 from app.services.quizzes.rounds import (

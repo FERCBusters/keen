@@ -31,10 +31,10 @@ def sign_in_methods():
     return {"demo": demo_metadata()}
 
 
-def route_dependencies():
-    from app.api.dependencies.features import enforce_features
+def features():
+    from app.security.feature_policy import FEATURES
 
-    return (enforce_features,)
+    return FEATURES
 
 
 def security_notice(event):

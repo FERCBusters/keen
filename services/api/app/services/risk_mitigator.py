@@ -8,6 +8,7 @@ from typing import Any
 
 import yaml
 from mosp.security.regex import scan_pattern
+from mosp.services import features
 from sqlalchemy import text
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -27,7 +28,6 @@ from app.db.models import (
     RiskControlLink,
     RiskLibraryEntry,
 )
-from app.services import features
 from app.services.affected import KIND_FEATURES, record_out
 from app.services.control_refs import clause_summary, control_reference
 from app.services.mitigator_catalogue import catalogue_tokens, rank_library

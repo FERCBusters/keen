@@ -3,6 +3,7 @@
 from mosp.core.datetime_utils import iso_utc
 from mosp.security.permissions import permission_refused
 from mosp.services.errors import DomainError
+from mosp.services.features import state as feature_state
 from sqlalchemy import and_, or_, select
 
 from app.db.models import (
@@ -14,7 +15,6 @@ from app.db.models import (
     QuizParticipant,
     QuizRound,
 )
-from app.services.features import state as feature_state
 from app.services.isms.access import can_read_isms
 from app.services.quizzes.access import require_manage
 from app.services.quizzes.scoring import passed

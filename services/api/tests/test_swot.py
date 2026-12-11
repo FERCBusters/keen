@@ -538,7 +538,7 @@ def test_draft_relationships_create_atomically_and_deduplicate(keen):
 
 def test_draft_relationships_obey_disabled_features_and_payload_bound(keen):
     from app.db.models import IsmsObjective
-    from app.services.features import update
+    from mosp.services.features import update
 
     admin = keen.user(role="admin")
     client = keen.client(admin)

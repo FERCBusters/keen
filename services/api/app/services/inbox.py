@@ -23,6 +23,7 @@ from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.core.identifiers import try_uuid
 from mosp.services import outbox
 from mosp.services.errors import DomainError
+from mosp.services.features import state
 from mosp.services.mailer import send_email, smtp_configured, user_email
 from sqlalchemy import and_, exists, false, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -52,7 +53,6 @@ from app.services.anomalies import access as anomaly_access
 from app.services.anomalies import records as anomaly_records
 from app.services.audits.access import attends, can_read_audits
 from app.services.audits.validation import MUTABLE_AUDIT_STATUSES
-from app.services.features import state
 from app.services.isms.access import can_read_isms, meeting_ids_for
 from app.services.isms.metric_values import threshold_status
 from app.services.mailer import one_line

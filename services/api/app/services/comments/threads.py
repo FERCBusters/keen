@@ -30,6 +30,7 @@ from mosp.security.roles import is_effective_admin
 from mosp.services.activity_log import record_action
 from mosp.services.context import ChangeContext, signed_in_user
 from mosp.services.errors import DomainError
+from mosp.services.features import state as feature_state
 from mosp.services.text import clean_text
 from mosp.services.uploads import Upload
 from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select
@@ -48,7 +49,6 @@ from app.db.session import track_unpublished_object
 from app.services import evidence_retention
 from app.services.attachments import checked_attachments
 from app.services.events import COMMENT_ATTACHMENT_KIND
-from app.services.features import state as feature_state
 from app.storage.filenames import safe_download_ext
 from app.storage.s3 import put_bytes
 

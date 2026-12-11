@@ -46,6 +46,7 @@ from mosp.security.permissions import has_permission, permission_refused
 from mosp.security.urls import external_url as validate_external_url
 from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
+from mosp.services.features import state
 from mosp.services.text import clean_rich_text, clean_text
 from mosp.services.uploads import Upload
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -79,7 +80,6 @@ from app.services.entity_changelog import (
     record_change,
 )
 from app.services.exports import Export
-from app.services.features import state
 from app.services.framework_assignments import (
     MAX_ASSIGNED,
     Assignments,

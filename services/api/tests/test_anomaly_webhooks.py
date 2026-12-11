@@ -18,8 +18,8 @@ import pytest
 from app.core import source_meta
 from app.db.models import Anomaly, AnomalyMember
 from app.outbound import comment_webhooks as qw
-from app.services import features
 from app.worker import tasks
+from mosp.services import features
 from sqlalchemy.orm import sessionmaker
 
 from tests.test_comment_webhooks import build_client_handler, make_config

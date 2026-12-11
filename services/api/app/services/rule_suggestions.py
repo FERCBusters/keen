@@ -35,6 +35,7 @@ from mosp.core.valkey import get_valkey
 from mosp.security.encoding import digest
 from mosp.security.regex import UNMATCHABLE, compile_pattern, scan_pattern
 from mosp.services.errors import DomainError
+from mosp.services.features import state as feature_state
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, exists, func, or_, select, text
 from sqlalchemy.exc import OperationalError
@@ -52,7 +53,6 @@ from app.db.models import (
 from app.services.control_inheritance import effective_framework_ids
 from app.services.control_suggestions import activity_words, rank_controls
 from app.services.event_filters import statement_cancelled
-from app.services.features import state as feature_state
 from app.services.frameworks import list_frameworks
 from app.services.managed_configurations import RuleInput, get_rules, put_rule
 from app.services.rule_insights import combined_pattern

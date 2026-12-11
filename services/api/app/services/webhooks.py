@@ -20,6 +20,7 @@ from mosp.security.redaction import (
 from mosp.security.urls import checked_link
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
+from mosp.services.features import state
 from mosp.services.text import clean_text
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -38,7 +39,6 @@ from app.security import signed_webhooks
 from app.security.request_policy import MAX_JSON_VALUES, MAX_METRIC_SUBMISSION
 from app.services import inbox
 from app.services.entity_changelog import record_change
-from app.services.features import state
 from app.services.ingestion_pause import require_receiving
 from app.services.isms.effectiveness import measure_quiz
 from app.services.isms.metric_values import (

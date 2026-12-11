@@ -7,6 +7,7 @@ from typing import Any
 
 from mosp.core.identifiers import try_uuid as _try_uuid
 from mosp.services.errors import DomainError
+from mosp.services.features import state
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -20,7 +21,7 @@ from app.db.models import (
     User,
 )
 from app.services.entity_changelog import list_entity_changelogs
-from app.services.features import ENTITY_FEATURES, state
+from app.services.features import ENTITY_FEATURES
 from app.services.frameworks import framework_parameter
 
 from .constants import ENTITY_TYPES

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from mosp.services.errors import DomainError
+from mosp.services.features import state
 from sqlalchemy import text
 
 from app.db.models import (
@@ -34,7 +35,7 @@ from app.db.models import (
     RiskAsset,
 )
 from app.services import record_types
-from app.services.features import ENTITY_FEATURES, state
+from app.services.features import ENTITY_FEATURES
 
 from .access import can_read_isms
 

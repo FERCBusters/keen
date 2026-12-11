@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from mosp.services.features import state
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -23,7 +24,7 @@ from app.db.models import (
     User,
 )
 from app.services.control_refs import control_reference
-from app.services.features import SECTION_FEATURES, state
+from app.services.features import SECTION_FEATURES
 from app.services.frameworks import framework_parameter
 
 from .access import can_manage_isms, can_read_isms

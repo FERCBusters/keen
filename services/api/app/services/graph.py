@@ -9,6 +9,7 @@ from mosp.core.datetime_utils import after_inclusive_date, iso_or_none
 from mosp.security.permissions import has_permission, permission_refused
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
+from mosp.services.features import state as feature_state
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -39,7 +40,6 @@ from app.services.event_filters import (
     run_scan,
     scan_budget,
 )
-from app.services.features import state as feature_state
 from app.services.pestle import can_read_pestle, rated_links, relevance_summary
 from app.services.risks import risk_method
 

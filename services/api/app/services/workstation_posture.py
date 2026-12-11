@@ -21,6 +21,7 @@ from mosp.core.datetime_utils import iso_utc, utc_now_naive
 from mosp.security.permissions import permission_refused
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
+from mosp.services.features import state as feature_state
 from pydantic import Field
 
 from app.agents.ueu.catalogue import KEEN_VERSIONS
@@ -34,7 +35,6 @@ from app.db.models import (
 )
 from app.services import posture_risks
 from app.services.event_payloads import payloads, without_payloads
-from app.services.features import state as feature_state
 from app.services.frameworks import framework_parameter
 from app.services.isms.access import require_posture_read
 from app.services.isms.metric_values import threshold_status

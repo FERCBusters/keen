@@ -29,11 +29,11 @@ from app.db.models import (
     QuizParticipant,
     QuizRound,
 )
-from app.services import features
 from app.services.quizzes import audience as audience_service
 from app.services.quizzes import rounds as rounds_service
 from app.services.schedules import today_for_schedule
 from app.worker import tasks
+from mosp.services import features
 
 # Imported fixture: the assembled application with an in-memory session store.
 from tests.test_assembled_authority_regressions import keen, unsafe  # noqa: F401

@@ -21,6 +21,7 @@ from typing import Any
 from mosp.core.identifiers import try_uuid
 from mosp.services.context import ChangeContext, signed_in_user
 from mosp.services.errors import DomainError
+from mosp.services.features import state as feature_state
 from sqlalchemy import ColumnElement, exists, false, func, or_, select, true
 from sqlalchemy.orm import QueryableAttribute, Session
 
@@ -75,7 +76,6 @@ from app.security.permissions import can_read_events
 from app.services import incidents, record_types
 from app.services.audits.access import attends, can_read_audits
 from app.services.event_filters import EventFilters
-from app.services.features import state as feature_state
 from app.services.frameworks import framework_parameter
 from app.services.graph import graph_control_source
 from app.services.isms.access import can_read_isms, meeting_ids_for

@@ -124,6 +124,6 @@ Named quiz assignments and results on a Person page additionally require `quiz.m
 
 ## Installation feature availability
 
-Administrator-only feature settings supplement existing permissions. Disabled features reject their operational API routes, including for administrators. Settings use revision-checked database writes; guarded requests check the authoritative revision before reusing a cached configuration. Feature caches contain no user authority or credentials.
+Administrator-only feature settings supplement existing permissions. Disabled features reject their operational API routes, including for administrators. Each feature also has a deployment setting, `KEEN_FEATURE_<KEY>` (`app.core.config`), on by default and read when Keen starts. One the deployment turns off keeps that feature and those under it off for everyone, whatever the stored settings say: the admin settings show it as turned off by the deployment, and a save that turns it on is refused (409) with a message naming the setting. Settings use revision-checked database writes; guarded requests check the authoritative revision before reusing a cached configuration. Feature caches contain no user authority or credentials.
 
 Existing records, historical audit material and retention protections remain intact. Availability settings are not per-user confidentiality boundaries; shared references can remain visible through other enabled features. Authentication, account security and administration remain available. Requests and jobs already admitted can finish.

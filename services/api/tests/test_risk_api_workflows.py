@@ -1166,7 +1166,7 @@ def test_affected_searches_need_a_bounded_query(reg):
 
 
 def test_switched_off_registers_are_neither_listed_nor_named(reg):
-    from app.services import features
+    from mosp.services import features
 
     rows = _directory(reg.db)
     created = _create(reg, affected=[{"vendor_id": str(rows.vendor.id)}])

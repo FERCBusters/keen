@@ -15,9 +15,10 @@ import uuid
 import pytest
 from app.api.routes import incidents as routes
 from app.db.models import EntityChangelog, IncidentAttachment, IncidentPerson
-from app.services import attachments, features
+from app.services import attachments
 from app.services import incidents as service
 from app.services.evidence_retention import object_referenced
+from mosp.services import features
 from sqlalchemy import text
 
 from tests.test_assembled_authority_regressions import keen as keen  # noqa: F401

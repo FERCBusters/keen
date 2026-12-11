@@ -26,6 +26,7 @@ from mosp.security.csv import spreadsheet_cell
 from mosp.security.urls import external_url as validate_external_url
 from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
+from mosp.services.features import state
 from mosp.services.mailer import user_email
 from mosp.services.text import clean_text
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -45,7 +46,6 @@ from app.db.models import (
 from app.services import record_types
 from app.services.control_refs import control_by_id_or_ref, control_reference
 from app.services.entity_changelog import record_change
-from app.services.features import state
 from app.services.frameworks import framework_parameter
 from app.services.mailer import send_legal_assessment_reminder_email
 from app.services.schedules import deliver_once, reminder_window, today_for_schedule

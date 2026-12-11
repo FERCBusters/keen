@@ -95,8 +95,6 @@ REVIEWED_EMBEDS = {
     ),
     "services/isms/effectiveness.py:_metric_entry_detail_out -> "
     "_effectiveness_measure_out": "an entry's own page names its measure once",
-    "services/features.py:state -> compile_state": "feature switches, not a record",
-    "services/features.py:update -> compile_state": "feature switches, not a record",
     "services/isms/metric_values.py:_apply_effectiveness_measure_payload -> "
     "_metric_key_from_payload": "reads a request, not a record",
     "services/isms/metric_values.py:_validate_effectiveness_measure_payload -> "

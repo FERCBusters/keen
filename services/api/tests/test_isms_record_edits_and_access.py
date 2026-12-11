@@ -20,7 +20,7 @@ from app.db.models import (
     IsmsMeeting,
     IsmsOrgNode,
 )
-from app.services import features
+from mosp.services import features
 from mosp.services.errors import DomainError
 
 # Imported fixtures: the assembled application, a populated ISMS and a

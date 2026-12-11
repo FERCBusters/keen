@@ -24,12 +24,13 @@ from app.db.models import (
     SecurityNotification,
     User,
 )
-from app.services import audit_schedules, features, inbox, me, webhooks
+from app.services import audit_schedules, inbox, me, webhooks
 from app.services.quizzes import rounds as rounds_service
 from app.services.schedules import today_for_schedule
 from app.worker import tasks
 from mosp.core.datetime_utils import utc_now_naive
 from mosp.security.rich_text import rich_text_has_text
+from mosp.services import features
 from mosp.services.context import ChangeContext
 
 # Imported fixtures: the assembled application, and the quiz world built on it.

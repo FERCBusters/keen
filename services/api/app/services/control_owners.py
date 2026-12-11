@@ -12,6 +12,7 @@ from typing import Any
 from mosp.core.identifiers import try_uuid
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
+from mosp.services.features import state
 from sqlalchemy.orm import Session
 
 from app.core.references import ref_sort_key
@@ -21,7 +22,6 @@ from app.services.entity_changelog import (
     control_changelog_state,
     record_change,
 )
-from app.services.features import state
 
 # A control or clause names at most this many owners.
 MAX_OWNERS = 20

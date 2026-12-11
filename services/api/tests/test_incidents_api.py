@@ -32,9 +32,9 @@ from app.db.models import (
     Story,
 )
 from app.security.diary_visibility import LINK_ENTRY_SYSTEM, link_entry_external_id
-from app.services import features
 from app.services import incidents as service
 from app.services.evidence_retention import is_referenced
+from mosp.services import features
 from mosp.services.errors import DomainError
 
 # Imported fixture: the assembled application with an in-memory session store.

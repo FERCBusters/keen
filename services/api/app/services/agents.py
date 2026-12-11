@@ -10,6 +10,7 @@ from typing import Literal
 from mosp.core.datetime_utils import to_utc_naive, utc_now_naive
 from mosp.security.redaction import redact_obj, redact_str
 from mosp.services.errors import DomainError
+from mosp.services.features import state as feature_state
 from pydantic import Field, model_validator
 from sqlalchemy.orm import Session
 
@@ -27,7 +28,6 @@ from app.db.models import (
 from app.ingest.common import store_event_with_artifact
 from app.services import posture_risks
 from app.services.agent_enrollment import lock_agent_name
-from app.services.features import state as feature_state
 from app.services.ueu_evidence import catalogue_grant
 from app.services.ueu_evidence import persist as persist_ueu
 from app.services.ueu_subjects import public_subject_key

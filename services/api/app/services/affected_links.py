@@ -13,13 +13,13 @@ import uuid
 from typing import Any
 
 from mosp.core.datetime_utils import utc_now_naive
+from mosp.services import features
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.db.models import AffectedLink, IsmsPerson, IsmsVendor, RiskAsset, User
-from app.services import features
 from app.services.affected import (
     KIND_FEATURES,
     KIND_LABELS,

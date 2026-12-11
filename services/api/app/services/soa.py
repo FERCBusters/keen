@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from mosp.services.features import state
 from sqlalchemy import exists, or_
 from sqlalchemy.orm import Session
 
@@ -35,7 +36,6 @@ from app.services.control_refs import (
     control_reference,
     control_summary,
 )
-from app.services.features import state
 from app.services.isms.access import can_read_isms
 from app.services.isms.legal_register import mapped_count as legal_mapped_count
 from app.services.isms.legal_register import mapped_items as legal_mapped_items

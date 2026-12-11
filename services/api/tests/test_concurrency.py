@@ -17,10 +17,9 @@ from tests.source_tree import API
 
 APP = API / "app"
 SERVICES = APP / "services"
-# Versions compared for other reasons: a cached feature state, a rule
-# backfill job's rule set, and an object store's version of a stored file.
+# Versions compared for other reasons: a rule backfill job's rule set, and an
+# object store's version of a stored file.
 NOT_AN_EDIT = {
-    ("services/features.py", "state"),
     ("worker/rule_backfill.py", "process_batch"),
     ("storage/s3.py", "_store"),
 }

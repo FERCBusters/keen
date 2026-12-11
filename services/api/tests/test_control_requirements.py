@@ -7,7 +7,7 @@ against their targets. The Controls page combines these with evidence counts.
 
 import pytest
 from app.db.models import ControlItem, Framework
-from app.services import features
+from mosp.services import features
 
 # Imported fixture: the assembled application with an in-memory session store.
 from tests.test_assembled_authority_regressions import keen, unsafe  # noqa: F401

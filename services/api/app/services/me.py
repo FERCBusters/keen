@@ -12,6 +12,7 @@ from mosp.security.regex import scan_pattern
 from mosp.security.roles import compute_effective_role, is_effective_admin
 from mosp.services.context import ChangeContext, signed_in_user
 from mosp.services.errors import DomainError
+from mosp.services.features import state
 from mosp.services.mailer import smtp_configured, user_email
 from mosp.services.text import clean_text
 from sqlalchemy import desc
@@ -29,7 +30,6 @@ from app.schemas import (
 )
 from app.security.permissions import can_chat
 from app.services import incidents
-from app.services.features import state
 from app.services.presentation import ALLOWED_THEMES, local_link
 from app.services.presentation import (
     normalize_saved_search_url as _normalize_saved_search_url,

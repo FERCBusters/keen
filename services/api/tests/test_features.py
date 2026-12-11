@@ -4,8 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 from app.db.models import ManagedConfiguration, ManagedConfigurationRevision
-from app.security.feature_policy import requirements
-from app.services import features
+from app.security.feature_policy import FEATURES, requirements
+from app.services.features import DEFINITIONS
+from mosp.services import features
 from mosp.services.errors import DomainError
 from sqlalchemy import event
 from sqlalchemy.orm import Session
@@ -15,28 +16,30 @@ from tests.test_assembled_authority_regressions import unsafe
 
 
 def test_defaults_and_parent_preferences():
-    assert all(dict(features.compile_state(0, {}).effective).values())
+    assert all(dict(features.compile_state(FEATURES, 0, {}).effective).values())
     off = features.compile_state(
-        1, {"isms": False, "swot": True, "objectives": False, "risks": False}
+        FEATURES, 1, {"isms": False, "swot": True, "objectives": False, "risks": False}
     )
     assert not off.enabled("swot")
     assert not off.enabled("mitigator")
     assert dict(off.configured)["swot"] is True
-    restored = features.compile_state(2, {**dict(off.configured), "isms": True})
+    restored = features.compile_state(
+        FEATURES, 2, {**dict(off.configured), "isms": True}
+    )
     assert restored.enabled("swot")
     assert not restored.enabled("objectives")
 
 
 def test_each_feature_is_listed_within_its_parent_block():
     # The admin page indents a child under the row above it.
-    parents = {key: parent for key, _, parent in features.DEFINITIONS}
+    parents = {key: parent for key, _, parent in DEFINITIONS}
 
     def ancestors(key):
         while parents[key] is not None:
             key = parents[key]
             yield key
 
-    order = [key for key, _, _ in features.DEFINITIONS]
+    order = [key for key, _, _ in DEFINITIONS]
     for index, key in enumerate(order):
         if parents[key] is None:
             continue
@@ -49,8 +52,55 @@ def test_each_feature_is_listed_within_its_parent_block():
 )
 def test_corrupt_configuration_fails_closed(document):
     with pytest.raises(DomainError) as error:
-        features.compile_state(1, document)
+        features.compile_state(FEATURES, 1, document)
     assert error.value.status_code == 503
+
+
+def test_the_deployment_can_keep_a_feature_off_below_the_admin_page(keen, monkeypatch):
+    from app.core.config import settings
+
+    admin = keen.client(keen.user(role="admin"))
+    monkeypatch.setattr(settings, "feature_isms", False)
+    config = admin.get("/v1/admin/features").json()
+    assert (config["deployment"]["isms"], config["configured"]["isms"]) == (
+        False,
+        True,
+    )
+    # The area and everything under it is off, for administrators too.
+    assert not config["enabled"]["isms"] and not config["enabled"]["swot"]
+    assert config["deployment"]["swot"] is True
+    item = next(item for item in config["items"] if item["key"] == "isms")
+    assert item["setting"] == "KEEN_FEATURE_ISMS"
+    refused = admin.get("/v1/isms/swot")
+    assert (refused.status_code, refused.json()) == (
+        404,
+        {"detail": "This feature is disabled by an administrator."},
+    )
+    assert admin.get("/v1/me").json()["features"]["enabled"]["isms"] is False
+    assert not features.enabled("isms", keen.db)
+    # Saving it on is refused; saving it off is recorded.
+    refused = admin.put(
+        "/v1/admin/features",
+        json={"version": 0, "changes": {"isms": True}},
+        headers=unsafe(admin),
+    )
+    assert (refused.status_code, refused.json()) == (
+        409,
+        {
+            "detail": "This deployment turns isms off (KEEN_FEATURE_ISMS=false); "
+            "it cannot be turned on here."
+        },
+    )
+    saved = admin.put(
+        "/v1/admin/features",
+        json={"version": 0, "changes": {"isms": False}},
+        headers=unsafe(admin),
+    )
+    assert saved.status_code == 200, saved.text
+    # Without the ceiling, what the page saved applies again.
+    monkeypatch.setattr(settings, "feature_isms", True)
+    config = admin.get("/v1/admin/features").json()
+    assert (config["deployment"]["isms"], config["enabled"]["isms"]) == (True, False)
 
 
 def test_admin_only_csrf_versions_and_preserved_settings(keen):
@@ -206,7 +256,7 @@ def test_route_policy_uses_owner_and_resolved_parameters():
     )
     assert requirements(route, {"entity_type": "isms_swot"}) == {"comments", "swot"}
     assert requirements(route, {"entity_type": "isms_person"}) == {"comments", "people"}
-    endpoint.__module__ = "app.api.routes.features"
+    endpoint.__module__ = "mosp.api.routes.features"
     route.path = "/v1/admin/features"
     assert not requirements(route)
 
@@ -338,10 +388,10 @@ def test_concurrent_initial_saves_have_one_winner(contract_postgres_engine):
 
 
 def test_every_router_has_an_availability_decision():
-    from app.api.dependencies.features import enforce_features
     from app.main import app
     from app.security.feature_policy import ISMS_OWNERS, OWNERS
     from fastapi.routing import APIRoute
+    from mosp.api.features import enforce_features
 
     core = {
         # The account's own password (mosp).

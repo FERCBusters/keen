@@ -4,6 +4,7 @@ from mosp.core.datetime_utils import utc_now_naive as utcnow
 from mosp.core.identifiers import try_uuid
 from mosp.security.permissions import has_permission, permission_refused
 from mosp.services.errors import DomainError
+from mosp.services.features import state
 from mosp.services.text import clean_email, clean_rich_text, clean_text
 from sqlalchemy.orm import Session
 
@@ -66,7 +67,6 @@ from app.services.audits.validation import (
     require_mutable_audit,
     validate_dates,
 )
-from app.services.features import state
 from app.services.frameworks import framework_parameter
 from app.services.isms.related_records import resolve_target
 from app.services.people import mail_address

@@ -10,13 +10,13 @@ from mosp.core.datetime_utils import add_months
 from mosp.core.datetime_utils import utc_now_naive as utcnow
 from mosp.security.regex import scan_pattern
 from mosp.services.context import ChangeContext
+from mosp.services.features import state
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.models import IsmsEffectivenessMeasure, IsmsEffectivenessMetricEntry
 from app.services.entity_changelog import record_change
-from app.services.features import state
 from app.services.isms.serializers import _metric_entry_out
 
 log = logging.getLogger(__name__)

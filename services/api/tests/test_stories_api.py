@@ -33,8 +33,8 @@ from app.db.models import (
     StoryLink,
 )
 from app.security.diary_visibility import LINK_ENTRY_SYSTEM, link_entry_external_id
-from app.services import features
 from app.services import stories as service
+from mosp.services import features
 
 # Imported fixture: the assembled application with an in-memory session store.
 from tests.test_assembled_authority_regressions import keen, unsafe  # noqa: F401

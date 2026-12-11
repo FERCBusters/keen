@@ -42,6 +42,7 @@ from mosp.core.identifiers import try_uuid
 from mosp.security.permissions import has_permission, permission_refused
 from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
+from mosp.services.features import require_entity, state
 from mosp.services.text import clean_text
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_
@@ -65,7 +66,6 @@ from app.services.entity_changelog import (
     list_entity_changelogs,
     record_change,
 )
-from app.services.features import require_entity, state
 from app.services.framework_assignments import (
     MAX_ASSIGNED,
     Assignments,

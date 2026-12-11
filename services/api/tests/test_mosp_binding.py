@@ -52,7 +52,7 @@ def test_an_unbound_application_is_named_as_the_problem(monkeypatch):
         ("encoded_slash_routes", hooks.encoded_slash_routes, None),
         ("measured_fields", hooks.measured_fields, {}),
         ("issued_secret_pattern", hooks.issued_secret_pattern, None),
-        ("route_dependencies", hooks.route_dependencies, ()),
+        ("features", hooks.features, None),
         ("route_policy", hooks.route_policy, None),
         ("json_value_limit", lambda: hooks.json_value_limit("/x"), 20_000),
         (

@@ -26,8 +26,9 @@ from app.db.models import (
     Story,
     StoryItem,
 )
-from app.services import features, inbox
+from app.services import inbox
 from app.services.anomalies import access, records, watches
+from mosp.services import features
 from mosp.services.errors import DomainError
 
 # Imported fixture: the assembled application with an in-memory session store.

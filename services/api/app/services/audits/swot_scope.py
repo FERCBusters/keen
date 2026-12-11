@@ -1,10 +1,10 @@
 """Explicit SWOT audit scope; source access is required before sharing."""
 
 from mosp.services.errors import DomainError
+from mosp.services.features import state
 
 from app.db.models import AuditSwotScope, IsmsSwot
 from app.services import record_types
-from app.services.features import state
 from app.services.isms.access import require_isms
 from app.services.isms.swot import _lock
 

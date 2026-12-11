@@ -36,6 +36,49 @@ class Settings(MospSettings):
     reminder_days_before: int = Field(default=2)
 
     # -----------------------------------------------------------------------------
+    # Installation feature switches
+    # -----------------------------------------------------------------------------
+    # Administrators switch Keen's areas on and off on the Admin page (Features
+    # tab; app.services.features lists them). Each setting here is the
+    # deployment's ceiling on one of them: false keeps the area off whatever
+    # the page says, and the page cannot turn it back on; its children go off
+    # with it. True, the default, leaves the area to the page.
+    feature_controls: bool = Field(default=True)
+    feature_clauses: bool = Field(default=True)
+    feature_evidence: bool = Field(default=True)
+    feature_event_sampling: bool = Field(default=True)
+    feature_sources: bool = Field(default=True)
+    feature_anomalies: bool = Field(default=True)
+    feature_visualisations: bool = Field(default=True)
+    feature_map: bool = Field(default=True)
+    feature_explorer: bool = Field(default=True)
+    feature_risks: bool = Field(default=True)
+    feature_risk_cia: bool = Field(default=True)
+    feature_risk_register: bool = Field(default=True)
+    feature_mitigator: bool = Field(default=True)
+    feature_pestle: bool = Field(default=True)
+    feature_isms: bool = Field(default=True)
+    feature_objectives: bool = Field(default=True)
+    feature_swot: bool = Field(default=True)
+    feature_documents: bool = Field(default=True)
+    feature_organisation: bool = Field(default=True)
+    feature_assets: bool = Field(default=True)
+    feature_access_control: bool = Field(default=True)
+    feature_effectiveness: bool = Field(default=True)
+    feature_quizzes: bool = Field(default=True)
+    feature_meetings: bool = Field(default=True)
+    feature_people: bool = Field(default=True)
+    feature_vendors: bool = Field(default=True)
+    feature_legal_register: bool = Field(default=True)
+    feature_soa: bool = Field(default=True)
+    feature_audits: bool = Field(default=True)
+    feature_audit_scheduling: bool = Field(default=True)
+    feature_sampling: bool = Field(default=True)
+    feature_comments: bool = Field(default=True)
+    feature_stories: bool = Field(default=True)
+    feature_incidents: bool = Field(default=True)
+
+    # -----------------------------------------------------------------------------
     # Authentication / sessions
     # -----------------------------------------------------------------------------
     # Hosted owner-only v1. This is a security boundary, not UI configuration.

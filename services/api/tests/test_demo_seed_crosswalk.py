@@ -302,7 +302,7 @@ def test_live_rss_preset_is_idempotent_and_preserves_rules(db, monkeypatch):
 def test_swot_demo_relationships_frameworks_and_soa_visibility(db, monkeypatch):
     from app.db.models import IsmsEntityControlLink, IsmsSwot, IsmsSwotLink
     from app.services import soa
-    from app.services.features import update
+    from mosp.services.features import update
 
     config = DemoConfig("iso_27001_2022", "Demo", None, False, True)
     DemoSeeder(db, config).run()
@@ -343,7 +343,7 @@ def test_swot_demo_relationships_frameworks_and_soa_visibility(db, monkeypatch):
     monkeypatch.setattr(soa, "can_read_isms", lambda *args: False)
     assert soa.statement_of_applicability(user=user, db=db)["swot_items"] == []
     monkeypatch.undo()
-    from app.services.features import state
+    from mosp.services.features import state
 
     update(db, user, state(db).version, {"swot": False})
     result = soa.statement_of_applicability(user=user, db=db)

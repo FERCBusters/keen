@@ -125,7 +125,7 @@ Every feature follows the same seven steps from the browser to the database. Lea
 1. **nginx receives the request.** For an HTML page it first makes an `auth_request` subrequest to `/v1/auth/check` (or `/v1/auth/check-admin` for admin pages), so a signed-out visitor never receives page markup.
 2. **nginx forwards `/api/...`.** It strips the `/api` prefix and passes the rest exactly as sent. The browser calls `/api/v1/risks`; FastAPI sees `/v1/risks`.
 3. **Middleware runs in `app/main.py`.** From the outside in: security response headers, body size limits, demo expiry, the audit trail, authentication (session cookie, trusted proxy header or MCP token), then CSRF and Origin checks.
-4. **Policy checks run before the handler.** `security/route_policy.py` decides whether the route is public. `security/feature_policy.py` refuses a route whose feature an administrator has switched off.
+4. **Policy checks run before the handler.** `security/route_policy.py` decides whether the route is public. `security/feature_policy.py` names the features each route needs, and mosp's feature check (`mosp.api.features`) refuses a route whose feature an administrator has switched off.
 5. **The route handler runs.** It lives in `app/api/routes/`, declares its inputs as typed parameters, and gets its permission check from a `Depends(...)` guard.
 6. **The handler calls one service function.** The function in `app/services/` owns the queries, the writes and the transaction.
 7. **Errors become JSON.** A service raises `DomainError(status_code, detail)`. Every router is an `app.api.routing.Router`, which turns that into a consistent error response.
@@ -260,7 +260,7 @@ An account is either an administrator or it is not. Beyond that it holds permiss
 
 ### Feature switches
 
-An administrator can switch whole areas off: risks, PESTLE(E), each ISMS register, quizzes, stories and so on. `services/features.py` defines the features and reads their state from the `features` managed configuration. `security/feature_policy.py` maps each route module to the feature it needs and refuses the request when that feature is off.
+An administrator can switch whole areas off: risks, PESTLE(E), each ISMS register, quizzes, stories and so on. `services/features.py` defines the features and the feature each kind of record and ISMS section belongs to. `security/feature_policy.py` maps each route module to the feature it needs and declares Keen's catalogue (`FEATURES`), which mosp reads through the `features` hook. mosp keeps the state and settings (`mosp.services.features`: `state(db).enabled` and `require`, `require_entity`) in the `features` managed configuration, serves `/v1/admin/features`, and refuses a request whose route needs a feature that is off. The admin page's Features tab is the design system's `mountFeatureSettings`. Each feature also has a `feature_<key>` setting in `core/config.py` (`KEEN_FEATURE_<KEY>`, listed in `.env.example`), which a deployment can turn off over whatever is saved; a new feature needs its setting too, which `tests/test_feature_keys.py` checks.
 
 In the UI, `featureEnabled(me, 'pestle')` from `pages/feature-availability.js` answers the same question, so a page can skip a request it knows will be refused.
 

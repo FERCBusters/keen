@@ -8,6 +8,7 @@ from typing import Any
 from mosp.security.permissions import has_permission
 from mosp.security.roles import attach_effective_role
 from mosp.services.context import ChangeContext
+from mosp.services.features import state
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -29,7 +30,6 @@ from app.services.control_inheritance import (
     evidenced_control_ids,
     has_inherited_evidence,
 )
-from app.services.features import state
 from app.services.isms.metric_values import threshold_status
 from app.services.rule_suggestions import suggestion_summary
 from app.services.stats import stats_event_counts

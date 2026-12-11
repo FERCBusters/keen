@@ -1,6 +1,10 @@
-"""Feature requirements for matched routes, never a public-route exemption."""
+"""Feature requirements for matched routes, never a public-route exemption,
+and Keen's feature catalogue (``FEATURES``), which mosp reads through
+``app.mosp_hooks.features``."""
 
-from app.services.features import ENTITY_FEATURES, SECTION_FEATURES
+from mosp.services.features import Feature, FeatureCatalogue
+
+from app.services.features import DEFINITIONS, ENTITY_FEATURES, SECTION_FEATURES
 
 OWNERS = {
     "controls": "controls",
@@ -94,3 +98,13 @@ def requirements(route, params=None, query=None):
         if feature:
             needed.add(feature)
     return frozenset(needed)
+
+
+# The deployment's KEEN_FEATURE_<KEY> settings (app.core.config) are a
+# ceiling on each feature, which administrators manage below it.
+FEATURES = FeatureCatalogue(
+    tuple(Feature(key, label, parent) for key, label, parent in DEFINITIONS),
+    routes=requirements,
+    entities=ENTITY_FEATURES,
+    deployment_settings=True,
+)

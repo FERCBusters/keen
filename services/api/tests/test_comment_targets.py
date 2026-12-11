@@ -857,7 +857,7 @@ def test_marking_a_record_without_threads_marks_nothing(cm):
 def test_no_record_type_takes_comments_while_comments_are_off(cm):
     def kinds():
         # Each switch is read afresh, as a new request would read it.
-        cm.db.info.pop("keen_features", None)
+        cm.db.info.pop("mosp_features", None)
         return {kind.key for kind in threads.enabled_targets(cm.db)}
 
     assert kinds() == set(EVERY_TYPE)

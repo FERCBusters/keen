@@ -8,6 +8,7 @@ from datetime import date
 from mosp.security.permissions import permission_refused
 from mosp.security.urls import checked_link
 from mosp.services.errors import DomainError
+from mosp.services.features import state as feature_state
 from mosp.services.text import clean_email, clean_text
 from pydantic import BaseModel, Field
 from sqlalchemy import func
@@ -24,7 +25,6 @@ from app.db.models import (
     User,
 )
 from app.services.audit_schedules import end_attendee_mail
-from app.services.features import state as feature_state
 from app.services.isms.access import can_read_isms
 from app.services.isms.organisation import require_quiz_authority_for_audience_roles
 from app.services.people import ensure_person_for_user as ensure_person_for_user

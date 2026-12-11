@@ -19,6 +19,7 @@ from mosp.security.permissions import permission_refused
 from mosp.security.roles import compute_effective_role
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
+from mosp.services.features import state as feature_state
 from pydantic import Field
 from sqlalchemy import func
 
@@ -36,7 +37,6 @@ from app.ingest.cloud.base import REASONS, held_record
 from app.ingest.cloud.runner import activity_read_to, enabled, provider_row, scope_asset
 from app.services import ingestion_pause, posture_risks
 from app.services.event_payloads import without_payloads
-from app.services.features import state as feature_state
 from app.services.frameworks import framework_parameter
 from app.services.isms.access import require_posture_read
 

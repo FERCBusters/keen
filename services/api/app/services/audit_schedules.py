@@ -15,6 +15,7 @@ from typing import Any
 
 from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.core.email_address import single_mailbox
+from mosp.services.features import state
 from mosp.services.mailer import smtp_configured, user_email
 from sqlalchemy import ColumnElement
 from sqlalchemy.orm import Session
@@ -31,7 +32,6 @@ from app.db.models import (
     User,
 )
 from app.services import inbox, record_types
-from app.services.features import state
 from app.services.mailer import (
     send_audit_reminder_email,
     send_scheduled_audit_created_email,

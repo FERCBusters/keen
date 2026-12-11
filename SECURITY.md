@@ -94,6 +94,7 @@ Design notes: [docs/security/authorisation.md](docs/security/authorisation.md).
 - A record's comment threads reach only accounts that can read the record, in its Comments tab, the Comments page, My comments, the bell's count and outbound webhooks alike. Starting a thread needs `comment.create`; a reply comes only from the thread's author or someone who answers for the record (an administrator, a manager of its area or an account the record names); deleting a thread needs `comment.delete`. Deleting a record deletes its threads.
 - An account sees and marks only its own notifications, and only for records it can open. A notification email is queued only if its recipient could open the record at that time.
 - A disabled feature rejects its operational routes, for administrators too.
+- A feature the deployment turns off (`KEEN_FEATURE_<KEY>=false`) stays off, with the features under it, whatever Administration → Features records.
 
 ### Accepted risks
 

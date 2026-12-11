@@ -726,7 +726,7 @@ def test_affected_records_follow_names_groups_and_features(contract_db, monkeypa
         )
     )
     db.flush()
-    db.info.pop("keen_features", None)
+    db.info.pop("mosp_features", None)
     result = _analyse(db, monkeypatch, issue=issue)
     assert result["affected_suggestions"] == []
 

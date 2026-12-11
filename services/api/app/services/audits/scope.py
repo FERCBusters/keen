@@ -6,6 +6,7 @@ from mosp.core.datetime_utils import utc_now_naive as utcnow
 from mosp.core.identifiers import try_uuid
 from mosp.security.permissions import permission_refused
 from mosp.services.errors import DomainError
+from mosp.services.features import state
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -22,7 +23,6 @@ from app.db.models import (
     User,
 )
 from app.services.control_refs import control_by_id_or_ref
-from app.services.features import state
 from app.services.isms.access import can_read_isms
 
 

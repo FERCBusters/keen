@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from mosp.api.routes.account import router as account_router
 from mosp.api.routes.auth import router as auth_router
+from mosp.api.routes.features import router as features_router
 from mosp.api.routes.mfa import router as mfa_router
 from mosp.api.routes.sso_emails import router as sso_emails_router
 from mosp.api.routing import Router
@@ -21,7 +22,6 @@ from .control_links import router as control_links_router
 from .controls import router as controls_router
 from .events import router as events_router
 from .evidence_retention import router as evidence_retention_router
-from .features import router as features_router
 from .frameworks import router as frameworks_router
 from .graph import router as graph_router
 from .home import router as home_router

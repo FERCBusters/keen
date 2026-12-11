@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { relatedCardStandIn } from './related-cards.mjs';
 import { folderTreeStandIn } from './folder-tree.mjs';
+import { featureSettingsStandIn } from './feature-settings.mjs';
 const publicRoot = new URL('../../public/', import.meta.url);
 export async function loadUi(
   path,
@@ -58,6 +59,7 @@ export async function loadUi(
     initCollapsibleFilterSections: unsupported,
     ...relatedCardStandIn(window),
     ...folderTreeStandIn(window),
+    ...featureSettingsStandIn(window),
     ...vendor,
   };
   const context = vm.createContext({

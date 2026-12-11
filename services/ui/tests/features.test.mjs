@@ -68,50 +68,39 @@ test('direct disabled pages stop before feature page initialisation', async () =
   }
 });
 
-test('administrator switches save versioned booleans and render untrusted labels as text', async () => {
-  let config = {
-    version: 3,
-    configured: { isms: true, swot: true },
-    enabled: { isms: true, swot: true },
-    items: [
-      { key: 'isms', label: 'ISMS', parent: null },
-      { key: 'swot', label: '<img src=x onerror=alert(1)>', parent: 'isms' },
-    ],
-  };
-  const writes = [];
+// The switches themselves, their saving, loading and messages, are the design
+// system's (mountFeatureSettings), tested there; Keen hands them its Features
+// tab and redraws its navigation from each saved configuration.
+const featuresTab =
+  '<ul><li><button id="tab-features"></button></li></ul><button id="features-reload"></button><span id="feature-version"></span><div id="feature-status" hidden></div><div id="feature-settings"></div><a id="swot" href="/swot.html">SWOT</a>';
+
+test("administrators get the shared switches on Keen's Features tab", async () => {
   const ui = await loadUi('pages/admin-features.js', {
     url: 'https://keen.example/admin.html#features',
-    html: '<li><button id="tab-features"></button></li><div id="feature-settings"></div><div id="feature-status" hidden></div><span id="feature-version"></span>',
-    vendor: {
-      apiGet: async () => config,
-      apiPut: async (url, payload) => {
-        writes.push({ url, payload });
-        config = {
-          ...config,
-          version: 4,
-          configured: { isms: false, swot: true },
-          enabled: { isms: false, swot: false },
-        };
-        return config;
-      },
-      toast: (el, message) => {
-        el.textContent = message;
-      },
-    },
+    html: featuresTab,
   });
   try {
-    ui.api.mountFeatures({ is_admin: true });
     const doc = ui.window.document;
-    await settle(() => doc.getElementById('feature-isms'));
-    assert.equal(doc.querySelector('img'), null);
-    doc.getElementById('feature-isms').click();
-    await settle(() => doc.getElementById('feature-version').textContent.includes('4'));
-    assert.equal(writes[0].url, '/api/v1/admin/features');
-    assert.equal(writes[0].payload.version, 3);
-    assert.equal(writes[0].payload.changes.isms, false);
-    assert.equal(doc.getElementById('feature-swot').checked, true);
-    assert.equal(doc.getElementById('feature-swot').disabled, true);
-    assert.equal(doc.getElementById('feature-status').hidden, false);
+    ui.api.mountFeatures({ is_admin: true, user: 'admin' });
+    const [mounted] = ui.window.mospFeatureSettings;
+    for (const [option, id] of [
+      ['root', 'feature-settings'],
+      ['status', 'feature-status'],
+      ['tab', 'tab-features'],
+      ['reload', 'features-reload'],
+      ['version', 'feature-version'],
+    ]) {
+      assert.equal(mounted[option], doc.getElementById(id), option);
+    }
+    // The page reaches mosp's settings route, the design system's default.
+    assert.equal(mounted.load, undefined);
+    assert.equal(mounted.save, undefined);
+    assert.equal(doc.querySelector('li').hidden, false);
+    // A save redraws the navigation from what now applies.
+    mounted.onSaved({ version: 4, enabled: { swot: false } });
+    assert.ok(doc.getElementById('swot').hasAttribute('data-feature-hidden'));
+    mounted.onSaved({ version: 5, enabled: { swot: true } });
+    assert.ok(!doc.getElementById('swot').hasAttribute('data-feature-hidden'));
   } finally {
     ui.close();
   }
@@ -124,120 +113,7 @@ test('non-administrators never fetch configuration or receive switches', async (
   try {
     ui.api.mountFeatures({ is_admin: false });
     assert.equal(ui.window.document.querySelector('li').hidden, true);
-    assert.equal(ui.window.document.querySelector('input'), null);
-  } finally {
-    ui.close();
-  }
-});
-
-test('a rejected save restores confirmed switches and exposes the conflict', async () => {
-  const config = {
-    version: 2,
-    configured: { swot: true },
-    enabled: { swot: true },
-    items: [{ key: 'swot', label: 'SWOT', parent: null }],
-  };
-  const ui = await loadUi('pages/admin-features.js', {
-    url: 'https://keen.example/admin.html#features',
-    html: '<li><button id="tab-features"></button></li><div id="feature-settings"></div><div id="feature-status" hidden></div><span id="feature-version"></span>',
-    vendor: {
-      apiGet: async () => config,
-      apiPut: async () => {
-        throw new Error('409 configuration changed');
-      },
-      toast: (node, message) => {
-        node.textContent = message;
-      },
-    },
-  });
-  try {
-    ui.api.mountFeatures({ is_admin: true });
-    const doc = ui.window.document;
-    await settle(() => doc.getElementById('feature-swot'));
-    doc.getElementById('feature-swot').click();
-    await settle(() => doc.getElementById('feature-status').textContent.includes('409'));
-    await settle(() => !doc.getElementById('feature-swot').disabled);
-    assert.equal(doc.getElementById('feature-swot').checked, true);
-  } finally {
-    ui.close();
-  }
-});
-
-// Bootstrap can activate the tab while admin.js is awaiting initNavbar(),
-// before either the load listener or the URL-hash listener has been attached.
-test('Features already active before mounting loads without relying on the URL hash', async () => {
-  let reads = 0;
-  const ui = await loadUi('pages/admin-features.js', {
-    url: 'https://keen.example/admin.html#overview',
-    html: '<li><button id="tab-features" class="active" aria-selected="true"></button></li><div id="feature-settings"></div><div id="feature-status" hidden></div><span id="feature-version"></span>',
-    vendor: {
-      apiGet: async () => {
-        reads++;
-        return {
-          version: 1,
-          configured: { swot: true },
-          enabled: { swot: true },
-          items: [{ key: 'swot', label: 'SWOT', parent: null }],
-        };
-      },
-      toast: (node, message) => {
-        node.textContent = message;
-      },
-    },
-  });
-  try {
-    ui.api.mountFeatures({ is_admin: true });
-    await settle(() => ui.window.document.getElementById('feature-swot'));
-    assert.equal(reads, 1);
-  } finally {
-    ui.close();
-  }
-});
-
-test('returning to Features refreshes once and keeps switches during loading', async () => {
-  let reads = 0;
-  let release;
-  const config = {
-    version: 1,
-    configured: { swot: true },
-    enabled: { swot: true },
-    items: [{ key: 'swot', label: 'SWOT', parent: null }],
-  };
-  const ui = await loadUi('pages/admin-features.js', {
-    url: 'https://keen.example/admin.html#features',
-    html: '<li><button id="tab-features" class="active"></button></li><button id="features-reload"></button><div id="feature-settings"></div><div id="feature-status" hidden></div><span id="feature-version"></span>',
-    vendor: {
-      apiGet: async () => {
-        reads++;
-        if (reads > 1)
-          await new Promise((resolve) => {
-            release = resolve;
-          });
-        return config;
-      },
-      toast: (node, message) => {
-        node.textContent = message;
-      },
-    },
-  });
-  try {
-    const doc = ui.window.document;
-    ui.api.mountFeatures({ is_admin: true });
-    doc.getElementById('tab-features').dispatchEvent(new ui.window.Event('shown.bs.tab'));
-    await settle(() => doc.getElementById('feature-swot'));
-    assert.equal(reads, 1);
-    doc.getElementById('tab-features').dispatchEvent(new ui.window.Event('shown.bs.tab'));
-    assert.equal(doc.getElementById('feature-swot').disabled, true);
-    assert.equal(doc.getElementById('features-reload').disabled, true);
-    assert.match(doc.getElementById('feature-status').textContent, /Loading/);
-    ui.window.dispatchEvent(new ui.window.PageTransitionEvent('pageshow', { persisted: true }));
-    assert.equal(reads, 2);
-    release();
-    await settle(() => !doc.getElementById('feature-swot').disabled);
-    ui.window.dispatchEvent(new ui.window.PageTransitionEvent('pageshow', { persisted: true }));
-    assert.equal(reads, 3);
-    release();
-    await settle(() => !doc.getElementById('features-reload').disabled);
+    assert.deepEqual(ui.window.mospFeatureSettings, []);
   } finally {
     ui.close();
   }
