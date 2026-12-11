@@ -172,7 +172,6 @@ export async function page(
         if (el) el.textContent = text;
       },
       sourceLabel: (s, meta) => meta?.[s]?.label || s,
-      sourceBadgeHtml: (s) => String(s),
       upstreamLinkHtml: () => '',
       safeExternalHref: (s) => (/^https?:\/\//.test(s) ? s : ''),
       // The design system's picker for multiple selects. The stand-in leaves

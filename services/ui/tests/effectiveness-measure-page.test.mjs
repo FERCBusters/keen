@@ -135,7 +135,12 @@ test('effectiveness measure details render with threshold state and linked contr
   assert.equal(ui.el('metricKey').innerHTML, '<code>patch-latency</code>');
   assert.equal(ui.el('metricCount').textContent, '3 metric entries');
   // The expected source renders as a source badge (the harness stubs the badge).
-  assert.equal(ui.el('measureSource').textContent.trim(), 'jira');
+  // The source is named as the Sources page names it.
+  assert.equal(ui.el('measureSource').textContent.trim(), 'Jira');
+  assert.equal(
+    ui.el('measureSource').querySelector('a.badge-source').getAttribute('href'),
+    '/source.html?source=jira&framework=A',
+  );
   // The explanation names the target and the unit values must use.
   assert.match(ui.el('measureThresholdExplanation').textContent, /target ≤ 7 days/);
   assert.match(ui.el('measureThresholdExplanation').textContent, /recorded in days/);
@@ -183,8 +188,18 @@ test('metric entries list, filter and link sources safely', async (t) => {
   assert.ok(sourceLinks.includes('https://jira.example/filter'));
   assert.ok(sourceLinks.some((h) => /event\.html\?id=ev1&framework=A/.test(h)));
   assert.match(rows[0].textContent, /JQL-1/);
+  // Each entry's source is its badge, linking to the source's page.
+  const badges = rows.map((row) => row.querySelector('a.badge-source'));
+  assert.deepEqual(
+    badges.map((badge) => [badge.textContent, badge.getAttribute('href')]),
+    [
+      ['Jira', '/source.html?source=jira&framework=A'],
+      ['manual', '/source.html?source=manual&framework=A'],
+      ['Jira', '/source.html?source=jira&framework=A'],
+    ],
+  );
   // Unsafe source URLs fall back to an inert link target.
-  assert.equal(rows[1].querySelector('td.wrap a').getAttribute('href'), '#');
+  assert.equal(rows[1].querySelector('td.wrap a[target="_blank"]').getAttribute('href'), '#');
   assert.match(rows[1].textContent, /Delayed by holidays/);
   ui.el('metricsFilter').value = 'holiday';
   ui.el('metricsFilter').dispatchEvent(new ui.window.Event('input'));

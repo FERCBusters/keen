@@ -17,7 +17,7 @@ import {
   setQuery,
   enableTableSorting,
   shorten,
-  sourceBadgeHtml,
+  sourceBadge,
   sourceLabel,
   upstreamLinkHtml,
   getCurrentFramework,
@@ -492,11 +492,9 @@ function renderRows(items) {
       `/source.html?source=${encodeURIComponent(e.source)}`,
       framework,
     );
-    const sourceHtml =
-      (e.source ? sourceBadgeHtml(e.source, sourceMeta, sourceHref) : '') +
-      (e.connection_id
-        ? `<div class="small text-muted" title="${esc(e.connection_id)}">${esc(e.connection_name || e.connection_id)}</div>`
-        : '');
+    const connectionHtml = e.connection_id
+      ? `<div class="small text-muted" title="${esc(e.connection_id)}">${esc(e.connection_name || e.connection_id)}</div>`
+      : '';
 
     const artifactHtml = e.artifact_count
       ? `<span class="badge badge-soft">${e.artifact_count}</span>`
@@ -515,7 +513,7 @@ function renderRows(items) {
 
     tr.innerHTML = `${selection.cellHtml(e)}
       <td class="small-muted" data-sort="${esc(tsSortKey(e.timestamp))}">${esc(fmtTs(e.timestamp))}</td>
-      <td data-sort="${esc(e.source)}">${sourceHtml}</td>
+      <td data-sort="${esc(e.source)}" data-source-cell>${connectionHtml}</td>
       <td class="small-muted" data-sort="${esc(context)}">${context ? esc(context) : ''}</td>
       <td class="wrap"><a href="${withFramework(`/event.html?id=${encodeURIComponent(e.id)}`, framework)}" class="fw-semibold" data-event-summary title="${esc(
         e.summary || '(no summary)',
@@ -524,6 +522,10 @@ function renderRows(items) {
       <td class="text-center">${linksHtml}</td>
       <td data-sort="${esc(e.artifact_count || 0)}">${artifactHtml}</td>
     `;
+    if (e.source)
+      tr.querySelector('[data-source-cell]').prepend(
+        sourceBadge(e.source, sourceMeta[e.source], sourceHref),
+      );
     tbody.appendChild(tr);
   }
   selection.rendered();

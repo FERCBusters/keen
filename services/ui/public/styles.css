@@ -5,6 +5,15 @@ body {
   background: var(--bs-body-bg);
 }
 
+/* Centre the page on a whole pixel. Auto margins put it half a pixel off
+   whenever the space either side is odd, as when one page shows a scrollbar
+   and another does not, and the same text, such as a source's badge, then
+   renders softer on one page than on the other. 1400px is the width
+   mosp-design-system gives .container-tight. */
+.container-tight {
+  margin-left: max(0px, round(down, (100% - 1400px) / 2, 1px));
+}
+
 /* Anchors resolve rgba(var(--bs-link-color-rgb)), which the shared design
    system binds only as --bs-link-color; without this the browser falls back to
    Bootstrap blue and breaks the One Voice Rule. Read the theme-bound variables

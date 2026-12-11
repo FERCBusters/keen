@@ -5,14 +5,9 @@ import assert from 'node:assert/strict';
 import { loadUi } from './support/load-ui.mjs';
 import { accountValue } from './support/account-storage.mjs';
 
-const badges = [];
 const ui = await loadUi('app.js', {
   vendor: {
     apiGet: async (path) => ({ path }),
-    sourceBadgeHtml: (source, meta, href) => {
-      badges.push({ source, href });
-      return '';
-    },
   },
 });
 const a = ui.api;
@@ -37,23 +32,31 @@ test('API paths with malformed percent escapes pass through, and their dot segme
   await assert.rejects(a.apiGet('/api/v1/%E0%A4%A/%2e%2e/me'), /Invalid API path/);
 });
 
-test('a source badge links to its source register page, encoded, unless the page gives a link', () => {
-  badges.length = 0;
-  a.sourceBadgeHtml(' github ');
-  a.sourceBadgeHtml('a&b"<c>');
-  a.sourceBadgeHtml(null);
-  a.sourceBadgeHtml('');
-  a.sourceBadgeHtml('loki', {}, '/source.html?source=loki&framework=A');
-  assert.deepEqual(
-    badges.map((b) => b.href),
-    [
-      '/source.html?source=github',
-      '/source.html?source=a%26b%22%3Cc%3E',
-      '',
-      '',
-      '/source.html?source=loki&framework=A',
-    ],
+test('a source badge shows its label in its colour, as text, and a blank source has none', () => {
+  // Without a label or a colour, the source's own name in the default colour.
+  const plain = a.sourceBadge('a&b"<c>', undefined, '/source.html?source=a%26b%22%3Cc%3E');
+  assert.equal(
+    plain.outerHTML,
+    '<a class="badge badge-source" href="/source.html?source=a%26b%22%3Cc%3E">a&amp;b"&lt;c&gt;</a>',
   );
+  // A label is text, titled with the source's name; a very light colour keeps
+  // dark text, and a dark one keeps the stylesheet's.
+  const light = a.sourceBadge('ci', { label: 'CI <b>runner</b>', color: '#fde68a' }, '/ci');
+  assert.equal(light.querySelector('b'), null);
+  assert.deepEqual(
+    [light.textContent, light.title, light.style.getPropertyValue('--src-rgb'), light.style.color],
+    ['CI <b>runner</b>', 'ci', '253,230,138', 'rgb(17, 24, 39)'],
+  );
+  const dark = a.sourceBadge('github', { label: 'GitHub', color: '#24292f' }, '/gh');
+  assert.deepEqual(
+    [dark.style.getPropertyValue('--src-rgb'), dark.style.color, dark.style.borderColor],
+    ['36,41,47', '', ''],
+  );
+  for (const blank of ['', null, undefined]) {
+    const none = a.sourceBadge(blank, { label: 'Ignored' }, '/x');
+    assert.equal(none.childNodes.length, 0, String(blank));
+    assert.equal(none.nodeType, doc.DOCUMENT_FRAGMENT_NODE);
+  }
 });
 
 test('a navigation without a link list still gains the Stories link', () => {

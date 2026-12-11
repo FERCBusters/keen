@@ -178,7 +178,11 @@ function watchRow(watch) {
     node(
       'td',
       {},
-      sourceBadge(watch, withFramework(`/source.html?source=${enc(watch.source)}`, framework)),
+      sourceBadge(
+        watch.source,
+        watch,
+        withFramework(`/source.html?source=${enc(watch.source)}`, framework),
+      ),
     ),
     sensitivityCell(watch),
     node('td', { class: 'small-muted' }, mutedText(watch)),

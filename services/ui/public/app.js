@@ -24,7 +24,6 @@ import {
   fmtTs,
   getUiConfig,
   toast,
-  sourceBadgeHtml as _mospSourceBadgeHtml,
   initNavbar as _mospInitNavbar,
   initCollapsibleFilterSections as _mospInitCollapsibleFilterSections,
 } from '/vendor/mosp-design-system/app.js';
@@ -99,12 +98,6 @@ function _withCurrentFramework(path) {
   const url = new URL(path, window.location.origin);
   url.searchParams.set('framework', fw);
   return url.pathname + url.search;
-}
-
-export function sourceBadgeHtml(source, metaMap, href = null) {
-  const s = String(source || '').trim();
-  const target = href || (s ? `/source.html?source=${encodeURIComponent(s)}` : '');
-  return _mospSourceBadgeHtml(source, metaMap, target);
 }
 
 // A navbar menu drawn from one of the lists in navigation-menus.js: its
@@ -1257,14 +1250,17 @@ export function relativeLuminance({ r, g, b }) {
   return 0.2126 * R + 0.7152 * G + 0.0722 * B;
 }
 
-// A source's badge as an element, for pages that build their markup with
-// node(): its label in its colour, as sourceBadgeHtml draws it, linking to
-// `href`. `meta` is the source with its label and colour, as the API gives
-// them; the source's own name is the title when its label differs.
-export function sourceBadge(meta, href) {
-  const badge = node('a', { class: 'badge badge-source', href }, meta.label);
-  if (meta.label !== meta.source) badge.title = meta.source;
-  const rgb = _hexToRgb(meta.color);
+// A source's badge, the one every page shows: its label in its colour,
+// linking to `href`. `meta` holds the source's label and colour as the API
+// gives them; without it the badge shows the source's name in the default
+// colour. The name is the badge's title when its label differs. A blank
+// source has no badge: an empty fragment, which adds nothing where it goes.
+export function sourceBadge(source, meta, href) {
+  if (!source) return document.createDocumentFragment();
+  const label = meta?.label || source;
+  const badge = node('a', { class: 'badge badge-source', href }, label);
+  if (label !== source) badge.title = source;
+  const rgb = _hexToRgb(meta?.color);
   if (rgb) {
     badge.style.setProperty('--src-rgb', `${rgb.r},${rgb.g},${rgb.b}`);
     // A very light colour keeps dark text and a visible border.

@@ -9,7 +9,7 @@ import {
   toast,
   enableTableSorting,
   shorten,
-  sourceBadgeHtml,
+  sourceBadge,
   sourceLabel,
   upstreamLinkHtml,
   safeExternalHref,
@@ -167,7 +167,15 @@ function renderSourceChrome(row = null) {
     return;
   }
   const label = sourceLabel(sourceName, sourceMeta);
-  sourceTitle.innerHTML = `${sourceBadgeHtml(sourceName, sourceMeta, sourcePageHref(sourceName, { start_date: '', end_date: '', unmapped: false }))} <span class="ms-2 align-middle">${esc(label)}</span>`;
+  sourceTitle.replaceChildren(
+    sourceBadge(
+      sourceName,
+      sourceMeta[sourceName],
+      sourcePageHref(sourceName, { start_date: '', end_date: '', unmapped: false }),
+    ),
+    ' ',
+    node('span', { class: 'ms-2 align-middle' }, label),
+  );
   document.title = `Keen - ${label}`;
   if (row) {
     sourceMetaEl.textContent = `${Number(row.total_events).toLocaleString()} events · ${Number(row.mapped_events).toLocaleString()} mapped · ${Number(row.unmapped_events).toLocaleString()} unmapped · last seen ${fmtTs(row.last_seen)}`;

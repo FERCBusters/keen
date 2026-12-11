@@ -222,7 +222,7 @@ test('diary evidence shows escaped notes and only safe links', async (t) => {
   assert.equal(links[0].textContent.trim(), 'Ticket <b>1</b>');
   assert.equal(links[1].textContent.trim(), '/event.html?id=e2');
   // Connection identity is shown as text.
-  const origin = ui.el('srcBadge').querySelector('.badge');
+  const origin = ui.el('srcBadge').querySelector('.badge:not(.badge-source)');
   assert.equal(origin.textContent, 'Primary <i>diary</i>');
   assert.equal(origin.title, 'Connection: conn-1');
   // Control guidance links require absolute HTTP(S) URLs.

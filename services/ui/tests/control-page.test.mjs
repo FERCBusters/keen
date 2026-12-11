@@ -401,10 +401,9 @@ test('control page renders details, linked records and evidence with untrusted t
   // Evidence rows and source facets.
   assert.equal(ui.el('rows').querySelector('img'), null);
   assert.match(ui.el('rows').textContent, /pushed/);
-  assert.match(
-    ui.el('rows').querySelector('a').getAttribute('href'),
-    /event\.html\?id=e1&framework=A/,
-  );
+  const [sourceBadge, eventLink] = ui.el('rows').querySelectorAll('a');
+  assert.ok(sourceBadge.classList.contains('badge-source'));
+  assert.match(eventLink.getAttribute('href'), /event\.html\?id=e1&framework=A/);
   assert.equal(ui.el('resultMeta').textContent, '1-50 of 120');
   assert.deepEqual(
     [...ui.el('sourceFilter').options].map((o) => o.value),
@@ -1293,11 +1292,6 @@ test('owners are read-only for readers, and failed loads and saves are reported'
   assert.deepEqual(refused.state.put[0].body, { user_ids: [] });
 });
 
-// A control link badge as the design system draws it: a link to the source
-// page the control page asks for.
-const linkedSourceBadge = (source, meta, href) =>
-  source ? `<a class="badge" href="${href}">${meta?.[source]?.label || source}</a>` : '';
-
 test('opening Requirements before the control arrives waits for the control', async (t) => {
   let release;
   const gate = new Promise((resolve) => (release = resolve));
@@ -1321,7 +1315,6 @@ test('searching evidence while the control loads uses the framework in the addre
     control: baseControl({ framework: 'B' }),
     gate,
     globals: { prompt: (_, def) => ((named = def), 'Early search') },
-    vendor: { sourceBadgeHtml: linkedSourceBadge },
   });
   ui.el('localQ').value = ' deploy ';
   ui.el('localQ').dispatchEvent(new ui.window.Event('input'));
@@ -1491,7 +1484,6 @@ test('clearing the guidance URL saves no URL', async (t) => {
 test('evidence without a source name has no source badge', async (t) => {
   const { ui } = await controlPage(t, {
     events: [{ id: 'e2', timestamp: '2026-02-02T00:00:00Z', source: '', summary: 'Manual note' }],
-    vendor: { sourceBadgeHtml: linkedSourceBadge },
   });
   const row = ui.el('rows').querySelector('tr');
   assert.equal(row.cells[1].innerHTML, '');

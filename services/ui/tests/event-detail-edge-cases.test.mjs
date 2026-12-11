@@ -163,7 +163,9 @@ test('an event without a summary, or with an unnamed connection, is described pl
     event: { summary: '', connection_id: 'conn-<9>' },
   });
   assert.equal(ui.el('summary').textContent, '(no summary)');
-  const connection = ui.el('srcBadge').querySelector('.badge');
+  // The source's badge, then its connection's.
+  const [source, connection] = ui.el('srcBadge').querySelectorAll('.badge');
+  assert.ok(source.classList.contains('badge-source'));
   assert.equal(connection.textContent, 'conn-<9>');
   assert.equal(connection.title, 'Connection: conn-<9>');
   // Sampling titles the evidence generically.

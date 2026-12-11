@@ -13,7 +13,7 @@ import {
   enableTableSorting,
   shorten,
   userPillHtml,
-  sourceBadgeHtml,
+  sourceBadge,
   canSampleIntoAudit,
   openAuditSampleModal,
   loadEntityChangelog,
@@ -49,13 +49,17 @@ function measureHref(id = measureId) {
   return withFramework(`/isms-effectiveness-measure.html?id=${encodeURIComponent(id)}`, framework);
 }
 
-function sourceHtml(entry) {
-  const source = entry.source_type;
-  const badge = sourceBadgeHtml(
+function sourceBadgeFor(source) {
+  return sourceBadge(
     source,
-    sourceMeta,
+    sourceMeta[source],
     withFramework(`/source.html?source=${encodeURIComponent(source)}`, framework),
   );
+}
+
+// A metric entry's source: an empty slot for its badge, which renderMetrics
+// fills once the rows are in place, and where the value came from.
+function sourceHtml(entry) {
   const title = entry?.source_url
     ? `<a href="${esc(safeExternalHref(entry.source_url) || '#')}" target="_blank" rel="noopener noreferrer">${esc(entry.source_title || 'Open source')}</a>`
     : esc(entry?.source_title || '');
@@ -65,7 +69,7 @@ function sourceHtml(entry) {
   const ref = entry?.source_reference
     ? ` · <span class="small-muted">${esc(entry.source_reference)}</span>`
     : '';
-  return `<div>${badge}</div><div class="small-muted mt-1">${title || '-'}${ref}${event}</div>`;
+  return `<div data-source-badge="${esc(entry.source_type)}"></div><div class="small-muted mt-1">${title || '-'}${ref}${event}</div>`;
 }
 
 function latestValueHtml(entry, row) {
@@ -86,14 +90,9 @@ export function thresholdExplanationHtml(row) {
   return `<p>Each metric entry records the observed value for a period. Keen compares that value with the target <strong>${esc(target)}</strong>${unit ? ` (values must be recorded in <strong>${esc(unit)}</strong> to be compared)` : ''} and marks it <span class="eff-metric-threshold-label eff-metric-threshold-label-ok">Meets target</span> or <span class="eff-metric-threshold-label eff-metric-threshold-label-bad">Outside target</span>.</p><p class="mb-0 small-muted">Values recorded in another unit, or qualitative results, are kept but not judged against the target.</p>`;
 }
 
-function measureSourceHtml(row) {
+function measureSource(row) {
   const source = row.source_type;
-  if (source === 'other') return 'Other';
-  return sourceBadgeHtml(
-    source,
-    sourceMeta,
-    withFramework(`/source.html?source=${encodeURIComponent(source)}`, framework),
-  );
+  return source === 'other' ? 'Other' : sourceBadgeFor(source);
 }
 
 function renderMeasure(row) {
@@ -116,7 +115,7 @@ function renderMeasure(row) {
   $('measureNotes').textContent = measure.notes || 'No notes recorded.';
   $('latestValue').innerHTML = latestValueHtml(measure.latest_entry, measure);
   $('targetDisplay').textContent = measure.target_display || '-';
-  $('measureSource').innerHTML = measureSourceHtml(measure);
+  $('measureSource').replaceChildren(measureSource(measure));
   $('metricCount').innerHTML = measure.metric_entry_count
     ? `<a href="#metrics">${esc(measure.metric_entry_count)} metric ${measure.metric_entry_count === 1 ? 'entry' : 'entries'}</a>`
     : '0';
@@ -213,6 +212,8 @@ function renderMetrics() {
       })
       .join('') ||
     '<tr><td colspan="6" class="p-4 small-muted">No metric entries recorded yet.</td></tr>';
+  for (const slot of tbody.querySelectorAll('[data-source-badge]'))
+    slot.append(sourceBadgeFor(slot.dataset.sourceBadge));
 }
 
 // Every entry has a recorded time, so each one has a date.

@@ -23,7 +23,7 @@ import {
   enableTableSorting,
   shorten,
   getSourceMeta,
-  sourceBadgeHtml,
+  sourceBadge,
   sourceLabel,
   upstreamLinkHtml,
   safeAbsoluteHttpHref,
@@ -785,19 +785,20 @@ function renderRows(items) {
   tbody.innerHTML = '';
 
   for (const e of items) {
-    const srcChip = sourceBadgeHtml(e.source, sourceMeta, controlScopedSourceHref(e.source));
-
     const ext = upstreamLinkHtml(e.source_url, { title: 'Open source event' });
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td class="small-muted" data-sort="${esc(tsSortKey(e.timestamp))}">${esc(fmtTs(e.timestamp))}</td>
-      <td data-sort="${esc(e.source)}">${srcChip}</td>
+      <td data-sort="${esc(e.source)}"></td>
       <td class="wrap"><a href="${withFramework(`/event.html?id=${encodeURIComponent(e.event_id || e.id)}`, ctrl?.framework || framework)}" title="${esc(e.summary)}">${esc(
         shorten(e.summary, 160),
       )}</a></td>
       <td>${ext}</td>
     `;
+    tr.cells[1].append(
+      sourceBadge(e.source, sourceMeta[e.source], controlScopedSourceHref(e.source)),
+    );
     tbody.appendChild(tr);
   }
 

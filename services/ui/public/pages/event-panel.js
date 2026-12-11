@@ -6,7 +6,7 @@ import {
   apiGet,
   esc,
   fmtTs,
-  sourceBadgeHtml,
+  sourceBadge,
   upstreamLinkHtml,
   withFramework,
 } from '/app.js';
@@ -75,8 +75,7 @@ export function createEventPanel({ framework, getSourceMeta }) {
     );
     title.textContent = event.summary || '(no summary)';
     body.innerHTML = `
-      <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-        ${event.source ? sourceBadgeHtml(event.source, getSourceMeta(), sourceHref) : ''}
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-2" data-panel-source>
         <span class="small-muted">${esc(fmtTs(event.timestamp))}</span>
         ${upstreamLinkHtml(event.source_url, { title: 'Open source event' })}
       </div>
@@ -110,6 +109,10 @@ export function createEventPanel({ framework, getSourceMeta }) {
       }
       ${more > 0 ? `<p class="small-muted mb-0" data-panel-more>${more} more in the full event.</p>` : ''}
     `;
+    if (event.source)
+      body
+        .querySelector('[data-panel-source]')
+        .prepend(sourceBadge(event.source, getSourceMeta()[event.source], sourceHref));
   }
 
   async function open(eventId) {

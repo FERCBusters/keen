@@ -175,8 +175,6 @@ test('a facets answer without some lists keeps the chosen values offered', async
 
 test('events without a source or summary, and with connections, render as text', async (t) => {
   const ui = await events(t, {
-    // A badge the design system would draw for any source, even a blank one.
-    vendor: { sourceBadgeHtml: (source) => `<span class="badge source-badge">${source}</span>` },
     items: [
       { id: 'e1', source: '', summary: '', timestamp: '2026-01-01', controls: [] },
       {
@@ -200,10 +198,10 @@ test('events without a source or summary, and with connections, render as text',
   });
   const rows = [...ui.el('rows').querySelectorAll('tr[data-event-id]')];
   const sourceCell = (row) => row.cells[2];
-  assert.equal(sourceCell(rows[0]).querySelector('.source-badge'), null);
+  assert.equal(sourceCell(rows[0]).querySelector('.badge-source'), null);
   assert.equal(sourceCell(rows[0]).textContent.trim(), '');
   assert.equal(sourceCell(rows[0]).dataset.sort, '');
-  assert.ok(sourceCell(rows[2]).querySelector('.source-badge'));
+  assert.equal(sourceCell(rows[2]).querySelector('.badge-source').textContent, 'CI');
   const summary = rows[0].querySelector('[data-event-summary]');
   assert.equal(summary.textContent, '(no summary)');
   assert.equal(summary.title, '(no summary)');

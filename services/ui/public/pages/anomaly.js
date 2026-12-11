@@ -55,6 +55,7 @@ function memberRow(member) {
       'td',
       {},
       sourceBadge(
+        member.source,
         member,
         withFramework(`/source.html?source=${enc(member.source)}&tab=insights`, framework),
       ),

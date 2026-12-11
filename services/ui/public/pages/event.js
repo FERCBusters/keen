@@ -20,7 +20,7 @@ import {
   toast,
   qs,
   getSourceMeta,
-  sourceBadgeHtml,
+  sourceBadge,
   sourceLabel,
   safeExternalHref,
   safeAbsoluteHttpHref,
@@ -561,11 +561,9 @@ async function load() {
         `/source.html?source=${encodeURIComponent(e.source)}`,
         pageFramework,
       );
-      document.getElementById('srcBadge').innerHTML = sourceBadgeHtml(
-        e.source,
-        sourceMeta,
-        sourceHref,
-      );
+      document
+        .getElementById('srcBadge')
+        .replaceChildren(sourceBadge(e.source, sourceMeta[e.source], sourceHref));
       if (e.connection_id) {
         const origin = document.createElement('span');
         origin.className = 'badge text-bg-secondary ms-2';

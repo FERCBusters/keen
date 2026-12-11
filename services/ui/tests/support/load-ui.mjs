@@ -54,7 +54,6 @@ export async function loadUi(
       console.debug('STUB-ERRORTEXT', err);
       return String(err?.message || err || '');
     },
-    sourceBadgeHtml: unsupported,
     initNavbar: unsupported,
     initCollapsibleFilterSections: unsupported,
     ...relatedCardStandIn(window),

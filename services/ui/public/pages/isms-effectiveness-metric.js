@@ -9,7 +9,7 @@ import {
   toast,
   withFramework,
   userPillHtml,
-  sourceBadgeHtml,
+  sourceBadge,
   canSampleIntoAudit,
   openAuditSampleModal,
   effectivenessMetricValueHtml,
@@ -68,10 +68,12 @@ function renderMetric(row) {
   $('metricPeriod').textContent = entry.period || 'No period recorded';
   $('metricQualitative').textContent = entry.qualitative_value || '';
   const sourceType = entry.source_type || 'other';
-  $('sourceType').innerHTML = sourceBadgeHtml(
-    sourceType,
-    sourceMeta,
-    withFramework(`/source.html?source=${encodeURIComponent(sourceType)}`, framework),
+  $('sourceType').replaceChildren(
+    sourceBadge(
+      sourceType,
+      sourceMeta[sourceType],
+      withFramework(`/source.html?source=${encodeURIComponent(sourceType)}`, framework),
+    ),
   );
   $('sourceTitle').textContent = entry.source_title || '-';
   $('sourceReference').textContent = entry.source_reference || '-';

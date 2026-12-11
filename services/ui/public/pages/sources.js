@@ -7,7 +7,7 @@ import {
   tsSortKey,
   toast,
   enableTableSorting,
-  sourceBadgeHtml,
+  sourceBadge,
   getCurrentFramework,
   withFramework,
   showTableLoading,
@@ -119,7 +119,7 @@ function render(items) {
     const unmappedHref = sourceHref(src, { unmapped: true });
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td data-sort="${esc(src)}">${sourceBadgeHtml(src, sourceMeta, openHref)}</td>
+      <td data-sort="${esc(src)}"></td>
       <td data-sort="${esc(s.total_events)}"><span class="badge badge-soft">${esc(s.total_events)}</span></td>
       <td data-sort="${esc(s.mapped_events)}"><span class="badge badge-soft">${esc(s.mapped_events)}</span></td>
       <td data-sort="${esc(s.unmapped_events)}"><span class="badge text-bg-light">${esc(s.unmapped_events)}</span></td>
@@ -129,6 +129,7 @@ function render(items) {
         <a class="btn btn-sm btn-outline-primary" href="${esc(unmappedHref)}">Unmapped</a>
       </td>
     `;
+    tr.cells[0].append(sourceBadge(src, sourceMeta[src], openHref));
     tbody.appendChild(tr);
   }
 

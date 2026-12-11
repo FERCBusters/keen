@@ -18,8 +18,8 @@ async function events(t, options = {}) {
   const ui = await page(t, 'events', {
     me: options.me || { is_admin: false },
     globals: options.globals,
-    // The design system's shorten(), and a badge it would draw for any source.
-    vendor: { shorten, sourceBadgeHtml: (source) => `<span class="source-badge">${source}</span>` },
+    // The design system's shorten().
+    vendor: { shorten },
     get: async (u) => {
       requests.push(u.pathname + u.search);
       if (u.pathname === '/api/v1/sources/meta') return { items: [] };
@@ -78,7 +78,7 @@ test('the panel leaves out empty details and names an event without a summary or
     ['Connection', 'conn-<7>'],
   ]);
   const body = ui.panel.querySelector('[data-panel-body]');
-  assert.equal(body.querySelector('.source-badge'), null);
+  assert.equal(body.querySelector('.badge-source'), null);
   assert.match(body.querySelector('[data-panel-fields]').textContent, /No structured fields\./);
 });
 
