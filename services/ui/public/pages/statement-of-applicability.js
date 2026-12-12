@@ -17,7 +17,12 @@ import {
   lookupTab,
   node,
 } from '/app.js';
-import { clauseBadges, controlBadges } from '/pages/isms-detail-common.js';
+import {
+  clauseBadgeNodes,
+  clauseBadges,
+  controlBadgeNodes,
+  controlBadges,
+} from '/pages/isms-detail-common.js';
 import {
   methodBadgeHtml,
   methodOf,
@@ -465,8 +470,7 @@ function renderSwot() {
     (soa.swot_items || [])
       .map((item) => {
         const href = withFramework(`/swot.html?id=${encodeURIComponent(item.id)}`, framework);
-        const refs = (items, link) => items.map(link).join(', ') || '-';
-        return `<tr><td><a href="${esc(href)}">${esc(item.title)}</a></td><td>${esc(item.kind)}</td><td>${esc(item.significance)}/5</td><td>${esc(String(item.status).replaceAll('_', ' '))}</td><td>${refs(item.controls, controlLink)}</td><td>${refs(item.clauses, clauseLink)}</td></tr>`;
+        return `<tr><td><a href="${esc(href)}">${esc(item.title)}</a></td><td>${esc(item.kind)}</td><td>${esc(item.significance)}/5</td><td>${esc(String(item.status).replaceAll('_', ' '))}</td><td>${controlBadges(item.controls, framework)}</td><td>${clauseBadges(item.clauses, framework)}</td></tr>`;
       })
       .join('') ||
     '<tr><td colspan="6" class="p-4 small-muted">No SWOT items mapped to this framework.</td></tr>';
@@ -482,20 +486,6 @@ const LEGAL_STATUS_BADGES = {
 
 function renderLegal() {
   document.getElementById('soaLegalTab').closest('li').hidden = !soa.can_view_legal_register;
-  const refs = (records, page) =>
-    records.length
-      ? records.flatMap((record, index) => [
-          index ? ', ' : '',
-          node(
-            'a',
-            {
-              href: withFramework(`/${page}.html?id=${encodeURIComponent(record.id)}`, framework),
-              title: record.title || record.ref,
-            },
-            record.ref,
-          ),
-        ])
-      : ['-'];
   const rows = (soa.legal_items || []).map((item) =>
     node(
       'tr',
@@ -540,8 +530,8 @@ function renderLegal() {
         isoDateToDisplay(item.next_assessment_date) || '-',
         item.assessment_due ? node('span', { class: 'badge text-bg-warning ms-1' }, 'Due') : null,
       ),
-      node('td', {}, ...refs(item.controls, 'control')),
-      node('td', {}, ...refs(item.clauses, 'clause')),
+      node('td', {}, ...controlBadgeNodes(item.controls, framework)),
+      node('td', {}, ...clauseBadgeNodes(item.clauses, framework)),
     ),
   );
   document

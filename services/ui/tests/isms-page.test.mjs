@@ -389,6 +389,18 @@ test('ISMS flow omits disabled SWOT', async (t) => {
   assert.equal(ui.el('overviewCards').querySelector('a[aria-label="Open SWOT"]'), null);
 });
 
+test("the ISMS menu's links to other pages leave with their features", async (t) => {
+  const ui = await fixture(t, {
+    me: { is_admin: true, features: { enabled: { legal_register: false, quizzes: false } } },
+  });
+  const hidden = (id) => ui.el(id).closest('li').hasAttribute('data-feature-hidden');
+  assert.deepEqual(['legalRegisterLink', 'assuranceLink', 'quizzesLink'].map(hidden), [
+    true,
+    false,
+    true,
+  ]);
+});
+
 test('the ISMS menu folds down to its icons, and names each entry on hover', async (t) => {
   // Without browser storage the menu starts open and still folds.
   const ui = await fixture(t);
@@ -415,9 +427,25 @@ test('the ISMS menu folds down to its icons, and names each entry on hover', asy
       ['Organisation chart', true],
       ['Asset matrix', true],
       ['Access control matrix', true],
+      ['Legal register', true],
       ['Effectiveness measures', true],
       ['Minutes of meetings', true],
+      ['People & vendors / 3rd parties', true],
+      ['Quizzes', true],
       ['SoA', true],
+    ],
+  );
+  // Records with pages of their own open those pages, in the framework shown.
+  assert.deepEqual(
+    [...menu.querySelectorAll('a.nav-link')].map((link) => [
+      link.getAttribute('href'),
+      link.dataset.navFw,
+      link.hasAttribute('data-bs-toggle'),
+    ]),
+    [
+      ['/legal-register.html', '1', false],
+      ['/assurance.html', '1', false],
+      ['/quizzes.html', '1', false],
     ],
   );
   toggle.click();
