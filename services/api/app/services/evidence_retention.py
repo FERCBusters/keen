@@ -420,7 +420,7 @@ def database_batch():
 
 def object_referenced(db, uri):
     # Preserve shared objects, including ISMS documents, exported audit reports
-    # and incident attachments.
+    # and the files kept with incidents and assets.
     return bool(
         db.execute(
             text("""SELECT EXISTS (
@@ -429,6 +429,7 @@ def object_referenced(db, uri):
         UNION ALL SELECT 1 FROM bookstack_section_evidence WHERE storage_uri=:uri
         UNION ALL SELECT 1 FROM audits WHERE final_report_storage_uri=:uri
         UNION ALL SELECT 1 FROM incident_attachments WHERE storage_uri=:uri
+        UNION ALL SELECT 1 FROM isms_asset_attachments WHERE storage_uri=:uri
     )"""),
             {"uri": uri},
         ).scalar()

@@ -157,13 +157,25 @@ KINDS: dict[str, Kind] = {
         "An asset in the asset matrix. asset: its name; category_name and "
         "subcategory_name name its category (a new name adds it); license_name "
         "names its licence (a new name adds it); owner_org_node_id: an id from "
-        "list_choices('org_nodes'). " + _LINKS,
+        "list_choices('org_nodes'). status: active, maintenance, retired or "
+        "disposed; manufacturer, model and era (its range or year); location_id "
+        "and vendor_id: ids from list_choices('asset_locations') and "
+        "list_choices('vendors'); purchased_from, purchase_date (YYYY-MM-DD), "
+        "purchase_reference, purchase_cost and purchase_currency (three "
+        "letters); warranty_expires_on (YYYY-MM-DD); quantity: the units held, "
+        "or null when not counted, with low_stock_threshold; links: outside "
+        "pages, each {title, url}, a list replacing the asset's links. " + _LINKS,
     ),
     "licence": Kind(
         "isms.manage",
         "/v1/isms/licenses",
         LicensePayload,
-        "A licence assets can name: its name and description.",
+        "A licence assets can name: its name and description, its term "
+        "(starts_on and ends_on, YYYY-MM-DD), whether it auto_renews, and "
+        "renewal_notice_days, the days before its end that its assets' owners "
+        "are told.",
+        # A licence code stays out of conversations with language models.
+        hidden=frozenset({"code"}),
     ),
     "access_matrix_entry": Kind(
         "isms.manage",
@@ -587,6 +599,7 @@ ChoiceName = Literal[
     "users",
     "org_nodes",
     "asset_categories",
+    "asset_locations",
     "licences",
     "objective_statuses",
     "document_types",
@@ -608,6 +621,7 @@ _CHOICES: dict[str, tuple[str, str, str | None, str | None]] = {
     "users": ("isms.read", "/v1/isms/meta", "objectives", "users"),
     "org_nodes": ("isms.read", "/v1/isms/meta", "org", "org_nodes"),
     "asset_categories": ("isms.read", "/v1/isms/meta", "assets", "asset_categories"),
+    "asset_locations": ("isms.read", "/v1/isms/meta", "assets", "asset_locations"),
     "licences": ("isms.read", "/v1/isms/meta", "assets", "licenses"),
     "objective_statuses": (
         "isms.read",
@@ -683,10 +697,11 @@ def _choices(name: str, answer: Any) -> dict:
 
 async def list_choices(name: ChoiceName, framework: Framework = None) -> dict:
     """The values a record's fields can name: Keen accounts, organisation
-    chart nodes, asset categories and licences, objective statuses, document
-    types and folders, measure sources, people, vendors / 3rd parties, risk
-    categories, PESTLE(E) types, lenses and relevance levels, legal
-    register categories, and the accounts and statuses an incident can name."""
+    chart nodes, asset categories, locations and licences, objective
+    statuses, document types and folders, measure sources, people, vendors /
+    3rd parties, risk categories, PESTLE(E) types, lenses and relevance
+    levels, legal register categories, and the accounts and statuses an
+    incident can name."""
     scope, path, section, _ = _CHOICES[name]
     tools._needs(scope)
     params: dict[str, Any] = {}

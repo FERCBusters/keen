@@ -44,7 +44,7 @@ Operator-configured SSO, SMTP and storage endpoints have separate transport path
 
 ## Secrets and redaction
 
-Credentials saved for integrations are encrypted with `KEEN_INTEGRATION_SECRET_KEY`. TOTP uses its separate MFA encryption key. These keys live outside the database and must be protected and backed up. Encryption protects a database copy without its keys; a running application with the keys can decrypt the credentials it needs.
+Credentials saved for integrations, and licence codes, are encrypted with `KEEN_INTEGRATION_SECRET_KEY`. TOTP uses its separate MFA encryption key. These keys live outside the database and must be protected and backed up. Encryption protects a database copy without its keys; a running application with the keys can decrypt the credentials it needs.
 
 The shared ingestion path redacts recognised secret keys in structured payloads and text artifacts, and applies secret redaction to event summary fields. Effectiveness-metric submissions receive the same redaction, and optional event-data masking, in their stored text fields and payload copy. The audit trail omits authorisation codes and state from sign-in callbacks. URL userinfo and recognised secret query/fragment parameters are removed from displayed URLs.
 

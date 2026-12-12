@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { page, settle } from './support/page-fixture.mjs';
+import { assetDetail } from './support/isms-register-fixture.mjs';
 
 const hostile = '<img src=x onerror=alert(1)>';
 const controls = [{ id: 'c1', ref: 'A1', title: 'Access' }];
@@ -43,6 +44,8 @@ async function detail(
       if (u.pathname === '/api/v1/isms/legal-register') return { items: [], total: 0 };
       if (u.pathname.startsWith('/api/v1/stories')) return { items: [] };
       if (u.pathname.startsWith('/api/v1/incidents')) return { items: [] };
+      // An asset page lists the people its asset can be assigned to.
+      if (u.pathname === '/api/v1/isms/people') return { items: [] };
       if (sources && u.pathname === '/api/v1/sources')
         return { items: [{ source: 'jira', label: 'Jira' }] };
       if (risks && u.pathname === '/api/v1/risks') {
@@ -67,8 +70,10 @@ async function sample(ui, posted, buttonId) {
   ui.el(buttonId).click();
   await settle(() => ui.document.getElementById('entityAuditSampleSelect')?.value === 'au1');
   ui.document.getElementById('entityAuditSampleSubmit').click();
-  await settle(() => posted.length === 1);
-  return posted[0].body;
+  // Opening a record marks its notifications read; that post is no sample.
+  const samples = () => posted.filter((p) => !p.path.startsWith('/api/v1/me/inbox/'));
+  await settle(() => samples().length === 1);
+  return samples()[0].body;
 }
 
 test('effectiveness metric entry shows its value against the parent measure target', async (t) => {
@@ -405,17 +410,17 @@ test("a detail page link opens only the page's own tabs", async (t) => {
 });
 
 test('assets show classification, owners and risk counts', async (t) => {
-  const row = {
-    id: 'x1',
-    asset: hostile + 'Payroll',
+  const row = assetDetail('x1', hostile + 'Payroll', {
     category: { name: 'Data' },
+    category_name: 'Data',
     subcategory_name: 'PII',
     license: 'Proprietary',
+    license_name: '',
     owner_org_node: { name: 'Finance' },
     risk_count: 3,
     controls,
     clauses: [],
-  };
+  });
   const { ui, posted } = await detail(t, 'isms-asset', {
     path: '/api/v1/isms/assets/x1',
     row,
@@ -430,7 +435,13 @@ test('assets show classification, owners and risk counts', async (t) => {
   assert.equal(body.entity_type, 'isms_asset');
   const reader = await detail(t, 'isms-asset', {
     path: '/api/v1/isms/assets/x1',
-    row: { id: 'x1', name: 'Laptop' },
+    // Without a category or subcategory each shows a dash.
+    row: assetDetail('x1', 'Laptop', {
+      asset: undefined,
+      category: null,
+      category_name: '',
+      subcategory_name: '',
+    }),
     swot: true,
     me: { can_view_isms: true },
   });
@@ -465,7 +476,7 @@ test('an asset lists its risks to risk readers among its related items', async (
   };
   const { ui } = await detail(t, 'isms-asset', {
     path: '/api/v1/isms/assets/x1',
-    row: { id: 'x1', name: 'Linode account', risk_count: 1 },
+    row: assetDetail('x1', 'Linode account', { risk_count: 1 }),
     swot: true,
     risks: [risk],
     me: { can_view_isms: true, can_view_risks: true },
@@ -501,7 +512,7 @@ test('an asset lists its risks to risk readers among its related items', async (
 
   const none = await detail(t, 'isms-asset', {
     path: '/api/v1/isms/assets/x1',
-    row: { id: 'x1', name: 'Spare laptop' },
+    row: assetDetail('x1', 'Spare laptop'),
     swot: true,
     risks: [],
     me: { can_view_isms: true, can_manage_risks: true },
@@ -541,7 +552,10 @@ test("each ISMS record's Comments tab loads that record's threads", async (t) =>
     ['isms-document', '/api/v1/isms/documents/x1', 'document', 'isms_document'],
   ];
   for (const [name, path, prefix, type] of records) {
-    const row = { id: 'x1', links: [] };
+    const row =
+      name === 'isms-asset'
+        ? assetDetail('x1', 'Asset', { category: null })
+        : { id: 'x1', links: [] };
     const { ui } = await detail(t, name, { path, row, swot: true });
     const comments = (c) => c.url.startsWith('/api/v1/comments/entities/');
     assert.equal(ui.calls.filter(comments).length, 0, name);

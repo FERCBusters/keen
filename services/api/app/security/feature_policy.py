@@ -68,6 +68,9 @@ def requirements(route, params=None, query=None):
             "isms-legal-items": "legal_register",
         }
         needed.update(personal[p] for p in parts if p in personal)
+        # Assets are assigned to People records.
+        if "assignments" in parts:
+            needed.add("people")
         section = SECTION_FEATURES.get(query.get("section"))
         if section:
             needed.add(section)

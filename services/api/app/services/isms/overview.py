@@ -20,6 +20,7 @@ from app.db.models import (
     IsmsMeeting,
     IsmsObjective,
     IsmsOrgNode,
+    IsmsVendor,
     RiskAsset,
     User,
 )
@@ -28,6 +29,8 @@ from app.services.features import SECTION_FEATURES
 from app.services.frameworks import framework_parameter
 
 from .access import can_manage_isms, can_read_isms
+from .asset_alerts import assigned_units
+from .assets import locations_out
 from .common import _clean_isms_section
 from .constants import APP_SOURCE_TYPES, DOCUMENT_TYPES, OBJECTIVE_STATUSES
 from .metric_values import _effectiveness_metric_sources_out
@@ -121,6 +124,13 @@ def isms_meta(*, framework: str, section: str | None, user: User, db: Session):
         )
         payload["asset_categories"] = _asset_categories_out(db)
         payload["licenses"] = [_license_out(row) for row in licenses]
+        payload["asset_locations"] = locations_out(db)
+        # The asset form names the supplying vendor while the register is on.
+        if features.enabled("vendors"):
+            payload["vendors"] = [
+                {"id": str(row.id), "name": row.name}
+                for row in db.query(IsmsVendor).order_by(func.lower(IsmsVendor.name))
+            ]
 
     if wants("objectives", "documents", "org", "assets", "effectiveness", "meetings"):
         controls = (
@@ -156,6 +166,7 @@ def isms_meta(*, framework: str, section: str | None, user: User, db: Session):
         "assets": "assets",
         "asset_categories": "assets",
         "licenses": "assets",
+        "asset_locations": "assets",
         "access_control_matrix": "access_control",
         "effectiveness_measures": "effectiveness",
         "effectiveness_metric_entries": "effectiveness",
@@ -240,7 +251,10 @@ def isms_summary(*, framework: str, section: str | None, user: User, db: Session
             .limit(1000)
             .all()
         )
-        payload["assets"] = [_asset_out(db, row, fw) for row in assets]
+        assigned = assigned_units(db, [row.id for row in assets])
+        payload["assets"] = [
+            _asset_out(db, row, fw, assigned=assigned.get(row.id, 0)) for row in assets
+        ]
 
     if wants("access"):
         access_control_matrix = (

@@ -85,6 +85,9 @@ REVIEWED_EMBEDS = {
         "section rows"
     ),
     "services/isms/overview.py:isms_summary -> _meeting_out": "section rows",
+    "services/isms/assets.py:locations_out -> _location_out": (
+        "the locations listed are the answer's own rows"
+    ),
     "services/isms/serializers.py:_effectiveness_measure_out -> _metric_entry_out": (
         "a measure's own latest results, without their submitted payloads"
     ),

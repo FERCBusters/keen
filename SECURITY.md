@@ -93,6 +93,7 @@ Design notes: [docs/security/authorisation.md](docs/security/authorisation.md).
 - A person's quiz answers and scores reach only that person, as the quiz allows, and the people who manage the quiz. Results for anyone else are shown only for closed, fully graded rounds of at least three people, without names, answers or the options people chose.
 - A record's comment threads reach only accounts that can read the record, in its Comments tab, the Comments page, My comments, the bell's count and outbound webhooks alike. Starting a thread needs `comment.create`; a reply comes only from the thread's author or someone who answers for the record (an administrator, a manager of its area or an account the record names); deleting a thread needs `comment.delete`. Deleting a record deletes its threads.
 - An account sees and marks only its own notifications, and only for records it can open. A notification email is queued only if its recipient could open the record at that time.
+- A licence code reaches only ISMS managers, one request at a time, and each read is recorded in the licence's history. ISMS readers learn only that a code is recorded, and MCP connections neither read nor set one.
 - A disabled feature rejects its operational routes, for administrators too.
 - A feature the deployment turns off (`KEEN_FEATURE_<KEY>=false`) stays off, with the features under it, whatever Administration → Features records.
 
@@ -102,6 +103,7 @@ Design notes: [docs/security/authorisation.md](docs/security/authorisation.md).
 - Evidence statistics (totals, controls with evidence, per-control counts and dates) can count diary entries a reader cannot open. An `events.read` holder can therefore infer that a record was linked to a control, and roughly when.
 - Anomalies disclose source names and hourly event counts to `anomaly.read` holders who do not hold `events.read`. Grant it to people who may know how busy each source is.
 - Choosing an organisation role as a risk's owner or a quiz's audience gives its current members access. Review a role's members when you choose it.
+- Every ISMS manager, risk managers included, can read every licence code. Record a code in Keen only where that group may hold it.
 - Readers who know who sat a small quiz round can narrow down its members' scores from its average.
 - Feature switches manage availability and are not confidentiality boundaries. Shared references can stay visible through other enabled features.
 - A notification email carries the record's title and goes to the address the account has when the email is queued. An email-only notification stays marked as read even if its email later fails.
@@ -207,7 +209,7 @@ Design notes: [docs/security/outbound-and-collection.md](docs/security/outbound-
 - HTTPS connections always verify the certificate chain and hostname. No supported option disables this.
 - Built-in HTTP collectors check each destination address, pin connections to the checked addresses, refuse loopback, link-local and other prohibited address classes, and reach private networks only within `KEEN_INGESTION_ALLOWED_CIDRS`. They follow no redirects and use no ambient proxy, and each request has one deadline from connecting to its last byte. Custom API collectors also need an operator-managed host and port allowlist, and run no supplied code.
 - Credentials stay with their connection. A collector sends a credential only to the endpoints that connection names. Saved credentials cannot be read back, and changing where a connection sends them requires them to be supplied again. Request paths cannot step outside the connection's base path.
-- Integration credentials are encrypted at rest with `KEEN_INTEGRATION_SECRET_KEY`, and TOTP secrets with a key of their own, both kept outside the database.
+- Integration credentials and licence codes are encrypted at rest with `KEEN_INTEGRATION_SECRET_KEY`, and TOTP secrets with a key of their own, both kept outside the database.
 - MIDENA diagrams are fetched only from the configured origin with its token, rebuilt by an allowlist SVG sanitiser, and shown only as images.
 - Outbound notification webhooks use the same checked transport. Untrusted text in them cannot form labelled links or mentions, and links take their host from `KEEN_PUBLIC_BASE_URL`.
 - Scheduled HTTP collection runs on a queue and worker of its own, and IMAP on another, apart from internal jobs and mail. Every collection run ends within its time budget and keeps what it stored when it is stopped, and no worker task continues past its time limit.
@@ -253,8 +255,8 @@ Design notes: [docs/security/storage-and-supply-chain.md](docs/security/storage-
 
 - Artifacts carry recorded SHA-256 checksums. Each stored object has its own key, and local and hosted storage refuse to replace an existing object.
 - Objects written by a transaction that does not commit are deleted later by the retention worker, once no record references them.
-- Event views and evidence exports present only collected evidence artifacts. Files attached to comments stay with their comment threads, and files attached to incidents with their incidents.
-- Files attached to comments and incidents pass one set of checks, on count, size and whether each file's content matches its declared type, and every file of a request is checked before any is stored.
+- Event views and evidence exports present only collected evidence artifacts. Files attached to comments stay with their comment threads, and files kept with incidents and assets with their records.
+- Files attached to comments, incidents and assets pass one set of checks, on count, size and whether each file's content matches its declared type, and every file of a request is checked before any is stored.
 
 ### Accepted risks
 

@@ -191,7 +191,8 @@ export async function assuranceRecord(kind) {
       (record?.assets || [])
         .map(
           (a) =>
-            `<p><a href="${esc(withFramework('/isms-asset.html?id=' + encodeURIComponent(a.id), framework))}">${esc(a.name)}</a></p>`,
+            // A person holding several units of an asset shows how many.
+            `<p><a href="${esc(withFramework('/isms-asset.html?id=' + encodeURIComponent(a.id), framework))}">${esc(a.name)}</a>${a.quantity > 1 ? ` <span class="small-muted">× ${esc(a.quantity)}</span>` : ''}</p>`,
         )
         .join('') || '<p class="small-muted mb-0">No assets linked.</p>';
     if (person) {

@@ -18,7 +18,6 @@ from app.db.models import (
     AuditAttendee,
     IsmsOrgNode,
     IsmsPerson,
-    IsmsPersonAsset,
     IsmsPersonAssurance,
     IsmsVendor,
     RiskAsset,
@@ -26,6 +25,10 @@ from app.db.models import (
 )
 from app.services.audit_schedules import end_attendee_mail
 from app.services.isms.access import can_read_isms
+from app.services.isms.asset_stock import (
+    release_person_assets,
+    replace_person_assets,
+)
 from app.services.isms.organisation import require_quiz_authority_for_audience_roles
 from app.services.people import ensure_person_for_user as ensure_person_for_user
 from app.services.people import person_for_user as person_for_user
@@ -199,13 +202,8 @@ def _save_person(db: Session, row: IsmsPerson, payload: PersonInput, user: User)
     row.user_id, row.org_node_id = payload.user_id, payload.org_node_id
     db.add(row)
     db.flush()
-    current = {link.asset_id: link for link in row.assets}
-    for asset_id, link in current.items():
-        if asset_id not in ids:
-            row.assets.remove(link)
-    for asset_id in ids:
-        if asset_id not in current:
-            row.assets.append(IsmsPersonAsset(asset_id=asset_id))
+    # Assets newly listed take one unit each from their stock.
+    replace_person_assets(db, row, ids, actor=user)
     db.commit()
     return (
         db.query(IsmsPerson)
@@ -237,7 +235,8 @@ def delete_person(*, person_id: uuid.UUID, user, db: Session):
         db, user, [row.org_node_id], "delete someone in"
     )
     end_attendee_mail(db, AuditAttendee.person_id == row.id)
-    db.delete(row)
+    # The units they held return to their assets' stock.
+    release_person_assets(db, row, actor=user)
     db.commit()
 
 
@@ -413,8 +412,20 @@ def record_detail(*, db, user, record_id, kind):
     feature_state(db).require("people" if kind == "person" else "vendors")
     row = _row(db, IsmsPerson if kind == "person" else IsmsVendor, record_id)
     result = _person_out(row) if kind == "person" else _vendor_out(row)
-    assets = [link.asset for link in row.assets] if kind == "person" else row.assets
-    result["assets"] = [{"id": str(asset.id), "name": asset.name} for asset in assets]
+    if kind == "person":
+        # The units of each asset the person holds.
+        result["assets"] = [
+            {
+                "id": str(link.asset.id),
+                "name": link.asset.name,
+                "quantity": link.quantity,
+            }
+            for link in row.assets
+        ]
+    else:
+        result["assets"] = [
+            {"id": str(asset.id), "name": asset.name} for asset in row.assets
+        ]
     if kind == "vendor":
         from app.services.cloud_posture import has_posture
 

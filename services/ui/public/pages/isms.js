@@ -30,6 +30,9 @@ import {
   effectivenessMetricThresholdBadgeHtml,
   lookupTab,
   assetHref,
+  loadEntityChangelog,
+  markRecordNotificationsRead,
+  node,
   mountFolderTree,
   FOLDER_ALL as ALL,
   FOLDER_UNFILED as UNFILED,
@@ -55,6 +58,7 @@ let meta = {
   documents: [],
   assets: [],
   asset_categories: [],
+  asset_locations: [],
   licenses: [],
   controls: [],
   clauses: [],
@@ -326,6 +330,7 @@ const rows = {
   org: $('orgRows'),
   assets: $('assetsRows'),
   licenses: $('licensesRows'),
+  locations: $('locationsRows'),
   access: $('accessMatrixRows'),
   effectiveness: $('effectivenessRows'),
   meetings: $('meetingsRows'),
@@ -532,6 +537,8 @@ function hideAllIsmsForms(exceptKind = '') {
   if (assetCategoryCard && exceptKind !== 'assetCategory') assetCategoryCard.style.display = 'none';
   const licenseCard = $('licenseCard');
   if (licenseCard && exceptKind !== 'license') licenseCard.style.display = 'none';
+  const locationCard = $('locationCard');
+  if (locationCard && exceptKind !== 'location') locationCard.style.display = 'none';
   const metricEntryCard = $('metricEntryFormCard');
   if (metricEntryCard && exceptKind !== 'metricEntry') metricEntryCard.style.display = 'none';
 }
@@ -578,6 +585,10 @@ function installIsmsSectionChrome() {
         addHeaderButton(header, {
           html: 'Manage licenses',
           dataset: { 'data-isms-toggle-card': 'licenseCard' },
+        });
+        addHeaderButton(header, {
+          html: 'Manage locations',
+          dataset: { 'data-isms-toggle-card': 'locationCard' },
         });
       }
     }
@@ -657,10 +668,16 @@ function showNewIsmsForm(kind) {
   setTimeout(() => first?.focus?.(), 80);
 }
 
+// The asset matrix's own lists, each in a card of its own.
+const auxCardKinds = {
+  assetCategoryCard: 'assetCategory',
+  licenseCard: 'license',
+  locationCard: 'location',
+};
 function toggleAuxCard(id) {
   const card = $(id);
   const nextVisible = card.style.display === 'none' || card.hidden;
-  if (nextVisible) hideAllIsmsForms(id === 'assetCategoryCard' ? 'assetCategory' : 'license');
+  if (nextVisible) hideAllIsmsForms(auxCardKinds[id]);
   card.hidden = false;
   card.style.display = nextVisible ? '' : 'none';
   if (nextVisible) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -728,26 +745,117 @@ function renderLicenseOptions(targetValue = '') {
   select.innerHTML = opts;
   select.value = licenses().some((l) => String(l.id) === String(cur)) ? cur : '';
 }
+// Where a licence's term or an asset's warranty stands, as a badge once it is
+// due or past; nothing while it is current or has no end.
+function termBadge(term) {
+  if (!term || term.status === 'current') return '';
+  const tone = term.status === 'expired' ? 'danger' : 'warning';
+  return ` <span class="badge text-bg-${tone}">${esc(term.label)}</span>`;
+}
+function termText(l) {
+  if (!l.starts_on && !l.ends_on) return '-';
+  if (!l.ends_on) return `From ${isoDateToDisplay(l.starts_on)}`;
+  const end = isoDateToDisplay(l.ends_on);
+  return l.starts_on ? `${isoDateToDisplay(l.starts_on)} – ${end}` : `Until ${end}`;
+}
+function licenseCodeCell(l) {
+  if (!l.has_code) return '<span class="small-muted">-</span>';
+  // Only managers read a code, one request at a time; each read is recorded.
+  const show = canManage
+    ? ` <button class="btn btn-sm btn-outline-secondary" type="button" data-license-code="${esc(l.id)}">Show</button><div class="mt-1" data-license-code-value="${esc(l.id)}" hidden><code class="user-select-all whitespace-pre-wrap"></code></div>`
+    : '';
+  return `Recorded${show}`;
+}
 function renderLicenses() {
   const items = licenses();
   rows.licenses.innerHTML =
     items
       .map(
-        (l) => `<tr>
+        (l) => `<tr data-license-row="${esc(l.id)}">
     <td class="fw-semibold">${esc(l.name)}</td>
     <td class="wrap small-muted">${esc(shorten(l.description || '', 180) || '-')}</td>
+    <td>${esc(termText(l))}${l.auto_renews ? ' <span class="small-muted">· renews</span>' : ''}${termBadge(l.term)}</td>
+    <td>${licenseCodeCell(l)}</td>
     <td>${Number(l.asset_count || 0)}</td>
-    <td class="text-nowrap no-print"><div class="btn-group btn-group-sm" role="group"><button class="btn btn-outline-primary" type="button" data-license-edit="${esc(l.id)}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit license</span></button><button class="btn btn-outline-danger" type="button" data-license-delete="${esc(l.id)}"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete license</span></button></div></td>
+    <td class="text-nowrap no-print"><div class="btn-group btn-group-sm" role="group"><button class="btn btn-outline-secondary" type="button" data-license-history="${esc(l.id)}"><i class="bi bi-clock-history" aria-hidden="true"></i><span class="visually-hidden">License history</span></button>${canManage ? `<button class="btn btn-outline-primary" type="button" data-license-edit="${esc(l.id)}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit license</span></button><button class="btn btn-outline-danger" type="button" data-license-delete="${esc(l.id)}"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete license</span></button>` : ''}</div></td>
   </tr>`,
       )
-      .join('') || emptyRow(4, 'No licenses yet.');
+      .join('') || emptyRow(6, 'No licenses yet.');
 }
 function resetLicenseForm(item = null) {
   $('licenseId').value = item?.id || '';
   $('licenseName').value = item?.name || '';
   $('licenseDescription').value = item?.description || '';
-  const button = $('saveLicense');
-  if (button) button.textContent = item ? 'Save license' : 'Add license';
+  $('licenseStarts').value = item?.starts_on || '';
+  $('licenseEnds').value = item?.ends_on || '';
+  $('licenseNotice').value = String(item ? item.renewal_notice_days : 30);
+  $('licenseAutoRenews').checked = !!item?.auto_renews;
+  $('licenseCode').value = '';
+  $('licenseClearCode').checked = false;
+  $('licenseClearCode').disabled = !item?.has_code;
+  $('saveLicense').textContent = item ? 'Save license' : 'Add license';
+}
+
+function locations() {
+  return meta.asset_locations;
+}
+function locationButton(kind, id, iconName, label, tone) {
+  return node(
+    'button',
+    { class: `btn btn-outline-${tone}`, type: 'button', [`data-location-${kind}`]: id },
+    node('i', { class: `bi ${iconName}`, 'aria-hidden': 'true' }),
+    node('span', { class: 'visually-hidden' }, label),
+  );
+}
+function renderLocations() {
+  const items = locations();
+  rows.locations.replaceChildren(
+    ...(items.length
+      ? items.map((l) =>
+          node(
+            'tr',
+            {},
+            node('td', { class: 'fw-semibold' }, l.name),
+            node('td', { class: 'wrap small-muted' }, shorten(l.description, 180) || '-'),
+            node('td', {}, String(l.asset_count)),
+            node(
+              'td',
+              { class: 'text-nowrap no-print' },
+              node(
+                'div',
+                { class: 'btn-group btn-group-sm', role: 'group' },
+                locationButton('edit', l.id, 'bi-pencil', 'Edit location', 'primary'),
+                locationButton('delete', l.id, 'bi-trash', 'Delete location', 'danger'),
+              ),
+            ),
+          ),
+        )
+      : [
+          node(
+            'tr',
+            {},
+            node('td', { colspan: '4', class: 'p-4 small-muted' }, 'No locations yet.'),
+          ),
+        ]),
+  );
+}
+function resetLocationForm(item = null) {
+  $('locationId').value = item?.id || '';
+  $('locationName').value = item?.name || '';
+  $('locationDescription').value = item?.description || '';
+  $('saveLocation').textContent = item ? 'Save location' : 'Add location';
+}
+// The asset form's lists of locations, and of vendors while their register is on.
+function placeOptions(select, items) {
+  select.replaceChildren(
+    node('option', { value: '' }, '-'),
+    ...items.map((item) => node('option', { value: item.id }, item.name)),
+  );
+}
+function renderAssetPlaceOptions() {
+  placeOptions($('assetLocation'), locations());
+  $('assetVendorField').hidden = !meta.vendors;
+  placeOptions($('assetVendor'), meta.vendors || []);
 }
 
 function setSelectValues(select, values = []) {
@@ -907,6 +1015,7 @@ function resetForm(kind) {
   if (kind === 'asset') {
     populateAssetCategoryControls();
     renderLicenseOptions();
+    renderAssetPlaceOptions();
   }
   if (kind === 'meeting') {
     resetMeetingExternalLinks();
@@ -1027,6 +1136,21 @@ function populateEditForm(kind, item) {
     $('assetLicense').value = item.license_id || '';
     $('assetOwner').value = item.owner_org_node_id || '';
     $('assetDescription').value = item.description || '';
+    renderAssetPlaceOptions();
+    $('assetStatus').value = item.status;
+    $('assetLocation').value = item.location_id || '';
+    $('assetVendor').value = item.vendor_id || '';
+    $('assetManufacturer').value = item.manufacturer;
+    $('assetModel').value = item.model;
+    $('assetEra').value = item.era;
+    $('assetPurchasedFrom').value = item.purchased_from;
+    $('assetPurchaseDate').value = item.purchase_date || '';
+    $('assetPurchaseReference').value = item.purchase_reference;
+    $('assetPurchaseCost').value = item.purchase_cost ?? '';
+    $('assetPurchaseCurrency').value = item.purchase_currency;
+    $('assetWarranty').value = item.warranty_expires_on || '';
+    $('assetQuantity').value = item.quantity ?? '';
+    $('assetThreshold').value = item.low_stock_threshold ?? '';
     setSelectValues($('assetControls'), itemControls(item));
     setSelectValues($('assetClauses'), itemClauses(item));
   } else if (kind === 'access') {
@@ -1510,24 +1634,42 @@ function renderOrgChart() {
     zoomReset.onclick = () => svg.transition().duration(160).call(zoom.transform, initial);
 }
 
+// An asset's model and where it is held, as one line under its name.
+function assetModelLine(a) {
+  const model = [a.manufacturer, a.model, a.era && `(${a.era})`].filter(Boolean).join(' ');
+  return [model, a.location?.name].filter(Boolean).join(' · ');
+}
+// How many units are left of an asset counted in stock, flagged when they are
+// low or more are assigned than it holds.
+function stockCell(a) {
+  const stock = a.stock;
+  if (!stock) return '<span class="small-muted">-</span>';
+  let flag = '';
+  if (stock.over_allocated) flag = ' <span class="badge text-bg-danger">Over-allocated</span>';
+  else if (stock.low) flag = ' <span class="badge text-bg-warning">Low stock</span>';
+  return `${esc(`${stock.available} of ${stock.quantity} left`)}${flag}`;
+}
 function renderAssets() {
   const items = data.assets;
   setCount('assetsCount', items.length);
   rows.assets.innerHTML =
     items
-      .map(
-        (a) => `<tr data-isms-row="asset">
-    <td class="fw-semibold"><a href="${esc(assetHref(a.id, framework))}">${esc(a.asset)}</a></td>
+      .map((a) => {
+        const line = assetModelLine(a);
+        return `<tr data-isms-row="asset">
+    <td class="fw-semibold"><a href="${esc(assetHref(a.id, framework))}">${esc(a.asset)}</a>${line ? `<div class="small-muted fw-normal">${esc(line)}</div>` : ''}</td>
+    <td><span class="badge ${a.status === 'active' ? 'badge-soft' : 'text-bg-secondary'}">${esc(a.status_label)}</span></td>
     <td>${esc(a.category_name || '-')}</td>
     <td>${esc(a.subcategory_name || '-')}</td>
-    <td>${esc(licenseLabel(a.license_name || a.license))}</td>
+    <td>${esc(licenseLabel(a.license_name || a.license))}${termBadge(a.license_term)}</td>
     <td>${esc(a.owner_org_node?.name || '-')}</td>
+    <td class="text-nowrap">${stockCell(a)}</td>
     <td class="wrap small-muted">${esc(shorten(a.description || '', 160) || '-')}</td>
     <td>${Number(a.risk_count || 0)}</td>
     <td>${controlBadges(a.controls, framework)}</td><td>${clauseBadges(a.clauses, framework)}</td>${actionsHtml('asset', a.id)}
-  </tr>`,
-      )
-      .join('') || emptyRow(11, 'No assets yet.');
+  </tr>`;
+      })
+      .join('') || emptyRow(12, 'No assets yet.');
 }
 
 function accessServiceLabel(item) {
@@ -1887,6 +2029,7 @@ function populateForms() {
     'assetFormCard',
     'assetCategoryCard',
     'licenseCard',
+    'locationCard',
     'accessControlFormCard',
     'meetingFormCard',
   ]) {
@@ -1945,6 +2088,9 @@ function populateForms() {
   renderEffectivenessFormOptions();
   renderLicenseOptions();
   populateAssetCategoryControls();
+  renderAssetPlaceOptions();
+  // Readers open the licences from a notification; only managers change them.
+  $('licenseForm').hidden = !canManage;
 }
 
 // Services are assets, grouped by category, so cloud accounts and projects
@@ -2025,11 +2171,19 @@ onIsmsClick('addAssetSubcategory', async () => {
 });
 
 onIsmsSubmit('licenseForm', async (ev) => {
-  const licenseId = $('licenseId')?.value || '';
+  const licenseId = $('licenseId').value;
   const payload = {
     name: $('licenseName').value,
-    description: $('licenseDescription')?.value || '',
+    description: $('licenseDescription').value,
+    starts_on: $('licenseStarts').value || null,
+    ends_on: $('licenseEnds').value || null,
+    renewal_notice_days: Number($('licenseNotice').value || 0),
+    auto_renews: $('licenseAutoRenews').checked,
   };
+  // A blank code keeps the recorded one; removing it sends an empty code.
+  const code = $('licenseCode').value.trim();
+  if (code) payload.code = code;
+  else if ($('licenseClearCode').checked) payload.code = '';
   if (licenseId) {
     await apiPatch(
       `/api/v1/isms/licenses/${encodeURIComponent(licenseId)}?framework=${encodeURIComponent(framework)}`,
@@ -2041,6 +2195,44 @@ onIsmsSubmit('licenseForm', async (ev) => {
   resetLicenseForm();
   await reloadAfter(licenseId ? 'License updated' : 'License added');
 });
+
+onIsmsSubmit('locationForm', async () => {
+  const locationId = $('locationId').value;
+  const payload = { name: $('locationName').value, description: $('locationDescription').value };
+  if (locationId)
+    await apiPatch(`/api/v1/isms/asset-locations/${encodeURIComponent(locationId)}`, payload);
+  else await apiPost('/api/v1/isms/asset-locations', payload);
+  resetLocationForm();
+  await reloadAfter(locationId ? 'Location updated' : 'Location added');
+});
+
+// Show a licence's code below its row, or hide it again.
+async function toggleLicenseCode(id) {
+  const holder = document.querySelector(`[data-license-code-value="${CSS.escape(id)}"]`);
+  const button = document.querySelector(`[data-license-code="${CSS.escape(id)}"]`);
+  const value = holder.querySelector('code');
+  if (!holder.hidden) {
+    holder.hidden = true;
+    value.textContent = '';
+    button.textContent = 'Show';
+    return;
+  }
+  const result = await apiPost(`/api/v1/isms/licenses/${encodeURIComponent(id)}/code`, {});
+  value.textContent = result.code;
+  holder.hidden = false;
+  button.textContent = 'Hide';
+}
+
+async function showLicenseHistory(id) {
+  const item = licenses().find((l) => String(l.id) === String(id));
+  $('licenseHistoryTitle').textContent = `History of ${item.name}`;
+  $('licenseHistory').hidden = false;
+  await loadEntityChangelog(
+    $('licenseHistoryList'),
+    `/api/v1/isms/license/${encodeURIComponent(id)}/changelog?limit=50`,
+    { empty: 'No changes have been recorded for this licence yet.' },
+  );
+}
 
 function selectedLinkPayload(prefix) {
   return {
@@ -2105,7 +2297,7 @@ function setSectionLoading(section) {
   if (section === 'objectives' && rows.objectives) rows.objectives.innerHTML = emptyRow(9, loading);
   if (section === 'documents' && rows.documents) rows.documents.innerHTML = emptyRow(8, loading);
   if (section === 'org' && rows.org) rows.org.innerHTML = emptyRow(8, loading);
-  if (section === 'assets' && rows.assets) rows.assets.innerHTML = emptyRow(11, loading);
+  if (section === 'assets' && rows.assets) rows.assets.innerHTML = emptyRow(12, loading);
   if (section === 'access' && rows.access) rows.access.innerHTML = emptyRow(3, loading);
   if (section === 'effectiveness' && rows.effectiveness)
     rows.effectiveness.innerHTML = emptyRow(8, loading);
@@ -2132,6 +2324,7 @@ function renderSection(section) {
   }
   if (section === 'assets') {
     renderLicenses();
+    renderLocations();
     renderAssets();
     return;
   }
@@ -2383,6 +2576,12 @@ onIsmsSubmit('orgForm', async (ev) => {
   );
 });
 
+// A number field's value, or null when it is blank.
+function numberOrNull(id) {
+  const raw = $(id).value.trim();
+  return raw === '' ? null : Number(raw);
+}
+
 onIsmsSubmit('assetForm', async (ev) => {
   const editingId = ev.target.dataset.editingId || null;
   await saveIsms(
@@ -2394,6 +2593,21 @@ onIsmsSubmit('assetForm', async (ev) => {
       license_id: $('assetLicense').value || null,
       owner_org_node_id: $('assetOwner').value || null,
       description: $('assetDescription').value,
+      status: $('assetStatus').value,
+      location_id: $('assetLocation').value || null,
+      // The vendor stays as it is while the vendor register is off.
+      ...(meta.vendors ? { vendor_id: $('assetVendor').value || null } : {}),
+      manufacturer: $('assetManufacturer').value,
+      model: $('assetModel').value,
+      era: $('assetEra').value,
+      purchased_from: $('assetPurchasedFrom').value,
+      purchase_date: $('assetPurchaseDate').value || null,
+      purchase_reference: $('assetPurchaseReference').value,
+      purchase_cost: numberOrNull('assetPurchaseCost'),
+      purchase_currency: $('assetPurchaseCurrency').value,
+      warranty_expires_on: $('assetWarranty').value || null,
+      quantity: numberOrNull('assetQuantity'),
+      low_stock_threshold: numberOrNull('assetThreshold'),
       ...selectedLinkPayload('asset'),
     },
     editingId,
@@ -2518,6 +2732,10 @@ document.addEventListener('click', async (ev) => {
   const cancelBtn = ev.target.closest?.('[data-isms-cancel-edit]');
   const licenseEditBtn = ev.target.closest?.('[data-license-edit]');
   const licenseDeleteBtn = ev.target.closest?.('[data-license-delete]');
+  const licenseCodeBtn = ev.target.closest?.('[data-license-code]');
+  const licenseHistoryBtn = ev.target.closest?.('[data-license-history]');
+  const locationEditBtn = ev.target.closest?.('[data-location-edit]');
+  const locationDeleteBtn = ev.target.closest?.('[data-location-delete]');
   const removeMeetingLinkBtn = ev.target.closest?.('[data-remove-meeting-link]');
   const effectivenessRecordBtn = ev.target.closest?.('[data-effectiveness-record]');
   const moveDocumentBtn = ev.target.closest?.('[data-doc-move]');
@@ -2561,6 +2779,36 @@ document.addEventListener('click', async (ev) => {
         sampleBtn.getAttribute('data-audit-sample-entity'),
         sampleBtn.getAttribute('data-isms-id'),
       );
+      return;
+    }
+    if (licenseCodeBtn) {
+      await toggleLicenseCode(licenseCodeBtn.getAttribute('data-license-code'));
+      return;
+    }
+    if (licenseHistoryBtn) {
+      await showLicenseHistory(licenseHistoryBtn.getAttribute('data-license-history'));
+      return;
+    }
+    if (locationEditBtn) {
+      const id = locationEditBtn.getAttribute('data-location-edit');
+      resetLocationForm(locations().find((l) => String(l.id) === String(id)));
+      $('locationName').focus();
+      return;
+    }
+    if (locationDeleteBtn) {
+      const id = locationDeleteBtn.getAttribute('data-location-delete');
+      const item = locations().find((l) => String(l.id) === String(id));
+      if (
+        !(await confirmAction({
+          title: `Delete ${item.name}`,
+          message: 'Delete this location? A location that holds assets cannot be deleted.',
+          confirmLabel: 'Delete',
+        }))
+      )
+        return;
+      await apiDelete(`/api/v1/isms/asset-locations/${encodeURIComponent(id)}`);
+      resetLocationForm();
+      await reloadAfter('Location deleted');
       return;
     }
     if (licenseEditBtn) {
@@ -2611,6 +2859,20 @@ document.addEventListener('click', async (ev) => {
   }
 });
 
+function showLicense(id) {
+  markRecordNotificationsRead('license', id);
+  hideAllIsmsForms('license');
+  const card = $('licenseCard');
+  card.hidden = false;
+  card.style.display = '';
+  const item = licenses().find((l) => String(l.id) === String(id));
+  if (!item) return;
+  const row = document.querySelector(`[data-license-row="${CSS.escape(String(id))}"]`);
+  row.classList.add('table-warning');
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (canManage) resetLicenseForm(item);
+}
+
 async function activateInitialTab() {
   const params = new URLSearchParams(window.location.search);
   const edit = params.get('edit');
@@ -2636,6 +2898,9 @@ async function activateInitialTab() {
     const item = findItem(kind, id);
     if (item) populateEditForm(kind, item);
   }
+  // A licence's page: the asset matrix's licences, with that licence marked.
+  const licenseId = params.get('license');
+  if (licenseId) showLicense(licenseId);
   if (recordId) {
     window.setTimeout(() => showMetricEntryForm(recordId), 180);
   } else if (measureId) {

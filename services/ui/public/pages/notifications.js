@@ -19,6 +19,8 @@ const ICONS = {
   measure_outside: 'bi-graph-down-arrow',
   anomaly_opened: 'bi-activity',
   anomaly_correlated: 'bi-diagram-3',
+  license_expiring: 'bi-key',
+  asset_stock_low: 'bi-box-seam',
 };
 const $ = (suffix) => document.getElementById(`inbox-${suffix}`);
 let items = [],

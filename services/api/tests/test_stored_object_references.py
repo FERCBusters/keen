@@ -53,5 +53,6 @@ def test_every_stored_object_column_keeps_its_objects():
         ("artifacts", "storage_uri"),
         ("audits", "final_report_storage_uri"),
         ("incident_attachments", "storage_uri"),
+        ("isms_asset_attachments", "storage_uri"),
     } <= columns
     assert _unchecked(columns, SOURCE) == []

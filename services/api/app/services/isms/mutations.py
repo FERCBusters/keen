@@ -36,7 +36,7 @@ from app.db.models import (
 from .common import _clause_by_ref_or_id, _control_by_ref_or_id
 from .constants import MEETING_LINK_TYPES
 from .link_diary import remove_entity_link_diary, sync_entity_link_diary
-from .schemas import AssetPayload, IsmsLinksPayload, LicensePayload, MeetingLinkPayload
+from .schemas import AssetPayload, IsmsLinksPayload, MeetingLinkPayload
 
 
 def _asset_name_from_payload(payload: AssetPayload) -> str:
@@ -176,17 +176,6 @@ def _license_from_payload(
     return None
 
 
-def _apply_license_payload(row: IsmsLicense, payload: LicensePayload) -> None:
-    """Set the fields the payload names; an update leaves the others as they
-    are, as PATCH does elsewhere."""
-    fields = payload.model_fields_set
-    if row.name is None or "name" in fields:
-        row.name = clean_text(payload.name, max_len=256, required=True, label="license")
-    if row.description is None or "description" in fields:
-        row.description = clean_text(payload.description, max_len=12000)
-    row.updated_at = _utcnow()
-
-
 def org_node_or_400(db: Session, node_id: uuid.UUID | None) -> uuid.UUID | None:
     """Return the id of a stored organisation chart node, refusing any other."""
     if node_id is not None and db.get(IsmsOrgNode, node_id) is None:
@@ -194,11 +183,15 @@ def org_node_or_400(db: Session, node_id: uuid.UUID | None) -> uuid.UUID | None:
     return node_id
 
 
-def asset_or_404(db: Session, asset_id: str | uuid.UUID) -> RiskAsset:
+def asset_or_404(
+    db: Session, asset_id: str | uuid.UUID, *, lock: bool = False
+) -> RiskAsset:
+    """The asset named, locked for a change to its stock when ``lock`` asks."""
     aid = asset_id if isinstance(asset_id, uuid.UUID) else _try_uuid(str(asset_id))
     if not aid:
         raise DomainError(status_code=400, detail="asset_id must be a UUID")
-    row = db.query(RiskAsset).filter(RiskAsset.id == aid).one_or_none()
+    query = db.query(RiskAsset).filter(RiskAsset.id == aid)
+    row = (query.with_for_update() if lock else query).one_or_none()
     if not row:
         raise DomainError(status_code=404, detail="Asset not found")
     return row

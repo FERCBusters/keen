@@ -41,7 +41,22 @@ const meta = {
     },
     { id: 'cat2', name: 'Hardware', subcategories: [{ id: 'sub3', name: 'Laptops' }] },
   ],
-  licenses: [{ id: 'l1', name: 'Enterprise', description: 'Per user', asset_count: 1 }],
+  licenses: [
+    {
+      id: 'l1',
+      name: 'Enterprise',
+      description: 'Per user',
+      asset_count: 1,
+      has_code: true,
+      starts_on: '2026-01-01',
+      ends_on: '2026-12-31',
+      auto_renews: true,
+      renewal_notice_days: 60,
+      term: { status: 'due', days: 20, label: 'Renews in 20 days' },
+    },
+  ],
+  asset_locations: [{ id: 'loc1', name: 'Head office', description: 'Level 3', asset_count: 1 }],
+  vendors: [{ id: 'v1', name: 'Dell' }],
   controls: [{ id: 'c1', ref: 'A.5.1', title: 'Policies' }],
   clauses: [{ id: 'k1', ref: '5.1', title: 'Leadership' }],
 };
@@ -97,8 +112,33 @@ const records = () => ({
       subcategory_id: 'sub2',
       license_id: 'l1',
       license_name: 'Enterprise',
+      license_term: { status: 'due', days: 20, label: 'Renews in 20 days' },
       owner_org_node_id: 'n1',
       description: 'Primary database',
+      status: 'maintenance',
+      status_label: 'In maintenance',
+      manufacturer: 'Dell',
+      model: 'R750',
+      era: '2022',
+      location: { id: 'loc1', name: 'Head office' },
+      location_id: 'loc1',
+      vendor_id: 'v1',
+      purchased_from: 'Reseller',
+      purchase_date: '2022-03-04',
+      purchase_reference: 'PO-9',
+      purchase_cost: '9999.00',
+      purchase_currency: 'AUD',
+      warranty_expires_on: '2025-03-04',
+      quantity: 4,
+      low_stock_threshold: 1,
+      stock: {
+        quantity: 4,
+        assigned: 3,
+        available: 1,
+        threshold: 1,
+        low: true,
+        over_allocated: false,
+      },
       controls: [],
       clauses: [],
     },
@@ -171,7 +211,7 @@ async function isms(t, tab, options = {}) {
     return answer ?? { id: 'new1', ...(body instanceof FormData ? {} : body) };
   };
   const ui = await page(t, 'isms', {
-    query: '&tab=' + tab,
+    query: '&tab=' + tab + (options.query || ''),
     me: options.me || { is_admin: true },
     confirm: (asked) => {
       prompts.push(asked);
@@ -181,11 +221,14 @@ async function isms(t, tab, options = {}) {
       window.d3 = d3;
     },
     get: async (u) => {
-      if (u.pathname === '/api/v1/isms/meta') return structuredClone(meta);
+      if (u.pathname === '/api/v1/isms/meta')
+        return structuredClone((options.meta || ((m) => m))(structuredClone(meta)));
       if (u.pathname === '/api/v1/isms/summary')
         return { framework: 'A', counts: {}, ...(options.records || ((r) => r))(records()) };
       if (u.pathname === '/api/v1/isms/document-folders') return structuredClone(folders);
       if (u.pathname === '/api/v1/isms/people') return { items: structuredClone(people) };
+      const answer = options.get?.(u);
+      if (answer) return answer;
       throw new Error('Unexpected GET ' + u);
     },
     post: record('POST'),
@@ -498,9 +541,26 @@ test('an asset takes its category, subcategory, licence and owner', async (t) =>
   ui.select('assetCategory', 'cat2');
   assert.deepEqual(options('assetSubcategory'), ['Laptops']);
 
+  assert.deepEqual(options('assetLocation'), ['-', 'Head office']);
+  assert.deepEqual(options('assetVendor'), ['-', 'Dell']);
+
   ui.el('assetName').value = 'Laptop fleet';
   ui.select('assetLicense', 'l1');
   ui.select('assetOwner', 'n1');
+  ui.select('assetStatus', 'retired');
+  ui.select('assetLocation', 'loc1');
+  ui.select('assetVendor', 'v1');
+  ui.el('assetManufacturer').value = 'Lenovo';
+  ui.el('assetModel').value = 'T14';
+  ui.el('assetEra').value = 'Gen 3';
+  ui.el('assetPurchasedFrom').value = 'Shop';
+  ui.el('assetPurchaseDate').value = '2024-05-06';
+  ui.el('assetPurchaseReference').value = 'INV-1';
+  ui.el('assetPurchaseCost').value = '1234.5';
+  ui.el('assetPurchaseCurrency').value = 'AUD';
+  ui.el('assetWarranty').value = '2027-05-06';
+  ui.el('assetQuantity').value = '20';
+  ui.el('assetThreshold').value = ' ';
   ui.submit('assetForm');
   await ui.statusIs('ISMS asset created');
   assert.deepEqual(ui.writes()[0], {
@@ -513,18 +573,77 @@ test('an asset takes its category, subcategory, licence and owner', async (t) =>
       license_id: 'l1',
       owner_org_node_id: 'n1',
       description: '',
+      status: 'retired',
+      location_id: 'loc1',
+      vendor_id: 'v1',
+      manufacturer: 'Lenovo',
+      model: 'T14',
+      era: 'Gen 3',
+      purchased_from: 'Shop',
+      purchase_date: '2024-05-06',
+      purchase_reference: 'INV-1',
+      purchase_cost: 1234.5,
+      purchase_currency: 'AUD',
+      warranty_expires_on: '2027-05-06',
+      quantity: 20,
+      low_stock_threshold: null,
       controls: [],
       clauses: [],
     },
   });
 
-  // Editing restores the saved category and subcategory, not the first ones.
+  // The matrix shows the asset's model, location, status, licence term and stock.
+  const row = ui.el('assetsRows').querySelector('tr');
+  assert.match(row.textContent, /Dell R750 \(2022\) · Head office/);
+  assert.match(row.textContent, /In maintenance/);
+  assert.match(row.textContent, /Renews in 20 days/);
+  assert.match(row.textContent, /1 of 4 left\s*Low stock/);
+
+  // Editing restores the saved values, not the first ones.
   ui.click('[data-isms-edit="asset"][data-isms-id="a1"]');
   assert.deepEqual(
-    ['assetName', 'assetCategory', 'assetSubcategory', 'assetLicense', 'assetOwner'].map(
-      (id) => ui.el(id).value,
-    ),
-    ['Database', 'cat1', 'sub2', 'l1', 'n1'],
+    [
+      'assetName',
+      'assetCategory',
+      'assetSubcategory',
+      'assetLicense',
+      'assetOwner',
+      'assetStatus',
+      'assetLocation',
+      'assetVendor',
+      'assetManufacturer',
+      'assetModel',
+      'assetEra',
+      'assetPurchasedFrom',
+      'assetPurchaseDate',
+      'assetPurchaseReference',
+      'assetPurchaseCost',
+      'assetPurchaseCurrency',
+      'assetWarranty',
+      'assetQuantity',
+      'assetThreshold',
+    ].map((id) => ui.el(id).value),
+    [
+      'Database',
+      'cat1',
+      'sub2',
+      'l1',
+      'n1',
+      'maintenance',
+      'loc1',
+      'v1',
+      'Dell',
+      'R750',
+      '2022',
+      'Reseller',
+      '2022-03-04',
+      'PO-9',
+      '9999.00',
+      'AUD',
+      '2025-03-04',
+      '4',
+      '1',
+    ],
   );
 });
 
@@ -552,19 +671,39 @@ test('categories and licences are managed in their own cards', async (t) => {
   ui.click('[data-isms-toggle-card="licenseCard"]');
   assert.equal(ui.el('licenseCard').style.display, '');
   assert.equal(ui.el('assetCategoryCard').style.display, 'none');
-  assert.match(ui.el('licensesRows').textContent, /Enterprise\s*Per user\s*1/);
+  assert.match(
+    ui.el('licensesRows').textContent,
+    /Enterprise\s*Per user\s*.*2026.*2026.*· renews\s*Renews in 20 days\s*Recorded\s*Show\s*1/,
+  );
   ui.click('[data-license-edit="l1"]');
   assert.deepEqual(
-    ['licenseId', 'licenseName', 'licenseDescription'].map((id) => ui.el(id).value),
-    ['l1', 'Enterprise', 'Per user'],
+    [
+      'licenseId',
+      'licenseName',
+      'licenseDescription',
+      'licenseStarts',
+      'licenseEnds',
+      'licenseNotice',
+      'licenseCode',
+    ].map((id) => ui.el(id).value),
+    ['l1', 'Enterprise', 'Per user', '2026-01-01', '2026-12-31', '60', ''],
   );
+  assert.equal(ui.el('licenseAutoRenews').checked, true);
+  assert.equal(ui.el('licenseClearCode').disabled, false);
   assert.equal(ui.el('saveLicense').textContent, 'Save license');
   ui.el('licenseName').value = 'Enterprise seat';
+  ui.el('licenseCode').value = ' NEW-KEY ';
+  ui.submit('licenseForm');
+  await ui.statusIs('License updated');
+  ui.click('[data-license-edit="l1"]');
+  ui.el('licenseClearCode').checked = true;
   ui.submit('licenseForm');
   await ui.statusIs('License updated');
   ui.click('[data-license-delete="l1"]');
   await ui.statusIs('License deleted');
+  assert.equal(ui.el('licenseClearCode').disabled, true);
   ui.el('licenseName').value = 'Open source';
+  ui.el('licenseNotice').value = '';
   ui.submit('licenseForm');
   await ui.statusIs('License added');
 
@@ -576,16 +715,271 @@ test('categories and licences are managed in their own cards', async (t) => {
       [
         'PATCH',
         '/api/v1/isms/licenses/l1?framework=A',
-        { name: 'Enterprise seat', description: 'Per user' },
+        {
+          name: 'Enterprise seat',
+          description: 'Per user',
+          starts_on: '2026-01-01',
+          ends_on: '2026-12-31',
+          renewal_notice_days: 60,
+          auto_renews: true,
+          code: 'NEW-KEY',
+        },
+      ],
+      [
+        'PATCH',
+        '/api/v1/isms/licenses/l1?framework=A',
+        {
+          name: 'Enterprise',
+          description: 'Per user',
+          starts_on: '2026-01-01',
+          ends_on: '2026-12-31',
+          renewal_notice_days: 60,
+          auto_renews: true,
+          code: '',
+        },
       ],
       ['DELETE', '/api/v1/isms/licenses/l1?framework=A', null],
-      ['POST', '/api/v1/isms/licenses?framework=A', { name: 'Open source', description: '' }],
+      [
+        'POST',
+        '/api/v1/isms/licenses?framework=A',
+        {
+          name: 'Open source',
+          description: '',
+          starts_on: null,
+          ends_on: null,
+          renewal_notice_days: 0,
+          auto_renews: false,
+        },
+      ],
     ],
   );
   assert.deepEqual(
     ui.prompts.map((p) => p.title),
     ['Delete Enterprise'],
   );
+});
+
+test('a licence code is shown on request, and its history is listed', async (t) => {
+  const ui = await isms(t, 'assets', {
+    respond: (method, u) => (u.pathname.endsWith('/code') ? { code: 'KEY-<123>' } : undefined),
+    get: (u) =>
+      u.pathname === '/api/v1/isms/license/l1/changelog'
+        ? { items: [{ summary: 'Licence code viewed', changes: [] }] }
+        : null,
+  });
+  await settle(() => ui.el('assetsRows').textContent.includes('Database'));
+  ui.click('[data-isms-toggle-card="licenseCard"]');
+  const holder = ui.document.querySelector('[data-license-code-value="l1"]');
+  assert.equal(holder.hidden, true);
+  ui.click('[data-license-code="l1"]');
+  await settle(() => !holder.hidden);
+  assert.equal(holder.querySelector('code').textContent, 'KEY-<123>');
+  assert.equal(holder.querySelector('img'), null);
+  assert.equal(ui.document.querySelector('[data-license-code="l1"]').textContent, 'Hide');
+  ui.click('[data-license-code="l1"]');
+  await settle(() => holder.hidden);
+  assert.equal(holder.querySelector('code').textContent, '');
+  assert.equal(ui.document.querySelector('[data-license-code="l1"]').textContent, 'Show');
+  assert.deepEqual(ui.writes(), [
+    { method: 'POST', url: '/api/v1/isms/licenses/l1/code', body: {} },
+  ]);
+
+  ui.click('[data-license-history="l1"]');
+  await settle(() => /Licence code viewed/.test(ui.el('licenseHistoryList').textContent));
+  assert.equal(ui.el('licenseHistory').hidden, false);
+  assert.equal(ui.el('licenseHistoryTitle').textContent, 'History of Enterprise');
+  assert.ok(ui.calls.some((c) => c.url === '/api/v1/isms/license/l1/changelog?limit=50'));
+});
+
+test("a notification opens its licence among the asset matrix's licences", async (t) => {
+  const ui = await isms(t, 'assets', { query: '&license=l1' });
+  await settle(() => ui.el('licenseCard').style.display === '');
+  const row = ui.document.querySelector('[data-license-row="l1"]');
+  assert.ok(row.classList.contains('table-warning'));
+  assert.equal(ui.el('licenseName').value, 'Enterprise');
+  assert.deepEqual(ui.writes(), [
+    { method: 'POST', url: '/api/v1/me/inbox/records/license/l1/read', body: {} },
+  ]);
+
+  // Readers see the licences and their codes' presence, never their actions.
+  const reader = await isms(t, 'assets', { query: '&license=l1', me: { can_view_isms: true } });
+  await settle(() => reader.el('licenseCard').style.display === '');
+  assert.equal(reader.el('licenseForm').hidden, true);
+  assert.equal(reader.document.querySelector('[data-license-edit]'), null);
+  assert.equal(reader.document.querySelector('[data-license-code]'), null);
+  assert.match(reader.el('licensesRows').textContent, /Recorded/);
+  assert.equal(reader.el('licenseName').value, '');
+
+  // A licence that has gone opens the list with nothing marked.
+  const gone = await isms(t, 'assets', { query: '&license=l9' });
+  await settle(() => gone.el('licenseCard').style.display === '');
+  assert.equal(gone.document.querySelector('.table-warning'), null);
+});
+
+test('locations are added, renamed and deleted in their own card', async (t) => {
+  const ui = await isms(t, 'assets', { confirm: true });
+  await settle(() => ui.el('assetsRows').textContent.includes('Database'));
+  ui.click('[data-isms-toggle-card="locationCard"]');
+  assert.equal(ui.el('locationCard').style.display, '');
+  const cells = [...ui.el('locationsRows').querySelectorAll('td')].map((td) => td.textContent);
+  assert.deepEqual(cells.slice(0, 3), ['Head office', 'Level 3', '1']);
+  ui.click('[data-location-edit="loc1"]');
+  assert.deepEqual(
+    ['locationId', 'locationName', 'locationDescription'].map((id) => ui.el(id).value),
+    ['loc1', 'Head office', 'Level 3'],
+  );
+  assert.equal(ui.el('saveLocation').textContent, 'Save location');
+  ui.el('locationName').value = 'Sydney office';
+  ui.submit('locationForm');
+  await ui.statusIs('Location updated');
+  assert.equal(ui.el('saveLocation').textContent, 'Add location');
+  ui.el('locationName').value = 'Store room';
+  ui.submit('locationForm');
+  await ui.statusIs('Location added');
+  ui.click('[data-location-delete="loc1"]');
+  await ui.statusIs('Location deleted');
+  assert.deepEqual(
+    ui.writes().map((w) => [w.method, w.url, w.body]),
+    [
+      [
+        'PATCH',
+        '/api/v1/isms/asset-locations/loc1',
+        { name: 'Sydney office', description: 'Level 3' },
+      ],
+      ['POST', '/api/v1/isms/asset-locations', { name: 'Store room', description: '' }],
+      ['DELETE', '/api/v1/isms/asset-locations/loc1', null],
+    ],
+  );
+  assert.deepEqual(
+    ui.prompts.map((p) => p.title),
+    ['Delete Head office'],
+  );
+
+  // A declined delete sends nothing, and an empty list says so.
+  const kept = await isms(t, 'assets', {
+    confirm: false,
+    meta: (m) => ({
+      ...m,
+      asset_locations: [{ id: 'loc1', name: 'Garage', description: '', asset_count: 0 }],
+    }),
+  });
+  await settle(() => kept.el('assetsRows').textContent.includes('Database'));
+  assert.deepEqual(
+    [...kept.el('locationsRows').querySelectorAll('td')].slice(0, 3).map((td) => td.textContent),
+    ['Garage', '-', '0'],
+  );
+  kept.click('[data-location-delete="loc1"]');
+  await settle(() => kept.prompts.length === 1);
+  assert.deepEqual(kept.writes(), []);
+  const none = await isms(t, 'assets', { meta: (m) => ({ ...m, asset_locations: [] }) });
+  await settle(() => none.el('assetsRows').textContent.includes('Database'));
+  assert.equal(none.el('locationsRows').textContent, 'No locations yet.');
+  // With the vendor register on and no vendor chosen, the asset names none.
+  await none.add('asset', 'assetFormCard');
+  none.el('assetName').value = 'Badge';
+  none.submit('assetForm');
+  await none.statusIs('ISMS asset created');
+  assert.equal(none.writes()[0].body.vendor_id, null);
+});
+
+test('the matrix flags over-allocated stock and lapsed terms, and leaves out an absent vendor register', async (t) => {
+  const lapsed = { status: 'expired', days: -2, label: 'Expired' };
+  const ui = await isms(t, 'assets', {
+    meta: (m) => ({
+      ...m,
+      vendors: undefined,
+      licenses: [
+        { ...m.licenses[0], starts_on: null, auto_renews: false, term: lapsed },
+        {
+          id: 'l2',
+          name: 'Trial',
+          description: '',
+          asset_count: 0,
+          has_code: false,
+          starts_on: '2026-02-01',
+          ends_on: null,
+          auto_renews: false,
+          renewal_notice_days: 30,
+          term: null,
+        },
+        {
+          id: 'l3',
+          name: 'Annual',
+          description: '',
+          asset_count: 0,
+          has_code: false,
+          starts_on: null,
+          ends_on: '2027-02-01',
+          auto_renews: false,
+          renewal_notice_days: 30,
+          term: { status: 'current', days: 400, label: 'Current' },
+        },
+      ],
+    }),
+    records: (r) => ({
+      ...r,
+      assets: [
+        {
+          ...r.assets[0],
+          status: 'active',
+          status_label: 'Active',
+          manufacturer: '',
+          model: '',
+          era: '',
+          location: null,
+          license_term: lapsed,
+          stock: {
+            quantity: 1,
+            assigned: 2,
+            available: 0,
+            threshold: null,
+            low: false,
+            over_allocated: true,
+          },
+        },
+        {
+          ...r.assets[0],
+          id: 'a2',
+          asset: 'Kiosk',
+          status: 'active',
+          status_label: 'Active',
+          manufacturer: 'HP',
+          model: '',
+          era: '',
+          location: null,
+          license_term: null,
+          stock: {
+            quantity: 5,
+            assigned: 1,
+            available: 4,
+            threshold: 1,
+            low: false,
+            over_allocated: false,
+          },
+        },
+      ],
+    }),
+  });
+  await settle(() => ui.el('assetsRows').textContent.includes('Kiosk'));
+  const [first, second] = ui.el('assetsRows').querySelectorAll('tr');
+  assert.match(first.textContent, /0 of 1 left\s*Over-allocated/);
+  assert.match(first.textContent, /Enterprise\s*Expired/);
+  assert.equal(first.querySelector('td').querySelector('div'), null);
+  assert.match(second.textContent, /4 of 5 left/);
+  assert.doesNotMatch(second.textContent, /Low stock|Over-allocated/);
+  assert.equal(second.querySelector('td').querySelector('div').textContent, 'HP');
+  ui.click('[data-isms-toggle-card="licenseCard"]');
+  const terms = [...ui.el('licensesRows').querySelectorAll('tr')].map(
+    (row) => row.querySelectorAll('td')[2].textContent,
+  );
+  assert.deepEqual(terms, ['Until 2026-12-31 Expired', 'From 2026-02-01', 'Until 2027-02-01']);
+
+  await ui.add('asset', 'assetFormCard');
+  assert.equal(ui.el('assetVendorField').hidden, true);
+  ui.el('assetName').value = 'Badge';
+  ui.submit('assetForm');
+  await ui.statusIs('ISMS asset created');
+  assert.equal('vendor_id' in ui.writes()[0].body, false);
 });
 
 // --- Access control matrix -----------------------------------------------------------

@@ -40,31 +40,51 @@ _CHANGE_FIELD_LABELS = {
     "approved_by": "Approved by",
     "approved_by_user_id": "Approved by",
     "asset": "Asset",
+    "assignments": "Assigned to",
+    "attachment": "File",
+    "attachments": "Files",
     "attendees": "Attendees",
+    "auto_renews": "Renews automatically",
     "apologies": "Apologies",
     "completion_method": "Completion method",
     "completion_target_date": "Completion target date",
     "controls": "Linked controls",
     "clauses": "Linked clauses",
+    "code_viewed_by": "Code viewed by",
     "description": "Description",
     "dismissal": "Dismissed as",
     "document_type": "Document type",
     "documents": "Documents",
     "end_time": "End time",
+    "ends_on": "Ends",
+    "era": "Era",
     "evaluation_method": "Evaluation method",
     "external_url": "External URL",
     "filename": "Uploaded file",
     "goal": "Goal",
+    "has_code": "Licence code recorded",
     "license": "License",
     "license_id": "License",
     "license_name": "License",
     "links": "Supporting links",
+    "location": "Location",
+    "location_id": "Location",
+    "low_stock_threshold": "Low-stock threshold",
+    "manufacturer": "Manufacturer",
     "metric": "Metric",
+    "model": "Model",
     "node_type": "Node type",
     "org_node": "Organisation chart node",
     "owner_org_node": "Owner",
     "owner_org_node_id": "Owner",
     "people": "People",
+    "purchase_cost": "Purchase cost",
+    "purchase_currency": "Purchase currency",
+    "purchase_date": "Purchase date",
+    "purchase_reference": "Purchase order or invoice",
+    "purchased_from": "Purchased from",
+    "quantity": "Quantity",
+    "renewal_notice_days": "Renewal notice (days)",
     "requirement": "Requirement",
     "resource_requirements_text": "Resource requirements text",
     "resource_users": "Resource users",
@@ -83,6 +103,7 @@ _CHANGE_FIELD_LABELS = {
     "roles": "Roles",
     "role_org_node_ids": "Roles",
     "start_time": "Start time",
+    "starts_on": "Starts",
     "status": "Status",
     "value": "Value",
     "latest_threshold_status": "Latest value against target",
@@ -138,6 +159,9 @@ _CHANGE_FIELD_LABELS = {
     "title": "Title",
     "type": "Type",
     "upstream_url": "Upstream guidance URL",
+    "vendor": "Vendor",
+    "vendor_id": "Vendor",
+    "warranty_expires_on": "Warranty ends",
 }
 
 _ENTITY_LABELS = {
@@ -257,6 +281,8 @@ def _summarize(entity_type: str, action: str, changes: list[dict[str, Any]]) -> 
         return f"{label} created"
     if action == "deleted":
         return f"{label} deleted"
+    if action == "code_viewed":
+        return f"{label} code viewed"
     # An update with no changes is never recorded, so there is always a change.
     names = [str(c.get("label") or c.get("field")) for c in changes[:4]]
     suffix = "" if len(changes) <= 4 else f" and {len(changes) - 4} more"

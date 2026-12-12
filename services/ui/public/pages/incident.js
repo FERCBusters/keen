@@ -20,11 +20,11 @@ import {
   setRichTextEditorValue,
   syncRichTextEditor,
   renderRichTextContent,
-  safeExternalHref,
-  icon,
 } from '/app.js';
 import { chosenIds, controlsOnly, fillCatalogueSelect } from '/pages/catalogue-options.js';
 import { statusBadge } from '/pages/incident-related.js';
+import { addLinkRow, editLinks, formLinks, linkList } from '/pages/outside-links.js';
+import { chosenFiles, renderFiles } from '/pages/record-files.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -69,29 +69,7 @@ function renderDetails() {
   );
   $('smesView').replaceChildren(...badges(incident.smes));
   $('othersView').replaceChildren(...badges(incident.others));
-  $('linksView').replaceChildren(
-    incident.links.length
-      ? node(
-          'ul',
-          { class: 'mb-0' },
-          ...incident.links.map((link) =>
-            node(
-              'li',
-              {},
-              node(
-                'a',
-                {
-                  href: safeExternalHref(link.url) || '#',
-                  target: '_blank',
-                  rel: 'noopener noreferrer',
-                },
-                link.title || link.url,
-              ),
-            ),
-          ),
-        )
-      : node('span', { class: 'small-muted' }, 'No links recorded.'),
-  );
+  $('linksView').replaceChildren(linkList(incident.links));
   $('edit').hidden = !incident.can_edit;
   $('deleteIncident').hidden = !incident.can_delete;
 }
@@ -239,76 +217,29 @@ $('candidates').addEventListener('click', async (ev) => {
 
 // --- Attachments ---------------------------------------------------------------
 
-// The most files one upload takes; the server checks it too.
-const MAX_FILES = 10;
-
-function sizeText(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-}
-
-function attachmentNode(file) {
-  // A download link only to a path on this Keen; the name is shown as text.
-  const href = localPath(file.download_url);
-  const name = file.filename || 'attachment';
-  return node(
-    'li',
-    { class: 'list-group-item d-flex justify-content-between align-items-center gap-2' },
-    node(
-      'div',
-      { class: 'text-break' },
-      href
-        ? node('a', { class: 'mono', href }, icon('bi-paperclip'), ` ${name}`)
-        : node('span', { class: 'mono' }, name),
-      node(
-        'div',
-        { class: 'small-muted' },
-        `${sizeText(file.size_bytes)} · added by ${file.uploaded_by || 'a removed account'} · ${fmtTs(file.uploaded_at)}`,
-      ),
-    ),
-    incident.can_edit
-      ? node(
-          'button',
-          {
-            class: 'btn btn-sm btn-outline-danger',
-            type: 'button',
-            'data-remove-attachment': file.id,
-            'data-attachment-name': name,
-            'aria-label': `Remove ${name}`,
-          },
-          'Remove',
-        )
-      : null,
-  );
-}
-
 function renderAttachments() {
   const files = incident.attachments;
-  $('attachmentList').replaceChildren(
-    files.length
-      ? node('ul', { class: 'list-group' }, ...files.map(attachmentNode))
-      : node('p', { class: 'small-muted mb-0' }, 'No files attached.'),
-  );
+  renderFiles($('attachmentList'), files, { canEdit: incident.can_edit });
   $('attachmentCount').textContent = files.length ? String(files.length) : '';
   $('attachmentForm').hidden = !incident.can_edit;
 }
 
 $('attachmentForm').addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const chosen = [...$('attachmentFiles').files];
-  if (!chosen.length) return;
-  if (chosen.length > MAX_FILES) {
-    fail(new Error(`Attach up to ${MAX_FILES} files at a time.`));
+  let data;
+  try {
+    data = chosenFiles($('attachmentFiles'));
+  } catch (error) {
+    fail(error);
     return;
   }
-  const data = new FormData();
-  for (const file of chosen) data.append('attachments', file, file.name);
+  if (!data) return;
+  const count = data.getAll('attachments').length;
   $('attachSubmit').disabled = true;
   try {
     apply(await apiPostForm(`${base}/attachments?${fw}`, data));
     $('attachmentFiles').value = '';
-    toast($('status'), chosen.length === 1 ? 'File attached.' : 'Files attached.', 'success');
+    toast($('status'), count === 1 ? 'File attached.' : 'Files attached.', 'success');
   } catch (error) {
     fail(error);
   } finally {
@@ -427,61 +358,6 @@ function options(select, rows, { blank = null, chosen = [] } = {}) {
   );
 }
 
-function addLinkRow(title = '', url = '') {
-  const row = node(
-    'div',
-    { class: 'row g-2 align-items-start', 'data-link-row': '' },
-    node(
-      'div',
-      { class: 'col-12 col-lg-5' },
-      node('input', {
-        class: 'form-control form-control-sm',
-        'data-link-title': '',
-        'aria-label': 'Link title',
-        placeholder: 'Link title',
-        maxlength: '256',
-      }),
-    ),
-    node(
-      'div',
-      { class: 'col-12 col-lg-6' },
-      node('input', {
-        class: 'form-control form-control-sm',
-        'data-link-url': '',
-        'aria-label': 'Link address',
-        type: 'url',
-        placeholder: 'https://',
-        maxlength: '2048',
-      }),
-    ),
-    node(
-      'div',
-      { class: 'col-12 col-lg-1 text-lg-end' },
-      node(
-        'button',
-        { class: 'btn btn-sm btn-outline-danger', type: 'button', 'data-remove-link': '' },
-        'Remove',
-      ),
-    ),
-  );
-  row.querySelector('[data-link-title]').value = title;
-  row.querySelector('[data-link-url]').value = url;
-  $('linkRows').append(row);
-}
-
-function formLinks() {
-  return [...$('linkRows').querySelectorAll('[data-link-row]')]
-    .map((row) => ({
-      title: row.querySelector('[data-link-title]').value.trim(),
-      url: row.querySelector('[data-link-url]').value.trim(),
-    }))
-    .filter((link) => link.title || link.url)
-    .map((link) => {
-      if (!link.url) throw new Error('Each link needs an address.');
-      return link;
-    });
-}
-
 async function openForm() {
   try {
     meta ||= await apiGet('/api/v1/incidents/meta');
@@ -505,9 +381,7 @@ async function openForm() {
   options($('others'), users, { chosen: ids(incident.others) });
   initRichTextEditors($('incidentForm'));
   setRichTextEditorValue('notes', incident.notes);
-  $('linkRows').replaceChildren();
-  for (const link of incident.links) addLinkRow(link.title, link.url);
-  if (!incident.links.length) addLinkRow();
+  editLinks($('linkRows'), incident.links);
   $('incidentForm').hidden = false;
   $('title').focus();
 }
@@ -516,15 +390,12 @@ $('edit').addEventListener('click', openForm);
 $('cancelEdit').addEventListener('click', () => {
   $('incidentForm').hidden = true;
 });
-$('addLink').addEventListener('click', () => addLinkRow());
-$('linkRows').addEventListener('click', (ev) => {
-  ev.target.closest('[data-remove-link]')?.closest('[data-link-row]').remove();
-});
+$('addLink').addEventListener('click', () => addLinkRow($('linkRows')));
 $('incidentForm').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   let links;
   try {
-    links = formLinks();
+    links = formLinks($('linkRows'));
   } catch (error) {
     fail(error);
     return;

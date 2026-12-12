@@ -9,13 +9,14 @@ file or deleting the incident queues the stored object for the retention
 worker, which keeps an object while any record references it.
 """
 
+import dataclasses
 import hashlib
 import uuid
 
 import pytest
 from app.api.routes import incidents as routes
 from app.db.models import EntityChangelog, IncidentAttachment, IncidentPerson
-from app.services import attachments
+from app.services import attachments, record_files
 from app.services import incidents as service
 from app.services.evidence_retention import object_referenced
 from mosp.services import features
@@ -255,7 +256,7 @@ def test_size_limits_are_inclusive_and_shared_with_comments(world, files, monkey
 
 
 def test_an_incident_holds_a_bounded_number_of_files(world, files, monkeypatch):
-    monkeypatch.setattr(service, "MAX_INCIDENT_ATTACHMENTS", 2)
+    monkeypatch.setattr(service, "FILES", dataclasses.replace(service.FILES, limit=2))
     assert files.attach(files.manager, ("a.pdf", PDF, "application/pdf")).status_code
     refused = files.attach(
         files.manager,
@@ -338,7 +339,7 @@ def test_a_storage_failure_names_no_location(world, files, monkeypatch):
     def unavailable(bucket, key):
         raise OSError(f"cannot open {bucket}/{key} with secret-token")
 
-    monkeypatch.setattr(service, "get_object_stream", unavailable)
+    monkeypatch.setattr(record_files, "get_object_stream", unavailable)
     failed = files.manager.get(f"{files.base}/attachments/{row.id}/download")
     assert (failed.status_code, failed.json()) == (
         502,
@@ -377,7 +378,7 @@ def test_an_incident_deleted_while_files_are_stored_takes_none(
     """Files are stored before the incident is locked; the incident is read
     again under the lock, and what was stored for the refused request is
     queued for deletion."""
-    store = service.put_file
+    store = record_files.put_file
 
     def storing(*args, **kwargs):
         stored = store(*args, **kwargs)
@@ -388,7 +389,7 @@ def test_an_incident_deleted_while_files_are_stored_takes_none(
         world.db.commit()
         return stored
 
-    monkeypatch.setattr(service, "put_file", storing)
+    monkeypatch.setattr(record_files, "put_file", storing)
     refused = files.attach(files.manager, ("report.pdf", PDF, "application/pdf"))
     assert (refused.status_code, refused.json()["detail"]) == (
         404,

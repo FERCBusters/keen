@@ -1,8 +1,10 @@
 """Every attachment is checked by one shared helper.
 
-Posts on evidence threads and incidents take attachments under one set of
-rules: how many files, how large, and whether each file's content is of the
-type it declares (``app.services.attachments``). A module that read uploaded
+Posts on evidence threads, incidents and assets take attachments under one
+set of rules: how many files, how large, and whether each file's content is
+of the type it declares (``app.services.attachments``). Records that keep
+files of their own hand their uploads to the shared store
+(``app.services.record_files.store``), which checks them with that helper. A module that read uploaded
 files itself, or kept its own list of file signatures, would drift from those
 rules, and the copy that drifts is the one that admits a file the others
 refuse. These contracts refuse such a module anywhere in the API, and prove
@@ -40,6 +42,16 @@ def _imports_upload(tree: ast.AST) -> bool:
     )
 
 
+def _shared_store(call: ast.Call) -> bool:
+    """A call of ``record_files.store``, which checks what it is handed."""
+    func = call.func
+    return (
+        isinstance(func, ast.Attribute)
+        and func.attr == "store"
+        and getattr(func.value, "id", None) == "record_files"
+    )
+
+
 def _offences(tree: ast.AST, label: str, *, adapter: bool = False) -> set[str]:
     """Where a module checks or reads uploaded files without the shared helper.
 
@@ -63,7 +75,7 @@ def _offences(tree: ast.AST, label: str, *, adapter: bool = False) -> set[str]:
             found.add(f"{label}:{node.lineno} keeps file signatures")
         if isinstance(node, ast.Call):
             name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
-            uses_helper |= name == "checked_attachments"
+            uses_helper |= name == "checked_attachments" or _shared_store(node)
             # An Upload is read through its ``read`` callable.
             if handles_uploads and name == "read":
                 found.add(f"{label}:{node.lineno} reads an upload itself")
@@ -98,6 +110,17 @@ def test_the_detector_finds_a_hand_rolled_check():
         "        keep(staged)\n"
     )
     assert _offences(ast.parse(shared), "good") == set()
+    handed_on = (
+        "from mosp.services.uploads import Upload\n"
+        "def attach(files: list[Upload]):\n"
+        "    return record_files.store(db, FILES, owner, files)\n"
+    )
+    assert _offences(ast.parse(handed_on), "kept") == set()
+    # Another module's store is no shared check.
+    elsewhere = handed_on.replace("record_files.store", "boxes.store")
+    assert _offences(ast.parse(elsewhere), "boxes") == {
+        "boxes takes uploads without checked_attachments"
+    }
     # An adapter passes uploads on, but never reads one itself.
     assert _offences(ast.parse(hand_rolled), "route", adapter=True) == {
         "route:4 reads an upload itself",
@@ -120,7 +143,12 @@ def test_no_module_checks_or_reads_attachments_but_the_shared_helper():
             takers.add(label)
     assert sorted(offences) == []
     # The record kinds that take attachments today: a new one joins the check.
-    assert takers == {"services/comments/threads.py", "services/incidents.py"}
+    assert takers == {
+        "services/comments/threads.py",
+        "services/incidents.py",
+        "services/isms/assets.py",
+        "services/record_files.py",
+    }
 
 
 def _upload(name: str, data: bytes, content_type: str):

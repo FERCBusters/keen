@@ -27,8 +27,11 @@ const person = () => ({
   user_id: 'u1',
   org_node_id: 'o1',
   org_node: 'Security team',
-  asset_ids: ['as1'],
-  assets: [{ id: 'as1', name: 'Payroll DB' }],
+  asset_ids: ['as1', 'as2'],
+  assets: [
+    { id: 'as1', name: 'Payroll DB', quantity: 1 },
+    { id: 'as2', name: 'Yubikey', quantity: 2 },
+  ],
   assurances: [
     {
       id: 'as-1',
@@ -160,7 +163,8 @@ test('arrow, Home and End keys move between the visible record tabs', async (t) 
 test('a tab named in the address opens when it is visible, and the default opens otherwise', async (t) => {
   const assets = await record(t, 'person', { search: '?id=pe1&tab=assets' });
   assert.equal(activeTab(assets.ui), 'tab-assets');
-  assert.equal(assets.ui.el('recordAssets').textContent, 'Payroll DB');
+  // A person holding several units of an asset shows how many.
+  assert.equal(assets.ui.el('recordAssets').textContent, 'Payroll DBYubikey × 2');
   // Posture is hidden without evidence access, so assurance opens instead.
   const posture = await record(t, 'person', { search: '?id=pe1&tab=posture' });
   assert.equal(activeTab(posture.ui), 'tab-assurance');
@@ -287,7 +291,7 @@ test('without the assets feature a save keeps the linked assets', async (t) => {
   assert.equal(ui.el('personAssets').parentElement.hidden, true);
   submit(ui, 'personForm');
   await settle(() => sent.length === 1);
-  assert.deepEqual(sent[0][2].asset_ids, ['as1']);
+  assert.deepEqual(sent[0][2].asset_ids, ['as1', 'as2']);
 });
 
 test('a new person saved without the assets feature links no assets', async (t) => {

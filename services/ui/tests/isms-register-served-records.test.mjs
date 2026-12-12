@@ -85,14 +85,22 @@ test('assets show their owner, and licences without a description show a dash', 
     [...ui.el('assetsRows').querySelectorAll('tr')[row].querySelectorAll('td')].map(
       (cell) => cell.textContent,
     );
-  assert.deepEqual(cells(0).slice(0, 5), ['Payroll', 'Data', 'Databases', '-', 'Finance <ops>']);
-  assert.deepEqual(cells(1).slice(4, 5), ['-']);
+  assert.deepEqual(cells(0).slice(0, 7), [
+    'Payroll',
+    'Active',
+    'Data',
+    'Databases',
+    '-',
+    'Finance <ops>',
+    '-',
+  ]);
+  assert.deepEqual(cells(1).slice(5, 6), ['-']);
   const licences = [...ui.el('licensesRows').querySelectorAll('tr')].map((row) =>
-    [...row.querySelectorAll('td')].slice(0, 3).map((cell) => cell.textContent.trim()),
+    [...row.querySelectorAll('td')].slice(0, 5).map((cell) => cell.textContent.trim()),
   );
   assert.deepEqual(licences, [
-    ['Internal use', '-', '2'],
-    ['Apache-2.0', 'Open source', '0'],
+    ['Internal use', '-', '-', '-', '2'],
+    ['Apache-2.0', 'Open source', '-', '-', '0'],
   ]);
   // A category without subcategories says so in the category card.
   const categories = [...ui.el('assetCategoryList').querySelectorAll('.border')].map((card) =>

@@ -29,6 +29,7 @@
     </div>
 
     <div id="status" class="alert alert-info" style="display:none;" role="status"></div>
+    <div id="assetAlerts"></div>
 
     <ul class="nav nav-tabs mb-3 no-print" id="assetTabs" role="tablist">
       <li class="nav-item" role="presentation"><button class="nav-link active" id="assetDetailsTab" data-bs-toggle="tab" data-bs-target="#assetDetailsPane" type="button" role="tab">Details</button></li>
@@ -44,6 +45,40 @@
               <div class="card">
                 <div class="card-header fw-bold">Description</div>
                 <div id="assetDescription" class="card-body whitespace-pre-wrap small-muted">Loading</div>
+              </div>
+              <div class="card" id="assetAssignmentsCard" data-feature="people">
+                <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-bold">Assigned to</span><span class="small-muted" id="assetStockSummary"></span></div>
+                <div class="card-body">
+                  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Person</th><th>Units</th><th>Since</th><th>Notes</th><th class="no-print"><span class="visually-hidden">Actions</span></th></tr></thead><tbody id="assetAssignments"></tbody></table></div>
+                  <form id="assignmentForm" class="row g-2 align-items-end mt-3 no-print" hidden>
+                    <div class="col-12 col-lg-4"><label class="form-label" for="assignmentPerson">Person</label><select class="form-select" id="assignmentPerson" required></select></div>
+                    <div class="col-4 col-lg-2"><label class="form-label" for="assignmentQuantity">Units</label><input class="form-control" id="assignmentQuantity" type="number" min="1" step="1" value="1" required/></div>
+                    <div class="col-8 col-lg-2"><label class="form-label" for="assignmentDate">Since</label><input class="form-control" id="assignmentDate" type="date"/></div>
+                    <div class="col-12 col-lg-4"><label class="form-label" for="assignmentNotes">Notes</label><input class="form-control" id="assignmentNotes" maxlength="512" placeholder="Serial numbers or asset tags"/></div>
+                    <div class="col-12"><button class="btn btn-primary" type="submit" id="saveAssignment">Assign</button></div>
+                  </form>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-header fw-bold">Files</div>
+                <div class="card-body">
+                  <div id="assetFiles" class="mb-3"></div>
+                  <form id="assetFileForm" class="no-print" hidden>
+                    <label for="assetFileInput" class="form-label">Attach files, such as purchase orders and receipts</label>
+                    <input id="assetFileInput" class="form-control" type="file" name="attachments" multiple required>
+                    <div><button class="btn btn-primary mt-2" type="submit" id="assetFileSubmit">Attach</button></div>
+                  </form>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-bold">Links</span><button class="btn btn-sm btn-outline-primary no-print" id="editAssetLinks" type="button" hidden>Edit links</button></div>
+                <div class="card-body">
+                  <div id="assetLinks"></div>
+                  <form id="assetLinksForm" class="vstack gap-2 no-print" hidden>
+                    <div class="vstack gap-2" id="assetLinkRows"></div>
+                    <div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary" id="addAssetLink" type="button">Add link</button><button class="btn btn-sm btn-primary" type="submit">Save links</button><button class="btn btn-sm btn-outline-secondary" id="cancelAssetLinks" type="button">Cancel</button></div>
+                  </form>
+                </div>
               </div>
               <div class="card">
                 <div class="card-header fw-bold">Linked controls and clauses</div>
@@ -61,10 +96,22 @@
               <div class="card-header fw-bold">Asset details</div>
               <div class="card-body">
                 <dl class="row mb-0">
+                  <dt class="col-sm-5">Status</dt><dd class="col-sm-7" id="assetStatus">-</dd>
                   <dt class="col-sm-5">Category</dt><dd class="col-sm-7" id="assetCategory">-</dd>
                   <dt class="col-sm-5">Subcategory</dt><dd class="col-sm-7" id="assetSubcategory">-</dd>
+                  <dt class="col-sm-5">Manufacturer</dt><dd class="col-sm-7" id="assetManufacturer">-</dd>
+                  <dt class="col-sm-5">Model</dt><dd class="col-sm-7" id="assetModel">-</dd>
+                  <dt class="col-sm-5">Era</dt><dd class="col-sm-7" id="assetEra">-</dd>
                   <dt class="col-sm-5">License</dt><dd class="col-sm-7" id="assetLicense">-</dd>
                   <dt class="col-sm-5">Owner</dt><dd class="col-sm-7" id="assetOwner">-</dd>
+                  <dt class="col-sm-5">Location</dt><dd class="col-sm-7" id="assetLocation">-</dd>
+                  <dt class="col-sm-5">Vendor</dt><dd class="col-sm-7" id="assetVendor">-</dd>
+                  <dt class="col-sm-5">Stock</dt><dd class="col-sm-7" id="assetStock">-</dd>
+                  <dt class="col-sm-5">Purchased from</dt><dd class="col-sm-7" id="assetPurchasedFrom">-</dd>
+                  <dt class="col-sm-5">Purchase date</dt><dd class="col-sm-7" id="assetPurchaseDate">-</dd>
+                  <dt class="col-sm-5">Order or invoice</dt><dd class="col-sm-7" id="assetPurchaseReference">-</dd>
+                  <dt class="col-sm-5">Cost</dt><dd class="col-sm-7" id="assetPurchaseCost">-</dd>
+                  <dt class="col-sm-5">Warranty ends</dt><dd class="col-sm-7" id="assetWarranty">-</dd>
                   <dt class="col-sm-5">Risks</dt><dd class="col-sm-7" id="assetRiskCount">-</dd>
                   <dt class="col-sm-5">Updated</dt><dd class="col-sm-7" id="assetUpdated">-</dd>
                 </dl>

@@ -6,10 +6,13 @@ import uuid
 from datetime import date as date_type
 from datetime import datetime
 from datetime import time as time_type
-from typing import Any
+from decimal import Decimal
+from typing import Any, Literal
 
 from mosp.security.urls import external_url as validate_external_url
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.services.outside_links import UrlPayload
 
 
 class IsmsLinksPayload(BaseModel):
@@ -54,6 +57,12 @@ class OrgNodePayload(IsmsLinksPayload):
     relationship_type: str | None = Field(default="member", max_length=32)
 
 
+# The most outside links one asset keeps.
+MAX_ASSET_URLS = 50
+# The most units an asset, or one person's assignment, counts.
+MAX_UNITS = 1_000_000
+
+
 class AssetPayload(IsmsLinksPayload):
     asset: str | None = Field(default=None, max_length=256)
     category_id: uuid.UUID | None = None
@@ -64,6 +73,39 @@ class AssetPayload(IsmsLinksPayload):
     license_name: str | None = Field(default=None, max_length=256)
     owner_org_node_id: uuid.UUID | None = None
     description: str | None = Field(default=None, max_length=20000)
+    status: Literal["active", "maintenance", "retired", "disposed"] | None = None
+    manufacturer: str | None = Field(default=None, max_length=256)
+    model: str | None = Field(default=None, max_length=256)
+    era: str | None = Field(default=None, max_length=64)
+    location_id: uuid.UUID | None = None
+    vendor_id: uuid.UUID | None = None
+    purchased_from: str | None = Field(default=None, max_length=256)
+    purchase_date: date_type | None = None
+    purchase_reference: str | None = Field(default=None, max_length=128)
+    purchase_cost: Decimal | None = Field(
+        default=None, ge=0, max_digits=14, decimal_places=2
+    )
+    purchase_currency: str | None = Field(default=None, max_length=3)
+    warranty_expires_on: date_type | None = None
+    # A null quantity leaves the asset out of stock counting.
+    quantity: int | None = Field(default=None, ge=0, le=MAX_UNITS)
+    low_stock_threshold: int | None = Field(default=None, ge=0, le=MAX_UNITS)
+    # Outside pages about the asset; a list replaces the asset's links.
+    links: list[UrlPayload] | None = Field(default=None, max_length=MAX_ASSET_URLS)
+
+
+class AssetLocationPayload(BaseModel):
+    name: str | None = Field(default=None, max_length=256)
+    description: str | None = Field(default=None, max_length=12000)
+
+
+class AssetAssignmentPayload(BaseModel):
+    """The units of an asset one person holds, from a date, with a note."""
+
+    model_config = ConfigDict(extra="forbid")
+    quantity: int = Field(default=1, ge=1, le=MAX_UNITS)
+    assigned_on: date_type | None = None
+    notes: str = Field(default="", max_length=512)
 
 
 class AssetCategoryPayload(BaseModel):
@@ -79,6 +121,13 @@ class AssetSubcategoryPayload(BaseModel):
 class LicensePayload(BaseModel):
     name: str | None = Field(default=None, max_length=256)
     description: str | None = Field(default=None, max_length=12000)
+    # A new licence code; "" removes the recorded one, and leaving it out
+    # keeps it. Keen never sends a code back except to reveal it.
+    code: str | None = Field(default=None, max_length=4096)
+    starts_on: date_type | None = None
+    ends_on: date_type | None = None
+    auto_renews: bool | None = None
+    renewal_notice_days: int | None = Field(default=None, ge=0, le=365)
 
 
 class AccessControlMatrixPayload(BaseModel):

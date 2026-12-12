@@ -16,6 +16,8 @@ from app.db.models import (
     ControlItem,
     FrameworkClause,
     IsmsAccessControlMatrixEntry,
+    IsmsAssetLocation,
+    IsmsAssetUrl,
     IsmsDocument,
     IsmsEffectivenessMeasure,
     IsmsEffectivenessMeasureSecret,
@@ -27,6 +29,8 @@ from app.db.models import (
     IsmsMeetingPerson,
     IsmsObjective,
     IsmsOrgNode,
+    IsmsPerson,
+    IsmsPersonAsset,
     Quiz,
     RiskAsset,
     RiskAssetSubcategory,
@@ -35,9 +39,20 @@ from app.db.models import (
 )
 from app.services import record_types
 from app.services.control_refs import control_reference
+from app.services.outside_links import links_of
+from app.services.schedules import today_for_schedule
 
+from .asset_alerts import assigned_units, license_term, stock, warranty_term
 from .constants import EFFECTIVENESS_METRIC_OTHER_SOURCE_TYPE
 from .metric_values import threshold_status
+from .schemas import MAX_ASSET_URLS
+
+ASSET_STATUS_LABELS = {
+    "active": "Active",
+    "maintenance": "In maintenance",
+    "retired": "Retired",
+    "disposed": "Disposed",
+}
 
 
 def _user_summary(u: User | None) -> dict[str, Any] | None:
@@ -228,10 +243,17 @@ def _asset_categories_out(db: Session) -> list[dict[str, Any]]:
 
 
 def _license_out(row: IsmsLicense) -> dict[str, Any]:
+    """A licence as readers list it: whether a code is recorded, never the code."""
     out: dict[str, Any] = {
         "id": str(row.id),
         "name": row.name,
         "description": row.description or "",
+        "has_code": bool(row.code_encrypted),
+        "starts_on": iso_or_none(row.starts_on),
+        "ends_on": iso_or_none(row.ends_on),
+        "auto_renews": row.auto_renews,
+        "renewal_notice_days": row.renewal_notice_days,
+        "term": license_term(row, today_for_schedule()),
         "created_at": iso_or_none(row.created_at),
         "updated_at": iso_or_none(row.updated_at),
         "display": row.name,
@@ -240,11 +262,34 @@ def _license_out(row: IsmsLicense) -> dict[str, Any]:
     return out
 
 
+def _location_out(row: IsmsAssetLocation, asset_count: int) -> dict[str, Any]:
+    return {
+        "id": str(row.id),
+        "name": row.name,
+        "description": row.description,
+        "asset_count": asset_count,
+        "created_at": iso_or_none(row.created_at),
+        "updated_at": iso_or_none(row.updated_at),
+    }
+
+
 def _asset_out(
-    db: Session, row: RiskAsset, framework: str, *, include_links: bool = True
+    db: Session,
+    row: RiskAsset,
+    framework: str,
+    *,
+    include_links: bool = True,
+    assigned: int | None = None,
 ) -> dict[str, Any]:
+    """An asset as lists and pages show it. ``assigned``, the units assigned
+    to people, is read for an asset counted in stock unless a list read it
+    for all its assets at once."""
     category = row.category
     subcategory = row.subcategory
+    today = today_for_schedule()
+    if assigned is None and row.quantity is not None:
+        assigned = assigned_units(db, [row.id]).get(row.id, 0)
+    level = stock(row, assigned or 0)
     out = {
         "id": str(row.id),
         # ISMS pages read `asset` and the risk pages `name`; both are the
@@ -270,12 +315,56 @@ def _asset_out(
             str(row.owner_org_node_id) if row.owner_org_node_id else None
         ),
         "description": row.description or "",
+        "status": row.status,
+        "status_label": ASSET_STATUS_LABELS[row.status],
+        "manufacturer": row.manufacturer,
+        "model": row.model,
+        "era": row.era,
+        "location": reference(row.location, "name"),
+        "location_id": str(row.location_id) if row.location_id else None,
+        "vendor": reference(row.vendor, "name"),
+        "vendor_id": str(row.vendor_id) if row.vendor_id else None,
+        "purchased_from": row.purchased_from,
+        "purchase_date": iso_or_none(row.purchase_date),
+        "purchase_reference": row.purchase_reference,
+        "purchase_cost": (
+            str(row.purchase_cost) if row.purchase_cost is not None else None
+        ),
+        "purchase_currency": row.purchase_currency,
+        "warranty_expires_on": iso_or_none(row.warranty_expires_on),
+        "warranty": warranty_term(row, today),
+        "quantity": row.quantity,
+        "low_stock_threshold": row.low_stock_threshold,
+        "stock": level.out() if level else None,
+        "license_term": (
+            license_term(row.license_entity, today) if row.license_entity else None
+        ),
         "risk_count": len(row.risks or []),
         "created_at": iso_or_none(row.created_at),
         "updated_at": iso_or_none(row.updated_at),
         "display": row.name,
     }
     return _attach_links(db, out, "asset", row.id, framework, include_links)
+
+
+def asset_assignments(db: Session, asset_id: uuid.UUID) -> list[dict[str, Any]]:
+    """The people an asset is assigned to, by name, with their units."""
+    rows = (
+        db.query(IsmsPersonAsset, IsmsPerson)
+        .join(IsmsPerson, IsmsPerson.id == IsmsPersonAsset.person_id)
+        .filter(IsmsPersonAsset.asset_id == asset_id)
+        .order_by(func.lower(IsmsPerson.name), IsmsPerson.id)
+        .all()
+    )
+    return [
+        {
+            "person": reference(person, "name", "position"),
+            "quantity": link.quantity,
+            "assigned_on": iso_or_none(link.assigned_on),
+            "notes": link.notes,
+        }
+        for link, person in rows
+    ]
 
 
 def _access_control_matrix_out(
@@ -325,12 +414,30 @@ def _named(ref: dict[str, Any] | None, *extra: str) -> dict[str, Any] | None:
     return {key: ref.get(key) for key in ("id", "name", *extra)}
 
 
+# What an asset's answer derives from its fields and today's date, which its
+# history leaves out: they change without anyone changing the asset.
+_ASSET_DERIVED = ("status_label", "warranty", "stock", "license_term")
+
+
 def _asset_history(db: Session, row: RiskAsset, framework: str) -> dict[str, Any]:
-    """An asset as its changelog records it: its own fields, and its licence
-    and owner by name."""
+    """An asset as its changelog records it: its own fields, its licence,
+    owner, location and vendor by name, its people with their units, and its
+    links' addresses."""
     out = _asset_out(db, row, framework)
+    for derived in _ASSET_DERIVED:
+        del out[derived]
     out["license_entity"] = _named(out["license_entity"])
     out["owner_org_node"] = _named(out["owner_org_node"], "node_type")
+    out["location"] = _named(out["location"])
+    out["vendor"] = _named(out["vendor"])
+    out["assignments"] = [
+        f"{entry['person']['name']} ({entry['quantity']})"
+        for entry in asset_assignments(db, row.id)
+    ]
+    out["links"] = [
+        link.url
+        for link in links_of(db, IsmsAssetUrl, "asset_id", row.id, limit=MAX_ASSET_URLS)
+    ]
     return out
 
 
