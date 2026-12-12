@@ -226,6 +226,16 @@ def test_the_drawing_is_rebuilt_before_it_is_stored(midena):
         ("   ", 409, "This diagram has no saved drawing in MIDENA yet"),
         ("<html/>", 502, "MIDENA returned a drawing Keen cannot show"),
         ("<svg", 502, "MIDENA returned a drawing Keen cannot show"),
+        # Nested past the XML boundary's depth bound, well within its size:
+        # once an interpreter error from the sanitiser's recursive walk.
+        (
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            + "<g>" * 5000
+            + "</g>" * 5000
+            + "</svg>",
+            502,
+            "MIDENA returned a drawing Keen cannot show",
+        ),
     ],
 )
 def test_unusable_drawings_are_refused(midena, drawing, status, detail_text):

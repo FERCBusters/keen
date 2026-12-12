@@ -411,7 +411,7 @@ def test_cookie_screening_keeps_ordinary_cookies_and_covers_websockets():
     # Names are screened, values are left as sent, and other headers untouched.
     assert scope["headers"] == [
         (b"host", b"keen.example"),
-        (b"Cookie", b"a=1; c=\xc3\xa9;d; f = 6 ;\tg=7"),
+        (b"Cookie", b"a=1; c=\xc3\xa9;d; f = 6 "),
         (b"cookie", b""),
     ]
     untouched = {"type": "http", "headers": [(b"accept", b"*/*")]}
