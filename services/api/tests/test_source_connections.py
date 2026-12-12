@@ -1,6 +1,7 @@
 """Connection isolation contracts."""
 
 import asyncio
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime
 from types import SimpleNamespace
@@ -158,6 +159,52 @@ def test_rule_connection_condition():
     assert evaluate_by_framework({"source": "loki", "connection_id": "one"}, rules)
     assert not evaluate_by_framework({"source": "loki", "connection_id": "two"}, rules)
     assert not evaluate_by_framework({"source": "loki"}, rules)
+
+
+def test_a_connection_changed_or_removed_after_it_was_listed(contract_db, monkeypatch):
+    monkeypatch.setattr(sc.deployment_settings, "loki_enabled", True)
+    payload = api.ConnectionInput(
+        source="loki",
+        name="Kept",
+        configuration={"base_url": "https://logs.example"},
+    )
+    kept = api.create(payload, contract_db)
+    removed = api.create(payload.model_copy(update={"name": "Removed"}), contract_db)
+
+    # Another request changes one connection and removes the other after the
+    # run lists them and before it takes each one's lock: removal waits for a
+    # run that holds the lock, and this run takes it after.
+    @contextmanager
+    def after_changes(db, key):
+        if key == kept["id"]:
+            api.update(
+                kept["id"],
+                payload.model_copy(
+                    update={
+                        "version": kept["version"],
+                        "configuration": {"base_url": "https://logs-2.example"},
+                    }
+                ),
+                contract_db,
+            )
+        else:
+            contract_db.delete(contract_db.get(SourceConnection, removed["id"]))
+            contract_db.commit()
+        yield True
+
+    monkeypatch.setattr(sc, "run_lock", after_changes)
+    ran = []
+
+    @sc.connection_runs("loki")
+    def run(db):
+        current = sc.current_connection()
+        ran.append((current.id, current.configuration["base_url"]))
+        return [{"created_events": 0}]
+
+    result = {row["connection_id"]: row for row in run(contract_db)}
+    # The run collects with the connection as it is now.
+    assert ran == [(kept["id"], "https://logs-2.example")]
+    assert result[removed["id"]]["reason"] == "Connection was removed"
 
 
 def test_failed_connection_does_not_block_others(monkeypatch):

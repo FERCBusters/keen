@@ -6,6 +6,8 @@ import socket
 import ssl
 import time
 
+from app.ingest.addresses import PRIVATE, PROHIBITED, refusal
+
 MAX_SESSION_BYTES = 4 * 1024 * 1024
 MAX_LITERAL = 1024 * 1024
 
@@ -22,17 +24,10 @@ def addresses(host, port, allowed_cidrs):
     if not values or len(values) > 16:
         raise ValueError("Invalid IMAP address set")
     for value in values:
-        ip = ipaddress.ip_address(value)
-        ip = getattr(ip, "ipv4_mapped", None) or ip
-        if (
-            ip.is_loopback
-            or ip.is_link_local
-            or ip.is_multicast
-            or ip.is_unspecified
-            or ip.is_reserved
-        ):
+        refused = refusal(value, networks, empty_permits_private=False)
+        if refused == PROHIBITED:
             raise ValueError("Prohibited IMAP destination")
-        if not ip.is_global and not any(ip in net for net in networks):
+        if refused == PRIVATE:
             raise ValueError(
                 "Private IMAP destination requires an explicit allowed CIDR"
             )

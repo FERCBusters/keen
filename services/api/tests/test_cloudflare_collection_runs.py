@@ -10,7 +10,6 @@ identifiers replaced.
 import hashlib
 import json
 from datetime import datetime, timedelta
-from http.cookiejar import CookieJar
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -269,14 +268,14 @@ def test_a_run_reads_the_audit_log_in_windows_oldest_first(account):
         **RESULT,
     }
     # The token is the client's one credential, sent to Cloudflare's API alone,
-    # which answers without redirects and keeps no cookie.
+    # which answers without redirects (and, as every client of the boundary,
+    # keeps no cookie).
     (options,) = account.clients
     assert options["headers"] == {
         "Authorization": "Bearer " + TOKEN,
         "Accept": "application/json",
     }
     assert options["follow_redirects"] is False and options["verify"] is True
-    assert isinstance(options["cookies"], CookieJar)
     for request in account.api.requests:
         assert (request.method, request.url.scheme, request.url.host) == (
             "GET",

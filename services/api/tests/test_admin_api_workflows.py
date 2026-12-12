@@ -33,6 +33,7 @@ from app.db.models import (
 )
 from app.ingest import registry
 from app.services import admin as admin_service
+from app.storage.s3 import get_object_stream, iter_stream, parse_s3_uri
 from mosp.core.datetime_utils import utc_now_naive
 
 # Imported fixture: the assembled application with an in-memory session store.
@@ -1183,6 +1184,47 @@ def test_diary_choices_name_the_exact_control_or_clause(admin):
         db.get(Event, uuid.UUID(by_id["event_id"])).summary == "diary: Policy approved"
     )
     assert mapped(by_id["event_id"]) == {clause.id}
+
+
+def test_a_diary_edit_is_redacted_and_masked_as_a_new_entry_is(admin, monkeypatch):
+    db = admin.db
+    monkeypatch.setattr(settings, "event_data_masking", "true")
+    entry = {
+        "summary": "Rotated: password=hunter2 for ops@example.org",
+        "details": {"password": "hunter2", "note": "from 203.0.113.9"},
+        "links": [{"url": "https://docs.example.test/x?token=SECRETVAL", "text": "x"}],
+    }
+    created = admin.call("POST", "/v1/admin/diary", entry)
+    other = admin.call("POST", "/v1/admin/diary", {"summary": "Original"})
+    admin.call("PATCH", f"/v1/admin/diary/{other['event_id']}", entry)
+
+    db.expire_all()
+    new, edited = (
+        db.get(Event, uuid.UUID(row["event_id"])) for row in (created, other)
+    )
+    # The edit stores what the same text stores as a new entry.
+    assert (
+        edited.summary
+        == new.summary
+        == ("diary: Rotated: password=REDACTED for [MASKED_EMAIL]")
+    )
+    for key in ("summary", "details", "links"):
+        assert edited.normalized_payload[key] == new.normalized_payload[key], key
+    assert edited.normalized_payload["details"] == {
+        "password": "REDACTED",
+        "note": "from [MASKED_IP]",
+    }
+    assert edited.normalized_payload["links"] == [
+        {"url": "https://docs.example.test/x?token=REDACTED", "text": "x"}
+    ]
+    (history,) = db.query(Artifact).filter_by(
+        event_id=edited.id, kind="diary_entry_edit"
+    )
+    assert history.redaction_status == "redacted"
+    body = get_object_stream(*parse_s3_uri(history.storage_uri))["Body"]
+    stored = b"".join(iter_stream(body)).decode()
+    assert "hunter2" not in stored and "SECRETVAL" not in stored
+    assert "ops@example.org" not in stored and "203.0.113.9" not in stored
 
 
 def test_diary_edits_replace_fields_mappings_and_keep_history(admin):

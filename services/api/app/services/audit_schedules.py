@@ -214,11 +214,14 @@ def _email_attendees(db: Session, *, audit: Audit) -> int:
                 **_audit_email_fields(audit),
             )
             sent += 1
-        except Exception:
-            log.exception(
-                "Failed to email scheduled audit attendee %s for audit_id=%s",
-                email,
+        except Exception as exc:
+            # The attendee by id and the error by class: a mail error's text
+            # and traceback carry the address and the mail server's answer.
+            log.error(
+                "Failed to email scheduled audit attendee_id=%s audit_id=%s (%s)",
+                attendee.id,
                 audit.id,
+                type(exc).__name__,
             )
     return sent
 

@@ -398,6 +398,27 @@ def test_collection_runs_only_for_enabled_polling_connections(admin, monkeypatch
     assert queued == [("loki", logs["id"])]
 
 
+def test_a_connection_is_removed_only_between_its_runs(admin, keen):  # noqa: F811
+    from app.ingest import connections
+
+    row = admin.send("POST", ROOT, _connection()).json()
+    # A run holds the connection's lock while it collects with its credentials.
+    with connections.run_lock(keen.db, row["id"]) as held:
+        assert held
+        refused = admin.send("DELETE", f"{ROOT}/{row['id']}", version=row["version"])
+        assert (refused.status_code, refused.json()["detail"]) == (
+            409,
+            "This connection is collecting; remove it once its run ends",
+        )
+        assert [c["id"] for c in admin.saved()] == [row["id"]]
+    deleted = admin.send("DELETE", f"{ROOT}/{row['id']}", version=row["version"])
+    assert (deleted.status_code, deleted.json()) == (
+        200,
+        {"deleted": row["id"], "evidence_retained": True},
+    )
+    assert admin.saved() == []
+
+
 def test_credentials_need_the_integration_secret_key(admin, monkeypatch):
     monkeypatch.delenv("KEEN_INTEGRATION_SECRET_KEY")
     refused = admin.send("POST", ROOT, _connection(credentials={"password": "s3cret"}))

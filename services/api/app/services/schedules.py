@@ -666,8 +666,15 @@ def deliver_once(
             if claimed:
                 _release(db, model, column, row_id)
             raise
-        except Exception:
-            log.exception("Failed to send an email for %s %s", model.__name__, row_id)
+        except Exception as exc:
+            # The row by id and the error by class: a mail error's text and
+            # traceback carry the recipient's address and the server's answer.
+            log.error(
+                "Failed to send an email for %s %s (%s)",
+                model.__name__,
+                row_id,
+                type(exc).__name__,
+            )
             db.rollback()
             delivered = False
         if delivered:

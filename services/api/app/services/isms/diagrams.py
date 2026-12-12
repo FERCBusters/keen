@@ -36,7 +36,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.models import IsmsDocument, IsmsDocumentDiagram, User
 from app.ingest.http import client as ingestion_client
-from app.ingest.http import no_cookies
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 
@@ -74,7 +73,6 @@ def _client() -> httpx.Client:
             "Accept": "application/json",
         },
         timeout=30.0,
-        cookies=no_cookies(),
     )
 
 

@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 import boto3
+import botocore.session
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
 from mosp.core.datetime_utils import to_utc_naive
@@ -227,12 +228,30 @@ def network_regions_setting() -> list[str]:
     return sorted(set(found))
 
 
+# Where blank AWS_POSTURE_* keys leave posture to find its credentials: the
+# host's own role (a web identity, a task role or an instance profile). The
+# AWS_* keys, credential files and profiles, which CloudWatch Logs collection
+# reads implicitly, are never posture's.
+ROLE_PROVIDERS = frozenset(
+    {"assume-role-with-web-identity", "container-role", "iam-role"}
+)
+
+
+def _role_chain() -> botocore.session.Session:
+    core = botocore.session.Session()
+    resolver = core.get_component("credential_provider")
+    for provider in list(resolver.providers):
+        if provider.METHOD not in ROLE_PROVIDERS:
+            resolver.remove(provider.METHOD)
+    return core
+
+
 def _base_session():
     key = str(settings.aws_access_key_id or "")
     secret = str(settings.aws_secret_access_key or "")
     token = str(settings.aws_session_token or "")
     if not key and not secret:
-        return boto3.Session()
+        return boto3.Session(botocore_session=_role_chain())
     if not key or not secret:
         raise Unavailable("not_configured")
     return boto3.Session(

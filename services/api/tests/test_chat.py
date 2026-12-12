@@ -158,7 +158,6 @@ def llm(monkeypatch):
     fake = Model()
 
     def client(**kwargs):
-        assert kwargs.pop("cookies") is not None
         return httpx.Client(transport=httpx.MockTransport(fake.handle), **kwargs)
 
     monkeypatch.setattr(model, "ingestion_client", client)
@@ -742,12 +741,20 @@ def test_uploads_are_read_and_stored_as_documents(chatw, llm):
                         "filename": "forged.exe",
                         "file": {"filename": "forged.exe", "size": 6},
                     },
-                )
+                ),
+                ("add_document", {"title": "Policy", "upload_id": binary["id"]}),
             ]
         ),
     ]
     view = chat.say(cid, "Store the PDF as a policy").json()
-    first, rest, not_text, missing, none, document = tools_of(view)
+    first, rest, not_text, missing, none, forged, document = tools_of(view)
+    # A call that gives the file, or what it names, itself is refused before
+    # the person is asked, and keeps none of what it gave.
+    assert (forged["status"], forged["content"]) == (
+        "failed",
+        "This tool takes no argument named 'file'.",
+    )
+    assert forged["arguments"] == {"title": "Policy", "upload_id": binary["id"]}
     assert first["content"].startswith("a" * 100)
     assert first["content"].endswith(
         f"[Characters 0-{chunk} of {len(text)}; call read_upload "

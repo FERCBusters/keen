@@ -310,6 +310,75 @@ def test_draft_publish_rollback_and_conflict(database, monkeypatch):
     assert db.get(Collector, "collector").draft["path"] == "/"
 
 
+def test_a_cursor_reaches_only_the_connection_whose_api_gave_it(database, monkeypatch):
+    db, _ = database
+    db.add(
+        Connection(
+            id="other", name="Other", base_url="https://other.example", auth_kind="none"
+        )
+    )
+    db.commit()
+    sent = []
+
+    def collect(definition, base_url, auth, cursor, preview):
+        sent.append((base_url, cursor))
+        return [], "cursor-from-" + base_url, 1, NO_SKIPS
+
+    monkeypatch.setattr(runtime, "collect", collect)
+
+    def run(preview=False):
+        r = runtime.queue_run(db, db.get(Collector, "collector"), preview)
+        db.commit()
+        runtime.run_job(r.id)
+        db.expire_all()
+        return sent[-1]
+
+    def act(action, **values):
+        version = db.get(Collector, "collector").version
+        api.action_collector(
+            "collector", action, api.Action(version=version, **values), db
+        )
+        db.expire_all()
+
+    def draft(connection_id):
+        c = db.get(Collector, "collector")
+        api.save_collector(
+            "collector",
+            api.CollectorInput(
+                name=c.name,
+                connection_id=connection_id,
+                definition=Definition(),
+                version=c.version,
+            ),
+            db,
+        )
+        db.expire_all()
+
+    act("publish")
+    assert run() == ("https://example.org", None)
+    assert run() == ("https://example.org", "cursor-from-https://example.org")
+    # A draft naming another connection is previewed from that one's start.
+    draft("other")
+    assert run(preview=True) == ("https://other.example", None)
+    # Publishing it leaves the first connection's place behind.
+    act("publish")
+    assert db.get(Collector, "collector").cursor is None
+    assert run() == ("https://other.example", None)
+    assert run() == ("https://other.example", "cursor-from-https://other.example")
+    # A preview of a draft on the live connection reads from its place.
+    assert run(preview=True)[1] == "cursor-from-https://other.example"
+    # Republishing on the same connection keeps it; rolling back to the first
+    # connection's revision does not.
+    act("publish")
+    assert db.get(Collector, "collector").cursor == "cursor-from-https://other.example"
+    act("rollback", revision=1)
+    assert db.get(Collector, "collector").cursor is None
+    assert run() == ("https://example.org", None)
+    # Rolling back to a revision on the live connection keeps its place.
+    act("rollback", revision=1)
+    assert db.get(Collector, "collector").cursor == "cursor-from-https://example.org"
+
+
 def test_preview_no_evidence_or_cursor_writes(database, monkeypatch):
     db, factory = database
     monkeypatch.setattr(

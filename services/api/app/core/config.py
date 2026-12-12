@@ -712,7 +712,9 @@ class Settings(MospSettings):
     # -----------------------------------------------------------------------------
     # Comma-separated list of CIDR blocks allowed for ingestion plugin outbound
     # connections (Jenkins, Loki, Taiga, Bookstack, etc.).
-    # Empty means only loopback and link-local are blocked (permissive default).
+    # Empty permits every private network. Prohibited addresses (loopback,
+    # link-local and the others app.ingest.addresses names) are refused whatever
+    # this holds.
     # Example: "10.42.0.0/16,172.16.0.0/12"
     ingestion_allowed_cidrs: str = Field(default="")
 

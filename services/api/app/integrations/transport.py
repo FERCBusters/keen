@@ -15,6 +15,7 @@ import ssl
 import time
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
+from app.ingest.addresses import PRIVATE, PROHIBITED, refusal
 from app.ingest.http import budget, budgeted, remaining
 from cryptography.fernet import Fernet
 from mosp.core import task_deadline
@@ -89,17 +90,10 @@ def destination(url):
     if not addresses:
         raise IntegrationError("Destination has no addresses")
     for address in addresses:
-        ip = ipaddress.ip_address(address)
-        ip = getattr(ip, "ipv4_mapped", None) or ip
-        if (
-            ip.is_loopback
-            or ip.is_link_local
-            or ip.is_multicast
-            or ip.is_unspecified
-            or ip.is_reserved
-        ):
+        refused = refusal(address, networks, empty_permits_private=False)
+        if refused == PROHIBITED:
             raise IntegrationError("Destination address is prohibited")
-        if not ip.is_global and not any(ip in n for n in networks):
+        if refused == PRIVATE:
             raise IntegrationError("Private destination requires an approved CIDR")
     return u, addresses
 

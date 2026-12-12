@@ -17,7 +17,7 @@ from app.core.source_meta import get_source_meta
 from app.db.models import SourceConnection
 from app.ingest import registry
 from app.ingest.cloudflare import ACCOUNT_ID
-from app.ingest.connections import connections, deployment_settings
+from app.ingest.connections import connections, deployment_settings, run_lock
 from app.ingest.imap_support.config import configuration
 from app.ingest.imap_support.config import configuration as imap_configuration
 from app.ingest.op_events import SERVERS
@@ -307,8 +307,16 @@ def update(*, key: str, payload: ConnectionInput, db):
 
 def delete(*, key: str, version: int, db):
     row = require(db, key, version)
-    db.delete(row)
-    db.commit()
+    # A run of the connection holds its run lock while it collects with the
+    # connection's credentials; the connection is removed only between runs,
+    # and a run that starts after the removal finds no connection.
+    with run_lock(db, key) as idle:
+        if not idle:
+            raise DomainError(
+                409, "This connection is collecting; remove it once its run ends"
+            )
+        db.delete(row)
+        db.commit()
     return {"deleted": key, "evidence_retained": True}
 
 

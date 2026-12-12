@@ -202,6 +202,44 @@ def test_transport_pins_address_and_preserves_tls_hostname(monkeypatch):
     assert request.headers["accept-encoding"] == "identity"
 
 
+def test_a_client_keeps_no_cookie_an_endpoint_sets(monkeypatch):
+    # A sign-in on one host of a domain (Bitwarden's identity endpoint, Mosyle's
+    # sign-in) can set a cookie for every host of it. Every collector's client
+    # comes from the boundary, which keeps none, so that state never reaches
+    # another endpoint, however the collector builds its requests.
+    dns(monkeypatch, ["8.8.8.8"])
+    monkeypatch.setattr(settings, "ingestion_allowed_cidrs", "")
+    seen = []
+
+    def handle(request):
+        seen.append(request)
+        return httpx.Response(
+            200,
+            headers=[
+                ("Set-Cookie", "session=identity; Domain=.vault.example; Path=/"),
+                ("Set-Cookie", "host_only=identity; Path=/"),
+            ],
+            stream=httpx.ByteStream(b"{}"),
+        )
+
+    with http.client(cookies={"preset": "kept?"}) as client:
+        for host in ("identity.vault.example", "api.vault.example"):
+            client._transport.transports[(host, None)] = httpx.MockTransport(handle)
+        client.post("https://identity.vault.example/connect/token")
+        client.get("https://api.vault.example/events")
+        client.get("https://identity.vault.example/again")
+        assert list(client.cookies.jar) == []
+    assert [request.headers.get("cookie") for request in seen] == [None, None, None]
+    # A request may still name a cookie header of its own, as a forge's
+    # browser-session feed does.
+    with http.client(headers={"Cookie": "forge_session=configured"}) as client:
+        client._transport.transports[("api.vault.example", None)] = httpx.MockTransport(
+            handle
+        )
+        client.get("https://api.vault.example/feed.rss")
+    assert seen[-1].headers["cookie"] == "forge_session=configured"
+
+
 def test_response_limit_and_compression_rejection(monkeypatch):
     monkeypatch.setattr(http, "MAX_RESPONSE_BYTES", 8)
     with pytest.raises(
@@ -228,20 +266,45 @@ def test_response_limit_and_compression_rejection(monkeypatch):
     "feed,problem",
     [
         (
-            "https://attacker.example/a/b.rss",
-            "Feed credentials may only be sent to the connection endpoint origin",
+            "https://attacker.example/gitea/a/b.rss",
+            "Feed credentials may only be sent within the connection endpoint",
         ),
-        ("http://git.example/a/b.rss", "Use an HTTPS feed and connection endpoint"),
         (
-            "https://git.example:444/a/b.rss",
-            "Feed credentials may only be sent to the connection endpoint origin",
+            "http://git.example/gitea/a/b.rss",
+            "Use an HTTPS feed and connection endpoint",
+        ),
+        (
+            "https://git.example:444/gitea/a/b.rss",
+            "Feed credentials may only be sent within the connection endpoint",
+        ),
+        # The connection's base path bounds where its credentials go on its
+        # origin, however the path is spelled.
+        (
+            "https://git.example/other-app/a/b.rss",
+            "Feed credentials may only be sent within the connection endpoint",
+        ),
+        (
+            "https://git.example/gitea-other/a/b.rss",
+            "Feed credentials may only be sent within the connection endpoint",
+        ),
+        (
+            "https://git.example/gitea/../other-app/b.rss",
+            "Feed credentials may only be sent within the connection endpoint",
+        ),
+        (
+            "https://git.example/gitea/%2e%2e/other-app/b.rss",
+            "Feed credentials may only be sent within the connection endpoint",
+        ),
+        (
+            "https://git.example/gitea/a%2F..%2F..%2Fother-app/b.rss",
+            "Feed credentials may only be sent within the connection endpoint",
         ),
     ],
 )
 def test_git_feed_cannot_send_connection_credentials_elsewhere(
     monkeypatch, module, name, feed, problem
 ):
-    monkeypatch.setattr(settings, name + "_base_url", "https://git.example")
+    monkeypatch.setattr(settings, name + "_base_url", "https://git.example/gitea/")
     monkeypatch.setattr(settings, name + "_token", "synthetic-secret")
     network = Mock()
     monkeypatch.setattr(gitea_compatible, "ingestion_client", network)

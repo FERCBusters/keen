@@ -329,7 +329,7 @@ def test_connection_credentials_reach_only_the_connection_origin(feeds):
     with connection_scope(connection):
         collect(feeds)
         elsewhere = "https://203.0.113.9/feed.xml"
-        with pytest.raises(ValueError, match="connection endpoint origin"):
+        with pytest.raises(ValueError, match="within the connection endpoint"):
             rss.ingest_rss_feed(feeds.db, {"url": elsewhere, "label": "Elsewhere"})
 
     (request,) = feeds.server.requests

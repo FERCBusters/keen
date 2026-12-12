@@ -305,7 +305,8 @@ def test_mail_failures_are_logged_without_stopping_creation(contract_db, monkeyp
     monkeypatch.setattr(
         schedules,
         "send_scheduled_audit_created_email",
-        Mock(side_effect=RuntimeError("relay down")),
+        # A mail server's refusal names the address it refused.
+        Mock(side_effect=RuntimeError("relay refused ext@example.test")),
     )
     log = Mock()
     monkeypatch.setattr(schedules, "log", log)
@@ -316,7 +317,16 @@ def test_mail_failures_are_logged_without_stopping_creation(contract_db, monkeyp
     db.commit()
     result = schedules.materialize_due_scheduled_audits(db, today=TODAY)
     assert result["created"][0]["emails_sent"] == 0
-    assert log.exception.called is True
+    # The log names the attendee and audit by id and the error by class: no
+    # address, no error text and no traceback.
+    log.exception.assert_not_called()
+    audit_id = result["created"][0]["audit_id"]
+    (invited,) = db.query(AuditAttendee).filter_by(audit_id=uuid.UUID(str(audit_id)))
+    ((message, *values),) = [c.args for c in log.error.call_args_list]
+    assert message % tuple(values) == (
+        f"Failed to email scheduled audit attendee_id={invited.id} "
+        f"audit_id={audit_id} (RuntimeError)"
+    )
 
 
 def test_no_mail_is_attempted_without_smtp(contract_db, monkeypatch):

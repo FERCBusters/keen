@@ -35,7 +35,6 @@ from app.ingest.event_api import (
     window_setting,
 )
 from app.ingest.http import client as ingestion_client
-from app.ingest.http import no_cookies
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.services.ingestion_pause import pausable
 
@@ -311,7 +310,6 @@ def ingest_mosyle_all(db):
         verify=True,
         follow_redirects=False,
         headers={"Accept": "application/json"},
-        cookies=no_cookies(),
     ) as client:
         session = _Session(client, token, email, password)
         for entry in config["streams"]:

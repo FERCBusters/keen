@@ -384,6 +384,17 @@ def last_run_failed(source: str) -> bool:
     return outcome in (b"failed", "failed")
 
 
+def _saved_now(db, source, connection):
+    """``connection`` as it is configured now, or None once it is removed.
+
+    A run lists its connections when it starts and reaches each in turn, so
+    another request may change or remove one meanwhile; removal waits for a
+    run that holds the connection's lock, and a run that takes the lock after
+    removal finds nothing to collect with.
+    """
+    return next((c for c in connections(db, source) if c.id == connection.id), None)
+
+
 def connection_runs(source):
     """Fan out a scheduled/manual run; one failed connection cannot starve others."""
 
@@ -425,7 +436,17 @@ def connection_runs(source):
                                     }
                                 )
                                 continue
-                            with connection_scope(resolve(connection)):
+                            current = _saved_now(db, source, connection)
+                            if current is None:
+                                results.append(
+                                    {
+                                        **identity(),
+                                        "skipped": True,
+                                        "reason": "Connection was removed",
+                                    }
+                                )
+                                continue
+                            with connection_scope(resolve(current)):
                                 if db is not None:
                                     # The connection listing and pause checks
                                     # end here, so no transaction of this run's

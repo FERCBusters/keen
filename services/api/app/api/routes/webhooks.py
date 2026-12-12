@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import NoReturn
 
 from fastapi import Depends, HTTPException, Request
@@ -23,6 +24,7 @@ from app.security.signed_webhooks import SIGNATURE_HEADER, TIMESTAMP_HEADER
 from app.services import ingestion_pause
 from app.services import webhooks as service
 
+log = logging.getLogger(__name__)
 router = Router()
 
 # Each provider on a connection may deliver this many bytes a minute, from any
@@ -129,7 +131,15 @@ def _admit(provider: str, request: Request, db: Session, connection_id: str | No
     )
     if connection is None:
         _refuse_webhook(request)
-    with connection_scope(resolve(connection)):
+    try:
+        resolved = resolve(connection)
+    except Exception:
+        # A connection whose credentials cannot be read (a missing secret
+        # reference or file, a key that no longer opens them) accepts nothing,
+        # and is answered as a connection that does not exist.
+        log.warning("Webhook connection %s has credentials Keen cannot read", key)
+        _refuse_webhook(request)
+    with connection_scope(resolved):
         if not verify_secret(provider, dict(request.headers.items())):
             _refuse_webhook(request)
         service.spend_address_allowance(

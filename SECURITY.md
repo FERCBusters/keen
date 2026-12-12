@@ -207,7 +207,7 @@ Design notes: [docs/security/outbound-and-collection.md](docs/security/outbound-
 ### Guarantees
 
 - HTTPS connections always verify the certificate chain and hostname. No supported option disables this.
-- Built-in HTTP collectors check each destination address, pin connections to the checked addresses, refuse loopback, link-local and other prohibited address classes, and reach private networks only within `KEEN_INGESTION_ALLOWED_CIDRS`. They follow no redirects and use no ambient proxy, and each request has one deadline from connecting to its last byte. Custom API collectors also need an operator-managed host and port allowlist, and run no supplied code.
+- Built-in HTTP collectors check each destination address and pin connections to the checked addresses. They refuse loopback, link-local and the other prohibited address classes whatever networks are allowed, and while `KEEN_INGESTION_ALLOWED_CIDRS` is set they reach private networks only within it. They follow no redirects and use no ambient proxy, and each request has one deadline from connecting to its last byte. Custom API and IMAP collectors reach a private network only where one is named for them; custom API collectors also need an operator-managed host and port allowlist, and run no supplied code.
 - Credentials stay with their connection. A collector sends a credential only to the endpoints that connection names. Saved credentials cannot be read back, and changing where a connection sends them requires them to be supplied again. Request paths cannot step outside the connection's base path.
 - Integration credentials and licence codes are encrypted at rest with `KEEN_INTEGRATION_SECRET_KEY`, and TOTP secrets with a key of their own, both kept outside the database.
 - MIDENA diagrams are fetched only from the configured origin with its token, rebuilt by an allowlist SVG sanitiser, and shown only as images.
@@ -223,6 +223,7 @@ Design notes: [docs/security/outbound-and-collection.md](docs/security/outbound-
 ### Accepted risks
 
 - A hostile or compromised source can send false, misleading or incomplete evidence within its limits, fail on every run, or use its whole budget each time. Reviewers judge evidence, and administrators pause or remove a source that misbehaves.
+- While `KEEN_INGESTION_ALLOWED_CIDRS` is empty, built-in collectors, MIDENA diagrams and the chat model reach any private address that is not prohibited, so a source whose name resolves to one reaches services on the deployment's own networks. Set it to the networks your sources use; the example environment file sets one.
 - Operator-configured SSO, SMTP and storage endpoints, AWS credential discovery through the platform's metadata service, and the deployment's own transports are separate trust boundaries that the operator manages.
 - Name resolution for an outbound request is bounded by the resolver's own timeouts rather than the request's deadline.
 - Queues separate worker capacity, not authority: every worker shares the deployment's database, storage and broker credentials.

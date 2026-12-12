@@ -298,7 +298,8 @@ async def _run(
 def _arguments(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """The arguments Keen keeps, shows the person and sends. A file reaches a
     document only as an upload of this conversation, named by upload_id, and
-    only Keen says which file that is, or what an id names."""
+    only Keen says which file that is, or what an id names: a call that gives
+    any of those itself is refused (``_unknown``), and they are never kept."""
     dropped = {NAMED, BOUND}
     if name in FILE_TOOLS:
         dropped |= {"file_base64", "filename", FILE_SHOWN}
@@ -308,11 +309,16 @@ def _arguments(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
 def _unknown(turn: _Turn, name: str, arguments: dict[str, Any]) -> str | None:
     """The first argument the offered tool does not take, if any, at the top
     level, at any depth inside its other arguments, or inside a change's
-    fields or rows."""
+    fields or rows. Where Keen writes what a change names or which file it
+    stores, no tool takes an argument of that name from the model."""
     for tool in turn.offered:
         if tool["function"]["name"] == name:
             parameters = tool["function"]["parameters"]
-            taken = parameters.get("properties", {})
+            taken = {
+                key: value
+                for key, value in parameters.get("properties", {}).items()
+                if key not in _KEEN_WRITTEN
+            }
             # Each check answers None when it finds nothing; a key it finds may
             # be spelled "", so a found key is told apart by None, not truth.
             for found in (
@@ -366,7 +372,7 @@ async def _call(turn: _Turn, call: model.ToolCall) -> bool:
     arguments = _arguments(call.name, call.arguments)
     status, content = "failed", call.problem or "No such tool"
     waits = False
-    unknown = _unknown(turn, call.name, arguments)
+    unknown = _unknown(turn, call.name, call.arguments)
     if call.problem is None and call.name in offered and unknown is not None:
         # Refused before the person is asked: a key the tool does not take
         # would only be refused when approved, yet would be shown meanwhile

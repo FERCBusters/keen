@@ -951,6 +951,97 @@ def test_accounts_and_categories_are_named_only_to_their_readers(chat):
     assert set(shown(outsider).values()) == {names.UNKNOWN}
 
 
+def test_an_account_named_by_username_is_bound_by_its_id(chat):
+    reader = chat.user("chat.use", "risk.manage")
+    owner = chat.mcp.keen.user()
+    arguments = {
+        "risk_owner_username": f"  {owner.username} ",
+        "rows": [{"risk_owner_username": owner.username}, {"username": "nobody"}],
+        "note": "username",
+    }
+
+    def checked():
+        chat.db.expire_all()
+        return names.checked(
+            chat.db, user_id=str(reader.id), arguments=arguments, skip=frozenset()
+        )
+
+    shown, bound = checked()
+    # The card shows the username as the change gives it, and no id.
+    assert shown == {}
+    assert names._usernames(arguments, frozenset()) == ["nobody", owner.username]
+    assert names._usernames(arguments, frozenset({"rows"})) == [owner.username]
+    assert checked() == (shown, bound)
+    # Another account that takes the name before approval is not the account
+    # the change was approved for.
+    name = owner.username
+    owner.username = name + "-renamed"
+    chat.db.commit()
+    gone = checked()[1]
+    assert gone != bound
+    successor = chat.mcp.keen.user()
+    successor.username = name
+    chat.db.commit()
+    assert checked()[1] not in (bound, gone)
+
+
+def test_an_asset_location_a_change_names_is_shown_by_name(chat):
+    from app.db.models import IsmsAssetLocation
+
+    reader = chat.user("chat.use", "isms.read")
+    outsider = chat.user("chat.use")
+    place = IsmsAssetLocation(name="Head office store room")
+    chat.db.add(place)
+    chat.db.commit()
+
+    def shown(user):
+        return names.named(
+            chat.db,
+            user_id=str(user.id),
+            arguments={"location_id": str(place.id)},
+            skip=frozenset(),
+        )
+
+    assert shown(reader) == {str(place.id): "Asset location: Head office store room"}
+    assert shown(outsider) == {str(place.id): names.UNKNOWN}
+
+
+def _unlabelled(labelled: set[str]) -> set[str]:
+    """Each id field a change tool sets whose record kind has no label, as
+    "field -> table"."""
+    from app.api.mcp.changes import KINDS
+    from app.db.models import Base
+
+    missing = set()
+    for kind in KINDS.values():
+        for field in set(kind.model.model_fields) - kind.hidden:
+            if field.endswith("_ids"):
+                column = field.removesuffix("s")
+            elif field.endswith("_id"):
+                column = field
+            else:
+                continue
+            for mapper in Base.registry.mappers:
+                found = mapper.local_table.columns.get(column)
+                for key in found.foreign_keys if found is not None else ():
+                    if key.column.table.name not in labelled:
+                        missing.add(f"{field} -> {key.column.table.name}")
+    return missing
+
+
+def test_every_record_a_change_can_name_by_id_has_a_label():
+    # An id whose kind has no label reads on the card as a record the person
+    # cannot read, and binds nothing of what it names.
+    labelled = {model.__table__.name for _, model, _, _ in names._KINDS}
+    # Events are named as their reader may read each one, without a kind.
+    labelled.add("events")
+    assert _unlabelled(labelled) == set()
+    # The check finds the kind that once had no label.
+    assert _unlabelled(labelled - {"isms_asset_locations"}) == {
+        "location_id -> isms_asset_locations"
+    }
+
+
 def test_a_role_with_many_holders_is_named_by_all_of_them(chat):
     reader = chat.user("chat.use", "isms.read")
     role = IsmsOrgNode(name="Staff", node_type="team")
@@ -1001,7 +1092,10 @@ def test_a_change_with_an_argument_its_tool_does_not_take_is_refused(chatw, llm)
     cid = chat.start()
     forged = {"filename": "policy.pdf", "size": 1, "sha256": "0" * 64}
     fields = {"requirement": "Awareness", "goal": "Train"}
-    for key in ("file", "nаmed"):
+    # The names where Keen writes what a change names and which file it
+    # stores are refused as any other a tool does not take, and so is a name
+    # drawn like one of them.
+    for key in ("file", "named", "bound", "nаmed"):
         call = {"kind": "objective", "fields": fields, key: forged}
         llm.replies = [reply(calls=[("create_record", call)]), reply("Refused.")]
         refused = tools_of(chat.say(cid, "Add it").json())[-1]

@@ -16,6 +16,7 @@ import httpx2 as httpx
 import pytest
 from app.core.config import settings
 from app.db.models import Event, IngestionCursor
+from app.ingest import http as ingestion_http
 from app.ingest import mosyle, registry
 from app.ingest.connections import Connection, connection_scope, namespace
 from app.mapping.collector import collector_id, event_collector
@@ -150,7 +151,11 @@ def fleet(contract_db, monkeypatch, tmp_path):
 
     def client(**kwargs):
         clients.append(kwargs)
-        return httpx.Client(transport=httpx.MockTransport(api), **kwargs)
+        # The boundary's own client, with its cookie policy, answered by the
+        # fake instead of the network.
+        made = ingestion_http.client(**kwargs)
+        made._transport = httpx.MockTransport(api)
+        return made
 
     monkeypatch.setattr(mosyle, "ingestion_client", client)
     clock = SimpleNamespace(now=NOW)

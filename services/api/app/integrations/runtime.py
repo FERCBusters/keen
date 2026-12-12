@@ -165,6 +165,20 @@ def fail(db, run, message):
     db.commit()
 
 
+def saved_cursor(db, collector, run) -> str | None:
+    """The collector's saved cursor, for a run against the connection whose
+    API gave it: the live revision's. A preview of a draft that names another
+    connection starts from that connection's beginning."""
+    live = (
+        db.get(Revision, (collector.id, collector.live_revision))
+        if collector.live_revision
+        else None
+    )
+    if live is None or live.connection_id != run.connection_id:
+        return None
+    return collector.cursor
+
+
 def run_job(run_id):
     db = SessionLocal()
     try:
@@ -199,7 +213,7 @@ def run_job(run_id):
         run.message = "Fetching records and checking field mappings"
         db.commit()
         records, cursor, pages, skipped = collect(
-            d, conn.base_url, auth, c.cursor, run.preview
+            d, conn.base_url, auth, saved_cursor(db, c, run), run.preview
         )
         measure = (
             db.get(Measure, uuid.UUID(d.measure_id))

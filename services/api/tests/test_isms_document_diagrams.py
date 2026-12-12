@@ -134,10 +134,10 @@ def test_a_manager_finds_and_adds_a_diagram_and_readers_see_its_drawing(midena):
     assert request.url.path == "/api/v1/diagrams"
     assert dict(request.url.params) == {"q": "access", "limit": "50", "offset": "0"}
     assert request.headers["authorization"] == f"Bearer {TOKEN}"
-    # MIDENA's cookies are never kept or sent back.
+    # MIDENA's cookies are never kept or sent back: the boundary's clients
+    # keep none.
     assert "cookie" not in request.headers
     assert midena.clients[0]["base_url"] == f"{MIDENA}/api"
-    assert midena.clients[0]["cookies"] is not None
 
     added = midena.attach()
     assert {
