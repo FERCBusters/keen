@@ -134,10 +134,10 @@ def test_a_manager_finds_and_adds_a_diagram_and_readers_see_its_drawing(midena):
     assert request.url.path == "/api/v1/diagrams"
     assert dict(request.url.params) == {"q": "access", "limit": "50", "offset": "0"}
     assert request.headers["authorization"] == f"Bearer {TOKEN}"
-    # MIDENA's cookies are never kept or sent back.
+    # MIDENA's cookies are never kept or sent back: the boundary's clients
+    # keep none.
     assert "cookie" not in request.headers
     assert midena.clients[0]["base_url"] == f"{MIDENA}/api"
-    assert midena.clients[0]["cookies"] is not None
 
     added = midena.attach()
     assert {
@@ -226,6 +226,16 @@ def test_the_drawing_is_rebuilt_before_it_is_stored(midena):
         ("   ", 409, "This diagram has no saved drawing in MIDENA yet"),
         ("<html/>", 502, "MIDENA returned a drawing Keen cannot show"),
         ("<svg", 502, "MIDENA returned a drawing Keen cannot show"),
+        # Nested past the XML boundary's depth bound, well within its size:
+        # once an interpreter error from the sanitiser's recursive walk.
+        (
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            + "<g>" * 5000
+            + "</g>" * 5000
+            + "</svg>",
+            502,
+            "MIDENA returned a drawing Keen cannot show",
+        ),
     ],
 )
 def test_unusable_drawings_are_refused(midena, drawing, status, detail_text):

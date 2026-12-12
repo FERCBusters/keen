@@ -1063,6 +1063,56 @@ def test_webhook_state_is_not_disclosed_before_secret_verification(keen, monkeyp
     ingestion_pause.require_receiving.assert_not_called()
 
 
+def test_a_webhook_connection_whose_credentials_cannot_be_read_is_not_disclosed(
+    keen, monkeypatch, caplog
+):
+    # An existing connection whose secret reference names a missing variable,
+    # or whose stored credentials no key opens, answers as an absent one: an
+    # unauthenticated caller cannot tell it from a connection that does not
+    # exist.
+    from app.api.routes import webhooks as route
+    from app.ingest.connections import Connection
+
+    unreadable = [
+        Connection(
+            "file:alerts",
+            "webhooks",
+            "Alerts",
+            {},
+            {},
+            None,
+            managed_by="environment",
+            credential_references={"secret": {"env": "KEEN_TEST_ABSENT_SECRET"}},
+        ),
+        Connection(
+            "db:alerts",
+            "webhooks",
+            "Alerts",
+            {},
+            {},
+            None,
+            encrypted_credentials="not-a-sealed-value",
+        ),
+    ]
+    monkeypatch.delenv("KEEN_TEST_ABSENT_SECRET", raising=False)
+    monkeypatch.setattr(route, "connections", lambda db, source: unreadable)
+    client = keen.client()
+    answers = set()
+    for key in ("file:alerts", "db:alerts", "db:absent"):
+        response = client.post(
+            f"/v1/webhooks/connections/{key}/synthetic/alert",
+            content=b"{}",
+            headers={"X-Webhook-Secret": "x"},
+        )
+        answers.add((response.status_code, response.text))
+    assert answers == {(403, '{"detail":"Invalid webhook secret"}')}
+    warnings = [r.getMessage() for r in caplog.records if r.name == route.__name__]
+    assert warnings == [
+        "Webhook connection file:alerts has credentials Keen cannot read",
+        "Webhook connection db:alerts has credentials Keen cannot read",
+    ]
+
+
 # --- API documentation requires a session ------------------------------------
 
 API_DOCUMENTATION = (

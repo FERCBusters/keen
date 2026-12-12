@@ -30,6 +30,9 @@ import {
   effectivenessMetricThresholdBadgeHtml,
   lookupTab,
   assetHref,
+  loadEntityChangelog,
+  markRecordNotificationsRead,
+  node,
   mountFolderTree,
   FOLDER_ALL as ALL,
   FOLDER_UNFILED as UNFILED,
@@ -39,6 +42,7 @@ import { featureEnabled, sectionFeatures } from '/pages/feature-availability.js'
 import { renderBoard, renderTimeline, normalise, statuses, label } from '/pages/planning-views.js';
 import { mountMeasurementExamples } from '/pages/measurement-examples.js';
 import { clauseBadges, controlBadges } from '/pages/isms-detail-common.js';
+import { licenseHref, termBadge } from '/pages/license-common.js';
 
 const me = await initNavbar();
 const framework = getCurrentFramework();
@@ -55,7 +59,7 @@ let meta = {
   documents: [],
   assets: [],
   asset_categories: [],
-  licenses: [],
+  asset_locations: [],
   controls: [],
   clauses: [],
   effectiveness_metric_sources: [],
@@ -325,7 +329,7 @@ const rows = {
   documents: $('documentsRows'),
   org: $('orgRows'),
   assets: $('assetsRows'),
-  licenses: $('licensesRows'),
+  locations: $('locationsRows'),
   access: $('accessMatrixRows'),
   effectiveness: $('effectivenessRows'),
   meetings: $('meetingsRows'),
@@ -345,7 +349,6 @@ const formIds = {
   objective: 'objectiveForm',
   document: 'documentForm',
   org: 'orgForm',
-  asset: 'assetForm',
   access: 'accessControlForm',
   effectiveness: 'effectivenessForm',
   meeting: 'meetingForm',
@@ -354,7 +357,6 @@ const submitLabels = {
   objective: ['Create objective', 'Save objective'],
   document: ['Create document record', 'Save document record'],
   org: ['Create org node', 'Save org node'],
-  asset: ['Create asset', 'Save asset'],
   access: ['Create access control row', 'Save access control row'],
   effectiveness: ['Create effectiveness measure', 'Save effectiveness measure'],
   meeting: ['Create meeting minutes', 'Save meeting minutes'],
@@ -430,7 +432,6 @@ const formCardIds = {
   objective: 'objectiveFormCard',
   document: 'documentFormCard',
   org: 'orgFormCard',
-  asset: 'assetFormCard',
   access: 'accessControlFormCard',
   effectiveness: 'effectivenessFormCard',
   meeting: 'meetingFormCard',
@@ -471,9 +472,8 @@ const ismsTableSections = [
     kind: 'asset',
     rowsId: 'assetsRows',
     countId: 'assetsCount',
-    formCardId: 'assetFormCard',
     title: 'Asset matrix filters',
-    placeholder: 'Filter assets by name, category, owner, license, controls or clauses',
+    placeholder: 'Filter assets by name, model, category, owner, licence or description',
     addLabel: 'Add new asset',
   },
   {
@@ -530,8 +530,8 @@ function hideAllIsmsForms(exceptKind = '') {
   }
   const assetCategoryCard = $('assetCategoryCard');
   if (assetCategoryCard && exceptKind !== 'assetCategory') assetCategoryCard.style.display = 'none';
-  const licenseCard = $('licenseCard');
-  if (licenseCard && exceptKind !== 'license') licenseCard.style.display = 'none';
+  const locationCard = $('locationCard');
+  if (locationCard && exceptKind !== 'location') locationCard.style.display = 'none';
   const metricEntryCard = $('metricEntryFormCard');
   if (metricEntryCard && exceptKind !== 'metricEntry') metricEntryCard.style.display = 'none';
 }
@@ -540,7 +540,8 @@ function tableCardForSection(cfg) {
   return $(cfg.countId).closest('.card');
 }
 
-function addHeaderButton(header, { html, dataset }) {
+// The header's actions, beside the section's count.
+function sectionActions(header) {
   let actionWrap = header.querySelector('[data-isms-section-actions]');
   if (!actionWrap) {
     actionWrap = document.createElement('div');
@@ -552,6 +553,11 @@ function addHeaderButton(header, { html, dataset }) {
     count.replaceWith(actionWrap);
     actionWrap.appendChild(count);
   }
+  return actionWrap;
+}
+
+function addHeaderButton(header, { html, dataset }) {
+  const actionWrap = sectionActions(header);
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'btn btn-sm btn-primary';
@@ -561,26 +567,65 @@ function addHeaderButton(header, { html, dataset }) {
   return button;
 }
 
+// The asset matrix's own actions: the wizard adds an asset, and one menu holds
+// the lists assets are described with.
+function installAssetActions(header) {
+  const link = node(
+    'a',
+    {
+      class: 'btn btn-sm btn-primary',
+      href: withFramework('/asset-wizard.html', framework),
+      id: 'addAsset',
+    },
+    node('i', { class: 'bi bi-plus-lg me-1', 'aria-hidden': 'true' }),
+    'Add new asset',
+  );
+  const item = (label, attrs, tag = 'button') =>
+    node(
+      'li',
+      {},
+      node(
+        tag,
+        { class: 'dropdown-item', ...(tag === 'button' ? { type: 'button' } : {}), ...attrs },
+        label,
+      ),
+    );
+  const settings = node(
+    'div',
+    { class: 'dropdown' },
+    node(
+      'button',
+      {
+        class: 'btn btn-sm btn-outline-secondary dropdown-toggle',
+        type: 'button',
+        id: 'assetSettings',
+        'data-bs-toggle': 'dropdown',
+        'aria-expanded': 'false',
+      },
+      node('i', { class: 'bi bi-gear me-1', 'aria-hidden': 'true' }),
+      'Asset settings',
+    ),
+    node(
+      'ul',
+      { class: 'dropdown-menu dropdown-menu-end', 'aria-labelledby': 'assetSettings' },
+      item('Categories and subcategories', { 'data-isms-toggle-card': 'assetCategoryCard' }),
+      item('Locations', { 'data-isms-toggle-card': 'locationCard' }),
+      item('Licences', { href: withFramework('/licenses.html', framework) }, 'a'),
+    ),
+  );
+  sectionActions(header).append(link, settings);
+}
+
 function installIsmsSectionChrome() {
   for (const cfg of ismsTableSections) {
     const card = tableCardForSection(cfg);
     const header = card.querySelector(':scope > .card-header');
-    if (canManage) {
+    if (canManage && cfg.kind === 'asset') installAssetActions(header);
+    else if (canManage)
       addHeaderButton(header, {
         html: `<i class="bi bi-plus-lg me-1" aria-hidden="true"></i>${esc(cfg.addLabel)}`,
         dataset: { 'data-isms-add': cfg.kind },
       });
-      if (cfg.kind === 'asset') {
-        addHeaderButton(header, {
-          html: 'Manage categories',
-          dataset: { 'data-isms-toggle-card': 'assetCategoryCard' },
-        });
-        addHeaderButton(header, {
-          html: 'Manage licenses',
-          dataset: { 'data-isms-toggle-card': 'licenseCard' },
-        });
-      }
-    }
     const filterId = `${cfg.key}TableFilter`;
     if (!document.getElementById(filterId)) {
       const filter = document.createElement('div');
@@ -604,6 +649,8 @@ function installIsmsSectionChrome() {
           .querySelector('#objectivesStatus')
           .addEventListener('change', () => applyIsmsTableFilter($(filterId)));
       }
+      if (cfg.key === 'assets')
+        installAssetFilters(filter.querySelector('[data-mosp-filter-body]'));
       if (cfg.key === 'documents') {
         // Choosing a tag is a filter too, so the tags sit with the search and
         // fold away with it.
@@ -639,7 +686,8 @@ function applyIsmsTableFilter(input) {
       rowsId !== 'objectivesRows' ||
       !$('objectivesStatus')?.value ||
       tr.dataset.objectiveStatus === $('objectivesStatus').value;
-    tr.style.display = (!q || text.includes(q)) && statusMatches ? '' : 'none';
+    const assetMatches = rowsId !== 'assetsRows' || assetFiltersMatch(tr);
+    tr.style.display = (!q || text.includes(q)) && statusMatches && assetMatches ? '' : 'none';
   }
   if (rowsId === 'objectivesRows') renderObjectivePlanning();
 }
@@ -657,10 +705,15 @@ function showNewIsmsForm(kind) {
   setTimeout(() => first?.focus?.(), 80);
 }
 
+// The asset matrix's own lists, each in a card of its own.
+const auxCardKinds = {
+  assetCategoryCard: 'assetCategory',
+  locationCard: 'location',
+};
 function toggleAuxCard(id) {
   const card = $(id);
   const nextVisible = card.style.display === 'none' || card.hidden;
-  if (nextVisible) hideAllIsmsForms(id === 'assetCategoryCard' ? 'assetCategory' : 'license');
+  if (nextVisible) hideAllIsmsForms(auxCardKinds[id]);
   card.hidden = false;
   card.style.display = nextVisible ? '' : 'none';
   if (nextVisible) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -668,20 +721,6 @@ function toggleAuxCard(id) {
 
 function assetCategories() {
   return meta.asset_categories;
-}
-function currentAssetCategory() {
-  const id = $('assetCategory')?.value || '';
-  return assetCategories().find((c) => String(c.id) === String(id)) || assetCategories()[0] || null;
-}
-function renderAssetSubcategoryOptions(targetValue = '') {
-  const select = $('assetSubcategory');
-  const category = currentAssetCategory();
-  const subs = category?.subcategories || [];
-  const cur = targetValue || select.value || subs[0]?.id || '';
-  select.innerHTML =
-    subs.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('') ||
-    '<option value="">Add a subcategory first</option>';
-  select.value = subs.some((s) => String(s.id) === String(cur)) ? cur : subs[0]?.id || '';
 }
 function renderAssetCategoryList() {
   const holder = $('assetCategoryList');
@@ -700,54 +739,69 @@ function renderAssetCategoryList() {
     )
     .join('')}</div>`;
 }
-function populateAssetCategoryControls(targetCategoryId = '', targetSubcategoryId = '') {
+function populateAssetCategoryControls() {
   const cats = assetCategories();
-  const opts = cats.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
-  for (const id of ['assetCategory', 'assetSubcategoryCategory']) {
-    const el = $(id);
-    const cur = targetCategoryId || el.value || cats[0]?.id || '';
-    el.innerHTML = opts || '<option value="">Add a category first</option>';
-    el.value = cats.some((c) => String(c.id) === String(cur)) ? cur : cats[0]?.id || '';
-    el.disabled = !cats.length;
-  }
-  renderAssetSubcategoryOptions(targetSubcategoryId);
+  const el = $('assetSubcategoryCategory');
+  const cur = el.value || cats[0]?.id || '';
+  el.replaceChildren(
+    ...(cats.length
+      ? cats.map((c) => node('option', { value: c.id }, c.name))
+      : [node('option', { value: '' }, 'Add a category first')]),
+  );
+  el.value = cats.some((c) => String(c.id) === String(cur)) ? cur : cats[0]?.id || '';
+  el.disabled = !cats.length;
   renderAssetCategoryList();
+  fillAssetFilters();
 }
 
-function licenses() {
-  return meta.licenses;
+function locations() {
+  return meta.asset_locations;
 }
-function licenseLabel(value) {
-  const text = String(value || '').trim();
-  return text || '-';
+function locationButton(kind, id, iconName, label, tone) {
+  return node(
+    'button',
+    { class: `btn btn-outline-${tone}`, type: 'button', [`data-location-${kind}`]: id },
+    node('i', { class: `bi ${iconName}`, 'aria-hidden': 'true' }),
+    node('span', { class: 'visually-hidden' }, label),
+  );
 }
-function renderLicenseOptions(targetValue = '') {
-  const select = $('assetLicense');
-  const opts = optionList(licenses(), { label: 'name', includeBlank: true, blankLabel: '-' });
-  const cur = targetValue || select.value || '';
-  select.innerHTML = opts;
-  select.value = licenses().some((l) => String(l.id) === String(cur)) ? cur : '';
+function renderLocations() {
+  const items = locations();
+  rows.locations.replaceChildren(
+    ...(items.length
+      ? items.map((l) =>
+          node(
+            'tr',
+            {},
+            node('td', { class: 'fw-semibold' }, l.name),
+            node('td', { class: 'wrap small-muted' }, shorten(l.description, 180) || '-'),
+            node('td', {}, String(l.asset_count)),
+            node(
+              'td',
+              { class: 'text-nowrap no-print' },
+              node(
+                'div',
+                { class: 'btn-group btn-group-sm', role: 'group' },
+                locationButton('edit', l.id, 'bi-pencil', 'Edit location', 'primary'),
+                locationButton('delete', l.id, 'bi-trash', 'Delete location', 'danger'),
+              ),
+            ),
+          ),
+        )
+      : [
+          node(
+            'tr',
+            {},
+            node('td', { colspan: '4', class: 'p-4 small-muted' }, 'No locations yet.'),
+          ),
+        ]),
+  );
 }
-function renderLicenses() {
-  const items = licenses();
-  rows.licenses.innerHTML =
-    items
-      .map(
-        (l) => `<tr>
-    <td class="fw-semibold">${esc(l.name)}</td>
-    <td class="wrap small-muted">${esc(shorten(l.description || '', 180) || '-')}</td>
-    <td>${Number(l.asset_count || 0)}</td>
-    <td class="text-nowrap no-print"><div class="btn-group btn-group-sm" role="group"><button class="btn btn-outline-primary" type="button" data-license-edit="${esc(l.id)}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit license</span></button><button class="btn btn-outline-danger" type="button" data-license-delete="${esc(l.id)}"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete license</span></button></div></td>
-  </tr>`,
-      )
-      .join('') || emptyRow(4, 'No licenses yet.');
-}
-function resetLicenseForm(item = null) {
-  $('licenseId').value = item?.id || '';
-  $('licenseName').value = item?.name || '';
-  $('licenseDescription').value = item?.description || '';
-  const button = $('saveLicense');
-  if (button) button.textContent = item ? 'Save license' : 'Add license';
+function resetLocationForm(item = null) {
+  $('locationId').value = item?.id || '';
+  $('locationName').value = item?.name || '';
+  $('locationDescription').value = item?.description || '';
+  $('saveLocation').textContent = item ? 'Save location' : 'Add location';
 }
 
 function setSelectValues(select, values = []) {
@@ -904,10 +958,6 @@ function resetForm(kind) {
   }
   if (kind === 'access') renderAccessFormOptions();
   if (kind === 'effectiveness') renderEffectivenessFormOptions();
-  if (kind === 'asset') {
-    populateAssetCategoryControls();
-    renderLicenseOptions();
-  }
   if (kind === 'meeting') {
     resetMeetingExternalLinks();
     setMeetingNotesValue('');
@@ -1020,15 +1070,6 @@ function populateEditForm(kind, item) {
     setSelectValues($('orgUsers'), item.people.map((x) => x?.user?.id).filter(Boolean));
     setSelectValues($('orgControls'), itemControls(item));
     setSelectValues($('orgClauses'), itemClauses(item));
-  } else if (kind === 'asset') {
-    $('assetName').value = item.asset;
-    populateAssetCategoryControls(item.category_id, item.subcategory_id);
-    renderLicenseOptions();
-    $('assetLicense').value = item.license_id || '';
-    $('assetOwner').value = item.owner_org_node_id || '';
-    $('assetDescription').value = item.description || '';
-    setSelectValues($('assetControls'), itemControls(item));
-    setSelectValues($('assetClauses'), itemClauses(item));
   } else if (kind === 'access') {
     renderAccessFormOptions();
     $('accessTaskAction').value = item.task_action;
@@ -1204,6 +1245,70 @@ function renderOverview() {
       </div>
     </div>
   </div>`;
+  if (data.asset_attention) root.append(attentionCard(data.asset_attention));
+}
+
+// The assets that need attention, as the overview lists them, with the
+// asset matrix and the licence register filtered to them.
+function attentionCard({ total, items }) {
+  const list = items.length
+    ? node(
+        'ul',
+        { class: 'list-group list-group-flush', id: 'attentionList' },
+        ...items.map((item) =>
+          node(
+            'li',
+            { class: 'list-group-item' },
+            node('a', { class: 'fw-semibold', href: assetHref(item.id, framework) }, item.name),
+            item.owner_org_node
+              ? node('span', { class: 'small-muted' }, ` · ${item.owner_org_node.name}`)
+              : null,
+            node(
+              'div',
+              {},
+              ...item.reasons.map((reason) =>
+                node('span', { class: `badge text-bg-${reason.tone} me-1` }, reason.label),
+              ),
+            ),
+          ),
+        ),
+      )
+    : node(
+        'div',
+        { class: 'card-body small-muted' },
+        'Nothing needs attention: stock, licences and warranties are in order.',
+      );
+  const more =
+    total > items.length ? `View all ${total} in the asset matrix` : 'Open the asset matrix';
+  return node(
+    'div',
+    { class: 'col-12 col-xl-6', id: 'attentionCard' },
+    node(
+      'div',
+      { class: 'card h-100' },
+      node(
+        'div',
+        { class: 'card-header d-flex justify-content-between align-items-center' },
+        node('span', { class: 'fw-bold' }, 'Assets needing attention'),
+        node(
+          'span',
+          { class: `badge ${total ? 'text-bg-warning' : 'text-bg-light'}`, id: 'attentionCount' },
+          String(total),
+        ),
+      ),
+      list,
+      node(
+        'div',
+        { class: 'card-footer d-flex flex-wrap gap-3 small' },
+        node('a', { href: withFramework('/isms.html?tab=assets&attention=1', framework) }, more),
+        node(
+          'a',
+          { href: withFramework('/licenses.html?term=attention', framework) },
+          'Licences due or expired',
+        ),
+      ),
+    ),
+  );
 }
 let objectiveMovePending = false;
 function renderObjectivePlanning() {
@@ -1510,24 +1615,245 @@ function renderOrgChart() {
     zoomReset.onclick = () => svg.transition().duration(160).call(zoom.transform, initial);
 }
 
+// An asset's model and where it is held, as one line under its name.
+function assetModelLine(a) {
+  const model = [a.manufacturer, a.model, a.era && `(${a.era})`].filter(Boolean).join(' ');
+  return [model, a.location?.name].filter(Boolean).join(' · ');
+}
+// How many units are left of an asset counted in stock.
+function stockCell(a) {
+  const stock = a.stock;
+  return node(
+    'td',
+    { class: 'text-nowrap' },
+    stock
+      ? `${stock.available} of ${stock.quantity} left`
+      : node('span', { class: 'small-muted' }, '-'),
+  );
+}
+function icon(name) {
+  return node('i', { class: `bi ${name}`, 'aria-hidden': 'true' });
+}
+function hiddenLabel(text) {
+  return node('span', { class: 'visually-hidden' }, text);
+}
+// Sampling, and for managers the asset's page to edit it on and deletion.
+function assetActions(a) {
+  const group = node('div', { class: 'btn-group btn-group-sm', role: 'group' });
+  if (canSampleAudits)
+    group.append(
+      node(
+        'button',
+        {
+          class: 'btn btn-outline-success',
+          type: 'button',
+          'data-audit-sample-entity': 'asset',
+          'data-isms-id': a.id,
+          title: 'Sample into audit',
+        },
+        icon('bi-clipboard2-plus'),
+        hiddenLabel('Sample into audit'),
+      ),
+    );
+  if (canManage)
+    group.append(
+      node(
+        'a',
+        {
+          class: 'btn btn-outline-primary',
+          href: assetHref(a.id, framework),
+          title: 'Edit on the asset’s page',
+        },
+        icon('bi-pencil'),
+        hiddenLabel('Edit'),
+      ),
+      node(
+        'button',
+        {
+          class: 'btn btn-outline-danger',
+          type: 'button',
+          'data-isms-delete': 'asset',
+          'data-isms-id': a.id,
+        },
+        icon('bi-trash'),
+        hiddenLabel('Delete'),
+      ),
+    );
+  return node('td', { class: 'text-nowrap no-print' }, ...(group.children.length ? [group] : []));
+}
+function assetRow(a) {
+  const name = node(
+    'td',
+    { class: 'fw-semibold' },
+    node('a', { href: assetHref(a.id, framework) }, a.name),
+  );
+  const line = assetModelLine(a);
+  if (line) name.append(node('div', { class: 'small-muted fw-normal' }, line));
+  // What the asset needs attention for, beneath its name.
+  if (a.attention.length)
+    name.append(
+      node(
+        'div',
+        { class: 'fw-normal mt-1' },
+        ...a.attention.map((reason) =>
+          node('span', { class: `badge text-bg-${reason.tone} me-1` }, reason.label),
+        ),
+      ),
+    );
+  const licence = node(
+    'td',
+    {},
+    a.license_id
+      ? node('a', { href: licenseHref(a.license_id, framework) }, a.license_name)
+      : node('span', { class: 'small-muted' }, '-'),
+    ...[termBadge(a.license_term)].filter(Boolean),
+  );
+  const refs = (items) => items.map((item) => item.ref).join(' ');
+  return node(
+    'tr',
+    {
+      'data-isms-row': 'asset',
+      'data-isms-id': a.id,
+      'data-category': a.category_id || '',
+      'data-subcategory': a.subcategory_id || '',
+      'data-status': a.status,
+      'data-location': a.location_id || '',
+      'data-attention': a.attention.length ? '1' : '',
+      // Searching finds the columns folded away: category, description and links.
+      'data-isms-filter-text': [
+        a.name,
+        line,
+        a.category_name,
+        a.subcategory_name,
+        a.status_label,
+        a.owner_org_node?.name,
+        a.license_name,
+        a.description,
+        refs(a.controls),
+        refs(a.clauses),
+      ]
+        .filter(Boolean)
+        .join(' '),
+    },
+    name,
+    node(
+      'td',
+      {},
+      node(
+        'span',
+        { class: `badge ${a.status === 'active' ? 'badge-soft' : 'text-bg-secondary'}` },
+        a.status_label,
+      ),
+    ),
+    node('td', {}, a.owner_org_node?.name || '-'),
+    licence,
+    stockCell(a),
+    node('td', { title: refs(a.controls) }, String(a.controls.length)),
+    node('td', { title: refs(a.clauses) }, String(a.clauses.length)),
+    assetActions(a),
+  );
+}
 function renderAssets() {
   const items = data.assets;
   setCount('assetsCount', items.length);
-  rows.assets.innerHTML =
-    items
-      .map(
-        (a) => `<tr data-isms-row="asset">
-    <td class="fw-semibold"><a href="${esc(assetHref(a.id, framework))}">${esc(a.asset)}</a></td>
-    <td>${esc(a.category_name || '-')}</td>
-    <td>${esc(a.subcategory_name || '-')}</td>
-    <td>${esc(licenseLabel(a.license_name || a.license))}</td>
-    <td>${esc(a.owner_org_node?.name || '-')}</td>
-    <td class="wrap small-muted">${esc(shorten(a.description || '', 160) || '-')}</td>
-    <td>${Number(a.risk_count || 0)}</td>
-    <td>${controlBadges(a.controls, framework)}</td><td>${clauseBadges(a.clauses, framework)}</td>${actionsHtml('asset', a.id)}
-  </tr>`,
-      )
-      .join('') || emptyRow(11, 'No assets yet.');
+  rows.assets.replaceChildren(
+    ...(items.length
+      ? items.map(assetRow)
+      : [node('tr', {}, node('td', { colspan: '8', class: 'p-4 small-muted' }, 'No assets yet.'))]),
+  );
+  const filter = $('assetsTableFilter');
+  if (filter) applyIsmsTableFilter(filter);
+}
+
+// The asset matrix's filters beside its search: category, subcategory,
+// status, location, and the assets that need attention.
+const ASSET_FILTERS = [
+  ['assetsCategoryFilter', 'category', 'Category', 'All categories'],
+  ['assetsSubcategoryFilter', 'subcategory', 'Subcategory', 'All subcategories'],
+  ['assetsStatusFilter', 'status', 'Status', 'All statuses'],
+  ['assetsLocationFilter', 'location', 'Location', 'All locations'],
+];
+function installAssetFilters(body) {
+  const row = node('div', { class: 'row g-2 mt-1' });
+  for (const [id, , text, all] of ASSET_FILTERS)
+    row.append(
+      node(
+        'div',
+        { class: 'col-12 col-md-6 col-xl-3' },
+        node('label', { class: 'form-label small-muted mb-1', for: id }, text),
+        node(
+          'select',
+          { class: 'form-select form-select-sm', id, 'data-asset-filter': '1' },
+          node('option', { value: '' }, all),
+        ),
+      ),
+    );
+  const attention = node('input', {
+    class: 'form-check-input',
+    type: 'checkbox',
+    id: 'assetsAttentionFilter',
+    'data-asset-filter': '1',
+  });
+  row.append(
+    node(
+      'div',
+      { class: 'col-12' },
+      node(
+        'div',
+        { class: 'form-check' },
+        attention,
+        node(
+          'label',
+          { class: 'form-check-label', for: 'assetsAttentionFilter' },
+          'Only assets that need attention: low stock, or a licence or warranty due or expired',
+        ),
+      ),
+    ),
+  );
+  body.append(row);
+  row.addEventListener('change', (ev) => {
+    if (ev.target.id === 'assetsCategoryFilter') fillAssetSubcategoryFilter();
+    applyIsmsTableFilter($('assetsTableFilter'));
+  });
+  row.querySelector('#assetsStatusFilter').append(
+    ...Object.entries({
+      active: 'Active',
+      maintenance: 'In maintenance',
+      retired: 'Retired',
+      disposed: 'Disposed',
+    }).map(([value, text]) => node('option', { value }, text)),
+  );
+}
+function fillFilterOptions(select, items, all) {
+  const current = select.value;
+  select.replaceChildren(
+    node('option', { value: '' }, all),
+    ...items.map((item) => node('option', { value: item.id }, item.name)),
+  );
+  select.value = items.some((item) => String(item.id) === current) ? current : '';
+}
+function fillAssetSubcategoryFilter() {
+  const category = assetCategories().find((c) => String(c.id) === $('assetsCategoryFilter').value);
+  const subs = category
+    ? category.subcategories
+    : assetCategories().flatMap((c) => c.subcategories);
+  fillFilterOptions($('assetsSubcategoryFilter'), subs, 'All subcategories');
+}
+function fillAssetFilters() {
+  fillFilterOptions($('assetsCategoryFilter'), assetCategories(), 'All categories');
+  fillAssetSubcategoryFilter();
+  fillFilterOptions($('assetsLocationFilter'), locations(), 'All locations');
+}
+function assetFiltersMatch(tr) {
+  const chosen = ASSET_FILTERS.every(
+    ([id, key]) => !$(id).value || tr.dataset[key] === $(id).value,
+  );
+  return chosen && (!$('assetsAttentionFilter').checked || tr.dataset.attention === '1');
+}
+function resetAssetFilters() {
+  for (const [id] of ASSET_FILTERS) $(id).value = '';
+  $('assetsAttentionFilter').checked = false;
+  fillAssetSubcategoryFilter();
 }
 
 function accessServiceLabel(item) {
@@ -1884,9 +2210,8 @@ function populateForms() {
     'objectiveFormCard',
     'documentFormCard',
     'orgFormCard',
-    'assetFormCard',
     'assetCategoryCard',
-    'licenseCard',
+    'locationCard',
     'accessControlFormCard',
     'meetingFormCard',
   ]) {
@@ -1917,7 +2242,6 @@ function populateForms() {
       blankLabel,
     });
   $('orgParent').innerHTML = orgOpts('Root');
-  $('assetOwner').innerHTML = orgOpts('-');
   const controlOpts = optionList(meta.controls, {
     label: (c) => `${c.ref} ${c.title || ''}`.trim(),
   });
@@ -1928,14 +2252,13 @@ function populateForms() {
     'objControls',
     'docControls',
     'orgControls',
-    'assetControls',
     'effControls',
     'meetingControls',
   ]) {
     const el = $(id);
     if (el) el.innerHTML = controlOpts;
   }
-  for (const id of ['objClauses', 'docClauses', 'orgClauses', 'assetClauses', 'meetingClauses']) {
+  for (const id of ['objClauses', 'docClauses', 'orgClauses', 'meetingClauses']) {
     const el = $(id);
     if (el) el.innerHTML = clauseOpts;
   }
@@ -1943,7 +2266,6 @@ function populateForms() {
   if (meetingDocs) meetingDocs.innerHTML = optionList(meta.documents, { label: 'title' });
   renderAccessFormOptions();
   renderEffectivenessFormOptions();
-  renderLicenseOptions();
   populateAssetCategoryControls();
 }
 
@@ -2005,7 +2327,6 @@ function onIsmsClick(id, handler) {
   });
 }
 
-$('assetCategory')?.addEventListener('change', () => renderAssetSubcategoryOptions());
 onIsmsClick('addAssetCategory', async () => {
   const input = $('assetCategoryName');
   const name = input.value.trim();
@@ -2024,22 +2345,14 @@ onIsmsClick('addAssetSubcategory', async () => {
   await reloadAfter('Asset subcategory added');
 });
 
-onIsmsSubmit('licenseForm', async (ev) => {
-  const licenseId = $('licenseId')?.value || '';
-  const payload = {
-    name: $('licenseName').value,
-    description: $('licenseDescription')?.value || '',
-  };
-  if (licenseId) {
-    await apiPatch(
-      `/api/v1/isms/licenses/${encodeURIComponent(licenseId)}?framework=${encodeURIComponent(framework)}`,
-      payload,
-    );
-  } else {
-    await apiPost(`/api/v1/isms/licenses?framework=${encodeURIComponent(framework)}`, payload);
-  }
-  resetLicenseForm();
-  await reloadAfter(licenseId ? 'License updated' : 'License added');
+onIsmsSubmit('locationForm', async () => {
+  const locationId = $('locationId').value;
+  const payload = { name: $('locationName').value, description: $('locationDescription').value };
+  if (locationId)
+    await apiPatch(`/api/v1/isms/asset-locations/${encodeURIComponent(locationId)}`, payload);
+  else await apiPost('/api/v1/isms/asset-locations', payload);
+  resetLocationForm();
+  await reloadAfter(locationId ? 'Location updated' : 'Location added');
 });
 
 function selectedLinkPayload(prefix) {
@@ -2105,7 +2418,7 @@ function setSectionLoading(section) {
   if (section === 'objectives' && rows.objectives) rows.objectives.innerHTML = emptyRow(9, loading);
   if (section === 'documents' && rows.documents) rows.documents.innerHTML = emptyRow(8, loading);
   if (section === 'org' && rows.org) rows.org.innerHTML = emptyRow(8, loading);
-  if (section === 'assets' && rows.assets) rows.assets.innerHTML = emptyRow(11, loading);
+  if (section === 'assets' && rows.assets) rows.assets.innerHTML = emptyRow(8, loading);
   if (section === 'access' && rows.access) rows.access.innerHTML = emptyRow(3, loading);
   if (section === 'effectiveness' && rows.effectiveness)
     rows.effectiveness.innerHTML = emptyRow(8, loading);
@@ -2131,7 +2444,7 @@ function renderSection(section) {
     return;
   }
   if (section === 'assets') {
-    renderLicenses();
+    renderLocations();
     renderAssets();
     return;
   }
@@ -2383,25 +2696,6 @@ onIsmsSubmit('orgForm', async (ev) => {
   );
 });
 
-onIsmsSubmit('assetForm', async (ev) => {
-  const editingId = ev.target.dataset.editingId || null;
-  await saveIsms(
-    'asset',
-    {
-      asset: $('assetName').value,
-      category_id: $('assetCategory').value,
-      subcategory_id: $('assetSubcategory').value,
-      license_id: $('assetLicense').value || null,
-      owner_org_node_id: $('assetOwner').value || null,
-      description: $('assetDescription').value,
-      ...selectedLinkPayload('asset'),
-    },
-    editingId,
-  );
-  resetForm('asset');
-  await reloadAfter(editingId ? 'ISMS asset updated' : 'ISMS asset created');
-});
-
 onIsmsSubmit('effectivenessForm', async (ev) => {
   const editingId = ev.target.dataset.editingId || null;
   const targetRaw = $('effTargetValue')?.value;
@@ -2516,8 +2810,8 @@ document.addEventListener('click', async (ev) => {
   const editBtn = ev.target.closest?.('[data-isms-edit]');
   const deleteBtn = ev.target.closest?.('[data-isms-delete]');
   const cancelBtn = ev.target.closest?.('[data-isms-cancel-edit]');
-  const licenseEditBtn = ev.target.closest?.('[data-license-edit]');
-  const licenseDeleteBtn = ev.target.closest?.('[data-license-delete]');
+  const locationEditBtn = ev.target.closest?.('[data-location-edit]');
+  const locationDeleteBtn = ev.target.closest?.('[data-location-delete]');
   const removeMeetingLinkBtn = ev.target.closest?.('[data-remove-meeting-link]');
   const effectivenessRecordBtn = ev.target.closest?.('[data-effectiveness-record]');
   const moveDocumentBtn = ev.target.closest?.('[data-doc-move]');
@@ -2541,6 +2835,7 @@ document.addEventListener('click', async (ev) => {
       if (input) {
         input.value = '';
         if (input.id === 'objectivesTableFilter') $('objectivesStatus').value = '';
+        if (input.id === 'assetsTableFilter') resetAssetFilters();
         applyIsmsTableFilter(input);
         input.focus();
       }
@@ -2563,31 +2858,26 @@ document.addEventListener('click', async (ev) => {
       );
       return;
     }
-    if (licenseEditBtn) {
-      const id = licenseEditBtn.getAttribute('data-license-edit');
-      const item = licenses().find((l) => String(l.id) === String(id));
-      if (item) resetLicenseForm(item);
-      $('licenseName')?.focus();
+    if (locationEditBtn) {
+      const id = locationEditBtn.getAttribute('data-location-edit');
+      resetLocationForm(locations().find((l) => String(l.id) === String(id)));
+      $('locationName').focus();
       return;
     }
-    if (licenseDeleteBtn) {
-      const id = licenseDeleteBtn.getAttribute('data-license-delete');
-      const item = licenses().find((l) => String(l.id) === String(id));
-      const label = item.name;
+    if (locationDeleteBtn) {
+      const id = locationDeleteBtn.getAttribute('data-location-delete');
+      const item = locations().find((l) => String(l.id) === String(id));
       if (
         !(await confirmAction({
-          title: `Delete ${label}`,
-          message:
-            'Delete this license from the licence register? Licenses related to assets cannot be deleted.',
+          title: `Delete ${item.name}`,
+          message: 'Delete this location? A location that holds assets cannot be deleted.',
           confirmLabel: 'Delete',
         }))
       )
         return;
-      await apiDelete(
-        `/api/v1/isms/licenses/${encodeURIComponent(id)}?framework=${encodeURIComponent(framework)}`,
-      );
-      resetLicenseForm();
-      await reloadAfter('License deleted');
+      await apiDelete(`/api/v1/isms/asset-locations/${encodeURIComponent(id)}`);
+      resetLocationForm();
+      await reloadAfter('Location deleted');
       return;
     }
     if (editBtn) {
@@ -2616,11 +2906,19 @@ async function activateInitialTab() {
   const edit = params.get('edit');
   if (['table', 'kanban', 'timeline'].includes(params.get('view')))
     $('objectivesView').value = params.get('view');
-  let section = normaliseIsmsSection(params.get('tab')) || 'overview';
-  if (edit && !params.get('tab')) {
-    const [kind] = String(edit).split(':', 2);
-    section = sectionForKind(kind) || section;
+  // Assets are edited, and licences shown, on their own pages now; an earlier
+  // address opens the page.
+  const [editKind, editId] = String(edit || '').split(':', 2);
+  if (editKind === 'asset' && editId) {
+    location.replace(assetHref(editId, framework));
+    return;
   }
+  if (params.get('license')) {
+    location.replace(licenseHref(params.get('license'), framework));
+    return;
+  }
+  let section = normaliseIsmsSection(params.get('tab')) || 'overview';
+  if (edit && !params.get('tab')) section = sectionForKind(editKind) || section;
   const measureId = params.get('measure') || params.get('effectiveness_measure');
   const recordId = params.get('record') || params.get('record_metric');
   if ((measureId || recordId) && !params.get('tab')) section = 'effectiveness';
@@ -2632,9 +2930,13 @@ async function activateInitialTab() {
   await ensureSection(section);
 
   if (edit) {
-    const [kind, id] = String(edit).split(':', 2);
-    const item = findItem(kind, id);
-    if (item) populateEditForm(kind, item);
+    const item = findItem(editKind, editId);
+    if (item) populateEditForm(editKind, item);
+  }
+  // The overview's list of assets needing attention opens the matrix filtered.
+  if (section === 'assets' && params.get('attention') === '1') {
+    $('assetsAttentionFilter').checked = true;
+    applyIsmsTableFilter($('assetsTableFilter'));
   }
   if (recordId) {
     window.setTimeout(() => showMetricEntryForm(recordId), 180);

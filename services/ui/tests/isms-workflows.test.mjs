@@ -41,7 +41,22 @@ const meta = {
     },
     { id: 'cat2', name: 'Hardware', subcategories: [{ id: 'sub3', name: 'Laptops' }] },
   ],
-  licenses: [{ id: 'l1', name: 'Enterprise', description: 'Per user', asset_count: 1 }],
+  licenses: [
+    {
+      id: 'l1',
+      name: 'Enterprise',
+      description: 'Per user',
+      asset_count: 1,
+      has_code: true,
+      starts_on: '2026-01-01',
+      ends_on: '2026-12-31',
+      auto_renews: true,
+      renewal_notice_days: 60,
+      term: { status: 'due', days: 20, label: 'Renews in 20 days' },
+    },
+  ],
+  asset_locations: [{ id: 'loc1', name: 'Head office', description: 'Level 3', asset_count: 1 }],
+  vendors: [{ id: 'v1', name: 'Dell' }],
   controls: [{ id: 'c1', ref: 'A.5.1', title: 'Policies' }],
   clauses: [{ id: 'k1', ref: '5.1', title: 'Leadership' }],
 };
@@ -97,9 +112,41 @@ const records = () => ({
       subcategory_id: 'sub2',
       license_id: 'l1',
       license_name: 'Enterprise',
+      license_term: { status: 'due', days: 20, label: 'Renews in 20 days' },
       owner_org_node_id: 'n1',
+      owner_org_node: { id: 'n1', name: 'Security team', node_type: 'role' },
+      category_name: 'Data',
+      subcategory_name: 'Spreadsheets',
       description: 'Primary database',
-      controls: [],
+      status: 'maintenance',
+      status_label: 'In maintenance',
+      manufacturer: 'Dell',
+      model: 'R750',
+      era: '2022',
+      location: { id: 'loc1', name: 'Head office' },
+      location_id: 'loc1',
+      vendor_id: 'v1',
+      purchased_from: 'Reseller',
+      purchase_date: '2022-03-04',
+      purchase_reference: 'PO-9',
+      purchase_cost: '9999.00',
+      purchase_currency: 'AUD',
+      warranty_expires_on: '2025-03-04',
+      quantity: 4,
+      low_stock_threshold: 1,
+      stock: {
+        quantity: 4,
+        assigned: 3,
+        available: 1,
+        threshold: 1,
+        low: true,
+        over_allocated: false,
+      },
+      attention: [
+        { kind: 'stock', tone: 'warning', label: 'Low stock, 1 of 4 left' },
+        { kind: 'license', tone: 'warning', label: 'Licence renews in 20 days' },
+      ],
+      controls: [{ id: 'c1', ref: 'A.5.1', title: 'Policies' }],
       clauses: [],
     },
   ],
@@ -171,8 +218,9 @@ async function isms(t, tab, options = {}) {
     return answer ?? { id: 'new1', ...(body instanceof FormData ? {} : body) };
   };
   const ui = await page(t, 'isms', {
-    query: '&tab=' + tab,
+    query: '&tab=' + tab + (options.query || ''),
     me: options.me || { is_admin: true },
+    globals: options.globals || {},
     confirm: (asked) => {
       prompts.push(asked);
       return options.confirm ?? true;
@@ -181,11 +229,14 @@ async function isms(t, tab, options = {}) {
       window.d3 = d3;
     },
     get: async (u) => {
-      if (u.pathname === '/api/v1/isms/meta') return structuredClone(meta);
+      if (u.pathname === '/api/v1/isms/meta')
+        return structuredClone((options.meta || ((m) => m))(structuredClone(meta)));
       if (u.pathname === '/api/v1/isms/summary')
         return { framework: 'A', counts: {}, ...(options.records || ((r) => r))(records()) };
       if (u.pathname === '/api/v1/isms/document-folders') return structuredClone(folders);
       if (u.pathname === '/api/v1/isms/people') return { items: structuredClone(people) };
+      const answer = options.get?.(u);
+      if (answer) return answer;
       throw new Error('Unexpected GET ' + u);
     },
     post: record('POST'),
@@ -487,105 +538,377 @@ test('long organisation names wrap onto two lines and end with an ellipsis', asy
 
 // --- Assets and licences --------------------------------------------------------------
 
-test('an asset takes its category, subcategory, licence and owner', async (t) => {
-  const ui = await isms(t, 'assets');
-  await settle(() => ui.el('assetsRows').textContent.includes('Database'));
-  assert.match(ui.el('assetsRows').textContent, /Enterprise/);
-  await ui.add('asset', 'assetFormCard');
-  const options = (id) => [...ui.el(id).options].map((o) => o.textContent);
-  assert.deepEqual(options('assetCategory'), ['Data', 'Hardware']);
-  assert.deepEqual(options('assetSubcategory'), ['Databases', 'Spreadsheets']);
-  ui.select('assetCategory', 'cat2');
-  assert.deepEqual(options('assetSubcategory'), ['Laptops']);
+// --- Asset matrix -------------------------------------------------------------------
 
-  ui.el('assetName').value = 'Laptop fleet';
-  ui.select('assetLicense', 'l1');
-  ui.select('assetOwner', 'n1');
-  ui.submit('assetForm');
-  await ui.statusIs('ISMS asset created');
-  assert.deepEqual(ui.writes()[0], {
-    method: 'POST',
-    url: '/api/v1/isms/assets?framework=A',
-    body: {
-      asset: 'Laptop fleet',
-      category_id: 'cat2',
-      subcategory_id: 'sub3',
-      license_id: 'l1',
-      owner_org_node_id: 'n1',
-      description: '',
-      controls: [],
-      clauses: [],
-    },
-  });
-
-  // Editing restores the saved category and subcategory, not the first ones.
-  ui.click('[data-isms-edit="asset"][data-isms-id="a1"]');
-  assert.deepEqual(
-    ['assetName', 'assetCategory', 'assetSubcategory', 'assetLicense', 'assetOwner'].map(
-      (id) => ui.el(id).value,
-    ),
-    ['Database', 'cat1', 'sub2', 'l1', 'n1'],
-  );
+const kiosk = (fields = {}) => ({
+  ...records().assets[0],
+  id: 'a2',
+  asset: 'Kiosk',
+  name: 'Kiosk',
+  category_id: 'cat2',
+  subcategory_id: 'sub3',
+  category_name: 'Hardware',
+  subcategory_name: 'Laptops',
+  license_id: null,
+  license_name: '',
+  license_term: null,
+  owner_org_node: null,
+  owner_org_node_id: null,
+  description: '',
+  status: 'retired',
+  status_label: 'Retired',
+  manufacturer: 'HP',
+  model: '',
+  era: '',
+  location: null,
+  location_id: null,
+  stock: null,
+  attention: [],
+  controls: [],
+  clauses: [{ id: 'k2', ref: '9.2', title: 'Internal audit' }],
+  ...fields,
 });
 
-test('categories and licences are managed in their own cards', async (t) => {
+test('the asset matrix shows each asset’s owner, licence, stock and what needs attention', async (t) => {
+  const ui = await isms(t, 'assets', {
+    records: (r) => ({
+      ...r,
+      assets: [
+        r.assets[0],
+        kiosk({
+          stock: {
+            quantity: 1,
+            assigned: 2,
+            available: 0,
+            threshold: null,
+            low: false,
+            over_allocated: true,
+          },
+          attention: [{ kind: 'stock', tone: 'danger', label: 'Over-allocated' }],
+        }),
+      ],
+    }),
+  });
+  await settle(() => ui.el('assetsRows').textContent.includes('Kiosk'));
+  const [first, second] = ui.el('assetsRows').querySelectorAll('tr');
+  const cells = (row) => [...row.children].map((td) => td.textContent);
+  assert.deepEqual(cells(first).slice(0, 7), [
+    'DatabaseDell R750 (2022) · Head officeLow stock, 1 of 4 leftLicence renews in 20 days',
+    'In maintenance',
+    'Security team',
+    'EnterpriseRenews in 20 days',
+    '1 of 4 left',
+    '1',
+    '0',
+  ]);
+  assert.deepEqual(cells(second).slice(0, 7), [
+    'KioskHPOver-allocated',
+    'Retired',
+    '-',
+    '-',
+    '0 of 1 left',
+    '0',
+    '1',
+  ]);
+  const href = (row, selector) => row.querySelector(selector).getAttribute('href');
+  assert.equal(href(first, 'td a'), '/isms-asset.html?id=a1&framework=A');
+  assert.equal(href(first, 'td:nth-child(4) a'), '/license.html?id=l1&framework=A');
+  assert.deepEqual(
+    [...first.querySelectorAll('td:first-child .badge')].map((b) => b.className),
+    ['badge text-bg-warning me-1', 'badge text-bg-warning me-1'],
+  );
+  assert.equal(
+    second.querySelector('td:first-child .badge').className,
+    'badge text-bg-danger me-1',
+  );
+  assert.equal(first.querySelector('td:nth-child(6)').title, 'A.5.1');
+  // Editing happens on the asset's page; deletion stays in the matrix.
+  assert.equal(href(first, 'a.btn-outline-primary'), '/isms-asset.html?id=a1&framework=A');
+  assert.ok(first.querySelector('[data-isms-delete="asset"][data-isms-id="a1"]'));
+  // The wizard adds an asset, and one menu holds the lists assets use.
+  assert.equal(ui.el('addAsset').getAttribute('href'), '/asset-wizard.html?framework=A');
+  assert.deepEqual(
+    [...ui.el('assetSettings').nextElementSibling.querySelectorAll('.dropdown-item')].map((i) => [
+      i.textContent,
+      i.getAttribute('href') || i.dataset.ismsToggleCard,
+    ]),
+    [
+      ['Categories and subcategories', 'assetCategoryCard'],
+      ['Locations', 'locationCard'],
+      ['Licences', '/licenses.html?framework=A'],
+    ],
+  );
+  assert.equal(ui.document.querySelector('[data-isms-add="asset"]'), null);
+
+  // Readers open assets but neither add, configure, edit nor delete them.
+  const reader = await isms(t, 'assets', { me: { can_view_isms: true } });
+  await settle(() => reader.el('assetsRows').textContent.includes('Database'));
+  assert.equal(reader.el('addAsset'), null);
+  assert.equal(reader.el('assetSettings'), null);
+  assert.equal(reader.el('assetsRows').querySelector('td:last-child').children.length, 0);
+  // An empty register says so.
+  const none = await isms(t, 'assets', { records: (r) => ({ ...r, assets: [] }) });
+  await settle(() => none.el('assetsRows').textContent === 'No assets yet.');
+});
+
+test('the matrix filters by category, subcategory, status, location and attention', async (t) => {
+  const ui = await isms(t, 'assets', {
+    records: (r) => ({ ...r, assets: [r.assets[0], kiosk()] }),
+  });
+  await settle(() => ui.el('assetsRows').textContent.includes('Kiosk'));
+  const shown = () =>
+    [...ui.el('assetsRows').querySelectorAll('tr')]
+      .filter((row) => row.style.display !== 'none')
+      .map((row) => row.querySelector('td a').textContent);
+  const options = (id) => [...ui.el(id).options].map((o) => o.textContent);
+  assert.deepEqual(shown(), ['Database', 'Kiosk']);
+  assert.deepEqual(options('assetsCategoryFilter'), ['All categories', 'Data', 'Hardware']);
+  assert.deepEqual(options('assetsSubcategoryFilter'), [
+    'All subcategories',
+    'Databases',
+    'Spreadsheets',
+    'Laptops',
+  ]);
+  assert.deepEqual(options('assetsLocationFilter'), ['All locations', 'Head office']);
+  assert.deepEqual(options('assetsStatusFilter'), [
+    'All statuses',
+    'Active',
+    'In maintenance',
+    'Retired',
+    'Disposed',
+  ]);
+  ui.select('assetsCategoryFilter', 'cat2');
+  ui.el('assetsCategoryFilter').dispatchEvent(new ui.window.Event('change', { bubbles: true }));
+  assert.deepEqual(options('assetsSubcategoryFilter'), ['All subcategories', 'Laptops']);
+  assert.deepEqual(shown(), ['Kiosk']);
+  ui.select('assetsSubcategoryFilter', 'sub3');
+  ui.el('assetsSubcategoryFilter').dispatchEvent(new ui.window.Event('change', { bubbles: true }));
+  assert.deepEqual(shown(), ['Kiosk']);
+  ui.select('assetsStatusFilter', 'active');
+  ui.el('assetsStatusFilter').dispatchEvent(new ui.window.Event('change', { bubbles: true }));
+  assert.deepEqual(shown(), []);
+  // Reset clears every filter with the search.
+  ui.click('[data-isms-filter-clear="assetsTableFilter"]');
+  assert.deepEqual(shown(), ['Database', 'Kiosk']);
+  assert.equal(ui.el('assetsCategoryFilter').value, '');
+  ui.select('assetsLocationFilter', 'loc1');
+  ui.el('assetsLocationFilter').dispatchEvent(new ui.window.Event('change', { bubbles: true }));
+  assert.deepEqual(shown(), ['Database']);
+  ui.select('assetsLocationFilter', '');
+  ui.el('assetsAttentionFilter').checked = true;
+  ui.el('assetsAttentionFilter').dispatchEvent(new ui.window.Event('change', { bubbles: true }));
+  assert.deepEqual(shown(), ['Database']);
+  // The search finds what the slim matrix folds away.
+  ui.click('[data-isms-filter-clear="assetsTableFilter"]');
+  ui.el('assetsTableFilter').value = 'primary database';
+  ui.el('assetsTableFilter').dispatchEvent(new ui.window.Event('input', { bubbles: true }));
+  assert.deepEqual(shown(), ['Database']);
+  ui.el('assetsTableFilter').value = '9.2';
+  ui.el('assetsTableFilter').dispatchEvent(new ui.window.Event('input', { bubbles: true }));
+  assert.deepEqual(shown(), ['Kiosk']);
+
+  // The overview's list opens the matrix at the assets needing attention.
+  const flagged = await isms(t, 'assets', {
+    query: '&attention=1',
+    records: (r) => ({ ...r, assets: [r.assets[0], kiosk()] }),
+  });
+  await settle(() => flagged.el('assetsAttentionFilter').checked);
+  assert.deepEqual(
+    [...flagged.el('assetsRows').querySelectorAll('tr')].map((row) => row.style.display),
+    ['', 'none'],
+  );
+  // A category that has gone, or a register without categories, filters nothing out.
+  const bare = await isms(t, 'assets', { meta: (m) => ({ ...m, asset_categories: [] }) });
+  await settle(() => bare.el('assetsRows').textContent.includes('Database'));
+  assert.deepEqual(
+    [...bare.el('assetsSubcategoryFilter').options].map((o) => o.value),
+    [''],
+  );
+  assert.equal(bare.el('assetSubcategoryCategory').disabled, true);
+  assert.equal(bare.el('assetSubcategoryCategory').textContent, 'Add a category first');
+});
+
+test('categories and locations open from the settings menu, one at a time', async (t) => {
   const ui = await isms(t, 'assets');
   await settle(() => ui.el('assetsRows').textContent.includes('Database'));
-
-  // One management card is open at a time.
-  ui.click('[data-isms-toggle-card="licenseCard"]');
-  assert.equal(ui.el('licenseCard').style.display, '');
+  ui.click('[data-isms-toggle-card="locationCard"]');
+  assert.equal(ui.el('locationCard').style.display, '');
   ui.click('[data-isms-toggle-card="assetCategoryCard"]');
   assert.equal(ui.el('assetCategoryCard').style.display, '');
-  assert.equal(ui.el('licenseCard').style.display, 'none');
+  assert.equal(ui.el('locationCard').style.display, 'none');
   assert.match(ui.el('assetCategoryList').textContent, /Data\s*Databases\s*Spreadsheets/);
+  assert.deepEqual(
+    [...ui.el('assetSubcategoryCategory').options].map((o) => [o.value, o.textContent]),
+    [
+      ['cat1', 'Data'],
+      ['cat2', 'Hardware'],
+    ],
+  );
+  // A filter chosen in the matrix stays chosen when its lists are drawn again.
+  ui.select('assetsCategoryFilter', 'cat2');
   ui.el('assetCategoryName').value = 'Facilities';
   ui.click('#addAssetCategory');
   await ui.statusIs('Asset category added');
+  assert.equal(ui.el('assetsCategoryFilter').value, 'cat2');
   ui.click('[data-isms-toggle-card="assetCategoryCard"]');
   ui.el('assetSubcategoryCategory').value = 'cat2';
   ui.el('assetSubcategoryName').value = 'Badges';
   ui.click('#addAssetSubcategory');
   await ui.statusIs('Asset subcategory added');
-
-  // Opening the licence card closes the category card.
-  ui.click('[data-isms-toggle-card="licenseCard"]');
-  assert.equal(ui.el('licenseCard').style.display, '');
+  // The category chosen stays chosen when the lists are drawn again.
+  assert.equal(ui.el('assetSubcategoryCategory').value, 'cat2');
+  ui.click('[data-isms-toggle-card="assetCategoryCard"]');
+  assert.equal(ui.el('assetCategoryCard').style.display, '');
+  ui.click('[data-isms-toggle-card="assetCategoryCard"]');
   assert.equal(ui.el('assetCategoryCard').style.display, 'none');
-  assert.match(ui.el('licensesRows').textContent, /Enterprise\s*Per user\s*1/);
-  ui.click('[data-license-edit="l1"]');
-  assert.deepEqual(
-    ['licenseId', 'licenseName', 'licenseDescription'].map((id) => ui.el(id).value),
-    ['l1', 'Enterprise', 'Per user'],
-  );
-  assert.equal(ui.el('saveLicense').textContent, 'Save license');
-  ui.el('licenseName').value = 'Enterprise seat';
-  ui.submit('licenseForm');
-  await ui.statusIs('License updated');
-  ui.click('[data-license-delete="l1"]');
-  await ui.statusIs('License deleted');
-  ui.el('licenseName').value = 'Open source';
-  ui.submit('licenseForm');
-  await ui.statusIs('License added');
-
   assert.deepEqual(
     ui.writes().map((w) => [w.method, w.url, w.body]),
     [
       ['POST', '/api/v1/isms/asset-categories', { name: 'Facilities' }],
       ['POST', '/api/v1/isms/asset-subcategories', { name: 'Badges', category_id: 'cat2' }],
+    ],
+  );
+});
+
+test('earlier addresses open the asset’s and the licence’s own pages', async (t) => {
+  const replaced = [];
+  const location = {
+    origin: 'https://keen.example',
+    href: 'https://keen.example/isms.html',
+    search: '',
+    replace: (u) => replaced.push(u),
+    assign: () => {},
+  };
+  await isms(t, 'assets', { query: '&edit=asset:a1', globals: { location } });
+  await settle(() => replaced.length === 1);
+  await isms(t, 'assets', { query: '&license=l1', globals: { location } });
+  await settle(() => replaced.length === 2);
+  assert.deepEqual(replaced, [
+    '/isms-asset.html?id=a1&framework=A',
+    '/license.html?id=l1&framework=A',
+  ]);
+});
+
+test('locations are added, renamed and deleted in their own card', async (t) => {
+  const ui = await isms(t, 'assets', { confirm: true });
+  await settle(() => ui.el('assetsRows').textContent.includes('Database'));
+  ui.click('[data-isms-toggle-card="locationCard"]');
+  assert.equal(ui.el('locationCard').style.display, '');
+  const cells = [...ui.el('locationsRows').querySelectorAll('td')].map((td) => td.textContent);
+  assert.deepEqual(cells.slice(0, 3), ['Head office', 'Level 3', '1']);
+  ui.click('[data-location-edit="loc1"]');
+  assert.deepEqual(
+    ['locationId', 'locationName', 'locationDescription'].map((id) => ui.el(id).value),
+    ['loc1', 'Head office', 'Level 3'],
+  );
+  assert.equal(ui.el('saveLocation').textContent, 'Save location');
+  ui.el('locationName').value = 'Sydney office';
+  ui.submit('locationForm');
+  await ui.statusIs('Location updated');
+  assert.equal(ui.el('saveLocation').textContent, 'Add location');
+  ui.el('locationName').value = 'Store room';
+  ui.submit('locationForm');
+  await ui.statusIs('Location added');
+  ui.click('[data-location-delete="loc1"]');
+  await ui.statusIs('Location deleted');
+  assert.deepEqual(
+    ui.writes().map((w) => [w.method, w.url, w.body]),
+    [
       [
         'PATCH',
-        '/api/v1/isms/licenses/l1?framework=A',
-        { name: 'Enterprise seat', description: 'Per user' },
+        '/api/v1/isms/asset-locations/loc1',
+        { name: 'Sydney office', description: 'Level 3' },
       ],
-      ['DELETE', '/api/v1/isms/licenses/l1?framework=A', null],
-      ['POST', '/api/v1/isms/licenses?framework=A', { name: 'Open source', description: '' }],
+      ['POST', '/api/v1/isms/asset-locations', { name: 'Store room', description: '' }],
+      ['DELETE', '/api/v1/isms/asset-locations/loc1', null],
     ],
   );
   assert.deepEqual(
     ui.prompts.map((p) => p.title),
-    ['Delete Enterprise'],
+    ['Delete Head office'],
   );
+
+  // A declined delete sends nothing, and an empty list says so.
+  const kept = await isms(t, 'assets', {
+    confirm: false,
+    meta: (m) => ({
+      ...m,
+      asset_locations: [{ id: 'loc1', name: 'Garage', description: '', asset_count: 0 }],
+    }),
+  });
+  await settle(() => kept.el('assetsRows').textContent.includes('Database'));
+  assert.deepEqual(
+    [...kept.el('locationsRows').querySelectorAll('td')].slice(0, 3).map((td) => td.textContent),
+    ['Garage', '-', '0'],
+  );
+  kept.click('[data-location-delete="loc1"]');
+  await settle(() => kept.prompts.length === 1);
+  assert.deepEqual(kept.writes(), []);
+  const none = await isms(t, 'assets', { meta: (m) => ({ ...m, asset_locations: [] }) });
+  await settle(() => none.el('assetsRows').textContent.includes('Database'));
+  assert.equal(none.el('locationsRows').textContent, 'No locations yet.');
+});
+
+test('the overview lists the assets needing attention, with the filtered registers', async (t) => {
+  const attention = {
+    total: 3,
+    items: [
+      {
+        id: 'a1',
+        name: '<b>Database</b>',
+        owner_org_node: { id: 'n1', name: 'Security team' },
+        reasons: [{ kind: 'license', tone: 'danger', label: 'Licence expired' }],
+      },
+      {
+        id: 'a2',
+        name: 'Kiosk',
+        owner_org_node: null,
+        reasons: [
+          { kind: 'stock', tone: 'warning', label: 'Low stock, 1 of 4 left' },
+          { kind: 'warranty', tone: 'warning', label: 'Warranty expires in 3 days' },
+        ],
+      },
+    ],
+  };
+  const ui = await isms(t, 'overview', { records: (r) => ({ ...r, asset_attention: attention }) });
+  await settle(() => ui.el('attentionCard'));
+  assert.equal(ui.el('attentionCount').textContent, '3');
+  assert.equal(ui.el('attentionCount').className, 'badge text-bg-warning');
+  const items = [...ui.el('attentionList').querySelectorAll('li')];
+  assert.deepEqual(
+    items.map((li) => li.textContent),
+    [
+      '<b>Database</b> · Security teamLicence expired',
+      'KioskLow stock, 1 of 4 leftWarranty expires in 3 days',
+    ],
+  );
+  assert.equal(ui.el('attentionList').querySelector('b'), null);
+  assert.equal(
+    items[0].querySelector('a').getAttribute('href'),
+    '/isms-asset.html?id=a1&framework=A',
+  );
+  assert.deepEqual(
+    [...ui.el('attentionCard').querySelectorAll('.card-footer a')].map((a) => [
+      a.textContent,
+      a.getAttribute('href'),
+    ]),
+    [
+      ['View all 3 in the asset matrix', '/isms.html?tab=assets&attention=1&framework=A'],
+      ['Licences due or expired', '/licenses.html?term=attention&framework=A'],
+    ],
+  );
+
+  // Nothing to attend to says so; a register switched off shows no card.
+  const calm = await isms(t, 'overview', {
+    records: (r) => ({ ...r, asset_attention: { total: 0, items: [] } }),
+  });
+  await settle(() => calm.el('attentionCard'));
+  assert.match(calm.el('attentionCard').textContent, /Nothing needs attention/);
+  assert.equal(calm.el('attentionCount').className, 'badge text-bg-light');
+  assert.match(calm.el('attentionCard').textContent, /Open the asset matrix/);
+  const off = await isms(t, 'overview');
+  await settle(() => off.el('overviewCards').querySelector('.isms-flow-card'));
+  assert.equal(off.el('attentionCard'), null);
 });
 
 // --- Access control matrix -----------------------------------------------------------

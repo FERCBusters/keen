@@ -35,7 +35,6 @@ the incident sees them.
 
 from __future__ import annotations
 
-import os
 import uuid
 from typing import Annotated, Any, Literal
 
@@ -43,13 +42,12 @@ from mosp.core.datetime_utils import iso_or_none
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
 from mosp.security.permissions import has_permission, permission_refused
-from mosp.security.urls import external_url as validate_external_url
 from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
 from mosp.services.features import state
 from mosp.services.text import clean_rich_text, clean_text
 from mosp.services.uploads import Upload
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, exists, false, func, true
 from sqlalchemy.orm import QueryableAttribute, Session, contains_eager
 
@@ -72,14 +70,11 @@ from app.db.models import (
     Story,
     User,
 )
-from app.db.session import track_unpublished_object
-from app.services import evidence_retention, record_types
-from app.services.attachments import checked_attachments
+from app.services import outside_links, record_files, record_types
 from app.services.entity_changelog import (
     list_entity_changelogs,
     record_change,
 )
-from app.services.exports import Export
 from app.services.framework_assignments import (
     MAX_ASSIGNED,
     Assignments,
@@ -96,19 +91,8 @@ from app.services.isms.related_records import (
     search_targets,
     target_summary,
 )
+from app.services.outside_links import UrlPayload
 from app.services.stories import can_read_stories, readable_event
-from app.storage.filenames import (
-    content_disposition_attachment,
-    kept_filename,
-    safe_download_ext,
-)
-from app.storage.s3 import (
-    StoredObject,
-    get_object_stream,
-    iter_stream,
-    parse_s3_uri,
-    put_file,
-)
 
 ENTITY = "incident"
 STATUSES = INCIDENT_STATUSES
@@ -150,27 +134,24 @@ MAX_RELATED = 200
 # The files one incident keeps; each request adds at most MAX_ATTACHMENTS.
 MAX_INCIDENT_ATTACHMENTS = 100
 ASSIGNMENTS = Assignments(IncidentControlLink, IncidentClauseLink, "incident_id")
+FILES = record_files.Shelf(
+    model=IncidentAttachment,
+    owner="incident_id",
+    folder="incidents",
+    prefix="keen_incident_",
+    noun="Incident attachment",
+    holder="An incident",
+    limit=MAX_INCIDENT_ATTACHMENTS,
+    download=lambda incident_id, file_id: (
+        f"/api/v1/incidents/{incident_id}/attachments/{file_id}/download"
+    ),
+)
 
 Status = Literal["new", "in_progress", "pending_review", "waiting", "resolved"]
 LinkType = Literal["document", "asset", "risk"]
 RecordKind = Literal["event", "story", "document", "asset", "risk"]
 # A control or clause, by its id or its reference in the framework.
 Reference = Annotated[str, Field(min_length=1, max_length=128)]
-
-
-class UrlPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    title: str = Field("", max_length=256)
-    url: str = Field(min_length=1, max_length=2048)
-
-    @field_validator("url")
-    @classmethod
-    def _checked(cls, value: str) -> str:
-        # The shared check answers None for a blank address.
-        checked = validate_external_url(value)
-        if not checked:
-            raise ValueError("A link needs an address")
-        return checked
 
 
 class DraftLink(BaseModel):
@@ -462,84 +443,7 @@ def _replace_people(db: Session, row: Incident, wanted: dict) -> bool:
     return True
 
 
-# --- Outside links --------------------------------------------------------------
-
-
-def _urls(db: Session, incident_id) -> list[IncidentUrl]:
-    return (
-        db.query(IncidentUrl)
-        .filter(IncidentUrl.incident_id == incident_id)
-        .order_by(IncidentUrl.position, IncidentUrl.id)
-        .limit(MAX_URLS)
-        .all()
-    )
-
-
-def _replace_urls(db: Session, row: Incident, links: list[UrlPayload]) -> None:
-    db.query(IncidentUrl).filter_by(incident_id=row.id).delete(
-        synchronize_session=False
-    )
-    for position, link in enumerate(links):
-        db.add(
-            IncidentUrl(
-                incident_id=row.id,
-                title=clean_text(
-                    link.title, max_len=256, single_line=True, label="link title"
-                ),
-                url=link.url,
-                position=position,
-            )
-        )
-    db.flush()
-
-
 # --- Attachments ----------------------------------------------------------------
-
-
-def _attachments(db: Session, incident_id) -> list[IncidentAttachment]:
-    return (
-        db.query(IncidentAttachment)
-        .filter(IncidentAttachment.incident_id == incident_id)
-        # Files attached together are listed by name.
-        .order_by(
-            IncidentAttachment.uploaded_at,
-            IncidentAttachment.filename,
-            IncidentAttachment.id,
-        )
-        .limit(MAX_INCIDENT_ATTACHMENTS)
-        .all()
-    )
-
-
-def _attachments_out(db: Session, incident_id) -> list[dict[str, Any]]:
-    rows = _attachments(db, incident_id)
-    if not rows:
-        return []
-    authors = {row.uploaded_by_user_id for row in rows}
-    names: dict[uuid.UUID | None, str] = dict(
-        db.query(User.id, User.username).filter(User.id.in_(authors)).tuples().all()
-    )
-    return [
-        {
-            **reference(row, "filename", "content_type", "size_bytes", "sha256"),
-            "uploaded_by": names.get(row.uploaded_by_user_id),
-            "uploaded_at": iso_or_none(row.uploaded_at),
-            "download_url": (
-                f"/api/v1/incidents/{incident_id}/attachments/{row.id}/download"
-            ),
-        }
-        for row in rows
-    ]
-
-
-def _attachment(db: Session, incident: Incident, attachment_id) -> IncidentAttachment:
-    """One of the incident's files, refused alike when it is missing or another
-    incident's."""
-    aid = try_uuid(str(attachment_id))
-    row = db.get(IncidentAttachment, aid) if aid else None
-    if row is None or row.incident_id != incident.id:
-        raise DomainError(404, "Attachment not found")
-    return row
 
 
 def add_attachments(
@@ -566,44 +470,10 @@ def add_attachments(
     # No transaction waits on the storage writes below.
     db.rollback()
     now = _utcnow()
-    stored: list[tuple[str, str, StoredObject]] = []
-    with checked_attachments(
-        files, prefix="keen_incident_", noun="Incident attachment"
-    ) as staged:
-        if not staged:
-            raise DomainError(400, "Choose a file to attach")
-        for file in staged:
-            filename = kept_filename(file.filename, "attachment")
-            ext = safe_download_ext(os.path.splitext(filename)[1])
-            key = f"incidents/{target}/{uuid.uuid4()}{ext}"
-            with file.path.open("rb") as content:
-                written = put_file(key, content, file.content_type)
-            track_unpublished_object(db, written.uri)
-            stored.append((filename, file.content_type, written))
+    stored = record_files.store(db, FILES, target, files)
     # The incident may have gone while the files were stored.
     row = _incident(db, target, lock=True)
-    held = (
-        db.query(func.count(IncidentAttachment.id))
-        .filter(IncidentAttachment.incident_id == row.id)
-        .scalar()
-    )
-    if held + len(stored) > MAX_INCIDENT_ATTACHMENTS:
-        raise DomainError(
-            400, f"An incident holds up to {MAX_INCIDENT_ATTACHMENTS} files"
-        )
-    for filename, content_type, written in stored:
-        db.add(
-            IncidentAttachment(
-                incident_id=row.id,
-                filename=filename,
-                content_type=content_type,
-                size_bytes=written.size_bytes,
-                sha256=written.sha256,
-                storage_uri=written.uri,
-                uploaded_by_user_id=user.id,
-                uploaded_at=now,
-            )
-        )
+    names = record_files.keep(db, FILES, row.id, stored, user=user, now=now)
     row.updated_at = now
     record_change(
         db,
@@ -611,7 +481,7 @@ def add_attachments(
         row.id,
         "attachments_added",
         {"title": row.title},
-        {"title": row.title, "attachments": [name for name, _, _ in stored]},
+        {"title": row.title, "attachments": names},
         user,
         context,
     )
@@ -622,21 +492,8 @@ def add_attachments(
 def download_attachment(*, incident_id, attachment_id, user: User, db: Session):
     """One of the incident's files, for its readers, as a download."""
     incident = _readable(db, user, incident_id)
-    row = _attachment(db, incident, attachment_id)
-    try:
-        bucket, key = parse_s3_uri(row.storage_uri)
-        body = get_object_stream(bucket, key)["Body"]
-    except Exception:
-        # The storage error names locations and credentials the reader
-        # should not see.
-        raise DomainError(502, "Failed to fetch the attachment from storage")
-    return Export(
-        iter_stream(body),
-        content_type=row.content_type,
-        attributes={
-            "Content-Disposition": content_disposition_attachment(row.filename),
-            "X-Attachment-SHA256": row.sha256,
-        },
+    return record_files.download(
+        record_files.one(db, FILES, incident.id, attachment_id)
     )
 
 
@@ -646,9 +503,8 @@ def remove_attachment(
     """Remove a file from an incident; its stored object goes with it."""
     require_manage(db, user)
     incident = _incident(db, incident_id, lock=True)
-    row = _attachment(db, incident, attachment_id)
-    evidence_retention.queue_object(db, row.storage_uri)
-    db.delete(row)
+    row = record_files.one(db, FILES, incident.id, attachment_id)
+    record_files.remove(db, row)
     incident.updated_at = _utcnow()
     record_change(
         db,
@@ -721,8 +577,10 @@ def output(db: Session, user: User, row: Incident, framework: str) -> dict[str, 
         )
         if target is not None:
             out["relationships"].append(target_summary(link.target_type, target))
-    out["links"] = [reference(link, "title", "url") for link in _urls(db, row.id)]
-    out["attachments"] = _attachments_out(db, row.id)
+    out["links"] = outside_links.described(
+        db, IncidentUrl, "incident_id", row.id, limit=MAX_URLS
+    )
+    out["attachments"] = record_files.described(db, FILES, row.id)
     out["controls"], out["clauses"] = assigned(db, ASSIGNMENTS, row.id, framework)
     return out
 
@@ -746,7 +604,12 @@ def _history(db: Session, row: Incident, framework: str) -> dict[str, Any]:
         "events": len(_record_ids(db, "event", row.id)),
         "stories": len(_record_ids(db, "story", row.id)),
         "relationships": db.query(IncidentLink).filter_by(incident_id=row.id).count(),
-        "links": [link.url for link in _urls(db, row.id)],
+        "links": [
+            link.url
+            for link in outside_links.links_of(
+                db, IncidentUrl, "incident_id", row.id, limit=MAX_URLS
+            )
+        ],
         "framework": framework,
         "controls": [control["ref"] for control in controls],
         "clauses": [clause["ref"] for clause in clauses],
@@ -974,7 +837,9 @@ def _apply(
         ):
             changed.append("relationships")
     if payload.links is not None:
-        _replace_urls(db, row, payload.links)
+        outside_links.replace_links(
+            db, IncidentUrl, "incident_id", row.id, payload.links
+        )
     assign(
         db,
         ASSIGNMENTS,
@@ -1120,8 +985,7 @@ def delete_incident(
 
     # People, records, links, controls, clauses and attachments cascade with
     # the incident; the attachments' stored objects are queued for deletion.
-    for attachment in db.query(IncidentAttachment).filter_by(incident_id=row.id):
-        evidence_retention.queue_object(db, attachment.storage_uri)
+    record_files.remove_all(db, FILES, row.id)
     db.delete(row)
     db.commit()
     return {"ok": True}

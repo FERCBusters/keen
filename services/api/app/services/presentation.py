@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import yaml
 from mosp.security.redaction import redact_url
 from mosp.security.regex import scan_pattern
-from mosp.security.urls import checked_link, misleading, shown_link
+from mosp.security.urls import checked_link, misleading, same_site_path, shown_link
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
 
@@ -232,12 +232,9 @@ def normalize_saved_search_url(url: str | None) -> str:
     path = (parts.path or "").strip() or "/"
     if not path.startswith("/"):
         path = "/" + path
-    # Browsers resolve "." and ".." segments, "%2e" included, so a path such as
-    # /.//host or /x/%2e%2e//host becomes the network-path reference //host.
-    if any(
-        segment.lower().replace("%2e", ".") in {".", ".."}
-        for segment in path.split("/")
-    ):
+    # A path a browser could read as another site's (//host, or a dot segment,
+    # encoded or not, that resolves into one) is refused.
+    if same_site_path(path) != path:
         raise DomainError(status_code=400, detail="Invalid saved search URL")
 
     return local_link(path, parts.query, label="Saved search URL")

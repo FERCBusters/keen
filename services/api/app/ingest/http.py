@@ -26,6 +26,8 @@ from mosp.core import task_deadline
 from mosp.security.provider_logging import suppress_provider_logs
 
 from app.core.config import settings
+from app.ingest.addresses import PRIVATE, PROHIBITED, refusal
+from app.integrations.schema import has_dot_segment
 
 suppress_provider_logs("httpx2")
 
@@ -179,23 +181,42 @@ def destination(url):
     if not addresses:
         raise ValueError("Ingestion destination has no addresses")
     for address in addresses:
-        ip = ipaddress.ip_address(address)
-        ip = getattr(ip, "ipv4_mapped", None) or ip
-        if (
-            ip.is_loopback
-            or ip.is_link_local
-            or ip.is_multicast
-            or ip.is_unspecified
-            or ip.is_reserved
-        ):
+        refused = refusal(address, networks, empty_permits_private=True)
+        if refused == PROHIBITED:
             raise ValueError("Ingestion destination address is prohibited")
-        if networks and not ip.is_global and not any(ip in n for n in networks):
+        if refused == PRIVATE:
             raise ValueError("Ingestion destination is outside the approved networks")
     return addresses
 
 
-def require_origin(url, endpoint):
-    def origin(value):
+def within(url: str, base: str) -> bool:
+    """Whether ``url`` lies on ``base``'s origin and under its path.
+
+    A request is sent as written and a server resolves dot segments after
+    decoding, so a path holding one, percent-encoded or behind an encoded
+    separator, counts as outside whatever it spells.
+    """
+    try:
+        target, root = httpx.URL(url), httpx.URL(base.rstrip("/"))
+    except (httpx.InvalidURL, TypeError):
+        return False
+    default = {"https": 443, "http": 80}
+    raw_path = target.raw_path.split(b"?", 1)[0].decode("ascii", "replace")
+    return (
+        target.scheme == root.scheme
+        and target.host == root.host
+        and (target.port or default.get(target.scheme))
+        == (root.port or default.get(root.scheme))
+        and not target.userinfo
+        and not has_dot_segment(raw_path)
+        and (target.path.rstrip("/") + "/").startswith(root.path.rstrip("/") + "/")
+    )
+
+
+def require_within(url, endpoint):
+    """Refuse a request that would carry a connection's credentials outside
+    ``endpoint``: its HTTPS origin and, within that, its base path."""
+    for value in (url, endpoint):
         u = urlsplit(value)
         if (
             u.scheme != "https"
@@ -205,11 +226,9 @@ def require_origin(url, endpoint):
             or u.fragment
         ):
             raise ValueError("Use an HTTPS feed and connection endpoint")
-        return u.scheme, u.hostname.lower(), u.port or 443
-
-    if origin(url) != origin(endpoint):
+    if not within(url, endpoint):
         raise ValueError(
-            "Feed credentials may only be sent to the connection endpoint origin"
+            "Feed credentials may only be sent within the connection endpoint"
         )
 
 
@@ -309,21 +328,23 @@ class IngestionTransport(httpx.BaseTransport):
 
 
 def no_cookies() -> CookieJar:
-    """A cookie jar for a client that keeps no cookie an upstream sets.
-
-    A client keeps the cookies its responses set and sends them back to every
-    host they name, which a sign-in on one host can make every host of its
-    parent domain. A collector whose requests carry their own credentials
-    passes this as ``cookies``.
-    """
+    """A cookie jar that keeps no cookie an upstream sets."""
     return CookieJar(DefaultCookiePolicy(allowed_domains=()))
 
 
 def client(**kwargs):
+    """An HTTP client on the checked, pinned transport.
+
+    Every request names its own credentials, and the client keeps no cookie a
+    response sets: a client that kept them would send each back to every host
+    it names, which a sign-in on one host can make every host of its parent
+    domain, so one endpoint's state would reach another.
+    """
     kwargs.update(
         transport=IngestionTransport(),
         trust_env=False,
         follow_redirects=False,
         verify=True,
+        cookies=no_cookies(),
     )
     return httpx.Client(**kwargs)

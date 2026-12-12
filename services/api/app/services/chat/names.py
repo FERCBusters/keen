@@ -24,6 +24,7 @@ from app.db.models import (
     FrameworkClause,
     Incident,
     IsmsAccessControlMatrixEntry,
+    IsmsAssetLocation,
     IsmsDocument,
     IsmsDocumentFolder,
     IsmsEffectivenessMeasure,
@@ -203,6 +204,7 @@ _KINDS: tuple[tuple[str, Any, Callable[[Any, Clip], str], Callable[..., bool]], 
     ("Risk", Risk, _risk, can_read_risks),
     ("PESTLE(E) item", PestleItem, _field("item"), can_read_pestle),
     ("Asset", RiskAsset, _asset, can_read_isms),
+    ("Asset location", IsmsAssetLocation, _field("name"), can_read_isms),
     ("Person", IsmsPerson, _person, can_read_isms),
     ("Vendor / 3rd party", IsmsVendor, _field("name"), can_read_isms),
     ("Organisation node", IsmsOrgNode, _node, can_read_isms),
@@ -288,6 +290,30 @@ def _spellings(arguments: dict[str, Any], skip: frozenset[str]) -> dict[str, uui
     return found
 
 
+def _usernames(arguments: dict[str, Any], skip: frozenset[str]) -> list[str]:
+    """Each account the arguments name by username, under a key that says so
+    (``risk_owner_username``, a row's ``username``), outside the top-level
+    keys in ``skip``. A route reads such a name with surrounding space
+    stripped."""
+    found: set[str] = set()
+    stack: list[Any] = [{k: v for k, v in arguments.items() if k not in skip}]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            for key, value in item.items():
+                if (
+                    isinstance(key, str)
+                    and key.endswith("username")
+                    and isinstance(value, str)
+                    and value.strip()
+                ):
+                    found.add(value.strip())
+                stack.append(value)
+        elif isinstance(item, list):
+            stack.extend(item)
+    return sorted(found)
+
+
 def ids_in(arguments: dict[str, Any], skip: frozenset[str]) -> list[uuid.UUID]:
     """Every id the arguments hold, in any spelling, outside the top-level
     keys in ``skip``."""
@@ -359,8 +385,9 @@ def checked(
     when the arguments name more ids than a person can be asked to check."""
     spellings = _spellings(arguments, skip)
     ids = sorted(set(spellings.values()))
+    usernames = _usernames(arguments, skip)
     # Each spelling is shown, so spellings count as well as the ids they spell.
-    if len(spellings) > MAX_IDS:
+    if len(spellings) + len(usernames) > MAX_IDS:
         raise ValueError(
             f"This change names more than {MAX_IDS} records; propose it in parts."
         )
@@ -402,6 +429,19 @@ def checked(
             left.discard(event.id)
     for missing in left:
         shown[str(missing)] = whole[str(missing)] = UNKNOWN
+    if usernames:
+        # The card shows each username as the change gives it; the change is
+        # bound to the account that holds it now, by id, so an account that
+        # takes the name before approval is not the one the change reaches.
+        held = {
+            account.username: account
+            for account in db.query(User).filter(User.username.in_(usernames))
+        }
+        for name in usernames:
+            account = held.get(name)
+            whole["account named " + json.dumps(name, ensure_ascii=False)] = (
+                f"Keen account: {_account(account, _whole)}" if account else UNKNOWN
+            )
     for spelled, id_ in spellings.items():
         shown.setdefault(spelled, shown[str(id_)])
     digest = hashlib.sha256(

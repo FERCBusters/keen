@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+import boto3
 import pytest
 from app.core.config import settings
 from app.ingest.cloud import aws
@@ -533,7 +534,9 @@ def test_blank_keys_use_the_host_role_chain(monkeypatch, keys):
     monkeypatch.setattr(settings, "aws_access_key_id", "")
     monkeypatch.setattr(settings, "aws_secret_access_key", "")
     session = aws.account_session(aws._base_session(), None)
-    assert boto.sessions[0].kwargs == {}
+    (core,) = boto.sessions[0].kwargs.values()
+    providers = core.get_component("credential_provider").providers
+    assert sorted(p.METHOD for p in providers) == sorted(aws.ROLE_PROVIDERS)
     assert session.account_id == ACCOUNT
     service, options, client = boto.sessions[0].clients[0]
     assert service == "sts" and options["region_name"] == "us-east-1"
@@ -544,6 +547,26 @@ def test_blank_keys_use_the_host_role_chain(monkeypatch, keys):
     monkeypatch.setattr(settings, "aws_secret_access_key", "half")
     with pytest.raises(Unavailable, match="^not_configured$"):
         aws._base_session()
+
+
+def test_blank_keys_never_borrow_the_keys_cloudwatch_reads(monkeypatch, keys, tmp_path):
+    # CloudWatch Logs collection reads the AWS_* keys and credential files
+    # implicitly; posture, left to the host's role, reads neither.
+    monkeypatch.setattr(settings, "aws_access_key_id", "")
+    monkeypatch.setattr(settings, "aws_secret_access_key", "")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIACLOUDWATCH")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "cloudwatch-secret")
+    files = tmp_path / "credentials"
+    files.write_text(
+        "[default]\naws_access_key_id = AKIAFILE\naws_secret_access_key = file\n"
+    )
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(files))
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+    monkeypatch.delenv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", raising=False)
+    monkeypatch.delenv("AWS_CONTAINER_CREDENTIALS_FULL_URI", raising=False)
+    monkeypatch.delenv("AWS_WEB_IDENTITY_TOKEN_FILE", raising=False)
+    assert boto3.Session().get_credentials().access_key == "AKIACLOUDWATCH"
+    assert aws._base_session().get_credentials() is None
 
 
 def test_roles_are_assumed_with_the_external_id_and_the_account_confirmed(

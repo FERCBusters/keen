@@ -10,6 +10,7 @@ from mosp.security.auth import ROLE_ADMIN
 from mosp.security.permissions import has_permission
 from mosp.security.regex import scan_pattern
 from mosp.security.roles import compute_effective_role, is_effective_admin
+from mosp.security.urls import same_site_path
 from mosp.services.context import ChangeContext, signed_in_user
 from mosp.services.errors import DomainError
 from mosp.services.features import state
@@ -189,7 +190,7 @@ def _validate_landing_page(raw: str | None, *, is_admin: bool) -> str:
     path = (parts.path or "").strip() or "/"
     if not path.startswith("/"):
         path = "/" + path
-    if path.startswith("//"):
+    if same_site_path(path) != path:
         raise DomainError(status_code=400, detail="Invalid landing_page")
 
     allowed = {

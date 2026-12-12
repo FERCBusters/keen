@@ -2,10 +2,13 @@
 
 Keen tells a person when an audit they attend starts, when they are asked to
 sit a quiz round, when minutes appear for a meeting they attended, when a
-measure they own falls outside its threshold, and, for administrators and
-holders of anomaly.manage, when an anomaly opens or sources that do not
-usually move together join one. The person who made the change
-is not told, and nobody is told about the same record twice. An item names its record only: the title and link are read when
+measure they own falls outside its threshold, when a licence of an asset they
+own nears or passes its end, when an asset they own runs low on stock, and,
+for administrators and holders of anomaly.manage, when an anomaly opens or
+sources that do not usually move together join one. The person who made the
+change is not told, and nobody is told about the same record twice: a licence
+given a new end date, or an asset whose stock recovered, has its
+notifications removed, so the next end or fall is told again. An item names its record only: the title and link are read when
 the inbox is shown, and an item is shown only while its record exists, its
 feature is on and its reader can open it. Opening a record marks the person's
 notifications about it as read, however they reached it: from the inbox, an
@@ -37,6 +40,7 @@ from app.db.models import (
     InboxItem,
     IsmsEffectivenessMeasure,
     IsmsEffectivenessMetricEntry,
+    IsmsLicense,
     IsmsMeeting,
     IsmsMeetingAttendee,
     IsmsMeetingPerson,
@@ -45,6 +49,7 @@ from app.db.models import (
     Quiz,
     QuizParticipant,
     QuizRound,
+    RiskAsset,
     User,
 )
 from app.db.session import SessionLocal
@@ -54,6 +59,7 @@ from app.services.anomalies import records as anomaly_records
 from app.services.audits.access import attends, can_read_audits
 from app.services.audits.validation import MUTABLE_AUDIT_STATUSES
 from app.services.isms.access import can_read_isms, meeting_ids_for
+from app.services.isms.asset_alerts import Stock, assigned_units, license_term
 from app.services.isms.metric_values import threshold_status
 from app.services.mailer import one_line
 from app.services.schedules import today_for_schedule
@@ -64,6 +70,8 @@ MEETING_MINUTES = "meeting_minutes"
 MEASURE_OUTSIDE = "measure_outside"
 ANOMALY_OPENED = "anomaly_opened"
 ANOMALY_CORRELATED = "anomaly_correlated"
+LICENSE_EXPIRING = "license_expiring"
+ASSET_STOCK_LOW = "asset_stock_low"
 # The inbox lists this many of a person's latest items it can show.
 LIST_LIMIT = 100
 # The most notification emails that may wait for one account before a new
@@ -403,6 +411,39 @@ def measure_result(
     )
 
 
+def license_expiring(
+    db: Session,
+    license_row: IsmsLicense,
+    owners: Iterable[uuid.UUID],
+    actor: User | None,
+) -> int:
+    """Tell the owners of a licence's assets that it nears or passed its end."""
+    return notify(
+        db,
+        kind=LICENSE_EXPIRING,
+        subject_id=license_row.id,
+        user_ids=owners,
+        actor=actor,
+    )
+
+
+def asset_stock_low(
+    db: Session, asset: RiskAsset, owners: Iterable[uuid.UUID], actor: User | None
+) -> int:
+    """Tell an asset's owners that its stock fell to its threshold."""
+    return notify(
+        db, kind=ASSET_STOCK_LOW, subject_id=asset.id, user_ids=owners, actor=actor
+    )
+
+
+def forget(db: Session, kind: str, subject_id: uuid.UUID) -> None:
+    """Remove everyone's notifications of a kind about a record that no longer
+    warrants them, so that the next occasion is told afresh."""
+    db.query(InboxItem).filter(
+        InboxItem.kind == kind, InboxItem.subject_id == subject_id
+    ).delete(synchronize_session=False)
+
+
 # --- Reading -------------------------------------------------------------------
 
 
@@ -454,6 +495,18 @@ def _measure_subjects(db: Session, user: User, features) -> Any:
     return select(IsmsEffectivenessMetricEntry.id)
 
 
+def _license_subjects(db: Session, user: User, features) -> Any:
+    if not features.enabled("assets") or not can_read_isms(db, user):
+        return None
+    return select(IsmsLicense.id).where(IsmsLicense.ends_on.isnot(None))
+
+
+def _stock_subjects(db: Session, user: User, features) -> Any:
+    if not features.enabled("assets") or not can_read_isms(db, user):
+        return None
+    return select(RiskAsset.id).where(RiskAsset.quantity.isnot(None))
+
+
 def _anomaly_subjects(db: Session, user: User, features) -> Any:
     if not features.enabled("anomalies") or not anomaly_access.can_read(db, user):
         return None
@@ -467,6 +520,8 @@ SUBJECTS = {
     MEASURE_OUTSIDE: _measure_subjects,
     ANOMALY_OPENED: _anomaly_subjects,
     ANOMALY_CORRELATED: _anomaly_subjects,
+    LICENSE_EXPIRING: _license_subjects,
+    ASSET_STOCK_LOW: _stock_subjects,
 }
 
 
@@ -542,6 +597,54 @@ def _measure_views(db: Session, ids: set, subjects: Any) -> dict:
     }
 
 
+def _license_views(db: Session, ids: set, subjects: Any) -> dict:
+    today = today_for_schedule()
+    rows = db.query(IsmsLicense).filter(
+        IsmsLicense.id.in_(ids), IsmsLicense.id.in_(subjects)
+    )
+    views = {}
+    for row in rows:
+        term = license_term(row, today)
+        expired = term is not None and term["status"] == "expired"
+        if row.auto_renews:
+            summary = (
+                "Licence renewal date passed" if expired else "Licence renews soon"
+            )
+        else:
+            summary = "Licence expired" if expired else "Licence expires soon"
+        views[row.id] = {
+            "summary": summary,
+            "title": row.name,
+            "href": record_types.page("license", row.id),
+            "date_label": "Renews" if row.auto_renews else "Ends",
+            "date": iso_or_none(row.ends_on),
+        }
+    return views
+
+
+def _stock_views(db: Session, ids: set, subjects: Any) -> dict:
+    rows = (
+        db.query(RiskAsset)
+        .filter(RiskAsset.id.in_(ids), RiskAsset.id.in_(subjects))
+        .all()
+    )
+    assigned = assigned_units(db, [row.id for row in rows])
+    views = {}
+    for row in rows:
+        # Subjects are counted in stock; their quantity is never null here.
+        level = Stock(
+            row.quantity or 0, assigned.get(row.id, 0), row.low_stock_threshold
+        )
+        views[row.id] = {
+            "summary": f"Low stock, {level.available} of {level.quantity} left",
+            "title": row.name,
+            "href": record_types.page("asset", row.id),
+            "date_label": "",
+            "date": None,
+        }
+    return views
+
+
 def _anomaly_views(summary: str):
     def views(db: Session, ids: set, subjects: Any) -> dict:
         rows = (
@@ -571,6 +674,8 @@ VIEWS = {
     MEASURE_OUTSIDE: _measure_views,
     ANOMALY_OPENED: _anomaly_views("Anomaly detected"),
     ANOMALY_CORRELATED: _anomaly_views("Sources changed together"),
+    LICENSE_EXPIRING: _license_views,
+    ASSET_STOCK_LOW: _stock_views,
 }
 
 
@@ -691,6 +796,8 @@ OPENED_BY = {
     "meeting": ((MEETING_MINUTES,), _subject_is),
     "effectiveness_measure": ((MEASURE_OUTSIDE,), _entry_of_measure),
     "anomaly": ((ANOMALY_OPENED, ANOMALY_CORRELATED), _subject_is),
+    "license": ((LICENSE_EXPIRING,), _subject_is),
+    "asset": ((ASSET_STOCK_LOW,), _subject_is),
 }
 
 

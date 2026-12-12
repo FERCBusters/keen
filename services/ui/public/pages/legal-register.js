@@ -6,6 +6,7 @@ import { featureEnabled } from '/pages/feature-availability.js';
 import { mountCommentThreads } from '/pages/comment-threads.js';
 import { renderRelatedRecords, storiesCard } from '/pages/related-records.js';
 import { renderRecordLinksGraph } from '/pages/record-links-graph.js';
+import { clauseBadgeNodes, controlBadgeNodes } from '/pages/isms-detail-common.js';
 import {
   errorText,
   initNavbar,
@@ -299,27 +300,6 @@ $('categoryList').addEventListener('click', async (event) => {
 
 // --- One item -------------------------------------------------------------------
 
-function refBadges(host, records, page, tab) {
-  host.replaceChildren(
-    ...(records.length
-      ? records.map((record) =>
-          node(
-            'a',
-            {
-              class: 'badge badge-soft text-decoration-none me-1 mb-1',
-              href: withFramework(
-                `/${page}.html?id=${encodeURIComponent(record.id)}&tab=${tab}`,
-                framework,
-              ),
-              title: record.title || record.ref,
-            },
-            record.ref,
-          ),
-        )
-      : [muted('-')]),
-  );
-}
-
 function mappingOptions(id, records, selected) {
   const chosen = new Set(selected.map((record) => String(record.id)));
   $(id).replaceChildren(
@@ -466,8 +446,8 @@ async function loadDetail() {
   const clauses = row?.clauses || [];
   mappingOptions('controls', isms.controls || [], controls);
   mappingOptions('clauses', isms.clauses || [], clauses);
-  refBadges($('controlLinks'), controls, 'control', 'items');
-  refBadges($('clauseLinks'), clauses, 'clause', 'related');
+  $('controlLinks').replaceChildren(...controlBadgeNodes(controls, framework));
+  $('clauseLinks').replaceChildren(...clauseBadgeNodes(clauses, framework));
   $('editor').disabled = !manage;
   $('draftNotice').hidden = !isNew;
   for (const tab of TABS.slice(1)) $(tab + 'Tab').disabled = isNew;

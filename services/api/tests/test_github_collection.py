@@ -274,7 +274,7 @@ def _atom(*entries):
 PRIVATE_FEED = f"https://github.com/organizations/acme/alice.private.atom?token={TOKEN}"
 
 
-OTHER_ORIGIN = "Feed credentials may only be sent to the connection endpoint origin"
+OTHER_ORIGIN = "Feed credentials may only be sent within the connection endpoint"
 NOT_HTTPS = "Use an HTTPS feed and connection endpoint"
 
 
@@ -299,7 +299,20 @@ NOT_HTTPS = "Use an HTTPS feed and connection endpoint"
         ),
         ("https://api.github.com", "https://user:pass@github.com/acme.atom", NOT_HTTPS),
         ("https://ghe.example/api/v3", "https://ghe.example/acme.atom", None),
+        ("https://ghe.example/api/v3/", "https://ghe.example/acme.atom", None),
         ("https://ghe.example/api/v3", "https://github.com/acme.atom", OTHER_ORIGIN),
+        # Enterprise served under a path keeps its feeds there.
+        ("https://example.org/ghe/api/v3", "https://example.org/ghe/acme.atom", None),
+        (
+            "https://example.org/ghe/api/v3",
+            "https://example.org/wiki/acme.atom",
+            OTHER_ORIGIN,
+        ),
+        (
+            "https://example.org/ghe/api/v3",
+            "https://example.org/ghe/%2e%2e/wiki/acme.atom",
+            OTHER_ORIGIN,
+        ),
     ],
 )
 def test_feed_credentials_are_sent_only_to_the_github_origin(

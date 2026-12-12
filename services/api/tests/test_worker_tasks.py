@@ -124,15 +124,18 @@ def test_reminders_go_to_audit_attendees_quiz_participants_and_legal_owners():
         patch.object(
             wt, "send_assessment_reminders", return_value={"sent": 3}
         ) as legal,
+        patch.object(wt, "review_licences", return_value={"told": 4}) as licences,
     ):
         assert wt.send_reminders_task() == {
             "audits": {"sent": 1},
             "quizzes": {"sent": 2},
             "legal_register": {"sent": 3},
+            "licences": {"told": 4},
         }
     audits.assert_called_once_with(sessions[0])
     quizzes.assert_called_once_with(sessions[0])
     legal.assert_called_once_with(sessions[0])
+    licences.assert_called_once_with(sessions[0])
     sessions[0].close.assert_called_once()
 
 

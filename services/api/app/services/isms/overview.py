@@ -20,16 +20,21 @@ from app.db.models import (
     IsmsMeeting,
     IsmsObjective,
     IsmsOrgNode,
+    IsmsVendor,
     RiskAsset,
     User,
 )
 from app.services.control_refs import control_reference
 from app.services.features import SECTION_FEATURES
 from app.services.frameworks import framework_parameter
+from app.services.schedules import today_for_schedule
 
 from .access import can_manage_isms, can_read_isms
+from .asset_alerts import assigned_units, needing_attention
+from .assets import locations_out
 from .common import _clean_isms_section
 from .constants import APP_SOURCE_TYPES, DOCUMENT_TYPES, OBJECTIVE_STATUSES
+from .licenses import licenses_out
 from .metric_values import _effectiveness_metric_sources_out
 from .serializers import (
     _access_control_matrix_out,
@@ -39,7 +44,6 @@ from .serializers import (
     _document_out,
     _effectiveness_measure_out,
     _entity_out,
-    _license_out,
     _meeting_out,
     _objective_out,
     _org_node_out,
@@ -120,7 +124,15 @@ def isms_meta(*, framework: str, section: str | None, user: User, db: Session):
             db.query(IsmsLicense).order_by(func.lower(IsmsLicense.name).asc()).all()
         )
         payload["asset_categories"] = _asset_categories_out(db)
-        payload["licenses"] = [_license_out(row) for row in licenses]
+        payload["licenses"] = licenses_out(db, licenses)
+        payload["asset_locations"] = locations_out(db)
+        # The asset wizard and an asset's page name the supplying vendor while
+        # the register is on.
+        if features.enabled("vendors"):
+            payload["vendors"] = [
+                {"id": str(row.id), "name": row.name}
+                for row in db.query(IsmsVendor).order_by(func.lower(IsmsVendor.name))
+            ]
 
     if wants("objectives", "documents", "org", "assets", "effectiveness", "meetings"):
         controls = (
@@ -156,6 +168,7 @@ def isms_meta(*, framework: str, section: str | None, user: User, db: Session):
         "assets": "assets",
         "asset_categories": "assets",
         "licenses": "assets",
+        "asset_locations": "assets",
         "access_control_matrix": "access_control",
         "effectiveness_measures": "effectiveness",
         "effectiveness_metric_entries": "effectiveness",
@@ -204,6 +217,10 @@ def isms_summary(*, framework: str, section: str | None, user: User, db: Session
         "counts": counts,
     }
 
+    # The overview names the assets that need attention.
+    if section_key in (None, "overview") and features.enabled("assets"):
+        payload["asset_attention"] = needing_attention(db, today_for_schedule())
+
     if wants("objectives"):
         objectives = (
             db.query(IsmsObjective)
@@ -240,7 +257,10 @@ def isms_summary(*, framework: str, section: str | None, user: User, db: Session
             .limit(1000)
             .all()
         )
-        payload["assets"] = [_asset_out(db, row, fw) for row in assets]
+        assigned = assigned_units(db, [row.id for row in assets])
+        payload["assets"] = [
+            _asset_out(db, row, fw, assigned=assigned.get(row.id, 0)) for row in assets
+        ]
 
     if wants("access"):
         access_control_matrix = (

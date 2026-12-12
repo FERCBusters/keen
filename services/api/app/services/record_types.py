@@ -129,7 +129,14 @@ TYPES: tuple[RecordType, ...] = (
         "/isms-objective.html?id={id}",
     ),
     _isms("asset", RiskAsset, "assets", "Asset", "Assets", "/isms-asset.html?id={id}"),
-    _isms("license", IsmsLicense, "assets", "Licence", "Licences", None),
+    _isms(
+        "license",
+        IsmsLicense,
+        "assets",
+        "Licence",
+        "Licences",
+        "/license.html?id={id}",
+    ),
     _isms(
         "access_control_matrix",
         IsmsAccessControlMatrixEntry,

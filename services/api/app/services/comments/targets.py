@@ -285,6 +285,10 @@ TARGETS: tuple[Target, ...] = (
         lambda row: ("", row.name),
     ),
     _isms(
+        "isms_license",
+        lambda row: ("", row.name),
+    ),
+    _isms(
         "isms_person",
         lambda row: (row.position, row.name),
     ),

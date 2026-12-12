@@ -88,7 +88,7 @@ aws iam create-access-key --user-name keen-posture</code></pre>
 <h3 id="aws-posture-enable">3. Configure Keen</h3>
 <table><thead><tr><th>Setting</th><th>Purpose</th></tr></thead><tbody>
 <tr><td><code>KEEN_AWS_ENABLED</code></td><td>Turns AWS posture on.</td></tr>
-<tr><td><code>AWS_POSTURE_ACCESS_KEY_ID</code>, <code>AWS_POSTURE_SECRET_ACCESS_KEY</code></td><td>The keys from step 2. Leave both blank to use the host's role chain, such as an instance profile or task role. These names leave <code>AWS_ACCESS_KEY_ID</code> to CloudWatch Logs collection.</td></tr>
+<tr><td><code>AWS_POSTURE_ACCESS_KEY_ID</code>, <code>AWS_POSTURE_SECRET_ACCESS_KEY</code></td><td>The keys from step 2. Leave both blank to use the host's own role, such as an instance profile, task role or web identity. Posture never reads <code>AWS_ACCESS_KEY_ID</code> or the AWS credential files, which are CloudWatch Logs collection's.</td></tr>
 <tr><td><code>AWS_POSTURE_SESSION_TOKEN</code></td><td>Only for temporary keys.</td></tr>
 <tr><td><code>AWS_POSTURE_EXTERNAL_ID</code></td><td>The external ID from step 1.</td></tr>
 <tr><td><code>KEEN_AWS_ROLE_ARNS</code></td><td>The role in each account, separated by commas, such as <code>arn:aws:iam::444455556666:role/KeenPostureReadOnly</code>; up to 100. Leave it blank to read only the account Keen's credentials belong to.</td></tr>

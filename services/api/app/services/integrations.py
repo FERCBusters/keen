@@ -363,6 +363,8 @@ def action_collector(*, key: str, action: str, body: Action, db: Session):
         raise DomainError(
             409, "Wait for the active run before changing the live revision or cursor"
         )
+    # The live revision's connection, whose API gave the saved cursor.
+    live = db.get(Revision, (key, c.live_revision)) if c.live_revision else None
     if action == "publish":
         validate_definition(db, Definition.model_validate(c.draft))
         if not db.get(Revision, (key, c.version)):
@@ -375,6 +377,10 @@ def action_collector(*, key: str, action: str, body: Action, db: Session):
                 )
             )
         c.live_revision = c.version
+        # A cursor is one connection's place in its API: another connection
+        # starts from its own beginning, and is never sent this one's.
+        if live is None or live.connection_id != c.connection_id:
+            c.cursor = None
         # Publishing is explicit but does not silently reset a exhausted failure budget.
         c.enabled = c.failures < 3
         c.next_run = utc_now_naive()
@@ -385,6 +391,8 @@ def action_collector(*, key: str, action: str, body: Action, db: Session):
         c.draft, c.connection_id = revision.definition, revision.connection_id
         c.version += 1
         c.live_revision = revision.revision
+        if live is None or live.connection_id != revision.connection_id:
+            c.cursor = None
     elif action == "pause":
         c.enabled = False
     elif action == "resume":

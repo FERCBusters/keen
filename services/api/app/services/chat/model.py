@@ -25,7 +25,7 @@ from mosp.security.regex import scan_pattern
 from mosp.services.errors import DomainError
 
 from app.core.config import settings
-from app.ingest.http import WALL_CLOCK, no_cookies
+from app.ingest.http import WALL_CLOCK
 from app.ingest.http import client as ingestion_client
 
 # A tool call's arguments, as the model sends them: room for a document's text.
@@ -171,7 +171,6 @@ def complete(
             base_url=settings.chat_base_url,
             headers=headers,
             timeout=timeout,
-            cookies=no_cookies(),
         ) as client:
             # The whole request, however slowly the answer arrives, ends
             # within ``timeout``.

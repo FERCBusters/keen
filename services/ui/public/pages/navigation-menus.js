@@ -55,7 +55,12 @@ export const ISMS_MENU = [
   {
     label: 'Asset matrix',
     href: '/isms.html?tab=assets',
-    words: 'assets inventory licences licenses',
+    words: 'assets inventory stock hardware equipment',
+  },
+  {
+    label: 'Licences',
+    href: '/licenses.html',
+    words: 'licenses licence keys subscriptions renewals codes',
   },
   {
     label: 'People & vendors / 3rd parties',

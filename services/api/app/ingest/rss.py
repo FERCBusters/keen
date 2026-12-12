@@ -38,7 +38,7 @@ from app.ingest.connections import (
 )
 from app.ingest.demo_rss import FEED
 from app.ingest.http import client as ingestion_client
-from app.ingest.http import require_origin
+from app.ingest.http import require_within
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.services.ingestion_pause import pausable
 
@@ -348,7 +348,7 @@ def ingest_rss_feed(db: Session, feed_cfg: dict[str, Any]) -> dict[str, Any]:
 
     connection = current_connection()
     if connection and connection.managed_by != "environment" and connection.credentials:
-        require_origin(url, connection.configuration.get("base_url", ""))
+        require_within(url, connection.configuration.get("base_url", ""))
         if connection.credentials.get("password"):
             auth = (
                 connection.configuration.get("username", ""),

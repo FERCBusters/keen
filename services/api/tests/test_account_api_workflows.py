@@ -395,6 +395,12 @@ def test_saved_searches_are_private_to_their_owner(keen):  # noqa: F811
         ("/\tevil.example/x", "Invalid saved search URL"),
         ("/.//evil.example/x", "Invalid saved search URL"),
         ("/x/%2e%2e//evil.example/x", "Invalid saved search URL"),
+        # The URL parser reads no host from four slashes, and the path it
+        # leaves is the network-path reference //evil.example.
+        ("////evil.example/x", "Invalid saved search URL"),
+        ("////evil.example/x?q=1", "Invalid saved search URL"),
+        ("/%2F/evil.example/x", "Invalid saved search URL"),
+        ("/x%5c..%5c/evil.example", "Invalid saved search URL"),
         (
             "/events.html?q=" + "x" * 2050,
             [

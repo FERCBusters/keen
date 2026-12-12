@@ -17,6 +17,7 @@ import pytest
 from app.core.config import settings
 from app.db.models import Event, IngestionCursor
 from app.ingest import bitwarden
+from app.ingest import http as ingestion_http
 from app.ingest.connections import Connection, connection_scope, namespace
 from app.mapping.collector import collector_id, event_collector
 from celery.exceptions import SoftTimeLimitExceeded
@@ -74,7 +75,12 @@ class Bitwarden:
         if answer is not None:
             return answer
         if request.url.path == "/identity/connect/token":
-            return httpx.Response(200, json=self.token)
+            # A sign-in may set state for every host of its domain.
+            return httpx.Response(
+                200,
+                json=self.token,
+                headers={"Set-Cookie": "identity=synthetic; Path=/"},
+            )
         assert request.url.path == "/api/public/events", request.url.path
         params = request.url.params
         start, end = instant(params["start"]), instant(params["end"])
@@ -119,7 +125,11 @@ def vault(contract_db, monkeypatch, tmp_path):
 
     def client(**kwargs):
         clients.append(kwargs)
-        return httpx.Client(transport=httpx.MockTransport(api), **kwargs)
+        # The boundary's own client, with its cookie policy, answered by the
+        # fake instead of the network.
+        made = ingestion_http.client(**kwargs)
+        made._transport = httpx.MockTransport(api)
+        return made
 
     monkeypatch.setattr(bitwarden, "ingestion_client", client)
     clock = SimpleNamespace(now=NOW)
@@ -213,6 +223,8 @@ def test_a_run_signs_in_and_reads_the_log_in_windows_oldest_first(vault):
         assert request.method == "GET" and request.url.host == "93.184.216.34"
         assert request.headers["authorization"] == "Bearer " + ACCESS
         assert SECRET not in str(request.url) and request.content == b""
+        # Nor does any state the identity endpoint set.
+        assert "cookie" not in request.headers
     # Two day-long windows from the lookback to now, each reaching back an hour.
     assert vault.api.listings() == [
         {"start": "2026-10-08T11:00:00Z", "end": "2026-10-09T12:00:00Z"},

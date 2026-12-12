@@ -44,7 +44,7 @@ from app.ingest.git_activity import (
     _parse_rss_items,
     _response_status_error,
 )
-from app.ingest.http import ListingTooLarge, require_origin, retained_listing
+from app.ingest.http import ListingTooLarge, require_within, retained_listing
 from app.ingest.http import client as ingestion_client
 
 _ACCOUNT_NAME = scan_pattern(r"[A-Za-z0-9_.-]{1,100}")
@@ -129,7 +129,7 @@ class GiteaCompatibleCollector:
 
     def _fetch_rss(self, feed_url: str) -> str:
         if self._auth_headers() or self._basic_auth() or self._setting("token"):
-            require_origin(feed_url, self._setting("base_url"))
+            require_within(feed_url, self._setting("base_url"))
         if not is_safe_url(feed_url):
             raise ValueError(f"Invalid or unsafe {self.label} feed URL")
 
@@ -427,7 +427,7 @@ class GiteaCompatibleCollector:
         """
 
         if self._auth_headers() or self._basic_auth() or self._setting("token"):
-            require_origin(feed_url, self._setting("base_url"))
+            require_within(feed_url, self._setting("base_url"))
         u = urlparse(feed_url)
         cursor_name = namespace(f"{self.name}:feed:{u.netloc}{u.path}")
         cur = (

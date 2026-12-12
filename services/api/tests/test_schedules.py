@@ -527,7 +527,7 @@ def test_a_recipient_claimed_elsewhere_is_left_alone(contract_db):
 
 
 def test_an_email_goes_out_with_no_transaction_open_and_a_failure_tries_again(
-    contract_db,
+    contract_db, caplog
 ):
     from app.db.models import Audit, AuditAttendee
 
@@ -551,7 +551,7 @@ def test_an_email_goes_out_with_no_transaction_open_and_a_failure_tries_again(
         def deliver():
             delivered.append((name, contract_db.in_transaction()))
             if name == "Broken":
-                raise RuntimeError("mail server down")
+                raise RuntimeError("mail server refused broken@example.test")
 
         return deliver
 
@@ -559,6 +559,13 @@ def test_an_email_goes_out_with_no_transaction_open_and_a_failure_tries_again(
         contract_db, model=AuditAttendee, marker="reminded_at", ids=ids, compose=compose
     )
     assert sent == 1
+    # The failure is logged by row and error class, without the recipient's
+    # address, the server's answer or a traceback.
+    (failed,) = [r for r in caplog.records if r.name == schedules.__name__]
+    assert failed.getMessage() == (
+        f"Failed to send an email for AuditAttendee {rows[2].id} (RuntimeError)"
+    )
+    assert failed.exc_info is None
     assert delivered == [("Lead", False), ("Broken", False)]
     contract_db.expire_all()
     reminded = {

@@ -148,25 +148,38 @@ def test_json_shape_counts_values_and_depth_without_recursion():
     assert json_depth({"a": [1, 2, 3]}, max_values=4) is None
 
 
-def _self_recursive(tree, prefix=""):
-    found = set()
+def _recursive(tree, prefix=""):
+    """The functions of a module that can call themselves again, directly or
+    through other functions of the same module."""
+    calls = {}
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            calls = {
+            calls.setdefault(node.name, set()).update(
                 sub.func.id
                 for sub in ast.walk(node)
                 if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)
-            }
-            if node.name in calls:
-                found.add(prefix + node.name)
+            )
+    found = set()
+    for start in calls:
+        seen = set()
+        waiting = [name for name in calls[start] if name in calls]
+        while waiting:
+            name = waiting.pop()
+            if name not in seen:
+                seen.add(name)
+                waiting.extend(other for other in calls[name] if other in calls)
+        if start in seen:
+            found.add(prefix + start)
     return found
 
 
-# Every self-recursive function and why its depth is bounded. A new one fails
+# Every recursive function, whether it calls itself or another function of its
+# module that calls it again, and why its depth is bounded. A new one fails
 # the inventory below until it is reviewed: a recursive walk over untrusted
 # data must stop at MAX_DEPTH (or a smaller fixed bound), or take its input
 # only from administrators or from structures already bounded.
 REVIEWED_RECURSION = {
+    "agents/otlp.py:attributes": "OTLP AnyValue nesting stops at depth 8",
     "agents/otlp.py:value": "OTLP AnyValue nesting stops at depth 8",
     "api/mcp/shaping.py:compact": "stops at shaping.DEPTH_LIMIT (4)",
     "agents/ueu/custody.py:_walk": "UEU envelopes are parsed no deeper than 32",
@@ -178,11 +191,24 @@ REVIEWED_RECURSION = {
     "mapping/fields.py:visit": "paths stop at eight keys",
     "mapping/rules.py:_add_label_value": "stops at MAX_DEPTH",
     "mapping/rules.py:_extract_label_values_from_obj": "stops at MAX_DEPTH",
+    "security/redaction.py:_redact_embedded_json": (
+        "JSON embedded in text draws on one MAX_DEPTH budget for the whole value"
+    ),
+    "security/redaction.py:redact_obj": "stops at MAX_DEPTH",
+    "security/redaction.py:redact_str": (
+        "reaches redact_obj only through the embedded-JSON budget"
+    ),
     "security/redaction.py:walk": "stops at MAX_DEPTH",
     "security/regex.py:_can_be_empty": "patterns written in Keen's code",
     "security/regex.py:_one_character": "patterns written in Keen's code",
     "security/regex.py:check": (
         "supplied patterns are at most 512 characters; code patterns are Keen's own"
+    ),
+    "security/svg.py:_copy": (
+        "parse_untrusted_xml refuses documents nested past MAX_ELEMENT_DEPTH"
+    ),
+    "security/svg.py:_copy_children": (
+        "parse_untrusted_xml refuses documents nested past MAX_ELEMENT_DEPTH"
     ),
     "services/audits/scope.py:selectable_clause_descendants": "framework tree",
     "services/clauses.py:sort_children": "framework tree",
@@ -196,7 +222,7 @@ def test_every_recursive_function_has_a_reviewed_depth_bound():
     found = set()
     for path in sorted(APP.rglob("*.py")):
         rel = name_in(path, APP).as_posix()
-        found |= _self_recursive(ast.parse(path.read_text()), rel + ":")
+        found |= _recursive(ast.parse(path.read_text()), rel + ":")
     assert found == set(REVIEWED_RECURSION)
 
     # The inventory finds the walk that once stopped a collection run.
@@ -208,7 +234,25 @@ def test_every_recursive_function_has_a_reviewed_depth_bound():
             return obj
         """
     )
-    assert _self_recursive(ast.parse(unbounded)) == {"redact_obj"}
+    assert _recursive(ast.parse(unbounded)) == {"redact_obj"}
+    # And the walk that once stopped a diagram's capture: two functions, each
+    # calling the other for every level of the drawing.
+    mutual = textwrap.dedent(
+        """
+        def _copy(element):
+            holder = []
+            _copy_children(element, holder)
+            return holder
+
+        def _copy_children(element, holder):
+            for child in element:
+                holder.extend(_copy(child))
+
+        def caller(element):
+            return len(element)
+        """
+    )
+    assert _recursive(ast.parse(mutual)) == {"_copy", "_copy_children"}
 
 
 # --- Parsers whose time grows faster than their input ---------------------------------

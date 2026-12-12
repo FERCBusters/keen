@@ -52,7 +52,7 @@ from app.ingest import registry
 from app.ingest.bookstack import apply_bookstack_config_mappings
 from app.ingest.cloud import providers as cloud_providers
 from app.ingest.cloud.runner import enabled as cloud_enabled
-from app.ingest.common import apply_rules
+from app.ingest.common import apply_rules, normalise_ingested_fields
 from app.ingest.diary import add_diary_entry
 from app.ingest.loki import load_loki_queries
 from app.mapping.targets import resolve_targets
@@ -1406,12 +1406,13 @@ def admin_update_diary(
     np = dict(e.normalized_payload or {})
 
     # Summary
+    summary_text = e.summary
     if "summary" in body:
         summary = str(body.get("summary") or "").strip()
         if not summary:
             raise DomainError(status_code=400, detail="Missing summary")
         np["summary"] = summary
-        e.summary = f"diary: {summary}"
+        summary_text = f"diary: {summary}"
 
     # Details
     if "details" in body:
@@ -1434,21 +1435,34 @@ def admin_update_diary(
             raise DomainError(status_code=400, detail="Invalid timestamp")
         e.timestamp = ts
 
-    # Persist normalized payload
-    e.normalized_payload = np
+    # The edited text passes through the same redaction and masking as a new
+    # entry's, in its summary, payload and history artifact alike.
+    payload = {
+        "summary": np.get("summary"),
+        "details": np.get("details") or {},
+        "author": np.get("author") or e.actor,
+    }
+    if np.get("links"):
+        payload["links"] = np.get("links")
+    fields = normalise_ingested_fields(
+        system=e.system,
+        actor=e.actor,
+        action=e.action,
+        outcome=e.outcome,
+        summary=summary_text,
+        raw_pointer={},
+        normalized_payload=np,
+        artifact_bytes=json.dumps(
+            payload, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8"),
+        artifact_content_type="application/json",
+    )
+    e.summary = fields.summary
+    e.normalized_payload = fields.normalized_payload
 
     # Record an updated diary payload as an additional artifact (keeps history)
     try:
-        payload = {
-            "summary": np.get("summary"),
-            "details": np.get("details") or {},
-            "author": np.get("author") or e.actor,
-        }
-        if np.get("links"):
-            payload["links"] = np.get("links")
-        payload_bytes = json.dumps(
-            payload, sort_keys=True, separators=(",", ":")
-        ).encode("utf-8")
+        payload_bytes = fields.artifact_bytes
 
         base_dt = e.timestamp
         if base_dt.tzinfo is None:
@@ -1466,6 +1480,7 @@ def admin_update_diary(
             content_type="application/json",
             size_bytes=stored.size_bytes,
             captured_by="keen:diary",
+            redaction_status=fields.redaction_status,
             meta={"edited_by": editor or "user"},
         )
         db.add(art)

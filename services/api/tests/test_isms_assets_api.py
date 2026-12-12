@@ -439,7 +439,13 @@ def test_invalid_assets_are_refused_on_create_and_update(reg, change, status, de
     updated = reg.manage("PATCH", f"assets/{original['id']}", change, status)
 
     assert (created["detail"], updated["detail"]) == (detail, detail)
-    assert reg.call(reg.reader, "GET", "assets")["items"] == [original]
+    # The list leaves out what only the asset's own page shows.
+    listed = {
+        key: value
+        for key, value in original.items()
+        if key not in {"assignments", "links", "attachments"}
+    }
+    assert reg.call(reg.reader, "GET", "assets")["items"] == [listed]
 
 
 def test_moving_an_asset_to_another_category_needs_a_subcategory_there(reg):

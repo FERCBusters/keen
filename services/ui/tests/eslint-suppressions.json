@@ -150,11 +150,6 @@
       "count": 2
     }
   },
-  "services/ui/public/pages/isms-asset.js": {
-    "no-unsanitized/property": {
-      "count": 2
-    }
-  },
   "services/ui/public/pages/isms-document.js": {
     "no-unsanitized/property": {
       "count": 5
@@ -185,7 +180,7 @@
       "count": 1
     },
     "no-unsanitized/property": {
-      "count": 40
+      "count": 34
     }
   },
   "services/ui/public/pages/mitigator.js": {

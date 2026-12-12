@@ -22,9 +22,8 @@ from app.db.models import IngestionCursor
 from app.ingest.common import RecordReader, fingerprint, store_event_with_artifact
 from app.ingest.connections import connection_runs, load_document, namespace, settings
 from app.ingest.http import client as ingestion_client
-from app.ingest.http import require_origin, retained_listing
+from app.ingest.http import require_within, retained_listing, within
 from app.ingest.registry import HTTP_QUEUE, Source, register
-from app.integrations.schema import has_dot_segment
 from app.services.ingestion_pause import pausable
 
 
@@ -93,23 +92,9 @@ def _within_api(url: str) -> bool:
     """Return whether a URL GitHub returned lies within the configured API.
 
     Pagination links are followed with Keen's token, so they must stay on the
-    API origin and under its base path. The link is requested as written, and a
-    server resolves dot segments after decoding, so an encoded ``..`` counts.
+    API origin and under its base path.
     """
-    try:
-        base = httpx.URL(settings.github_base_url.rstrip("/"))
-        target = httpx.URL(url)
-    except (httpx.InvalidURL, TypeError):
-        return False
-    raw_path = target.raw_path.split(b"?", 1)[0].decode("ascii", "replace")
-    return (
-        target.scheme == base.scheme
-        and target.host == base.host
-        and target.port == base.port
-        and not target.userinfo
-        and not has_dot_segment(raw_path)
-        and (target.path.rstrip("/") + "/").startswith(base.path.rstrip("/") + "/")
-    )
+    return within(url, settings.github_base_url)
 
 
 def _fetch_pages(
@@ -764,12 +749,12 @@ def ingest_github_atom_feed(
     """
 
     if _basic_auth():
-        # Public GitHub feeds live on github.com; Enterprise feeds share their
-        # configured API server's origin (possibly with an /api/v3 path).
-        endpoint = settings.github_base_url
-        if endpoint.rstrip("/") == "https://api.github.com":
+        # Public GitHub feeds live on github.com; Enterprise feeds on the web
+        # root its API's /api/v3 path sits under.
+        endpoint = settings.github_base_url.rstrip("/")
+        if endpoint == "https://api.github.com":
             endpoint = "https://github.com"
-        require_origin(feed_url, endpoint)
+        require_within(feed_url, endpoint.removesuffix("/api/v3"))
     # Normalize the cursor name based on the URL path.
     u = urlparse(feed_url)
     cursor_name = namespace(f"github:feed:{u.netloc}{u.path}")

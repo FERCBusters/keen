@@ -629,6 +629,10 @@ test('untitled controls and unnamed records show no placeholder text and match n
   const swot = ui.el('swotRows').querySelector('tr').cells;
   assert.equal(swot[4].textContent, '-');
   assert.equal(swot[5].textContent, '4.1');
+  // Its clauses are the same pills as on the other tabs.
+  const pill = swot[5].querySelector('a');
+  assert.equal(pill.className, 'badge badge-soft text-decoration-none me-1 mb-1');
+  assert.equal(pill.getAttribute('href'), '/clause.html?id=k1&tab=related&framework=A');
 });
 
 test('the summary counts the legal register items of the framework for those who may read them', async (t) => {
@@ -698,7 +702,7 @@ test('the Legal register tab lists the items linked to the framework, as text', 
   assert.equal(tab.dataset.feature, 'legal_register');
   assert.equal(tab.closest('li').hidden, false);
   assert.deepEqual(rowTexts(ui, 'legalRows'), [
-    'Data <b>Protection</b> Act 2018 Data <i>protection</i> In scope Non-compliant 2026-11-01Due A.5.31, A.5.34 4.2',
+    'Data <b>Protection</b> Act 2018 Data <i>protection</i> In scope Non-compliant 2026-11-01Due A.5.31A.5.34 4.2',
     'Bribery Act 2010 - Out of scope Not assessed - - -',
   ]);
   assert.equal(ui.el('legalRows').querySelector('b, i'), null);
@@ -709,10 +713,14 @@ test('the Legal register tab lists the items linked to the framework, as text', 
   ]);
   assert.deepEqual(links, [
     ['Data <b>Protection</b> Act 2018', '/legal-register.html?id=l%2F1&framework=A', ''],
-    ['A.5.31', '/control.html?id=c1&framework=A', 'Legal requirements'],
-    ['A.5.34', '/control.html?id=c%2F2&framework=A', 'A.5.34'],
-    ['4.2', '/clause.html?id=k1&framework=A', 'Interested parties'],
+    ['A.5.31', '/control.html?id=c1&tab=items&framework=A', 'Legal requirements'],
+    ['A.5.34', '/control.html?id=c%2F2&tab=items&framework=A', 'A.5.34'],
+    ['4.2', '/clause.html?id=k1&tab=related&framework=A', 'Interested parties'],
   ]);
+  // Controls and clauses are the same pills as on the other tabs.
+  for (const cell of [...ui.el('legalRows').rows[0].cells].slice(5))
+    for (const a of cell.querySelectorAll('a'))
+      assert.equal(a.className, 'badge badge-soft text-decoration-none me-1 mb-1');
   assert.deepEqual(
     [...ui.el('legalRows').querySelectorAll('td:nth-child(4) .badge')].map((b) => b.className),
     ['badge text-bg-danger', 'badge text-bg-secondary'],

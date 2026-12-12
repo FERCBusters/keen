@@ -1,10 +1,9 @@
 // Creating and editing ISMS register records: what each form sends for blank
 // optional fields, what an edit form shows for a record without an owner,
-// parent or licence, and the actions that send nothing.
+// parent, and the actions that send nothing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  assetRecord,
   accessRecord,
   asset,
   category,
@@ -104,70 +103,6 @@ const assetLists = {
   org_nodes: [orgNode('n1', 'Finance')],
 };
 
-test('editing an asset without a licence or owner after one with both leaves them blank', async (t) => {
-  const records = {
-    assets: [
-      assetRecord('a1', 'Payroll', {
-        license_id: 'l1',
-        license: 'Enterprise',
-        license_name: 'Enterprise',
-        owner_org_node_id: 'n1',
-        owner_org_node: orgNode('n1', 'Finance'),
-      }),
-      assetRecord('a2', 'Spare laptop', {
-        category: { id: 'cat2', name: 'Hardware' },
-        category_id: 'cat2',
-        category_name: 'Hardware',
-        subcategory: { id: 'sub3', name: 'Laptops', category_id: 'cat2' },
-        subcategory_id: 'sub3',
-        subcategory_name: 'Laptops',
-      }),
-    ],
-  };
-  const ui = await register(t, { tab: 'assets', records, lists: assetLists });
-  await settle(() => ui.document.querySelector('[data-isms-edit="asset"][data-isms-id="a2"]'));
-  ui.click('[data-isms-edit="asset"][data-isms-id="a1"]');
-  assert.equal(ui.el('assetLicense').value, 'l1');
-  assert.equal(ui.el('assetOwner').value, 'n1');
-
-  ui.click('[data-isms-edit="asset"][data-isms-id="a2"]');
-  assert.equal(ui.el('assetCategory').value, 'cat2');
-  assert.equal(ui.el('assetSubcategory').value, 'sub3');
-  assert.equal(ui.el('assetLicense').selectedOptions[0].textContent, '-');
-  assert.equal(ui.el('assetOwner').selectedOptions[0].textContent, '-');
-  ui.submit('assetForm');
-  await ui.statusIs('ISMS asset updated');
-  const [saved] = ui.writes();
-  assert.equal(saved.url, '/api/v1/isms/assets/a2?framework=A');
-  assert.equal(saved.body.license_id, null);
-  assert.equal(saved.body.owner_org_node_id, null);
-});
-
-test('a new asset without a licence or owner sends neither', async (t) => {
-  const ui = await register(t, { tab: 'assets', lists: assetLists });
-  await ui.add('asset', 'assetFormCard');
-  ui.el('assetName').value = 'Badge reader';
-  ui.submit('assetForm');
-  await ui.statusIs('ISMS asset created');
-  const [saved] = ui.writes();
-  assert.equal(saved.method, 'POST');
-  assert.equal(saved.url, '/api/v1/isms/assets?framework=A');
-  assert.deepEqual(
-    {
-      category_id: saved.body.category_id,
-      subcategory_id: saved.body.subcategory_id,
-      license_id: saved.body.license_id,
-      owner_org_node_id: saved.body.owner_org_node_id,
-    },
-    {
-      category_id: 'cat1',
-      subcategory_id: 'sub1',
-      license_id: null,
-      owner_org_node_id: null,
-    },
-  );
-});
-
 test('a category needs a name, and a subcategory needs a category', async (t) => {
   const ui = await register(t, { tab: 'assets', lists: { asset_categories: [] } });
   await settle(() => ui.el('assetsRows').textContent.includes('No assets yet.'));
@@ -221,20 +156,6 @@ test('a category removed elsewhere is replaced by the first remaining one after 
     ui.writes().map((call) => call.body),
     [{ name: 'Facilities' }, { name: 'Backups', category_id: 'cat1' }],
   );
-});
-
-test('declining to delete a licence sends nothing', async (t) => {
-  const ui = await register(t, {
-    tab: 'assets',
-    lists: { licenses: [licence('l1', 'Enterprise')] },
-    confirm: false,
-  });
-  await settle(() => ui.document.querySelector('[data-license-delete="l1"]'));
-  ui.click('[data-isms-toggle-card="licenseCard"]');
-  ui.click('[data-license-delete="l1"]');
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.deepEqual(ui.writes(), []);
-  assert.equal(ui.el('licensesRows').querySelectorAll('tr').length, 1);
 });
 
 test('a new measure sends its target as a number and a blank metric key as none', async (t) => {

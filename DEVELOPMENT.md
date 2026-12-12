@@ -197,6 +197,8 @@ Search for a helper before writing one. The usual homes:
 | Remove what draws as nothing from text Keen keeps from outside | `mosp.security.invisible` (`drawn`, `spaced`) |
 | A framework slug, or the framework a request names | `core/references.py` (`FRAMEWORK_SLUG`), `services/frameworks.py` (`framework_parameter`) |
 | Refuse an edit made from an older version | `mosp.services.concurrency` (`require_version`, `stale`) |
+| Keep files with a record (store, list, download, remove) | `services/record_files.py`, and `pages/record-files.js` in the UI |
+| A record's titled links to outside pages | `services/outside_links.py`, and `pages/outside-links.js` in the UI |
 | Store an event with its artifact | `ingest/common.py` |
 | Per-address rate limits | `mosp.security.rate_limit` |
 

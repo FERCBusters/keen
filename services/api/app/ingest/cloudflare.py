@@ -36,7 +36,6 @@ from app.ingest.event_api import (
     timestamp,
 )
 from app.ingest.http import client as ingestion_client
-from app.ingest.http import no_cookies
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.services.ingestion_pause import pausable
 
@@ -225,7 +224,6 @@ def ingest_cloudflare_all(db):
             verify=True,
             follow_redirects=False,
             headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
-            cookies=no_cookies(),
         ) as client:
             return [_collect(db, client, account, config["streams"][0], config)]
     except Exception as exc:
