@@ -121,13 +121,17 @@ def _asset_subcategory_or_create(
     return row
 
 
-def license_or_404(db: Session, license_id: str | uuid.UUID) -> IsmsLicense:
+def license_or_404(
+    db: Session, license_id: str | uuid.UUID, *, lock: bool = False
+) -> IsmsLicense:
+    """The licence named, locked for a change to its files when ``lock`` asks."""
     lid = (
         license_id if isinstance(license_id, uuid.UUID) else _try_uuid(str(license_id))
     )
     if not lid:
         raise DomainError(status_code=400, detail="license_id must be a UUID")
-    row = db.query(IsmsLicense).filter(IsmsLicense.id == lid).one_or_none()
+    query = db.query(IsmsLicense).filter(IsmsLicense.id == lid)
+    row = (query.with_for_update() if lock else query).one_or_none()
     if not row:
         raise DomainError(status_code=404, detail="License not found")
     return row

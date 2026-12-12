@@ -37,7 +37,18 @@ const records = {
   org_nodes: [
     { id: 'n1', name: 'Security team', node_type: 'role', people: [], controls: [], clauses: [] },
   ],
-  assets: [{ id: 'a1', asset: 'Database', name: 'Database', controls: [], clauses: [] }],
+  assets: [
+    {
+      id: 'a1',
+      asset: 'Database',
+      name: 'Database',
+      status: 'active',
+      status_label: 'Active',
+      attention: [],
+      controls: [],
+      clauses: [],
+    },
+  ],
   licenses: [{ id: 'l1', name: 'License' }],
   access_control_matrix: [],
   effectiveness_measures: [
@@ -426,6 +437,7 @@ test('the ISMS menu folds down to its icons, and names each entry on hover', asy
       ['Policies & processes', true],
       ['Organisation chart', true],
       ['Asset matrix', true],
+      ['Licences', true],
       ['Access control matrix', true],
       ['Legal register', true],
       ['Effectiveness measures', true],
@@ -443,6 +455,7 @@ test('the ISMS menu folds down to its icons, and names each entry on hover', asy
       link.hasAttribute('data-bs-toggle'),
     ]),
     [
+      ['/licenses.html', '1', false],
       ['/legal-register.html', '1', false],
       ['/assurance.html', '1', false],
       ['/quizzes.html', '1', false],

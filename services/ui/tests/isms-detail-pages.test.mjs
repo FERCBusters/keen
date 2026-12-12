@@ -446,7 +446,8 @@ test('assets show classification, owners and risk counts', async (t) => {
     me: { can_view_isms: true },
   });
   assert.equal(reader.ui.el('assetTitle').textContent, 'Laptop');
-  assert.equal(reader.ui.el('editAssetLink').style.display, 'none');
+  assert.equal(reader.ui.el('editDetails').hidden, true);
+  assert.equal(reader.ui.el('deleteAsset').hidden, true);
   assert.equal(reader.ui.el('sampleAssetAudit').style.display, 'none');
   // Risks stay with people who can read the risk register.
   assert.equal(reader.ui.el('assetRisksCard'), null);

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Keen - Licences</title>
+  <script src="/vendor/mosp-design-system/theme-boot.js"></script>
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css"/>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/demo-notice.js" defer></script>
+</head>
+<body data-page="licenses">
+  <a class="visually-hidden-focusable" href="#main-content">Skip to content</a>
+  <div id="navbar"></div>
+
+  <main id="main-content" class="container-fluid py-4">
+    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
+      <div>
+        <div class="small-muted mb-1"><a class="link-subtle" data-nav-fw="1" href="/isms.html?tab=assets">← Asset matrix</a></div>
+        <h1 class="h3 mb-1">Licences</h1>
+        <div class="small-muted">Open-source licences, subscriptions and keys that assets name. The owners of an asset are told as its licence nears its end.</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 no-print">
+        <button id="addLicense" class="btn btn-primary" type="button" hidden><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add licence</button>
+      </div>
+    </div>
+
+    <div id="status" class="alert alert-info" style="display:none;" role="status"></div>
+
+    <div class="card mb-3 no-print" id="licenseFormCard" hidden>
+      <div class="card-header fw-bold">New licence</div>
+      <div class="card-body">
+        <form class="row g-3" id="licenseForm">
+          <div class="col-12 col-lg-4"><label class="form-label" for="licenseName">Name</label><input class="form-control" id="licenseName" maxlength="256" placeholder="e.g. Apache-2.0, Microsoft 365 E3" required/></div>
+          <div class="col-12 col-lg-8"><label class="form-label" for="licenseDescription">Description</label><input class="form-control" id="licenseDescription" maxlength="12000" placeholder="Seats, terms of use or who holds it"/></div>
+          <div class="col-6 col-lg-2"><label class="form-label" for="licenseStarts">Starts</label><input class="form-control" id="licenseStarts" type="date"/></div>
+          <div class="col-6 col-lg-2"><label class="form-label" for="licenseEnds">Ends</label><input class="form-control" id="licenseEnds" type="date"/></div>
+          <div class="col-6 col-lg-2"><label class="form-label" for="licenseNotice">Notice (days)</label><input class="form-control" id="licenseNotice" type="number" min="0" max="365" step="1" value="30"/><div class="form-text">Owners are told this many days before it ends.</div></div>
+          <div class="col-6 col-lg-2 d-flex align-items-center"><div class="form-check"><input class="form-check-input" id="licenseAutoRenews" type="checkbox"/><label class="form-check-label" for="licenseAutoRenews">Renews automatically</label></div></div>
+          <div class="col-12 col-lg-4"><label class="form-label" for="licenseCode">Licence code</label><input class="form-control" id="licenseCode" type="password" maxlength="4096" autocomplete="off"/><div class="form-text">Kept encrypted; only ISMS managers can show it.</div></div>
+          <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit" id="saveLicense">Add licence</button><button class="btn btn-outline-secondary" type="button" id="cancelLicense">Cancel</button></div>
+        </form>
+      </div>
+    </div>
+
+    <form class="card mb-3 no-print" id="licenseFilters" data-mosp-filter-section="license-filters" data-mosp-filter-title="Licence filters">
+      <div class="card-body" data-mosp-filter-body>
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-lg-6"><label class="form-label" for="licenseSearch">Search</label><input class="form-control" id="licenseSearch" type="search" maxlength="256" placeholder="Name or description"/></div>
+          <div class="col-12 col-lg-4"><label class="form-label" for="licenseTerm">Term</label><select class="form-select" id="licenseTerm"><option value="">All licences</option><option value="attention">Due soon or expired</option><option value="due">Due soon</option><option value="expired">Expired</option></select></div>
+          <div class="col-12 col-lg-2"><button class="btn btn-outline-secondary w-100" type="reset" id="resetLicenseFilters">Reset</button></div>
+        </div>
+      </div>
+    </form>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center"><div class="fw-bold">Licence register</div><span class="badge text-bg-light" id="licensesCount">0</span></div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>Licence</th><th>Term</th><th>Code</th><th>Assets</th></tr></thead>
+            <tbody id="licensesRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/pages/licenses.js"></script>
+</body>
+</html>

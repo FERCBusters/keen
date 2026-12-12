@@ -147,6 +147,7 @@ def test_no_module_checks_or_reads_attachments_but_the_shared_helper():
         "services/comments/threads.py",
         "services/incidents.py",
         "services/isms/assets.py",
+        "services/isms/licenses.py",
         "services/record_files.py",
     }
 

@@ -58,6 +58,7 @@ def create_asset_subcategory(
 @router.get("/v1/isms/licenses")
 def list_licenses(
     q: str = "",
+    term: str = "",
     framework: str = settings.default_framework_slug,
     limit: int = 500,
     offset: int = 0,
@@ -65,7 +66,13 @@ def list_licenses(
     db: Session = Depends(get_db),
 ):
     return licenses.list_licenses(
-        q=q, framework=framework, limit=limit, offset=offset, user=user, db=db
+        q=q,
+        term=term,
+        framework=framework,
+        limit=limit,
+        offset=offset,
+        user=user,
+        db=db,
     )
 
 
@@ -84,6 +91,15 @@ def create_license(
         user=user,
         db=db,
     )
+
+
+@router.get("/v1/isms/licenses/{license_id}")
+def get_license(
+    license_id: str,
+    user=Depends(require_isms_read),
+    db: Session = Depends(get_db),
+):
+    return licenses.get_license(license_id=license_id, user=user, db=db)
 
 
 @router.patch("/v1/isms/licenses/{license_id}")
@@ -137,6 +153,60 @@ def reveal_license_code(
         context=ChangeContext(method=request.method, path=request.url.path),
         user=user,
         db=db,
+    )
+
+
+@router.post("/v1/isms/licenses/{license_id}/attachments")
+async def add_license_attachments(
+    license_id: str,
+    request: Request,
+    user=Depends(require_isms_manage),
+    db: Session = Depends(get_db),
+):
+    """Keep the form's ``attachments`` files with the licence."""
+    # The guard has refused anyone but an ISMS manager before the form is read.
+    form = await request.form()
+    files = upload_inputs(form.getlist("attachments"))
+    context = ChangeContext(method=request.method, path=request.url.path)
+    # Reading, checking and storing the files runs in the thread pool.
+    return await run_in_threadpool(
+        lambda: licenses.add_attachments(
+            license_id=license_id, files=files, user=user, db=db, context=context
+        )
+    )
+
+
+@router.get("/v1/isms/licenses/{license_id}/attachments/{attachment_id}/download")
+def download_license_attachment(
+    license_id: str,
+    attachment_id: str,
+    user=Depends(require_isms_read),
+    db: Session = Depends(get_db),
+):
+    result = licenses.download_attachment(
+        license_id=license_id, attachment_id=attachment_id, user=user, db=db
+    )
+    return StreamingResponse(
+        result.content,
+        media_type=attachment_media_type(result.content_type),
+        headers=result.attributes,
+    )
+
+
+@router.delete("/v1/isms/licenses/{license_id}/attachments/{attachment_id}")
+def remove_license_attachment(
+    license_id: str,
+    attachment_id: str,
+    request: Request,
+    user=Depends(require_isms_manage),
+    db: Session = Depends(get_db),
+):
+    return licenses.remove_attachment(
+        license_id=license_id,
+        attachment_id=attachment_id,
+        user=user,
+        db=db,
+        context=ChangeContext(method=request.method, path=request.url.path),
     )
 
 

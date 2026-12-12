@@ -80,9 +80,7 @@ def test_a_record_type_is_found_by_either_name():
     )
     with pytest.raises(KeyError):
         record_types.record_type("isms_aws_account")
-    assert record_types.page("isms_license", "l1") == (
-        "/isms.html?tab=assets&license=l1"
-    )
+    assert record_types.page("isms_license", "l1") == "/license.html?id=l1"
     with pytest.raises(ValueError, match="^bookstack_section records have no page$"):
         record_types.page("bookstack_section", "b1")
 

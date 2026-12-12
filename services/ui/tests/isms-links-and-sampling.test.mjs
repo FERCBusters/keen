@@ -342,7 +342,18 @@ test('without BookStack the documents section stays hidden', async (t) => {
 const registerRows = () => ({
   documents: [{ id: 'd1', title: 'Security policy', tags: [], controls: [], clauses: [] }],
   org_nodes: [{ id: 'n1', name: 'Security team', node_type: 'role', people: [] }],
-  assets: [{ id: 'a1', asset: 'Database', name: 'Database', controls: [], clauses: [] }],
+  assets: [
+    {
+      id: 'a1',
+      asset: 'Database',
+      name: 'Database',
+      status: 'active',
+      status_label: 'Active',
+      attention: [],
+      controls: [],
+      clauses: [],
+    },
+  ],
   access_control_matrix: [
     {
       id: 'ac1',

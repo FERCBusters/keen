@@ -13,7 +13,6 @@ import {
   documentLink,
   documentRecord,
   externalLink,
-  licence,
   measure,
   meeting,
   metricEntry,
@@ -58,7 +57,7 @@ test('an organisation node names its parent, and a top-level node sits under Roo
   assert.equal(ui.el('orgRows').querySelector('img'), null);
 });
 
-test('assets show their owner, and licences without a description show a dash', async (t) => {
+test('assets show their owner, and categories without subcategories say so', async (t) => {
   const finance = orgNode('n1', 'Finance <ops>');
   const records = {
     assets: [
@@ -74,10 +73,6 @@ test('assets show their owner, and licences without a description show a dash', 
       category('cat1', 'Data', [['sub1', 'Databases']]),
       category('cat2', 'Empty'),
     ],
-    licenses: [
-      licence('l1', 'Internal use', { asset_count: 2 }),
-      licence('l2', 'Apache-2.0', { description: 'Open source' }),
-    ],
   };
   const ui = await register(t, { tab: 'assets', records, lists });
   await settle(() => ui.el('assetsRows').querySelectorAll('tr').length === 2);
@@ -88,20 +83,14 @@ test('assets show their owner, and licences without a description show a dash', 
   assert.deepEqual(cells(0).slice(0, 7), [
     'Payroll',
     'Active',
-    'Data',
-    'Databases',
-    '-',
     'Finance <ops>',
     '-',
+    '-',
+    '0',
+    '0',
   ]);
-  assert.deepEqual(cells(1).slice(5, 6), ['-']);
-  const licences = [...ui.el('licensesRows').querySelectorAll('tr')].map((row) =>
-    [...row.querySelectorAll('td')].slice(0, 5).map((cell) => cell.textContent.trim()),
-  );
-  assert.deepEqual(licences, [
-    ['Internal use', '-', '-', '-', '2'],
-    ['Apache-2.0', 'Open source', '-', '-', '0'],
-  ]);
+  assert.deepEqual(cells(1).slice(2, 3), ['-']);
+  assert.equal(ui.el('assetsRows').querySelector('img'), null);
   // A category without subcategories says so in the category card.
   const categories = [...ui.el('assetCategoryList').querySelectorAll('.border')].map((card) =>
     card.textContent.replace(/\s+/g, ' ').trim(),

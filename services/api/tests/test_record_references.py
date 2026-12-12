@@ -88,6 +88,9 @@ REVIEWED_EMBEDS = {
     "services/isms/assets.py:locations_out -> _location_out": (
         "the locations listed are the answer's own rows"
     ),
+    "services/isms/licenses.py:licenses_out -> _license_out": (
+        "the licences listed are the answer's own rows"
+    ),
     "services/isms/serializers.py:_effectiveness_measure_out -> _metric_entry_out": (
         "a measure's own latest results, without their submitted payloads"
     ),

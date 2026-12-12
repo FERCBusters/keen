@@ -12,10 +12,17 @@ From ``renewal_notice_days`` before its end, a licence named by an active
 asset tells that asset's owners, once for each end date: a save that brings
 the licence into its notice tells them then, and the daily reminder run tells
 them otherwise. A new end date withdraws the earlier notifications.
+
+A licence has a page of its own, as an asset does: the assets naming it and
+their owners, its files (such as its contract or certificate, stored under
+the shared rules of ``record_files``), its links to outside pages, its
+comments and its history. ISMS readers read and download; ISMS managers
+change them.
 """
 
 from __future__ import annotations
 
+import uuid
 from datetime import date
 from typing import Any
 
@@ -26,13 +33,21 @@ from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from mosp.services.features import state
 from mosp.services.text import clean_text
-from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from mosp.services.uploads import Upload
+from sqlalchemy import and_, func, or_
+from sqlalchemy.orm import Session, joinedload
 
-from app.db.models import IsmsLicense, RiskAsset, User
+from app.core.record_reference import reference
+from app.db.models import (
+    IsmsLicense,
+    IsmsLicenseAttachment,
+    IsmsLicenseUrl,
+    RiskAsset,
+    User,
+)
 from app.integrations.errors import IntegrationError
 from app.integrations.transport import decrypt, encrypt
-from app.services import inbox
+from app.services import inbox, outside_links, record_files
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 from app.services.schedules import today_for_schedule
@@ -40,25 +55,111 @@ from app.services.schedules import today_for_schedule
 from .asset_alerts import owner_accounts
 from .common import _list_response
 from .mutations import license_by_name, license_or_404
-from .schemas import LicensePayload
-from .serializers import _license_out
-
-
-def _history(row: IsmsLicense) -> dict[str, Any]:
-    """A licence as its history records it: without where its term stands,
-    which changes with the date alone."""
-    out = _license_out(row)
-    del out["term"]
-    return out
-
+from .schemas import MAX_LICENSE_URLS, LicensePayload
+from .serializers import ASSET_STATUS_LABELS, _license_out
 
 ENTITY = "license"
 NO_KEY = "Set KEEN_INTEGRATION_SECRET_KEY on the API before recording licence codes"
+# The files one licence keeps; each request adds at most MAX_ATTACHMENTS.
+MAX_LICENSE_ATTACHMENTS = 100
+FILES = record_files.Shelf(
+    model=IsmsLicenseAttachment,
+    owner="license_id",
+    folder="licenses",
+    prefix="keen_license_",
+    noun="Licence attachment",
+    holder="A licence",
+    limit=MAX_LICENSE_ATTACHMENTS,
+    download=lambda license_id, file_id: (
+        f"/api/v1/isms/licenses/{license_id}/attachments/{file_id}/download"
+    ),
+)
+# Where a licence's term stands, as the register filters it: due within its
+# notice, expired past its end, or either ("attention").
+TERMS = ("attention", "due", "expired")
+
+
+def _history(db: Session, row: IsmsLicense) -> dict[str, Any]:
+    """A licence as its history records it: without where its term stands,
+    which changes with the date alone, and with its links' addresses."""
+    out = _license_out(row)
+    del out["term"]
+    out["links"] = [
+        link.url
+        for link in outside_links.links_of(
+            db, IsmsLicenseUrl, "license_id", row.id, limit=MAX_LICENSE_URLS
+        )
+    ]
+    return out
+
+
+def _asset_counts(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    if not ids:
+        return {}
+    return {
+        license_id: int(count)
+        for license_id, count in db.query(RiskAsset.license_id, func.count())
+        .filter(RiskAsset.license_id.in_(ids))
+        .group_by(RiskAsset.license_id)
+    }
+
+
+def licenses_out(db: Session, rows: list[IsmsLicense]) -> list[dict[str, Any]]:
+    """The licences as lists show them, their assets counted at once."""
+    counts = _asset_counts(db, [row.id for row in rows])
+    return [_license_out(row, counts.get(row.id, 0)) for row in rows]
+
+
+def license_detail(db: Session, row: IsmsLicense) -> dict[str, Any]:
+    """A licence as its own page shows it: with the assets naming it and
+    their owners, its outside links and its files."""
+    assets = (
+        db.query(RiskAsset)
+        .options(joinedload(RiskAsset.owner_org_node))
+        .filter(RiskAsset.license_id == row.id)
+        .order_by(func.lower(RiskAsset.name), RiskAsset.id)
+        .all()
+    )
+    out = _license_out(row, len(assets))
+    out["assets"] = [
+        {
+            **reference(asset, "name", "status"),
+            "status_label": ASSET_STATUS_LABELS[asset.status],
+            "owner_org_node": reference(asset.owner_org_node, "name"),
+        }
+        for asset in assets
+    ]
+    out["links"] = outside_links.described(
+        db, IsmsLicenseUrl, "license_id", row.id, limit=MAX_LICENSE_URLS
+    )
+    out["attachments"] = record_files.described(db, FILES, row.id)
+    return out
+
+
+def _term_condition(term: str, today: date):
+    """The licences whose term stands as ``term`` names."""
+    if term not in TERMS:
+        raise DomainError(400, "Unknown licence term")
+    in_notice = IsmsLicense.ends_on - IsmsLicense.renewal_notice_days <= today
+    if term == "expired":
+        return IsmsLicense.ends_on < today
+    if term == "due":
+        return and_(IsmsLicense.ends_on >= today, in_notice)
+    return and_(IsmsLicense.ends_on.isnot(None), in_notice)
 
 
 def list_licenses(
-    *, q: str, framework: str, limit: int, offset: int, user: User, db: Session
+    *,
+    q: str,
+    framework: str,
+    limit: int,
+    offset: int,
+    user: User,
+    db: Session,
+    term: str = "",
 ):
+    """The licences matching ``q``, by name; ``term`` keeps those due within
+    their notice, expired, or either (``attention``)."""
     fw = framework_parameter(framework)
     limit = max(1, min(int(limit or 500), 1000))
     offset = max(0, int(offset or 0))
@@ -71,6 +172,8 @@ def list_licenses(
                 IsmsLicense.description.ilike(needle),
             )
         )
+    if term:
+        qry = qry.filter(_term_condition(term, today_for_schedule()))
     total = int(qry.count() or 0)
     rows = (
         qry.order_by(func.lower(IsmsLicense.name).asc())
@@ -78,13 +181,11 @@ def list_licenses(
         .limit(limit)
         .all()
     )
-    return _list_response(
-        [_license_out(row) for row in rows],
-        total,
-        limit,
-        offset,
-        fw,
-    )
+    return _list_response(licenses_out(db, rows), total, limit, offset, fw)
+
+
+def get_license(*, license_id: str, user: User, db: Session):
+    return license_detail(db, license_or_404(db, license_id))
 
 
 def _sealed(code: str) -> str:
@@ -161,10 +262,14 @@ def create_license(
     _apply(row, payload)
     db.add(row)
     db.flush()
-    record_change(db, ENTITY, row.id, "created", None, _history(row), user, context)
+    if payload.links is not None:
+        outside_links.replace_links(
+            db, IsmsLicenseUrl, "license_id", row.id, payload.links
+        )
+    record_change(db, ENTITY, row.id, "created", None, _history(db, row), user, context)
     db.commit()
     db.refresh(row)
-    return _license_out(row)
+    return license_detail(db, row)
 
 
 def update_license(
@@ -178,7 +283,7 @@ def update_license(
 ):
     framework_parameter(framework)
     row = license_or_404(db, license_id)
-    before = _history(row)
+    before = _history(db, row)
     ends_on = row.ends_on
     # An update that names no new name keeps the licence's own.
     if "name" in payload.model_fields_set:
@@ -203,13 +308,19 @@ def update_license(
         # Owners were told about the old end date; the new one is told afresh.
         row.expiry_notified_for = None
         inbox.forget(db, inbox.LICENSE_EXPIRING, row.id)
+    if payload.links is not None:
+        outside_links.replace_links(
+            db, IsmsLicenseUrl, "license_id", row.id, payload.links
+        )
     db.add(row)
     db.flush()
-    record_change(db, ENTITY, row.id, "updated", before, _history(row), user, context)
+    record_change(
+        db, ENTITY, row.id, "updated", before, _history(db, row), user, context
+    )
     review(db, row, actor=user, today=today_for_schedule())
     db.commit()
     db.refresh(row)
-    return _license_out(row)
+    return license_detail(db, row)
 
 
 def delete_license(
@@ -223,8 +334,11 @@ def delete_license(
             status_code=400,
             detail="Cannot delete a license that is related to one or more assets",
         )
-    record_change(db, ENTITY, row.id, "deleted", _history(row), None, user, context)
+    record_change(db, ENTITY, row.id, "deleted", _history(db, row), None, user, context)
     inbox.forget(db, inbox.LICENSE_EXPIRING, row.id)
+    # Links and files cascade with the licence; the files' stored objects are
+    # queued for deletion.
+    record_files.remove_all(db, FILES, row.id)
     db.delete(row)
     db.commit()
     return {"ok": True}
@@ -293,3 +407,78 @@ def review_licences(db: Session, *, today: date | None = None) -> dict[str, Any]
         told += review(db, row, actor=None, today=today)
         db.commit()
     return {"enabled": True, "told": told}
+
+
+# --- Files --------------------------------------------------------------------
+
+
+def add_attachments(
+    *,
+    license_id: str,
+    files: list[Upload],
+    user: User,
+    db: Session,
+    context: ChangeContext,
+):
+    """Keep files with a licence, all or none, under the shared rules.
+
+    The files are checked and stored before the licence's row is locked, so
+    no edit of the licence waits on storage; the lock keeps its count of
+    files within the limit when files arrive together.
+    """
+    target = license_or_404(db, license_id).id
+    # No transaction waits on the storage writes below.
+    db.rollback()
+    now = _utcnow()
+    stored = record_files.store(db, FILES, target, files)
+    # The licence may have gone while the files were stored.
+    row = license_or_404(db, target, lock=True)
+    names = record_files.keep(db, FILES, row.id, stored, user=user, now=now)
+    row.updated_at = now
+    record_change(
+        db,
+        ENTITY,
+        row.id,
+        "attachments_added",
+        {"name": row.name},
+        {"name": row.name, "attachments": names},
+        user,
+        context,
+    )
+    db.commit()
+    return license_detail(db, row)
+
+
+def download_attachment(
+    *, license_id: str, attachment_id: str, user: User, db: Session
+):
+    """One of the licence's files, for ISMS readers, as a download."""
+    row = license_or_404(db, license_id)
+    return record_files.download(record_files.one(db, FILES, row.id, attachment_id))
+
+
+def remove_attachment(
+    *,
+    license_id: str,
+    attachment_id: str,
+    user: User,
+    db: Session,
+    context: ChangeContext,
+):
+    """Remove a file from a licence; its stored object goes with it."""
+    row = license_or_404(db, license_id, lock=True)
+    file = record_files.one(db, FILES, row.id, attachment_id)
+    record_files.remove(db, file)
+    row.updated_at = _utcnow()
+    record_change(
+        db,
+        ENTITY,
+        row.id,
+        "attachment_removed",
+        {"name": row.name, "attachment": file.filename},
+        {"name": row.name},
+        user,
+        context,
+    )
+    db.commit()
+    return license_detail(db, row)

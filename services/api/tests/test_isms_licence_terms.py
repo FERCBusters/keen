@@ -230,7 +230,7 @@ def test_owners_of_active_assets_are_told_once_for_each_end_date(lic):
     assert (item["summary"], item["title"], item["href"], item["date"]) == (
         "Licence expires soon",
         "Jira",
-        f"/isms.html?tab=assets&license={made['id']}",
+        f"/license.html?id={made['id']}",
         soon,
     )
     assert item["date_label"] == "Ends"

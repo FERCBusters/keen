@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Keen - Licence</title>
+  <script src="/vendor/mosp-design-system/theme-boot.js"></script>
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css"/>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/demo-notice.js" defer></script>
+</head>
+<body data-page="license">
+  <a class="visually-hidden-focusable" href="#main-content">Skip to content</a>
+  <div id="navbar"></div>
+
+  <main id="main-content" class="container-fluid py-4">
+    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
+      <div>
+        <div class="small-muted mb-1"><a class="link-subtle" data-nav-fw="1" href="/licenses.html">← Licences</a></div>
+        <h1 class="h3 mb-1" id="licenseTitle">Licence</h1>
+        <div class="small-muted" id="licenseMeta">Loading licence</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 no-print">
+        <button id="editLicense" class="btn btn-primary" type="button" hidden><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit licence</button>
+        <button id="deleteLicense" class="btn btn-outline-danger" type="button" hidden><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
+      </div>
+    </div>
+
+    <div id="status" class="alert alert-info" style="display:none;" role="status"></div>
+    <div id="licenseAlerts"></div>
+
+    <div class="card mb-3 no-print" id="licenseFormCard" hidden>
+      <div class="card-header fw-bold">Edit licence</div>
+      <div class="card-body">
+        <form class="row g-3" id="licenseForm">
+          <div class="col-12 col-lg-4"><label class="form-label" for="licenseName">Name</label><input class="form-control" id="licenseName" maxlength="256" required/></div>
+          <div class="col-12 col-lg-8"><label class="form-label" for="licenseDescription">Description</label><textarea class="form-control" id="licenseDescription" maxlength="12000" rows="2"></textarea></div>
+          <div class="col-6 col-lg-2"><label class="form-label" for="licenseStarts">Starts</label><input class="form-control" id="licenseStarts" type="date"/></div>
+          <div class="col-6 col-lg-2"><label class="form-label" for="licenseEnds">Ends</label><input class="form-control" id="licenseEnds" type="date"/></div>
+          <div class="col-6 col-lg-2"><label class="form-label" for="licenseNotice">Notice (days)</label><input class="form-control" id="licenseNotice" type="number" min="0" max="365" step="1"/></div>
+          <div class="col-6 col-lg-2 d-flex align-items-center"><div class="form-check"><input class="form-check-input" id="licenseAutoRenews" type="checkbox"/><label class="form-check-label" for="licenseAutoRenews">Renews automatically</label></div></div>
+          <div class="col-12 col-lg-4"><label class="form-label" for="licenseCode">Licence code</label><input class="form-control" id="licenseCode" type="password" maxlength="4096" autocomplete="off" placeholder="Leave blank to keep the recorded code"/><div class="form-check mt-1"><input class="form-check-input" id="licenseClearCode" type="checkbox"/><label class="form-check-label" for="licenseClearCode">Remove the recorded code</label></div></div>
+          <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit" id="saveLicense">Save changes</button><button class="btn btn-outline-secondary" type="button" id="cancelLicense">Cancel</button></div>
+        </form>
+      </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3 no-print" id="licenseTabs" role="tablist">
+      <li class="nav-item" role="presentation"><button class="nav-link active" id="licenseDetailsTab" data-bs-toggle="tab" data-bs-target="#licenseDetailsPane" type="button" role="tab">Details</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" id="licenseCommentsTab" data-feature="comments" data-bs-toggle="tab" data-bs-target="#licenseCommentsPane" type="button" role="tab">Comments</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" id="licenseChangelogTab" data-bs-toggle="tab" data-bs-target="#licenseChangelogPane" type="button" role="tab">Changelog</button></li>
+    </ul>
+
+    <div class="tab-content" id="licenseTabContent">
+      <section class="tab-pane fade show active" id="licenseDetailsPane" role="tabpanel" tabindex="0">
+        <div class="row g-3">
+          <div class="col-12 col-xl-8">
+            <div class="vstack gap-3">
+              <div class="card">
+                <div class="card-header fw-bold">Description</div>
+                <div id="licenseDescriptionText" class="card-body whitespace-pre-wrap small-muted">Loading</div>
+              </div>
+              <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-bold">Assets using this licence</span><span class="badge text-bg-light" id="licenseAssetCount">0</span></div>
+                <div class="card-body p-0">
+                  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Asset</th><th>Status</th><th>Owner</th></tr></thead><tbody id="licenseAssets"></tbody></table></div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-header fw-bold">Files</div>
+                <div class="card-body">
+                  <div id="licenseFiles" class="mb-3"></div>
+                  <form id="licenseFileForm" class="no-print" hidden>
+                    <label for="licenseFileInput" class="form-label">Attach files, such as the contract or certificate</label>
+                    <input id="licenseFileInput" class="form-control" type="file" name="attachments" multiple required>
+                    <div><button class="btn btn-primary mt-2" type="submit" id="licenseFileSubmit">Attach</button></div>
+                  </form>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-bold">Links</span><button class="btn btn-sm btn-outline-primary no-print" id="editLicenseLinks" type="button" hidden>Edit links</button></div>
+                <div class="card-body">
+                  <div id="licenseLinks"></div>
+                  <form id="licenseLinksForm" class="vstack gap-2 no-print" hidden>
+                    <div class="vstack gap-2" id="licenseLinkRows"></div>
+                    <div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary" id="addLicenseLink" type="button">Add link</button><button class="btn btn-sm btn-primary" type="submit">Save links</button><button class="btn btn-sm btn-outline-secondary" id="cancelLicenseLinks" type="button">Cancel</button></div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-xl-4">
+            <div class="card">
+              <div class="card-header fw-bold">Licence details</div>
+              <div class="card-body">
+                <dl class="row mb-0">
+                  <dt class="col-sm-5">Term</dt><dd class="col-sm-7" id="licenseTerm">-</dd>
+                  <dt class="col-sm-5">Starts</dt><dd class="col-sm-7" id="licenseStartsText">-</dd>
+                  <dt class="col-sm-5">Ends</dt><dd class="col-sm-7" id="licenseEndsText">-</dd>
+                  <dt class="col-sm-5">Renews automatically</dt><dd class="col-sm-7" id="licenseRenews">-</dd>
+                  <dt class="col-sm-5">Notice</dt><dd class="col-sm-7" id="licenseNoticeText">-</dd>
+                  <dt class="col-sm-5">Code</dt>
+                  <dd class="col-sm-7">
+                    <span id="licenseCodeState">-</span>
+                    <button class="btn btn-sm btn-outline-secondary ms-1 no-print" id="showLicenseCode" type="button" hidden>Show</button>
+                    <div class="mt-1" id="licenseCodeValue" hidden><code class="user-select-all whitespace-pre-wrap"></code></div>
+                  </dd>
+                  <dt class="col-sm-5">Updated</dt><dd class="col-sm-7" id="licenseUpdated">-</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-pane fade" id="licenseCommentsPane" role="tabpanel" tabindex="0">
+        <div class="card" data-feature="comments"><div class="card-body"><div id="licenseComments"></div></div></div>
+      </section>
+
+      <section class="tab-pane fade" id="licenseChangelogPane" role="tabpanel" tabindex="0">
+        <div id="licenseChangelog" class="card card-body small-muted">Loading changelog</div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/pages/license.js"></script>
+</body>
+</html>

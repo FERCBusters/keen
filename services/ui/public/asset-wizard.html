@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Keen - Add an asset</title>
+  <script src="/vendor/mosp-design-system/theme-boot.js"></script>
+  <link href="/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css"/>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/demo-notice.js" defer></script>
+</head>
+<body data-page="asset-wizard">
+  <a class="visually-hidden-focusable" href="#main-content">Skip to content</a>
+  <div id="navbar"></div>
+
+  <main id="main-content" class="container container-tight py-4">
+    <div class="mb-3">
+      <div class="small-muted mb-1"><a class="link-subtle" data-nav-fw="1" href="/isms.html?tab=assets">← Asset matrix</a></div>
+      <h1 class="h3 mb-1">Add an asset <span id="unsaved" class="badge text-bg-warning align-middle" hidden>Unsaved changes</span></h1>
+      <div class="small-muted">Answer a few questions and Keen adds the asset to the register. Everything can be changed later on the asset's own page.</div>
+    </div>
+
+    <div id="status" class="alert alert-info" style="display:none;" role="status"></div>
+
+    <ol class="risk-wizard-steps list-unstyled d-flex flex-wrap gap-2 mb-3 no-print" id="wizardSteps" aria-label="Steps"></ol>
+
+    <form id="wizardForm" class="card" novalidate>
+      <div class="card-body">
+        <!-- Step 1: what it is -->
+        <section class="risk-wizard-step" data-step="what">
+          <h2 class="h5">What is it?</h2>
+          <p class="small-muted">A name you will recognise in the register, and the kind of asset it is. Choose an existing category or type a new one.</p>
+          <div class="row g-3">
+            <div class="col-12"><label class="form-label" for="assetName">Name</label><input id="assetName" class="form-control" maxlength="256" required placeholder="e.g. Staff laptops, Payroll system"></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="assetCategory">Category</label><input id="assetCategory" class="form-control" list="assetCategoryOptions" maxlength="128" required autocomplete="off" placeholder="e.g. Hardware, Software, Information"><datalist id="assetCategoryOptions"></datalist></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="assetSubcategory">Subcategory</label><input id="assetSubcategory" class="form-control" list="assetSubcategoryOptions" maxlength="128" required autocomplete="off" placeholder="e.g. Laptops, Subscriptions"><datalist id="assetSubcategoryOptions"></datalist></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="assetStatus">Status</label><select class="form-select" id="assetStatus"><option value="active">Active</option><option value="maintenance">In maintenance</option><option value="retired">Retired</option><option value="disposed">Disposed</option></select></div>
+            <div class="col-12"><label class="form-label" for="assetDescription">Description <span class="small-muted">(optional)</span></label><textarea id="assetDescription" class="form-control" rows="3" maxlength="20000"></textarea></div>
+          </div>
+        </section>
+
+        <!-- Step 2: owner, location and vendor -->
+        <section class="risk-wizard-step" data-step="where" hidden>
+          <h2 class="h5">Who owns it, and where is it?</h2>
+          <p class="small-muted">The owner is a role in the organisation chart: the people holding it are told when the asset's stock runs low or its licence nears its end.</p>
+          <div class="row g-3">
+            <div class="col-12 col-md-6"><label class="form-label" for="assetOwner">Owner</label><select class="form-select" id="assetOwner"></select></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="assetLocation">Location</label><select class="form-select" id="assetLocation"></select></div>
+            <div class="col-12 col-md-6" id="assetVendorField"><label class="form-label" for="assetVendor">Vendor / 3rd party</label><select class="form-select" id="assetVendor"></select></div>
+          </div>
+        </section>
+
+        <!-- Step 3: model, purchase, warranty and licence -->
+        <section class="risk-wizard-step" data-step="purchase" hidden>
+          <h2 class="h5">Model, purchase and licence</h2>
+          <p class="small-muted">All optional. A warranty end date or a licence with an end date lets Keen warn before they lapse.</p>
+          <div class="row g-3">
+            <div class="col-12 col-md-4"><label class="form-label" for="assetManufacturer">Manufacturer</label><input class="form-control" id="assetManufacturer" maxlength="256"></div>
+            <div class="col-12 col-md-4"><label class="form-label" for="assetModel">Model or model number</label><input class="form-control" id="assetModel" maxlength="256"></div>
+            <div class="col-12 col-md-4"><label class="form-label" for="assetEra">Era</label><input class="form-control" id="assetEra" maxlength="64" placeholder="Range or year, such as 2023"></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="assetPurchasedFrom">Purchased from</label><input class="form-control" id="assetPurchasedFrom" maxlength="256"></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="assetPurchaseDate">Purchase date</label><input class="form-control" id="assetPurchaseDate" type="date"></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="assetPurchaseReference">Order or invoice</label><input class="form-control" id="assetPurchaseReference" maxlength="128"></div>
+            <div class="col-8 col-md-3"><label class="form-label" for="assetPurchaseCost">Cost</label><input class="form-control" id="assetPurchaseCost" type="number" min="0" step="0.01"></div>
+            <div class="col-4 col-md-2"><label class="form-label" for="assetPurchaseCurrency">Currency</label><input class="form-control" id="assetPurchaseCurrency" maxlength="3" placeholder="AUD"></div>
+            <div class="col-12 col-md-4"><label class="form-label" for="assetWarranty">Warranty ends</label><input class="form-control" id="assetWarranty" type="date"></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="assetLicense">Licence</label><select class="form-select" id="assetLicense"></select></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="assetNewLicense">Or a new licence</label><input class="form-control" id="assetNewLicense" maxlength="256" placeholder="Its name; add its term on the licence's page"></div>
+          </div>
+        </section>
+
+        <!-- Step 4: stock and people -->
+        <section class="risk-wizard-step" data-step="stock" hidden>
+          <h2 class="h5">How many are there, and who has them?</h2>
+          <p class="small-muted">Count an asset in stock when you hold several units, such as laptops or licence seats. Leave the quantity blank for one shared asset.</p>
+          <div class="row g-3">
+            <div class="col-6 col-md-3"><label class="form-label" for="assetQuantity">Quantity held</label><input class="form-control" id="assetQuantity" type="number" min="0" step="1"></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="assetThreshold">Low-stock threshold</label><input class="form-control" id="assetThreshold" type="number" min="0" step="1"></div>
+          </div>
+          <div class="mt-4" id="assignPanel">
+            <div class="fw-semibold">Assign it to people</div>
+            <div class="small-muted mb-2">The people who use it, from the People register. You can assign more on the asset's page.</div>
+            <div class="row g-2 align-items-end">
+              <div class="col-12 col-md-6"><label class="form-label" for="assignPerson">Person</label><select class="form-select" id="assignPerson"></select></div>
+              <div class="col-6 col-md-3"><label class="form-label" for="assignUnits">Units</label><input class="form-control" id="assignUnits" type="number" min="1" step="1" value="1"></div>
+              <div class="col-6 col-md-3"><button class="btn btn-outline-primary w-100" type="button" id="addAssignment">Add</button></div>
+            </div>
+            <ul class="list-group mt-2" id="assignmentList"></ul>
+          </div>
+        </section>
+
+        <!-- Step 5: controls and clauses -->
+        <section class="risk-wizard-step" data-step="links" hidden>
+          <h2 class="h5">Which controls and clauses does it relate to?</h2>
+          <p class="small-muted">Optional. Linking the asset to the controls that protect it shows it as evidence for them.</p>
+          <div class="row g-3">
+            <div class="col-12 col-lg-6"><label class="form-label" for="assetControls">Controls</label><select class="form-select" id="assetControls" multiple size="8"></select></div>
+            <div class="col-12 col-lg-6" id="assetClausesField"><label class="form-label" for="assetClauses">Clauses</label><select class="form-select" id="assetClauses" multiple size="8"></select></div>
+          </div>
+        </section>
+
+        <!-- Step 6: review -->
+        <section class="risk-wizard-step" data-step="review" hidden>
+          <h2 class="h5">Check and add</h2>
+          <p class="small-muted">Keen records the details below. Use Change to go back to any step.</p>
+          <dl class="row mb-0" id="reviewSummary"></dl>
+        </section>
+
+        <!-- Done -->
+        <section class="risk-wizard-step" data-step="done" hidden>
+          <div class="text-center py-3">
+            <div class="display-6 text-success mb-2"><i class="bi bi-check-circle" aria-hidden="true"></i></div>
+            <h2 class="h5" id="doneTitle">Added</h2>
+            <div class="small-muted" id="doneDetail"></div>
+            <div class="d-flex flex-wrap gap-2 justify-content-center mt-3" id="doneActions"></div>
+          </div>
+        </section>
+      </div>
+      <div class="card-footer d-flex flex-wrap gap-2 align-items-center justify-content-between no-print" id="wizardFooter">
+        <button class="btn btn-outline-secondary" id="backStep" type="button"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</button>
+        <div class="small-muted" id="stepHint"></div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-outline-secondary" id="skipStep" type="button" hidden>Skip this step</button>
+          <button class="btn btn-primary" id="nextStep" type="submit">Next</button>
+        </div>
+      </div>
+    </form>
+  </main>
+
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/pages/asset-wizard.js"></script>
+</body>
+</html>

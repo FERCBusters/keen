@@ -686,7 +686,13 @@ POLICY = {
     "GET /v1/isms/licenses": ISMS_READ,
     "POST /v1/isms/licenses": ISMS_MANAGE,
     "DELETE /v1/isms/licenses/{license_id}": ISMS_MANAGE,
+    "GET /v1/isms/licenses/{license_id}": ISMS_READ,
     "PATCH /v1/isms/licenses/{license_id}": ISMS_MANAGE,
+    "POST /v1/isms/licenses/{license_id}/attachments": ISMS_MANAGE,
+    "DELETE /v1/isms/licenses/{license_id}/attachments/{attachment_id}": ISMS_MANAGE,
+    "GET /v1/isms/licenses/{license_id}/attachments/{attachment_id}/download": (
+        ISMS_READ
+    ),
     "POST /v1/isms/licenses/{license_id}/code": ISMS_MANAGE,
     "GET /v1/isms/meetings": ISMS_READ,
     "POST /v1/isms/meetings": ISMS_MANAGE,

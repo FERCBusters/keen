@@ -59,6 +59,8 @@ class OrgNodePayload(IsmsLinksPayload):
 
 # The most outside links one asset keeps.
 MAX_ASSET_URLS = 50
+# The outside pages one licence names.
+MAX_LICENSE_URLS = 50
 # The most units an asset, or one person's assignment, counts.
 MAX_UNITS = 1_000_000
 
@@ -128,6 +130,8 @@ class LicensePayload(BaseModel):
     ends_on: date_type | None = None
     auto_renews: bool | None = None
     renewal_notice_days: int | None = Field(default=None, ge=0, le=365)
+    # Outside pages about the licence; a list replaces the licence's links.
+    links: list[UrlPayload] | None = Field(default=None, max_length=MAX_LICENSE_URLS)
 
 
 class AccessControlMatrixPayload(BaseModel):

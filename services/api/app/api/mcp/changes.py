@@ -173,7 +173,8 @@ KINDS: dict[str, Kind] = {
         "A licence assets can name: its name and description, its term "
         "(starts_on and ends_on, YYYY-MM-DD), whether it auto_renews, and "
         "renewal_notice_days, the days before its end that its assets' owners "
-        "are told.",
+        "are told; links: outside pages, each {title, url}, a list replacing "
+        "the licence's links.",
         # A licence code stays out of conversations with language models.
         hidden=frozenset({"code"}),
     ),

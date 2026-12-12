@@ -24,7 +24,7 @@
       </div>
       <div class="d-flex flex-wrap gap-2 no-print">
         <button id="sampleAssetAudit" class="btn btn-outline-success" type="button" style="display:none;"><i class="bi bi-clipboard2-plus me-1" aria-hidden="true"></i>Sample into audit</button>
-        <a id="editAssetLink" class="btn btn-primary" data-nav-fw="1" href="/isms.html?tab=assets">Edit asset</a>
+        <button id="deleteAsset" class="btn btn-outline-danger" type="button" hidden><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
       </div>
     </div>
 
@@ -81,40 +81,94 @@
                 </div>
               </div>
               <div class="card">
-                <div class="card-header fw-bold">Linked controls and clauses</div>
+                <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-bold">Linked controls and clauses</span><button class="btn btn-sm btn-outline-primary no-print" id="editCatalogue" type="button" hidden>Edit</button></div>
                 <div class="card-body">
-                  <h2 class="h6">Controls</h2>
-                  <div class="mb-3" id="assetControls">Loading controls</div>
-                  <h2 class="h6">Clauses</h2>
-                  <div id="assetClauses">Loading clauses</div>
+                  <div id="catalogueView">
+                    <h2 class="h6">Controls</h2>
+                    <div class="mb-3" id="assetControls">Loading controls</div>
+                    <h2 class="h6">Clauses</h2>
+                    <div id="assetClauses">Loading clauses</div>
+                  </div>
+                  <form id="catalogueForm" class="row g-3 no-print" data-asset-editor hidden>
+                    <div class="col-12 col-lg-6"><label class="form-label" for="editControls">Controls</label><select class="form-select" id="editControls" multiple size="8"></select></div>
+                    <div class="col-12 col-lg-6" id="editClausesField"><label class="form-label" for="editClauses">Clauses</label><select class="form-select" id="editClauses" multiple size="8"></select></div>
+                    <div class="col-12 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Save</button><button class="btn btn-sm btn-outline-secondary" type="button" data-cancel-editor>Cancel</button></div>
+                  </form>
                 </div>
               </div>
             </div>
           </div>
           <div class="col-12 col-xl-4">
-            <div class="card">
-              <div class="card-header fw-bold">Asset details</div>
-              <div class="card-body">
-                <dl class="row mb-0">
-                  <dt class="col-sm-5">Status</dt><dd class="col-sm-7" id="assetStatus">-</dd>
-                  <dt class="col-sm-5">Category</dt><dd class="col-sm-7" id="assetCategory">-</dd>
-                  <dt class="col-sm-5">Subcategory</dt><dd class="col-sm-7" id="assetSubcategory">-</dd>
-                  <dt class="col-sm-5">Manufacturer</dt><dd class="col-sm-7" id="assetManufacturer">-</dd>
-                  <dt class="col-sm-5">Model</dt><dd class="col-sm-7" id="assetModel">-</dd>
-                  <dt class="col-sm-5">Era</dt><dd class="col-sm-7" id="assetEra">-</dd>
-                  <dt class="col-sm-5">License</dt><dd class="col-sm-7" id="assetLicense">-</dd>
-                  <dt class="col-sm-5">Owner</dt><dd class="col-sm-7" id="assetOwner">-</dd>
-                  <dt class="col-sm-5">Location</dt><dd class="col-sm-7" id="assetLocation">-</dd>
-                  <dt class="col-sm-5">Vendor</dt><dd class="col-sm-7" id="assetVendor">-</dd>
-                  <dt class="col-sm-5">Stock</dt><dd class="col-sm-7" id="assetStock">-</dd>
-                  <dt class="col-sm-5">Purchased from</dt><dd class="col-sm-7" id="assetPurchasedFrom">-</dd>
-                  <dt class="col-sm-5">Purchase date</dt><dd class="col-sm-7" id="assetPurchaseDate">-</dd>
-                  <dt class="col-sm-5">Order or invoice</dt><dd class="col-sm-7" id="assetPurchaseReference">-</dd>
-                  <dt class="col-sm-5">Cost</dt><dd class="col-sm-7" id="assetPurchaseCost">-</dd>
-                  <dt class="col-sm-5">Warranty ends</dt><dd class="col-sm-7" id="assetWarranty">-</dd>
-                  <dt class="col-sm-5">Risks</dt><dd class="col-sm-7" id="assetRiskCount">-</dd>
-                  <dt class="col-sm-5">Updated</dt><dd class="col-sm-7" id="assetUpdated">-</dd>
-                </dl>
+            <div class="vstack gap-3">
+              <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-bold">Asset details</span><button class="btn btn-sm btn-outline-primary no-print" id="editDetails" type="button" hidden>Edit</button></div>
+                <div class="card-body">
+                  <dl class="row mb-0" id="detailsView">
+                    <dt class="col-sm-5">Status</dt><dd class="col-sm-7" id="assetStatus">-</dd>
+                    <dt class="col-sm-5">Category</dt><dd class="col-sm-7" id="assetCategory">-</dd>
+                    <dt class="col-sm-5">Subcategory</dt><dd class="col-sm-7" id="assetSubcategory">-</dd>
+                    <dt class="col-sm-5">Manufacturer</dt><dd class="col-sm-7" id="assetManufacturer">-</dd>
+                    <dt class="col-sm-5">Model</dt><dd class="col-sm-7" id="assetModel">-</dd>
+                    <dt class="col-sm-5">Era</dt><dd class="col-sm-7" id="assetEra">-</dd>
+                    <dt class="col-sm-5">Licence</dt><dd class="col-sm-7" id="assetLicense">-</dd>
+                    <dt class="col-sm-5">Owner</dt><dd class="col-sm-7" id="assetOwner">-</dd>
+                    <dt class="col-sm-5">Location</dt><dd class="col-sm-7" id="assetLocation">-</dd>
+                    <dt class="col-sm-5">Vendor</dt><dd class="col-sm-7" id="assetVendor">-</dd>
+                    <dt class="col-sm-5">Risks</dt><dd class="col-sm-7" id="assetRiskCount">-</dd>
+                    <dt class="col-sm-5">Updated</dt><dd class="col-sm-7" id="assetUpdated">-</dd>
+                  </dl>
+                  <form id="detailsForm" class="row g-2 no-print" data-asset-editor hidden>
+                    <div class="col-12"><label class="form-label" for="editName">Name</label><input class="form-control" id="editName" maxlength="256" required></div>
+                    <div class="col-12 col-md-6 col-xl-12"><label class="form-label" for="editCategory">Category</label><input class="form-control" id="editCategory" list="editCategoryOptions" maxlength="128" required autocomplete="off"><datalist id="editCategoryOptions"></datalist></div>
+                    <div class="col-12 col-md-6 col-xl-12"><label class="form-label" for="editSubcategory">Subcategory</label><input class="form-control" id="editSubcategory" list="editSubcategoryOptions" maxlength="128" required autocomplete="off"><datalist id="editSubcategoryOptions"></datalist></div>
+                    <div class="col-12"><label class="form-label" for="editStatus">Status</label><select class="form-select" id="editStatus"><option value="active">Active</option><option value="maintenance">In maintenance</option><option value="retired">Retired</option><option value="disposed">Disposed</option></select></div>
+                    <div class="col-12"><label class="form-label" for="editDescription">Description</label><textarea class="form-control" id="editDescription" rows="3" maxlength="20000"></textarea></div>
+                    <div class="col-12 col-md-4 col-xl-12"><label class="form-label" for="editManufacturer">Manufacturer</label><input class="form-control" id="editManufacturer" maxlength="256"></div>
+                    <div class="col-12 col-md-4 col-xl-12"><label class="form-label" for="editModel">Model or model number</label><input class="form-control" id="editModel" maxlength="256"></div>
+                    <div class="col-12 col-md-4 col-xl-12"><label class="form-label" for="editEra">Era</label><input class="form-control" id="editEra" maxlength="64" placeholder="Range or year, such as 2023"></div>
+                    <div class="col-12"><label class="form-label" for="editLicense">Licence</label><select class="form-select" id="editLicense"></select></div>
+                    <div class="col-12"><label class="form-label" for="editOwner">Owner</label><select class="form-select" id="editOwner"></select></div>
+                    <div class="col-12"><label class="form-label" for="editLocation">Location</label><select class="form-select" id="editLocation"></select></div>
+                    <div class="col-12" id="editVendorField"><label class="form-label" for="editVendor">Vendor / 3rd party</label><select class="form-select" id="editVendor"></select></div>
+                    <div class="col-12 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Save</button><button class="btn btn-sm btn-outline-secondary" type="button" data-cancel-editor>Cancel</button></div>
+                  </form>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-bold">Purchase and warranty</span><button class="btn btn-sm btn-outline-primary no-print" id="editPurchase" type="button" hidden>Edit</button></div>
+                <div class="card-body">
+                  <dl class="row mb-0" id="purchaseView">
+                    <dt class="col-sm-5">Purchased from</dt><dd class="col-sm-7" id="assetPurchasedFrom">-</dd>
+                    <dt class="col-sm-5">Purchase date</dt><dd class="col-sm-7" id="assetPurchaseDate">-</dd>
+                    <dt class="col-sm-5">Order or invoice</dt><dd class="col-sm-7" id="assetPurchaseReference">-</dd>
+                    <dt class="col-sm-5">Cost</dt><dd class="col-sm-7" id="assetPurchaseCost">-</dd>
+                    <dt class="col-sm-5">Warranty ends</dt><dd class="col-sm-7" id="assetWarranty">-</dd>
+                  </dl>
+                  <form id="purchaseForm" class="row g-2 no-print" data-asset-editor hidden>
+                    <div class="col-12"><label class="form-label" for="editPurchasedFrom">Purchased from</label><input class="form-control" id="editPurchasedFrom" maxlength="256"></div>
+                    <div class="col-6"><label class="form-label" for="editPurchaseDate">Purchase date</label><input class="form-control" id="editPurchaseDate" type="date"></div>
+                    <div class="col-6"><label class="form-label" for="editPurchaseReference">Order or invoice</label><input class="form-control" id="editPurchaseReference" maxlength="128"></div>
+                    <div class="col-8"><label class="form-label" for="editPurchaseCost">Cost</label><input class="form-control" id="editPurchaseCost" type="number" min="0" step="0.01"></div>
+                    <div class="col-4"><label class="form-label" for="editPurchaseCurrency">Currency</label><input class="form-control" id="editPurchaseCurrency" maxlength="3" placeholder="AUD"></div>
+                    <div class="col-12"><label class="form-label" for="editWarranty">Warranty ends</label><input class="form-control" id="editWarranty" type="date"></div>
+                    <div class="col-12 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Save</button><button class="btn btn-sm btn-outline-secondary" type="button" data-cancel-editor>Cancel</button></div>
+                  </form>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-bold">Stock</span><button class="btn btn-sm btn-outline-primary no-print" id="editStock" type="button" hidden>Edit</button></div>
+                <div class="card-body">
+                  <dl class="row mb-0" id="stockView">
+                    <dt class="col-sm-5">Held</dt><dd class="col-sm-7" id="assetStock">-</dd>
+                    <dt class="col-sm-5">Warn at</dt><dd class="col-sm-7" id="assetThreshold">-</dd>
+                  </dl>
+                  <form id="stockForm" class="row g-2 no-print" data-asset-editor hidden>
+                    <div class="col-6"><label class="form-label" for="editQuantity">Quantity held</label><input class="form-control" id="editQuantity" type="number" min="0" step="1"></div>
+                    <div class="col-6"><label class="form-label" for="editThreshold">Low-stock threshold</label><input class="form-control" id="editThreshold" type="number" min="0" step="1"></div>
+                    <div class="col-12 form-text">Leave the quantity blank for an asset not counted in stock.</div>
+                    <div class="col-12 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Save</button><button class="btn btn-sm btn-outline-secondary" type="button" data-cancel-editor>Cancel</button></div>
+                  </form>
+                </div>
               </div>
             </div>
           </div>

@@ -255,7 +255,7 @@ Design notes: [docs/security/storage-and-supply-chain.md](docs/security/storage-
 
 - Artifacts carry recorded SHA-256 checksums. Each stored object has its own key, and local and hosted storage refuse to replace an existing object.
 - Objects written by a transaction that does not commit are deleted later by the retention worker, once no record references them.
-- Event views and evidence exports present only collected evidence artifacts. Files attached to comments stay with their comment threads, and files kept with incidents and assets with their records.
+- Event views and evidence exports present only collected evidence artifacts. Files attached to comments stay with their comment threads, and files kept with incidents, assets and licences with their records.
 - Files attached to comments, incidents and assets pass one set of checks, on count, size and whether each file's content matches its declared type, and every file of a request is checked before any is stored.
 
 ### Accepted risks

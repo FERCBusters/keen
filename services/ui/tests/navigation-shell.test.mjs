@@ -259,6 +259,7 @@ test('risk and ISMS pages are grouped into menus that keep the framework', async
     ['Policies & processes', '/isms.html?tab=documents&framework=A'],
     ['Organisation chart', '/isms.html?tab=org&framework=A'],
     ['Asset matrix', '/isms.html?tab=assets&framework=A'],
+    ['Licences', '/licenses.html?framework=A'],
     ['People & vendors / 3rd parties', '/assurance.html?framework=A'],
     ['Access control matrix', '/isms.html?tab=access&framework=A'],
     ['Minutes of meetings', '/isms.html?tab=meetings&framework=A'],
@@ -307,7 +308,7 @@ test('without risk access the ISMS menu still joins the navigation', async (t) =
   });
   assert.equal(ui.nav.querySelector('#riskAssessmentsDropdown'), null);
   assert.ok(ui.topLevel().includes('ISMS'));
-  assert.equal(ui.menu('ismsDropdown').length, 13);
+  assert.equal(ui.menu('ismsDropdown').length, 14);
 });
 
 test('an ISMS link supplied by the design system is used as it is', async (t) => {

@@ -183,6 +183,7 @@ export const asset = (id, name, fields = {}) => ({
   low_stock_threshold: null,
   stock: null,
   license_term: null,
+  attention: [],
   risk_count: 0,
   created_at: at,
   updated_at: at,

@@ -22,8 +22,8 @@ import {
 } from '/app.js';
 import {
   activateTabFromHashOrQuery,
-  clauseBadges,
-  controlBadges,
+  clauseBadgeNodes,
+  controlBadgeNodes,
 } from '/pages/isms-detail-common.js';
 import { featureEnabled } from '/pages/feature-availability.js';
 import {
@@ -37,10 +37,13 @@ import { fetchedCard, mountRelatedItems } from '/pages/related-items-tab.js';
 import { mountCommentThreads } from '/pages/comment-threads.js';
 import { addLinkRow, editLinks, formLinks, linkList } from '/pages/outside-links.js';
 import { chosenFiles, renderFiles } from '/pages/record-files.js';
+import { chosenIds, controlsOnly, fillCatalogueSelect } from '/pages/catalogue-options.js';
+import { licenseHref, termBadge } from '/pages/license-common.js';
+import { fillCategoryLists, fillPlaces, numberOrNull, stockProblem } from '/pages/asset-fields.js';
 
 const me = await initNavbar();
 const framework = getCurrentFramework();
-const params = new URLSearchParams(window.location.search);
+const params = new URLSearchParams(location.search);
 const assetId = params.get('id') || params.get('asset') || '';
 const status = document.getElementById('status');
 const $ = (id) => document.getElementById(id);
@@ -54,6 +57,8 @@ const base = `/api/v1/isms/assets/${encodeURIComponent(assetId)}`;
 const fw = `framework=${encodeURIComponent(framework)}`;
 let asset = null;
 let people = null;
+// The asset section's lists, read when a manager first edits the asset.
+let meta = null;
 // The threads load when the Comments tab opens.
 mountCommentThreads({
   panel: $('assetComments'),
@@ -63,25 +68,28 @@ mountCommentThreads({
   entity: () => ({ type: 'isms_asset', id: assetId }),
 });
 
-// What the asset warns about: its licence's end, its stock and its warranty.
-function alertsFor(row) {
-  const alerts = [];
-  const due = (term) => term && term.status !== 'current';
-  const tone = (term) => (term.status === 'expired' ? 'danger' : 'warning');
-  if (due(row.license_term))
-    alerts.push([tone(row.license_term), `Licence ${row.license_name}: ${row.license_term.label}`]);
-  if (row.stock?.over_allocated)
-    alerts.push([
-      'danger',
-      `${row.stock.assigned} units are assigned, more than the ${row.stock.quantity} held`,
-    ]);
-  else if (row.stock?.low)
-    alerts.push([
-      'warning',
-      `Low stock: ${row.stock.available} of ${row.stock.quantity} left (threshold ${row.stock.threshold})`,
-    ]);
-  if (due(row.warranty)) alerts.push([tone(row.warranty), `Warranty: ${row.warranty.label}`]);
-  return alerts;
+// What the asset needs attention for, as Keen works it out: its stock, its
+// licence's term and its warranty. A licence's alert opens the licence.
+function alertNode(row, reason) {
+  const alert = node(
+    'div',
+    { class: `alert alert-${reason.tone} py-2`, role: 'status' },
+    reason.label,
+  );
+  if (reason.kind === 'license')
+    alert.append(
+      ' · ',
+      node(
+        'a',
+        { class: 'alert-link', href: licenseHref(row.license_id, framework) },
+        row.license_name,
+      ),
+    );
+  if (reason.kind === 'stock' && row.stock.over_allocated)
+    alert.append(
+      `: ${row.stock.assigned} units are assigned, more than the ${row.stock.quantity} held`,
+    );
+  return alert;
 }
 
 function dateOrDash(value) {
@@ -107,8 +115,10 @@ function renderDetails(row) {
       : '-',
   );
   $('assetStock').textContent = row.stock
-    ? `${row.stock.available} of ${row.stock.quantity} left`
+    ? `${row.stock.quantity}, ${row.stock.available} left`
     : 'Not counted';
+  $('assetThreshold').textContent =
+    row.low_stock_threshold === null ? '-' : `${row.low_stock_threshold} left`;
   $('assetPurchasedFrom').textContent = model(row.purchased_from);
   $('assetPurchaseDate').textContent = dateOrDash(row.purchase_date);
   $('assetPurchaseReference').textContent = model(row.purchase_reference);
@@ -116,11 +126,7 @@ function renderDetails(row) {
     ? `${row.purchase_cost}${row.purchase_currency ? ` ${row.purchase_currency}` : ''}`
     : '-';
   $('assetWarranty').textContent = dateOrDash(row.warranty_expires_on);
-  $('assetAlerts').replaceChildren(
-    ...alertsFor(row).map(([alertTone, text]) =>
-      node('div', { class: `alert alert-${alertTone} py-2`, role: 'status' }, text),
-    ),
-  );
+  $('assetAlerts').replaceChildren(...row.attention.map((reason) => alertNode(row, reason)));
 }
 
 function renderAssignments(row) {
@@ -208,12 +214,17 @@ function renderAsset(row) {
   $('assetDescription').textContent = asset.description || 'No description recorded.';
   $('assetCategory').textContent = asset.category?.name || asset.category_name || '-';
   $('assetSubcategory').textContent = asset.subcategory_name || '-';
-  $('assetLicense').textContent = asset.license_name || asset.license || '-';
+  $('assetLicense').replaceChildren(
+    asset.license_id
+      ? node('a', { href: licenseHref(asset.license_id, framework) }, asset.license_name)
+      : '-',
+    ...[termBadge(asset.license_term)].filter(Boolean),
+  );
   $('assetOwner').textContent = asset.owner_org_node?.name || '-';
   $('assetRiskCount').textContent = Number(asset.risk_count || 0);
   $('assetUpdated').textContent = fmtTs(asset.updated_at);
-  $('assetControls').innerHTML = controlBadges(asset.controls, framework);
-  $('assetClauses').innerHTML = clauseBadges(asset.clauses, framework);
+  $('assetControls').replaceChildren(...controlBadgeNodes(asset.controls, framework));
+  $('assetClauses').replaceChildren(...clauseBadgeNodes(asset.clauses, framework));
   renderDetails(asset);
   renderAssignments(asset);
   renderFiles($('assetFiles'), asset.attachments, { canEdit: canManageIsms });
@@ -221,14 +232,8 @@ function renderAsset(row) {
   $('assetLinks').replaceChildren(linkList(asset.links));
   $('editAssetLinks').hidden = !canManageIsms;
 
-  const edit = $('editAssetLink');
-  if (edit) {
-    edit.href = withFramework(
-      `/isms.html?tab=assets&edit=asset:${encodeURIComponent(asset.id)}`,
-      framework,
-    );
-    edit.style.display = canManageIsms ? '' : 'none';
-  }
+  for (const id of ['editDetails', 'editPurchase', 'editStock', 'editCatalogue', 'deleteAsset'])
+    $(id).hidden = !canManageIsms;
   const sample = $('sampleAssetAudit');
   if (sample) sample.style.display = canSampleAudits ? '' : 'none';
 }
@@ -487,6 +492,189 @@ $('assetLinksForm').addEventListener('submit', async (ev) => {
   if (await change(() => apiPatch(`${base}?${fw}`, { links }), 'Links saved.')) {
     $('assetLinksForm').hidden = true;
     $('assetLinks').hidden = false;
+  }
+});
+
+// --- Editing, one card at a time ----------------------------------------------
+
+const editors = {
+  editDetails: ['detailsForm', 'detailsView', fillDetails],
+  editPurchase: ['purchaseForm', 'purchaseView', fillPurchase],
+  editStock: ['stockForm', 'stockView', fillStock],
+  editCatalogue: ['catalogueForm', 'catalogueView', fillCatalogue],
+};
+
+async function ensureMeta() {
+  meta ||= await apiGet(`/api/v1/isms/meta?${fw}&section=assets`);
+  return meta;
+}
+
+function closeEditors() {
+  for (const [form, view] of Object.values(editors)) {
+    $(form).hidden = true;
+    $(view).hidden = false;
+  }
+}
+
+function fillDetails() {
+  $('editName').value = asset.name;
+  $('editCategory').value = asset.category_name;
+  $('editSubcategory').value = asset.subcategory_name;
+  $('editStatus').value = asset.status;
+  $('editDescription').value = asset.description;
+  $('editManufacturer').value = asset.manufacturer;
+  $('editModel').value = asset.model;
+  $('editEra').value = asset.era;
+  fillCategoryLists(
+    meta,
+    $('editCategoryOptions'),
+    $('editSubcategoryOptions'),
+    asset.category_name,
+  );
+  fillPlaces(
+    meta,
+    {
+      owner: $('editOwner'),
+      location: $('editLocation'),
+      vendor: $('editVendor'),
+      vendorField: $('editVendorField'),
+      license: $('editLicense'),
+    },
+    asset,
+  );
+}
+
+function fillPurchase() {
+  $('editPurchasedFrom').value = asset.purchased_from;
+  $('editPurchaseDate').value = asset.purchase_date || '';
+  $('editPurchaseReference').value = asset.purchase_reference;
+  $('editPurchaseCost').value = asset.purchase_cost || '';
+  $('editPurchaseCurrency').value = asset.purchase_currency;
+  $('editWarranty').value = asset.warranty_expires_on || '';
+}
+
+function fillStock() {
+  $('editQuantity').value = asset.quantity === null ? '' : String(asset.quantity);
+  $('editThreshold').value =
+    asset.low_stock_threshold === null ? '' : String(asset.low_stock_threshold);
+}
+
+function fillCatalogue() {
+  const ids = (items) => items.map((item) => item.id);
+  fillCatalogueSelect(
+    $('editControls'),
+    controlsOnly(meta.controls),
+    ids(asset.controls),
+    asset.controls,
+  );
+  fillCatalogueSelect($('editClauses'), meta.clauses, ids(asset.clauses), asset.clauses);
+  // Most frameworks have controls and no clauses.
+  $('editClausesField').hidden = !meta.clauses.length && !asset.clauses.length;
+}
+
+for (const [button, [form, view, fill]] of Object.entries(editors)) {
+  $(button).addEventListener('click', async () => {
+    try {
+      await ensureMeta();
+    } catch (e) {
+      toast(status, `Could not load the asset register: ${errorText(e)}`, 'danger');
+      return;
+    }
+    closeEditors();
+    fill();
+    $(view).hidden = true;
+    $(form).hidden = false;
+    $(form).querySelector('input, select, textarea').focus();
+  });
+}
+for (const button of document.querySelectorAll('[data-cancel-editor]'))
+  button.addEventListener('click', closeEditors);
+
+// Save one card's fields; the answer redraws the page.
+async function save(payload, message) {
+  if (await change(() => apiPatch(`${base}?${fw}`, payload), message)) closeEditors();
+}
+
+$('detailsForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const text = (id) => $(id).value.trim();
+  const payload = {
+    asset: text('editName'),
+    category_name: text('editCategory'),
+    subcategory_name: text('editSubcategory'),
+    status: $('editStatus').value,
+    description: $('editDescription').value,
+    manufacturer: text('editManufacturer'),
+    model: text('editModel'),
+    era: text('editEra'),
+    license_id: $('editLicense').value || null,
+    owner_org_node_id: $('editOwner').value || null,
+    location_id: $('editLocation').value || null,
+  };
+  // The vendor is named only while the vendors register is on.
+  if (meta.vendors) payload.vendor_id = $('editVendor').value || null;
+  save(payload, 'Details saved.');
+});
+$('editCategory').addEventListener('input', () =>
+  fillCategoryLists(
+    meta,
+    $('editCategoryOptions'),
+    $('editSubcategoryOptions'),
+    $('editCategory').value,
+  ),
+);
+
+$('purchaseForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  save(
+    {
+      purchased_from: $('editPurchasedFrom').value.trim(),
+      purchase_date: $('editPurchaseDate').value || null,
+      purchase_reference: $('editPurchaseReference').value.trim(),
+      purchase_cost: $('editPurchaseCost').value.trim() || null,
+      purchase_currency: $('editPurchaseCurrency').value.trim().toUpperCase(),
+      warranty_expires_on: $('editWarranty').value || null,
+    },
+    'Purchase and warranty saved.',
+  );
+});
+
+$('stockForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const quantity = numberOrNull($('editQuantity').value);
+  const threshold = numberOrNull($('editThreshold').value);
+  const problem = stockProblem(quantity, threshold);
+  if (problem) {
+    toast(status, problem, 'warning');
+    $('editThreshold').focus();
+    return;
+  }
+  save({ quantity, low_stock_threshold: threshold }, 'Stock saved.');
+});
+
+$('catalogueForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  save(
+    { controls: chosenIds($('editControls')), clauses: chosenIds($('editClauses')) },
+    'Controls and clauses saved.',
+  );
+});
+
+$('deleteAsset').addEventListener('click', async () => {
+  if (
+    !(await confirmAction({
+      title: `Delete ${asset.name}`,
+      message: 'Delete the asset, its files, links and assignments, and its ISMS links?',
+      confirmLabel: 'Delete',
+      danger: true,
+    }))
+  )
+    return;
+  try {
+    await apiDelete(`${base}?${fw}`);
+    location.assign(withFramework('/isms.html?tab=assets', framework));
+  } catch (e) {
+    toast(status, errorText(e), 'danger');
   }
 });
 

@@ -1474,6 +1474,52 @@ class IsmsLicense(Base):
     )
 
 
+class IsmsLicenseUrl(Base):
+    """An outside page about a licence, such as the supplier's portal."""
+
+    __tablename__ = "isms_license_urls"
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    license_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("isms_licenses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class IsmsLicenseAttachment(Base):
+    """A file kept with a licence, such as its contract or certificate; it is
+    read and downloaded with ISMS read access."""
+
+    __tablename__ = "isms_license_attachments"
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    license_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("isms_licenses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(128), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Retention's cleanup asks whether a record still references an object.
+    storage_uri: Mapped[str] = mapped_column(String(512), nullable=False, index=True)
+    uploaded_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    uploaded_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False
+    )
+
+
 class IsmsSwot(Base):
     __tablename__ = "isms_swot"
     id: Mapped[uuid.UUID] = mapped_column(

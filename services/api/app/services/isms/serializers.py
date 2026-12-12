@@ -42,7 +42,13 @@ from app.services.control_refs import control_reference
 from app.services.outside_links import links_of
 from app.services.schedules import today_for_schedule
 
-from .asset_alerts import assigned_units, license_term, stock, warranty_term
+from .asset_alerts import (
+    assigned_units,
+    attention,
+    license_term,
+    stock,
+    warranty_term,
+)
 from .constants import EFFECTIVENESS_METRIC_OTHER_SOURCE_TYPE
 from .metric_values import threshold_status
 from .schemas import MAX_ASSET_URLS
@@ -242,8 +248,10 @@ def _asset_categories_out(db: Session) -> list[dict[str, Any]]:
     ]
 
 
-def _license_out(row: IsmsLicense) -> dict[str, Any]:
-    """A licence as readers list it: whether a code is recorded, never the code."""
+def _license_out(row: IsmsLicense, asset_count: int | None = None) -> dict[str, Any]:
+    """A licence as readers list it: whether a code is recorded, never the code.
+    ``asset_count``, the assets naming it, is counted here unless a list
+    counted it for all its licences at once."""
     out: dict[str, Any] = {
         "id": str(row.id),
         "name": row.name,
@@ -257,7 +265,7 @@ def _license_out(row: IsmsLicense) -> dict[str, Any]:
         "created_at": iso_or_none(row.created_at),
         "updated_at": iso_or_none(row.updated_at),
         "display": row.name,
-        "asset_count": len(row.assets or []),
+        "asset_count": (len(row.assets or []) if asset_count is None else asset_count),
     }
     return out
 
@@ -290,6 +298,8 @@ def _asset_out(
     if assigned is None and row.quantity is not None:
         assigned = assigned_units(db, [row.id]).get(row.id, 0)
     level = stock(row, assigned or 0)
+    warranty = warranty_term(row, today)
+    licence = license_term(row.license_entity, today) if row.license_entity else None
     out = {
         "id": str(row.id),
         # ISMS pages read `asset` and the risk pages `name`; both are the
@@ -332,13 +342,12 @@ def _asset_out(
         ),
         "purchase_currency": row.purchase_currency,
         "warranty_expires_on": iso_or_none(row.warranty_expires_on),
-        "warranty": warranty_term(row, today),
+        "warranty": warranty,
         "quantity": row.quantity,
         "low_stock_threshold": row.low_stock_threshold,
         "stock": level.out() if level else None,
-        "license_term": (
-            license_term(row.license_entity, today) if row.license_entity else None
-        ),
+        "license_term": licence,
+        "attention": attention(row.status, level, licence, warranty),
         "risk_count": len(row.risks or []),
         "created_at": iso_or_none(row.created_at),
         "updated_at": iso_or_none(row.updated_at),
@@ -416,7 +425,7 @@ def _named(ref: dict[str, Any] | None, *extra: str) -> dict[str, Any] | None:
 
 # What an asset's answer derives from its fields and today's date, which its
 # history leaves out: they change without anyone changing the asset.
-_ASSET_DERIVED = ("status_label", "warranty", "stock", "license_term")
+_ASSET_DERIVED = ("status_label", "warranty", "stock", "license_term", "attention")
 
 
 def _asset_history(db: Session, row: RiskAsset, framework: str) -> dict[str, Any]:
