@@ -1,7 +1,7 @@
 """Read administrator overrides from Postgres, falling back to shipped YAML.
 
 Each read opens its own short session so Celery workers, API workers and beat
-see changes on their next run without touching the read-only config mount.
+see changes on their next run without touching the image's configuration files.
 """
 
 from __future__ import annotations

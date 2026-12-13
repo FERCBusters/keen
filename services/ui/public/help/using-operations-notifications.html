@@ -101,7 +101,7 @@
 <details class="more"><summary>Going deeper: hosted mode and deployment basics</summary>
 <p><code>KEEN_HOSTED_MODE</code> is a separate opt-in, owner-only deployment policy. Leave it disabled for an ordinary multi-user installation.</p>
 <p>It requires a configured OIDC owner identity and additional security settings, and it deliberately restricts other sign-in paths. Running on a cloud server is no reason to enable it.</p>
-<p>For deployment and recovery, use your installation's Compose configuration and secrets. Keep the mounted configuration and framework files. Back up the database and artefact storage.</p>
+<p>For deployment and recovery, use your installation's Compose configuration and secrets. Keep <code>docker-compose.yml</code>, <code>.env</code>, any <code>docker-compose.override.yml</code> and the configuration files it mounts. Back up the database and artefact storage.</p>
 <p>The API runs database migrations at startup, before serving requests. Review new migrations against a restored copy before upgrading.</p>
 </details>
 <!-- /content -->

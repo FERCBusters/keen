@@ -3,27 +3,33 @@ services:
   keen-api:
     image: keen-api:local
     build:
-      context: ./services/api
+      context: .
+      dockerfile: services/api/Dockerfile
   keen-worker:
     image: keen-api:local
     build:
-      context: ./services/api
+      context: .
+      dockerfile: services/api/Dockerfile
   keen-mail-worker:
     image: keen-api:local
     build:
-      context: ./services/api
+      context: .
+      dockerfile: services/api/Dockerfile
   keen-http-worker:
     image: keen-api:local
     build:
-      context: ./services/api
+      context: .
+      dockerfile: services/api/Dockerfile
   keen-imap-worker:
     image: keen-api:local
     build:
-      context: ./services/api
+      context: .
+      dockerfile: services/api/Dockerfile
   keen-beat:
     image: keen-api:local
     build:
-      context: ./services/api
+      context: .
+      dockerfile: services/api/Dockerfile
   keen-ui:
     image: keen-ui:local
     build:

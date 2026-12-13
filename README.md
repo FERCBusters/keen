@@ -38,12 +38,17 @@ Visit https://keen.cloud and try a 30-day free demo, seeded with pretend data. T
 
 ## Installation
 
-You need Docker Engine and the Docker Compose plugin. Run these commands from this directory.
+You need Docker Engine and the Docker Compose plugin. An installation needs two files from the release you are installing: `docker-compose.yml`, and a `.env` made from `.env.example`. The Keen images are published to the GitHub Container Registry, so there is no need to clone this repository.
 
 ```sh
-cp .env.example .env
+mkdir keen && cd keen
+KEEN_VERSION=1.0.0
+curl -fsSLO "https://raw.githubusercontent.com/FERCBusters/keen/v$KEEN_VERSION/docker-compose.yml"
+curl -fsSL -o .env "https://raw.githubusercontent.com/FERCBusters/keen/v$KEEN_VERSION/.env.example"
 chmod 600 .env
 ```
+
+In a checkout of this repository, `cp .env.example .env` and `chmod 600 .env` do the same.
 
 Before starting, edit `.env` with at least the following:
 
@@ -81,11 +86,66 @@ docker compose ps
 docker compose logs --tail=100 keen-api keen-worker keen-mail-worker keen-http-worker
 ```
 
-For a local source build:
+For a local source build, from a checkout of this repository:
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
+
+### Source and mapping configuration
+
+The Keen API image carries the shipped source and mapping configuration in `/app/config`: the files in this repository's `config/` folder. Keen needs nothing more to run.
+
+**Manage this configuration in the web interface wherever you can.** That is the recommended workflow. Under **Admin → Sources & evidence mapping**, administrators define sources and their credentials, choose each source's collection inputs, edit shared adapter settings and write evidence mapping rules. Keen stores what they save in PostgreSQL, with a revision history, and from then on uses that copy in place of the file. The first start stores the mapping rules and the main source types' inputs the same way. So changing those files after the first start has no effect: change them in the web interface instead.
+
+A few things are read only from files:
+
+- `risk_mitigator.yml`, the Keen Mitigator's vocabulary.
+- `control_links.yml`, the links from framework controls to their published guidance.
+- Files you add yourself: named source connections for `KEEN_SOURCE_CONNECTIONS_FILE` (start from `config/source-connections.example.yml`), extra evidence catalogues for `KEEN_UEU_CATALOGUE_DIR`, or a private CA certificate for `KEEN_LDAP_CA_CERT_PATH`.
+
+Keen reads some of these only when a process starts, so recreate the containers after changing one.
+
+#### Use your own configuration files
+
+Mount your files with a `docker-compose.override.yml` beside `docker-compose.yml`. Compose reads that file automatically, so `docker compose up -d` applies it, and you keep the supplied `docker-compose.yml` unchanged for the next upgrade. Give every service that runs the API image the same mounts: `keen-api`, `keen-worker`, `keen-mail-worker`, `keen-http-worker`, `keen-imap-worker` and `keen-beat`.
+
+Mount single files where you can. The image then still supplies every other file, and an upgrade brings any new defaults:
+
+```yaml
+# docker-compose.override.yml
+x-keen-config: &keen-config
+  - ./config/risk_mitigator.yml:/app/config/risk_mitigator.yml:ro
+  - ./config/source-connections.yml:/app/config/source-connections.yml:ro
+
+services:
+  keen-api:
+    volumes: *keen-config
+  keen-worker:
+    volumes: *keen-config
+  keen-mail-worker:
+    volumes: *keen-config
+  keen-http-worker:
+    volumes: *keen-config
+  keen-imap-worker:
+    volumes: *keen-config
+  keen-beat:
+    volumes: *keen-config
+```
+
+Compose adds these mounts to each service's existing volumes. Point any setting that names a file you added, such as `KEEN_SOURCE_CONNECTIONS_FILE=/app/config/source-connections.yml`, at its path inside the container.
+
+To replace the whole folder, copy the image's files out first, edit your copy, and mount `./config:/app/config:ro` in the same way:
+
+```sh
+id=$(docker create "ghcr.io/fercbusters/keen-api:$KEEN_VERSION")
+docker cp "$id":/app/config ./config
+docker rm "$id"
+```
+
+A folder mount hides every file the image ships. Copy the files again from each new release, and carry your changes across, before you upgrade. Keen will not set up a new database while one of the files it stores there on first start is missing.
+
+Check what the containers see with `docker compose exec keen-api ls -l /app/config`. Avoid sharing the output of `docker compose config`, because it includes your secrets.
 
 ## Next steps
 
@@ -135,7 +195,7 @@ Detailed setup, backup and administration guidance lives in the application's **
 
 - `services/api/`: FastAPI application, Celery tasks, Alembic baseline and backend tests.
 - `services/ui/`: browser UI, nginx configuration and frontend tests.
-- `config/`: the shipped source and mapping configuration defaults; `docs/config-examples/` holds worked examples.
+- `config/`: the shipped source and mapping configuration defaults, which the API image carries in `/app/config`; `docs/config-examples/` holds worked examples.
 
 The CI workflow in `.github/workflows/tests.yml` installs locked dependencies and runs `bash tests.sh` against disposable PostgreSQL and Valkey services. Set `KEEN_TEST_DATABASE_URL` to a dedicated test database and `KEEN_REDIS_URL` to the test broker before running it. The suite changes database contents. See [TESTING.md](TESTING.md) for the development test environment.
 

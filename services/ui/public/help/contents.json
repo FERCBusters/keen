@@ -510,6 +510,10 @@
             "page": "administrator-install.html"
           },
           {
+            "title": "Configuration files",
+            "page": "administrator-config-files.html"
+          },
+          {
             "title": "Put Keen behind HTTPS",
             "page": "administrator-proxy.html"
           },

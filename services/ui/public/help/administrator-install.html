@@ -29,6 +29,7 @@
 <a href="administrator-deployment.html">1. Install and configure Keen</a>
 <div class="chapter-pages">
 <a aria-current="page" href="administrator-install.html">Deploy a self-managed installation</a>
+<a href="administrator-config-files.html">Configuration files</a>
 <a href="administrator-proxy.html">Put Keen behind HTTPS</a>
 <a href="administrator-workers.html">Workers, run budgets and upgrades</a>
 <a href="administrator-settings.html">Core settings and cookies</a>
@@ -62,7 +63,7 @@
 <main id="content">
 <p class="eyebrow">Administering Keen</p>
 <h1>Deploy a self-managed installation</h1>
-<p class="edition">Chapter 1 of 14 · page 2 of 11</p>
+<p class="edition">Chapter 1 of 14 · page 2 of 12</p>
 <!-- content -->
 <p>You need:</p>
 <ul>
@@ -72,10 +73,15 @@
 <li>storage for the database and artefacts</li>
 </ul>
 <p>The supplied Compose file uses the published Keen images, and pins the PostgreSQL and Valkey images by digest. <code>docker compose pull</code> therefore fetches the builds reviewed for that release.</p>
+<p>An installation needs two files from the release: <code>docker-compose.yml</code>, and a <code>.env</code> made from <code>.env.example</code>. The API image carries the shipped source and mapping configuration, so there is no repository to clone.</p>
 <h2 id="2-deploy-a-self-managed-installation">Deploy Keen</h2>
 <ol class="steps">
-<li>Place the release files in the deployment directory. Record the release or commit you used.</li>
-<li>Create a protected <code>.env</code> from the release's settings, with unique secrets. It covers the database, Valkey, the public URL, authentication and the artefact backend.
+<li>Download <code>docker-compose.yml</code> and <code>.env.example</code> from the release into the deployment directory. Record the release you used.
+<pre>KEEN_VERSION=1.0.0
+curl -fsSLO "https://raw.githubusercontent.com/FERCBusters/keen/v$KEEN_VERSION/docker-compose.yml"
+curl -fsSL -o .env "https://raw.githubusercontent.com/FERCBusters/keen/v$KEEN_VERSION/.env.example"
+chmod 600 .env</pre></li>
+<li>Fill in the protected <code>.env</code> with unique secrets. It covers the database, Valkey, the public URL, authentication and the artefact backend.
 <p>Compose refuses to start until <code>POSTGRES_PASSWORD</code> and <code>KEEN_REDIS_PASSWORD</code> are set. Give each a separate random value, for example from <code>openssl rand -hex 24</code>.</p></li>
 <li>Configure the HTTPS proxy and firewall, as <a href="administrator-proxy.html">Put Keen behind HTTPS</a> describes. Keep internal services on the private Compose network.</li>
 <li>Pull the images, start the backing services, apply the migrations, then start the application services. From the <code>keen</code> directory:
@@ -87,6 +93,7 @@ docker compose ps
 docker compose logs --tail=100 keen-api keen-worker keen-beat</pre></li>
 <li>Check HTTPS, sign-in, the framework catalogues, an artefact round trip and one collection. Test a restore into a separate test environment.</li>
 </ol>
+<p>To use configuration files of your own, see <a href="administrator-config-files.html">Configuration files</a>.</p>
 <p>The API's startup script also applies migrations. Running them as their own step shows a failure before the rest of an upgrade goes ahead.</p>
 <div class="callout callout-caution"><p>Never run two migration processes against the same database.</p></div>
 <h2 id="first-administrator">Create the first administrator</h2>
@@ -97,12 +104,12 @@ docker compose logs --tail=100 keen-api keen-worker keen-beat</pre></li>
 </ol>
 <p>Migrations, workers and later API starts do not need these settings.</p>
 <details class="more"><summary>Going deeper: building from source, and hosted mode</summary>
-<p>To build from source, run <code>docker compose -f docker-compose.yml -f docker-compose.build.yml build</code> before you start the backing services and apply migrations. Start the application with the same two files: <code>docker compose -f docker-compose.yml -f docker-compose.build.yml up -d</code>.</p>
+<p>To build from source, run <code>docker compose -f docker-compose.yml -f docker-compose.build.yml build</code> in a checkout of the repository, before you start the backing services and apply migrations. Both images build from the repository root, so the API image carries <code>config/</code>. Start the application with the same two files: <code>docker compose -f docker-compose.yml -f docker-compose.build.yml up -d</code>.</p>
 <p>The UI installs its pinned design-system dependency during the image build. Both Dockerfiles pin their base images by digest.</p>
 <p>In hosted mode, owner provisioning uses a separate hosted bootstrap. It never creates a shared administrator.</p>
 </details>
 <!-- /content -->
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-deployment.html" rel="prev">← Previous: Install and configure Keen</a><a href="administrator-proxy.html" rel="next">Next: Put Keen behind HTTPS →</a></nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-deployment.html" rel="prev">← Previous: Install and configure Keen</a><a href="administrator-config-files.html" rel="next">Next: Configuration files →</a></nav>
 </main>
 </div>
 </body>

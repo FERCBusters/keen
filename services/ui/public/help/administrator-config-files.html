@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Configuration files - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<div class="chapter-pages">
+<a href="administrator-install.html">Deploy a self-managed installation</a>
+<a aria-current="page" href="administrator-config-files.html">Configuration files</a>
+<a href="administrator-proxy.html">Put Keen behind HTTPS</a>
+<a href="administrator-workers.html">Workers, run budgets and upgrades</a>
+<a href="administrator-settings.html">Core settings and cookies</a>
+<a href="administrator-sso.html">Sign-in providers</a>
+<a href="administrator-capacity.html">Capacity</a>
+<a href="administrator-storage.html">Storage, mail and masking</a>
+<a href="administrator-reminders-webhooks.html">Reminders and comment webhooks</a>
+<a href="administrator-midena.html">MIDENA diagrams</a>
+<a href="administrator-features.html">Choose the features available</a>
+</div>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#config-in-the-web-interface">Manage configuration in the web interface</a>
+<a href="#config-file-only">What is read only from files</a>
+<a href="#config-override">Mount your own files</a>
+<a href="#config-whole-folder">Replace the whole folder</a>
+<a href="#config-check">Check what the containers see</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Configuration files</h1>
+<p class="edition">Chapter 1 of 14 · page 3 of 12</p>
+<!-- content -->
+<p class="lead">The Keen API image carries the shipped source and mapping configuration in <code>/app/config</code>. An installation needs nothing more to run.</p>
+<p>Most of that configuration is managed in the web interface. That is the recommended way to change it.</p>
+<h2 id="config-in-the-web-interface">Manage configuration in the web interface</h2>
+<p>Under <strong>Admin → Sources &amp; evidence mapping</strong>, administrators:</p>
+<ul>
+<li>define sources, and their credentials,</li>
+<li>choose each source's collection inputs,</li>
+<li>edit shared adapter settings,</li>
+<li>and write evidence mapping rules.</li>
+</ul>
+<p>Keen stores what they save in PostgreSQL, with a revision history. From then on it uses that copy in place of the file.</p>
+<p>The first start stores the mapping rules, and the main source types' inputs, the same way. Changing those files after the first start has no effect.</p>
+<h2 id="config-file-only">What is read only from files</h2>
+<dl class="terms">
+<dt><code>risk_mitigator.yml</code></dt><dd>The Keen Mitigator's vocabulary.</dd>
+<dt><code>control_links.yml</code></dt><dd>The links from framework controls to their published guidance.</dd>
+<dt>Files you add</dt><dd>Named source connections for <code>KEEN_SOURCE_CONNECTIONS_FILE</code>, extra evidence catalogues for <code>KEEN_UEU_CATALOGUE_DIR</code>, or a private CA certificate for <code>KEEN_LDAP_CA_CERT_PATH</code>.</dd>
+</dl>
+<p>Keen reads some of these only when a process starts. Recreate the containers after changing one.</p>
+<h2 id="config-override">Mount your own files</h2>
+<p>Put the mounts in a <code>docker-compose.override.yml</code> beside <code>docker-compose.yml</code>. Compose reads it automatically, and the supplied file stays unchanged for the next upgrade.</p>
+<p>Give every service that runs the API image the same mounts: <code>keen-api</code>, <code>keen-worker</code>, <code>keen-mail-worker</code>, <code>keen-http-worker</code>, <code>keen-imap-worker</code> and <code>keen-beat</code>.</p>
+<pre><code>x-keen-config: &amp;keen-config
+  - ./config/risk_mitigator.yml:/app/config/risk_mitigator.yml:ro
+
+services:
+  keen-api:
+    volumes: *keen-config
+  keen-worker:
+    volumes: *keen-config
+  keen-mail-worker:
+    volumes: *keen-config
+  keen-http-worker:
+    volumes: *keen-config
+  keen-imap-worker:
+    volumes: *keen-config
+  keen-beat:
+    volumes: *keen-config
+</code></pre>
+<p>Compose adds these mounts to each service's existing volumes. Point a setting that names a file you added at its path inside the container.</p>
+<div class="callout callout-note"><p><strong>Mount single files where you can.</strong> The image then still supplies every other file, and an upgrade brings any new defaults.</p></div>
+<h2 id="config-whole-folder">Replace the whole folder</h2>
+<ol class="steps">
+<li>Copy the image's files out:
+<pre>id=$(docker create "ghcr.io/fercbusters/keen-api:$KEEN_VERSION")
+docker cp "$id":/app/config ./config
+docker rm "$id"</pre></li>
+<li>Edit your copy.</li>
+<li>Mount <code>./config:/app/config:ro</code> in the override file, in place of the single files.</li>
+</ol>
+<div class="callout callout-caution"><p><strong>A folder mount hides every file the image ships.</strong> Copy the files again from each new release, and carry your changes across, before you upgrade.</p><p>Keen will not set up a new database while one of the files it stores there on first start is missing.</p></div>
+<h2 id="config-check">Check what the containers see</h2>
+<p>Run <code>docker compose exec keen-api ls -l /app/config</code>.</p>
+<p>Avoid sharing the output of <code>docker compose config</code>, because it includes your secrets.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-install.html" rel="prev">← Previous: Deploy a self-managed installation</a><a href="administrator-proxy.html" rel="next">Next: Put Keen behind HTTPS →</a></nav>
+</main>
+</div>
+</body>
+</html>
