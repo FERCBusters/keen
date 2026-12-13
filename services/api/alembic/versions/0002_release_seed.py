@@ -60,8 +60,8 @@ def _seed_managed_configurations(bind):
             path = Path(getattr(settings, path_setting))
             if not path.is_file():
                 raise RuntimeError(
-                    f"Cannot seed {name}: missing {path}. "
-                    "Restore the config mount before migrating."
+                    f"Cannot seed {name}: missing {path}. The Keen image "
+                    "ships it, so a mount over /app/config must include it."
                 )
             docs[name] = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
             old_versions[name] = 0

@@ -296,7 +296,7 @@ def test_the_plan_sends_reads_where_allowed_and_everything_where_refused():
 
 @pytest.fixture
 def shipped_configuration(monkeypatch):
-    """The configuration files Keen ships, where Compose mounts them."""
+    """The configuration files Keen ships, where its image keeps them."""
     from app.core.config import settings
 
     shipped = Path(__file__).resolve().parents[3] / "config"

@@ -91,7 +91,7 @@
 <p>The API ingester builder stores reusable connection credentials, encrypted, in PostgreSQL. Its destination policy and encryption key are deployment settings.</p>
 <div class="callout callout-caution"><p><strong>Keep secrets out of content.</strong> Use least-privilege accounts and source-specific credentials. Keep secrets out of definition JSON, framework descriptions, uploaded sample records and operator logs.</p><p>A version conflict when saving means someone else saved first. Reload, compare and save again.</p></div>
 <details class="more"><summary>Going deeper: the Mitigator vocabulary file</summary>
-<p>The Mitigator's fixed vocabulary is a separate YAML file, <code>config/risk_mitigator.yml</code>, cached by each API process. Restart the API processes after changing it.</p>
+<p>The Mitigator's fixed vocabulary is a separate YAML file, <code>config/risk_mitigator.yml</code>, cached by each API process. An administrator changes it by mounting their own copy (<a href="administrator-config-files.html">Configuration files</a>). Restart the API processes after changing it.</p>
 <p>Library entries and control text are read from the database when an analysis runs, so editing them needs no rebuild.</p>
 </details>
 <!-- /content -->

@@ -1,4 +1,5 @@
 .env
+docker-compose.override.yml
 *.swp
 __pycache__
 node_modules

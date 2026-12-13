@@ -1,5 +1,11 @@
 # Third-party images are pinned by digest. tools/docker_image_pins.py and the
 # Docker image pins workflow keep the digests current.
+#
+# This file and a .env made from .env.example are all an installation needs.
+# The Keen API image carries the shipped source and mapping configuration in
+# /app/config, and most of it is managed in the web interface. To use your own
+# configuration files, put the mounts in a docker-compose.override.yml beside
+# this file: README.md shows how.
 services:
   postgres:
     image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
@@ -80,7 +86,6 @@ services:
       valkey:
         condition: service_started
     volumes:
-      - ./config:/app/config:ro
       - artifacts:/app/data/artifacts
     ports:
       - "127.0.0.1:8181:8080"
@@ -101,7 +106,6 @@ services:
       valkey:
         condition: service_started
     volumes:
-      - ./config:/app/config:ro
       - artifacts:/app/data/artifacts
     networks: [keen]
     restart: unless-stopped
@@ -123,8 +127,6 @@ services:
         condition: service_healthy
       valkey:
         condition: service_started
-    volumes:
-      - ./config:/app/config:ro
     networks: [keen]
     restart: unless-stopped
 
@@ -145,7 +147,6 @@ services:
       valkey:
         condition: service_started
     volumes:
-      - ./config:/app/config:ro
       - artifacts:/app/data/artifacts
     networks: [keen]
     restart: unless-stopped
@@ -168,7 +169,6 @@ services:
       valkey:
         condition: service_started
     volumes:
-      - ./config:/app/config:ro
       - artifacts:/app/data/artifacts
     networks: [keen]
     restart: unless-stopped
@@ -187,7 +187,6 @@ services:
       valkey:
         condition: service_started
     volumes:
-      - ./config:/app/config:ro
       - beatdata:/var/lib/keen
     networks: [keen]
     restart: unless-stopped
