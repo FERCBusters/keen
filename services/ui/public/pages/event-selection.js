@@ -51,12 +51,11 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
   for (const host of [bar, menu].filter(Boolean)) {
     for (const el of host.querySelectorAll('[data-story-actions]')) el.hidden = !stories;
     for (const el of host.querySelectorAll('[data-incident-actions]')) el.hidden = !incidents;
+    // Clearing, and the rule above it, end the menu whenever there is a
+    // selection to clear.
     for (const el of host.querySelectorAll('[data-selection-actions]')) el.hidden = !enabled;
     for (const el of host.querySelectorAll('[data-mapping-action]')) el.hidden = !mapping;
     for (const el of host.querySelectorAll('[data-sample-action]')) el.hidden = !sampling;
-    // The rule between the selection's actions and the event's own.
-    for (const el of host.querySelectorAll('[data-event-actions-divider]'))
-      el.hidden = !(enabled && (mapping || sampling));
   }
 
   function storyUrl(id) {

@@ -114,19 +114,32 @@ test('a story author is offered no mapping or sampling action', async (t) => {
     'Add selected to a story',
     'Clear selection',
   ]);
-  assert.equal(ui.el('rowMenu').querySelector('[data-event-actions-divider]').hidden, true);
+  // The rule sets Clear selection apart at the foot of the menu.
+  const divider = ui.el('rowMenu').querySelector('.dropdown-divider');
+  assert.equal(divider.hidden, false);
+  assert.equal(divider.nextElementSibling.dataset.menuAction, 'clear');
 });
 
 test('an administrator creates a mapping rule from the event under the pointer', async (t) => {
   const { ui, boxes } = await events(t, { me: { is_admin: true }, globals: FRAMEWORK_A });
   rightClick(ui, 'e2');
   const menu = ui.el('rowMenu');
-  assert.deepEqual(offered(ui).slice(-3), [
-    'Clear selection',
+  // The event's own actions follow the selection's, and Clear selection,
+  // below a rule, ends the menu.
+  assert.deepEqual(offered(ui), [
+    'Create story from 1 selected',
+    'Add selected to a story',
+    'Start an incident from 1 selected',
+    'Add selected to an incident',
     'Create mapping from this event',
     'Sample this event into audit',
+    'Clear selection',
   ]);
-  assert.equal(menu.querySelector('[data-event-actions-divider]').hidden, false);
+  const divider = menu.querySelector('.dropdown-divider');
+  assert.equal(divider.hidden, false);
+  assert.equal(divider.previousElementSibling.dataset.menuAction, 'sample');
+  assert.equal(divider.nextElementSibling.dataset.menuAction, 'clear');
+  assert.equal(menu.lastElementChild, divider.nextElementSibling);
   const link = menu.querySelector('[data-mapping-action]');
   assert.equal(link.getAttribute('href'), '/admin.html?framework=A&from_event=e2#evidence-config');
   // The link is the event's own, whatever else is selected.

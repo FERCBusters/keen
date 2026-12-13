@@ -751,7 +751,8 @@ test('source selection obeys story and incident permissions and feature availabi
     [...menu.querySelectorAll('.dropdown-item:not([hidden])')].map((item) => item.textContent),
     ['Create mapping from this event', 'Sample this event into audit'],
   );
-  assert.equal(menu.querySelector('[data-event-actions-divider]').hidden, true);
+  // Nothing can be selected, so neither Clear selection nor its rule shows.
+  assert.equal(menu.querySelector('.dropdown-divider').hidden, true);
   const eventId = admin.el('eventRows').querySelector('tr').dataset.eventId;
   assert.equal(
     menu.querySelector('[data-mapping-action]').getAttribute('href'),
