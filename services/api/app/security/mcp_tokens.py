@@ -67,7 +67,7 @@ _URLSAFE = frozenset(string.ascii_letters + string.digits + "-_")
 
 # Each scope, with the permissions of its own domain that let an account grant
 # it. Every rule admitting a scope also admits those permissions
-# (tools/security_e2e/access_policy.py; a test compares them), so a request
+# (tests/access_policy.py; a test compares them), so a request
 # carrying the scope passes no check its account would fail. Risk readers may
 # also read the ISMS registers in Keen, but grant only risk.read: the codes a
 # connection carries never stand in for another domain's. Audit management

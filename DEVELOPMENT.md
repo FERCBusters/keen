@@ -62,7 +62,7 @@ The database must be disposable: the suite creates and drops schemas in it.
 - A backend line or branch that no test runs. Coverage must be exactly 100%.
 - A UI statement, branch or function that no test runs. Also 100%.
 - A skipped test. `tests.sh` treats a skip as a failure, so a missing database variable cannot turn the run green.
-- A route with no entry in `tools/security_e2e/access_policy.py`.
+- A route with no entry in `services/api/tests/access_policy.py`, or one that does not enforce its entry.
 - A new `innerHTML` assignment that is not on the suppression list.
 - A ruff, mypy or prettier complaint.
 
@@ -100,7 +100,6 @@ The repository holds two deployable services and their tests. Paths below are re
 | `services/ui/nginx/default.conf` | The reverse proxy: page gating, `/api/` forwarding, security headers. |
 | `services/ui/tests/` | About 150 Node test files running pages in jsdom. |
 | `config/` | Shipped defaults for each source and for mapping rules. Mostly near-empty; administrators override them in the database. |
-| `tools/security_e2e/` | The route permission inventory and a security suite that runs against a deployment. |
 
 ### The processes
 
@@ -206,7 +205,7 @@ Search for a helper before writing one. The usual homes:
 
 1. Write the service function in the module that owns the feature. Keyword-only arguments, `user` and `db` included. Raise `DomainError` for refusals.
 2. Add the route in `app/api/routes/<area>.py`, with a guard from `api/dependencies/`.
-3. Add the route to `tools/security_e2e/access_policy.py` with its permission rule. A test fails until you do.
+3. Add the route to `tests/access_policy.py` with its permission rule. A test fails until you do, and another sends it through the assembled application with each permission set its rule admits or refuses.
 4. If the route's permission is decided inside the operation rather than by a guard, list it in `security/route_policy.py`.
 5. If an MCP tool should reach it, add it to `INNER_ROUTES` in `security/mcp_tokens.py`.
 6. Write tests through the assembled application: an allowed caller, a caller without the permission (403) and an anonymous caller (401), plus each refusal branch.
@@ -272,10 +271,10 @@ In the UI, `featureEnabled(me, 'pestle')` from `pages/feature-availability.js` a
 
 ### The route inventory
 
-`tools/security_e2e/access_policy.py` lists every served route with its rule: `SIGNED_IN`, `ADMIN`, `RISK_READ`, `PESTLE_MANAGE` and so on. It is deliberately a second, independent statement of the rules.
+`tests/access_policy.py` lists every served route with its rule: `SIGNED_IN`, `ADMIN`, `RISK_READ`, `PESTLE_MANAGE` and so on. It is deliberately a second, independent statement of the rules.
 
 - `tests/test_access_policy_inventory.py` fails when a route exists without an entry, or an entry exists without a route.
-- The security suite in `tools/security_e2e/` replays the inventory against a running deployment.
+- `tests/test_route_access_enforcement.py` replays the inventory through the assembled application: one account, its permissions changed between groups of requests, sends every read with each permission set that should be admitted and every operation with the largest sets that should be refused. A refusal where the rule admits, or anything but a refusal where it refuses, fails it.
 - `security/route_policy.py` holds the short list of exceptions: public routes, and routes whose permission is decided inside the operation rather than by a guard.
 
 So adding, renaming or removing a route always means editing the inventory in the same change.
@@ -628,7 +627,8 @@ These fail when a rule of the codebase is broken, whatever the feature. When one
 
 | Test | The rule it holds |
 | --- | --- |
-| `test_access_policy_inventory.py` | Every route is listed in `tools/security_e2e/access_policy.py` with who may call it |
+| `test_access_policy_inventory.py` | Every route is listed in `tests/access_policy.py` with who may call it |
+| `test_route_access_enforcement.py` | Every route admits and refuses the callers its entry says |
 | `test_authorization_contracts.py`, `test_shared_route_guards.py` | Routes use the shared guards; no hand-rolled permission check |
 | `test_event_loop_blocking.py` | No `async def` makes a blocking call |
 | `test_source_registry.py` | Every source is declared once and fully |
@@ -651,7 +651,7 @@ Things that have caught people, each with what to do instead.
 
 **`settings` in a collector.** `app.ingest.connections.settings` answers with the running connection's values; `app.core.config.settings` answers with the installation's. A collector that imports the second one ignores every named connection.
 
-**A route that is not in the access policy.** Adding a route without its line in `tools/security_e2e/access_policy.py` fails the inventory test. So does removing a route and leaving its line.
+**A route that is not in the access policy.** Adding a route without its line in `tests/access_policy.py` fails the inventory test. So does removing a route and leaving its line.
 
 **A new feature that is always on.** A route under a switchable feature needs its entry in `security/feature_policy.py`, or switching the feature off hides the page and leaves the API open.
 

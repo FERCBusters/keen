@@ -1,8 +1,6 @@
 """MCP credential shapes, scope rules, redirect policy, settings and shaping."""
 
-import importlib.util
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -26,9 +24,7 @@ from app.security.mcp_tokens import (
 from mosp.security import encoding
 from pydantic import ValidationError
 
-POLICY_FILE = (
-    Path(__file__).resolve().parents[3] / "tools/security_e2e/access_policy.py"
-)
+from tests import access_policy
 
 
 def test_secrets_are_random_prefixed_and_checked_by_shape():
@@ -180,11 +176,7 @@ def test_inner_routes_exist_and_change_nothing_they_should_not():
 
 
 def _policy():
-    spec = importlib.util.spec_from_file_location("mcp_access_policy", POLICY_FILE)
-    policy = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = policy
-    spec.loader.exec_module(policy)
-    return policy
+    return access_policy
 
 
 def test_a_scope_never_admits_what_the_accounts_offered_it_cannot_read():

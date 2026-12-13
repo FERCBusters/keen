@@ -179,15 +179,29 @@ The UI build writes minified JavaScript and CSS into `services/ui/dist/`.
 The files under `services/ui/public/` remain readable source. The Docker image
 serves the generated `dist/` directory.
 
-## Security tests against a running installation
+## Security checks of the assembled application
 
-`tools/security_e2e` is a pytest and Playwright suite that tests a running Keen
-installation through its nginx front end, API, PostgreSQL database and a real
-Chromium browser. It creates synthetic accounts with single permissions, seeds
-hostile text, and checks authentication coverage, CSRF and Origin enforcement,
-the authorisation matrix, browser rendering under the supplied CSP, redirects,
-uploads, parameter fuzzing and concurrent use of single-use state. It is not part
-of `tests.sh`. Run it only against an installation you control, preferably a
-disposable one; its README lists the interlocks, configuration and the records
-it leaves behind. `tools/staging` restores a staging host to a golden dataset
-before each run and removes everything the run created afterwards.
+Several backend tests check security through the assembled application, with
+its production middleware, real sign-in, CSRF and session storage:
+
+- `test_route_access_enforcement.py` replays `tests/access_policy.py`. One
+  account, its permissions changed between groups of requests, sends every
+  read with each permission set the rule admits, and every operation with the
+  largest permission sets the rule refuses. Writes are never sent with a set
+  that should be admitted.
+- `test_request_fuzzing.py` sends every read hostile query and path values,
+  other parameters naming real records, and sends a few writes wrong JSON types
+  and malformed bodies. Nothing may fail with a server error, take long enough
+  to suggest injected work, or reflect markup into an HTML page.
+- Races on single-use and counted state hold a row lock in one PostgreSQL
+  transaction and check that a second request waits for it and then sees the
+  first's work: the enrolment limit in `test_agent_enrollment_refusals.py`,
+  and second-factor codes and challenges in MOSP's `tests/test_local_mfa.py`.
+
+What only a deployment shows is not tested automatically: the headers and
+Content Security Policy nginx sends as a real browser sees them, redirects
+and path handling through the proxy, and downloads from the deployed storage
+backend. `services/ui/tests/nginx-security-policy.test.mjs` reads the nginx
+configuration, and the jsdom tests render hostile text, but neither is a
+browser or the proxy. Check these by hand on an installation you control when
+the UI build, the nginx configuration or the Content Security Policy changes.

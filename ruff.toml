@@ -31,5 +31,4 @@ select = [
 # the fuzzers.
 "services/api/tests/**" = ["S311", "S314", "S608"]
 "services/api/scripts/demo_*.py" = ["S311"]
-"tools/security_e2e/**" = ["S311"]
 "tools/security_fuzz/**" = ["S311"]

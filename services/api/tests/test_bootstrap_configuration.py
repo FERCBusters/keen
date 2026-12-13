@@ -224,12 +224,11 @@ def _example_values(path):
             yield name, value
 
 
-@pytest.mark.parametrize("name", [".env.example", "tools/staging/staging.env.example"])
-def test_no_example_file_ships_a_value_that_works_as_a_credential(name):
+def test_the_example_file_ships_no_value_that_works_as_a_credential():
     """An operator copies the example file and fills in what start-up asks
     for. A placeholder left in a credential is then a secret anyone can read,
-    so the examples ship those settings empty and nothing accepts one."""
-    path = Path(__file__).resolve().parents[3] / name
+    so the example ships those settings empty and nothing accepts one."""
+    path = Path(__file__).resolve().parents[3] / ".env.example"
     values = dict(_example_values(path))
     assert len(values) > 50
     assert [n for n, value in values.items() if is_placeholder(value)] == []
@@ -241,7 +240,6 @@ def test_no_example_file_ships_a_value_that_works_as_a_credential(name):
         and not is_placeholder("<")
         and not is_placeholder("a<b>")
     )
-    if name == ".env.example":
-        assert values["KEEN_BOOTSTRAP_ADMIN_PASSWORD"] == ""
-        assert values["ENROLL_WEBHOOK_SECRET"] == ""
-        assert "KEEN_WEBHOOKS_REQUIRE_SECRET" not in values
+    assert values["KEEN_BOOTSTRAP_ADMIN_PASSWORD"] == ""
+    assert values["ENROLL_WEBHOOK_SECRET"] == ""
+    assert "KEEN_WEBHOOKS_REQUIRE_SECRET" not in values

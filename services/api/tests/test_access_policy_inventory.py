@@ -1,31 +1,21 @@
 """Every served route has a declared access rule.
 
-tools/security_e2e/access_policy.py states who may call each operation, and the
-security suite checks a running deployment against it. This test fails as soon
-as a route is added, removed or made public without updating that file, so the
-decision is made when the route is written.
+tests/access_policy.py states who may call each operation, and
+test_route_access_enforcement.py checks the assembled application against it.
+This test fails as soon as a route is added, removed or made public without
+updating that file, so the decision is made when the route is written.
 """
 
-import importlib.util
 import re
-import sys
-from pathlib import Path
 
 from fastapi.routing import APIRoute, APIWebSocketRoute
 
+from tests import access_policy
 from tests.source_tree import SOURCES
-
-POLICY_FILE = (
-    Path(__file__).resolve().parents[3] / "tools/security_e2e/access_policy.py"
-)
 
 
 def _policy():
-    spec = importlib.util.spec_from_file_location("keen_access_policy", POLICY_FILE)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclasses resolve their module by name
-    spec.loader.exec_module(module)
-    return module
+    return access_policy
 
 
 def _pattern(path):
@@ -60,7 +50,7 @@ def test_every_served_route_has_an_access_rule():
     assert len(served) > 300  # the walk reached the included routers
     missing = sorted(served - set(policy.POLICY))
     stale = sorted(set(policy.POLICY) - served)
-    assert missing == [], f"Give these routes a rule in {POLICY_FILE.name}: {missing}"
+    assert missing == [], f"Give these routes a rule in access_policy.py: {missing}"
     assert stale == [], f"Remove rules for routes that no longer exist: {stale}"
 
 

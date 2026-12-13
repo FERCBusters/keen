@@ -1,10 +1,10 @@
 """Who may call each Keen API operation.
 
 Every HTTP operation the API serves appears here, keyed by method and route
-pattern. A new route fails both the backend inventory test
-(services/api/tests/test_access_policy_inventory.py) and the deployment check
-(test_09_access_policy.py) until it is given a rule, so each endpoint gets an
-explicit decision about its permissions.
+pattern. A new route fails the inventory test (test_access_policy_inventory.py)
+until it is given a rule, so each endpoint gets an explicit decision about its
+permissions, and test_route_access_enforcement.py sends every operation
+through the assembled application to check that each rule is enforced.
 
 Rules:
 
@@ -23,8 +23,8 @@ so every rule also admits the sets that hold its permissions that way.
 
 Administrators pass every rule except PUBLIC, which does not depend on accounts.
 Ownership and object visibility add to these rules for some operations; see
-OBJECT_RULES. The deployment check covers the permission gate of those
-operations, and other modules and the backend tests cover their object rules.
+OBJECT_RULES. The enforcement test covers the permission gate of those
+operations, and other tests cover their object rules.
 """
 
 from __future__ import annotations
@@ -87,8 +87,8 @@ def either(*sets):
 PUBLIC = Rule("public")
 SIGNED_IN = Rule("signed-in")
 ADMIN = Rule("admin")
-# Served routes the API schema omits; checked by the backend inventory test and
-# by test_01 (documentation).
+# Served routes the API schema omits, such as the API documentation; checked by
+# the inventory test.
 OUTSIDE = Rule("outside")
 
 # risk.read and risk.manage extend to the ISMS and PESTLE(E) registers
@@ -129,8 +129,8 @@ AFFECTED_RULE = (
     "record already holds can stay without either."
 )
 
-# Additional object rules. The matrix probe account owns nothing, so these
-# operations are checked with their permission gate only.
+# Additional object rules. The enforcement test's probe account owns nothing,
+# so these operations are checked with their permission gate only.
 OBJECT_RULES = {
     "GET /v1/map": (
         "Each node is a record the caller can read with its feature switched on, "

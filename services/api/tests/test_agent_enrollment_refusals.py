@@ -8,6 +8,8 @@ that accepts each enrolment proof once.
 
 import os
 import secrets
+import threading
+import time
 import uuid
 from contextlib import contextmanager
 
@@ -21,6 +23,7 @@ from cryptography.fernet import Fernet
 from mosp.security.encoding import digest
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
+from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
 from tests.test_agent_enrollment import enroll, firewall
@@ -150,10 +153,12 @@ def committed(contract_postgres_engine, monkeypatch):
     return sessionmaker(bind=contract_postgres_engine)
 
 
-def _profile(factory):
+def _profile(factory, **fields):
     with factory() as db:
         created = agent_enrollment.create(
-            body=agent_enrollment.ProfileInput(name="Racing " + uuid.uuid4().hex[:6]),
+            body=agent_enrollment.ProfileInput(
+                name="Racing " + uuid.uuid4().hex[:6], **fields
+            ),
             context=CONTEXT,
             db=db,
         )
@@ -211,6 +216,56 @@ def test_a_profile_changed_while_an_enrolment_waits_for_it_is_refused(
         assert profile.enrollment_count == 0
         assert profile.state == ("revoked" if change == "revoke" else "active")
         assert profile.key_hash != digest(bootstrap)
+
+
+def test_an_enrolment_waiting_for_the_last_place_is_refused(committed):
+    """A profile with one place left admits one of two enrolments that arrive
+    together: the second waits for the first's row lock and then finds the
+    place taken, rather than counting from what it read before."""
+    ident, bootstrap = _profile(committed, max_enrollments=1)
+    # Agent names are unique across profiles, and earlier tests commit theirs.
+    names = [f"last-place-{uuid.uuid4().hex[:6]}-{n}" for n in (1, 2)]
+    outcome = {}
+
+    def second():
+        with committed() as db:
+            try:
+                agent_enrollment.enroll_with_profile(
+                    db, CONTEXT, bootstrap, ident, _request(names[1])
+                )
+                db.commit()
+                outcome["result"] = "enrolled"
+            except DomainError as refused:
+                db.rollback()
+                outcome["result"] = (refused.status_code, refused.detail)
+
+    with committed() as first:
+        agent_enrollment.enroll_with_profile(
+            first, CONTEXT, bootstrap, ident, _request(names[0])
+        )
+        waiting = threading.Thread(target=second)
+        waiting.start()
+        # Commit only once the second enrolment waits for the profile's row;
+        # without the lock it finishes first, and is admitted.
+        deadline = time.monotonic() + 3
+        with committed() as observer:
+            while waiting.is_alive() and time.monotonic() < deadline:
+                blocked = observer.execute(
+                    text(
+                        "SELECT count(*) FROM pg_stat_activity"
+                        " WHERE wait_event_type = 'Lock' AND datname = current_database()"
+                    )
+                ).scalar()
+                observer.rollback()
+                if blocked:
+                    break
+                time.sleep(0.02)
+        first.commit()
+        waiting.join(timeout=10)
+    assert outcome == {"result": (403, "Enrollment limit reached")}
+    with committed() as db:
+        assert db.query(KeenAgent).filter_by(enrollment_profile_id=ident).count() == 1
+        assert db.get(AgentEnrollmentProfile, ident).enrollment_count == 1
 
 
 # --- Proof replay store ------------------------------------------------------------

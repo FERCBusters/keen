@@ -2,7 +2,7 @@
 
 Help's table is what an administrator reads before granting a permission, and
 migration 0049 grants permissions to the starting groups. Both must keep to the
-permissions the API checks, which tools/security_e2e/access_policy.py declares
+permissions the API checks, which tests/access_policy.py declares
 and tests/test_access_policy_inventory.py holds to the routes.
 """
 
