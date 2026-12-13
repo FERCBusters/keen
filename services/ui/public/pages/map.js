@@ -50,6 +50,8 @@ const COLOURS = {
   story: '#e11d48',
   incident: '#ea580c',
   audit: '#ca8a04',
+  anomaly: '#c026d3',
+  quiz: '#16a34a',
   source: '#475569',
 };
 // How a link reads from each end: [when the chosen record keeps the link,
@@ -74,6 +76,10 @@ const RELATIONS = {
   scope: ['In scope', 'In the scope of'],
   finding: ['Finding on', 'Audit finding'],
   evidence: ['Supplies evidence to', 'Evidence from'],
+  results: ['Results recorded on', 'Results from'],
+  assigned: ['Assigned to', 'Assigned'],
+  promoted: ['Made into', 'Made from'],
+  changed: ['Source that changed', 'Change in this source'],
 };
 
 const state = {

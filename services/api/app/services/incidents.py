@@ -231,7 +231,9 @@ def can_read(db: Session, user: User, row: Incident) -> bool:
 
 
 def readable_condition(
-    db: Session, user: User, incident_id: QueryableAttribute[uuid.UUID] = Incident.id
+    db: Session,
+    user: User,
+    incident_id: QueryableAttribute[uuid.UUID | None] = Incident.id,
 ) -> ColumnElement[bool]:
     """The incidents ``user`` reads, as SQL, by the rule ``can_read`` applies
     to one: every incident for its readers; for anyone else, those naming
@@ -239,8 +241,9 @@ def readable_condition(
     record pages and the Map all select incidents by it.
 
     ``incident_id`` is the column naming the incident in the rows filtered:
-    an incident's own id, or a table's that refers to one. The condition is
-    tied to that column, so it never admits a row by another incident's people.
+    an incident's own id, or a table's that refers to one, such as an
+    anomaly's, which may name none. The condition is tied to that column, so
+    it never admits a row by another incident's people.
     """
     if can_read_all(db, user):
         return true()

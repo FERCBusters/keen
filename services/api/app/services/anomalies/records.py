@@ -34,7 +34,7 @@ from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, exists, or_, select
-from sqlalchemy.orm import Session, object_session
+from sqlalchemy.orm import Query, Session, object_session
 
 from app.core.source_meta import apply_user_source_overrides, get_source_meta
 from app.db.models import (
@@ -148,14 +148,18 @@ def names(row: Anomaly) -> tuple[str, str]:
     return (f"{row.started_at:%Y-%m-%d %H:%M} UTC", title(row, members))
 
 
-def members_of(db: Session, anomaly_ids) -> dict[uuid.UUID, list[AnomalyMember]]:
-    found: dict[uuid.UUID, list[AnomalyMember]] = {aid: [] for aid in anomaly_ids}
-    rows = (
+def members_query(db: Session, anomaly_ids) -> Query[AnomalyMember]:
+    """The members of the anomalies named, in the order ``title`` names them."""
+    return (
         db.query(AnomalyMember)
-        .filter(AnomalyMember.anomaly_id.in_(list(found)))
+        .filter(AnomalyMember.anomaly_id.in_(list(anomaly_ids)))
         .order_by(AnomalyMember.started_at, AnomalyMember.source, AnomalyMember.id)
     )
-    for member in rows:
+
+
+def members_of(db: Session, anomaly_ids) -> dict[uuid.UUID, list[AnomalyMember]]:
+    found: dict[uuid.UUID, list[AnomalyMember]] = {aid: [] for aid in anomaly_ids}
+    for member in members_query(db, found):
         found[member.anomaly_id].append(member)
     return found
 

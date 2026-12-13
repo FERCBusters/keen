@@ -19,7 +19,7 @@ def overview(
     evidence: bool = False,
     db: Session = Depends(get_db),
 ):
-    "Records and their relationships as a graph, without events.\n\n    Each node is a record the caller can read and each link joins two of them.\n    Controls and clauses appear when a record refers to them. With `evidence`,\n    sources join the graph, weighted by the events they supply to each control.\n"
+    "Records and their relationships as a graph, without events.\n\n    Each node is a record the caller can read and each link joins two of them.\n    Controls and clauses appear when a record refers to them, and sources when\n    an anomaly names them. With `evidence`, every source that supplies evidence\n    joins the graph, weighted by the events it supplies to each control.\n"
     return service.overview(
         context=change_context(request), framework=framework, evidence=evidence, db=db
     )
@@ -32,7 +32,7 @@ def neighbours(
     framework: str = settings.default_framework_slug,
     db: Session = Depends(get_db),
 ):
-    "One record with every record related to it, as `kind:id` names it.\n\n    A control's neighbours include its clauses and the sources that supply its\n    evidence; a source's are the controls it supplies.\n"
+    "One record with every record related to it, as `kind:id` names it.\n\n    A control's neighbours include its clauses and the sources that supply its\n    evidence; a source's are the controls it supplies and the anomalies naming\n    it; an anomaly's are the sources that changed, with their evidence.\n"
     return service.neighbours(
         context=change_context(request), framework=framework, node=node, db=db
     )
