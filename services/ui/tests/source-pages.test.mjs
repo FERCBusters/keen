@@ -724,18 +724,39 @@ test('source events: select all in the sortable header and sort by a column', as
 });
 
 test('source selection obeys story and incident permissions and feature availability', async (t) => {
-  for (const me of [
-    { can_view_events: true },
-    { is_admin: true, features: { enabled: { stories: false, incidents: false } } },
-  ]) {
-    const ui = await sourcePage(t, { me });
-    assert.equal(ui.el('selectHeader').hidden, true);
-    assert.equal(ui.document.querySelector('[data-select-event]'), null);
-    ui.el('eventRows')
+  const rightClick = (page) =>
+    page
+      .el('eventRows')
       .querySelector('tr')
-      .dispatchEvent(new ui.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    assert.equal(ui.el('rowMenu').hidden, true);
-  }
+      .dispatchEvent(
+        new page.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+      );
+  const reader = await sourcePage(t, { me: { can_view_events: true } });
+  assert.equal(reader.el('selectHeader').hidden, true);
+  assert.equal(reader.document.querySelector('[data-select-event]'), null);
+  rightClick(reader);
+  assert.equal(reader.el('rowMenu').hidden, true);
+  // Without stories and incidents nothing is selected, and an administrator's
+  // menu still offers the event's own actions.
+  const admin = await sourcePage(t, {
+    me: { is_admin: true, features: { enabled: { stories: false, incidents: false } } },
+  });
+  assert.equal(admin.el('selectHeader').hidden, true);
+  assert.equal(admin.document.querySelector('[data-select-event]'), null);
+  rightClick(admin);
+  const menu = admin.el('rowMenu');
+  assert.equal(menu.hidden, false);
+  assert.equal(admin.el('selectionBar').hidden, true);
+  assert.deepEqual(
+    [...menu.querySelectorAll('.dropdown-item:not([hidden])')].map((item) => item.textContent),
+    ['Create mapping from this event', 'Sample this event into audit'],
+  );
+  assert.equal(menu.querySelector('[data-event-actions-divider]').hidden, true);
+  const eventId = admin.el('eventRows').querySelector('tr').dataset.eventId;
+  assert.equal(
+    menu.querySelector('[data-mapping-action]').getAttribute('href'),
+    `/admin.html?framework=A&from_event=${eventId}#evidence-config`,
+  );
   // With stories off, an incident manager still selects events for incidents.
   const ui = await sourcePage(t, {
     me: { is_admin: true, features: { enabled: { stories: false } } },

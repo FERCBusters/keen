@@ -6,14 +6,13 @@ import { createEvidenceExporter } from './evidence-export/index.js';
 import { renderJson } from '/json-highlight.js';
 import { mountCommentThreads } from '/pages/comment-threads.js';
 import { renderUeuEvidence } from '/pages/ueu-evidence.js';
+import { canMapEvents, mappingRuleHref, sampleEventIntoAudit } from '/pages/event-actions.js';
 import {
   errorText,
   initNavbar,
   canSampleIntoAudit,
-  canEditAuditForUser,
   apiGet,
   apiPatch,
-  apiPost,
   esc,
   fmtTs,
   getUiConfig,
@@ -26,9 +25,6 @@ import {
   safeAbsoluteHttpHref,
   getCurrentFramework,
   withFramework,
-  isAuditActive,
-  preselectSamplingAudit,
-  rememberSamplingAudit,
   lookupTab,
   canViewAudits,
 } from '/app.js';
@@ -420,14 +416,6 @@ function showIncidents(eventId) {
 
 const SUGGESTED_PRESELECT = 3;
 
-function proposeRuleHref(eventId, refs) {
-  const p = new URLSearchParams();
-  p.set('framework', pageFramework);
-  p.set('from_event', eventId);
-  if (refs.length) p.set('targets', refs.join(','));
-  return '/admin.html?' + p.toString() + '#evidence-config';
-}
-
 function renderSuggestedControls(e, data) {
   const list = document.getElementById('suggestedControlsList');
   const meta = document.getElementById('suggestedControlsMeta');
@@ -475,7 +463,7 @@ function renderSuggestedControls(e, data) {
   if (actions) actions.hidden = !(canPropose && items.length);
   const sync = () => {
     const refs = [...list.querySelectorAll('input[type="checkbox"]:checked')].map((b) => b.value);
-    propose.href = proposeRuleHref(e.id, refs);
+    propose.href = mappingRuleHref(e.id, pageFramework, refs);
     propose.textContent = refs.length
       ? `Propose a rule with ${refs.length} ticked control${refs.length === 1 ? '' : 's'}`
       : 'Propose a rule from this event';
@@ -533,14 +521,9 @@ async function load() {
       `/api/v1/events/${encodeURIComponent(id)}?framework=${encodeURIComponent(pageFramework)}`,
     );
     const mappingButton = document.getElementById('btnCreateMapping');
-    if (mappingButton && me?.is_admin && !PRINT_MODE) {
+    if (mappingButton && canMapEvents(me) && !PRINT_MODE) {
       mappingButton.hidden = false;
-      mappingButton.href =
-        '/admin.html?framework=' +
-        encodeURIComponent(pageFramework) +
-        '&from_event=' +
-        encodeURIComponent(e.id) +
-        '#evidence-config';
+      mappingButton.href = mappingRuleHref(e.id, pageFramework);
     }
     currentEvent = e;
 
@@ -818,19 +801,6 @@ document
 // Audit engagement sampling
 // ------------------------------------------------------------------
 
-const auditSampleModalEl = document.getElementById('auditSampleModal');
-const auditSampleSelect = document.getElementById('auditSampleSelect');
-const auditSampleNotes = document.getElementById('auditSampleNotes');
-const auditSampleStatus = document.getElementById('auditSampleStatus');
-const auditSampleSubmit = document.getElementById('auditSampleSubmit');
-const auditSampleUseCurrentUrl = document.getElementById('auditSampleUseCurrentUrl');
-const auditSampleCreate = document.getElementById('auditSampleCreate');
-
-function _currentEventRelativeUrl() {
-  const fw = pageFramework || getCurrentFramework();
-  return withFramework(`/event.html?id=${encodeURIComponent(currentEvent.id)}`, fw);
-}
-
 function renderAuditSamples(items) {
   const card = document.getElementById('auditSamplesCard');
   const body = document.getElementById('auditSamples');
@@ -919,103 +889,16 @@ async function openAuditSampleModal() {
     toast(status, 'Event not loaded yet', 'warning');
     return;
   }
-  if (!canSampleIntoAudit(me, 'event')) {
-    toast(status, 'audits.manage permission required.', 'danger');
-    return;
-  }
-
-  if (auditSampleStatus) auditSampleStatus.style.display = 'none';
-  if (auditSampleNotes) {
-    auditSampleNotes.value = '';
-    auditSampleNotes.disabled = false;
-  }
-  if (auditSampleUseCurrentUrl) auditSampleUseCurrentUrl.disabled = false;
-  if (auditSampleSubmit) auditSampleSubmit.disabled = false;
-  if (auditSampleCreate)
-    auditSampleCreate.href = withFramework(
-      '/audit-wizard.html',
-      pageFramework || getCurrentFramework(),
-    );
-
-  if (auditSampleSelect) {
-    auditSampleSelect.innerHTML = '<option value="">Loading audits</option>';
-    try {
-      const fw = pageFramework || getCurrentFramework();
-      const data = await apiGet(`/api/v1/audits?framework=${encodeURIComponent(fw)}&limit=500`);
-      const items = data.items.filter((a) => isAuditActive(a) && canEditAuditForUser(me, a));
-      auditSampleSelect.innerHTML =
-        items
-          .map((a) => {
-            const dates = [a.start_date, a.end_date].filter(Boolean).join(' → ');
-            const suffix = dates ? ` · ${dates}` : '';
-            const statusSuffix = a.status === 'in_progress' ? ' · In progress' : ' · Open';
-            return `<option value="${esc(a.id)}">${esc(a.title)}${esc(suffix)}${esc(statusSuffix)}</option>`;
-          })
-          .join('') || '<option value="">No open or in-progress audits - start one first</option>';
-      preselectSamplingAudit(auditSampleSelect);
-      if (auditSampleSubmit) auditSampleSubmit.disabled = !items.length;
-      if (auditSampleNotes) auditSampleNotes.disabled = !items.length;
-      if (auditSampleUseCurrentUrl) auditSampleUseCurrentUrl.disabled = !items.length;
-      if (!items.length) {
-        toast(
-          auditSampleStatus,
-          'No open or in-progress audits are available. Start an Audit first, then sample this event into it.',
-          'warning',
-        );
-      }
-    } catch (e) {
-      auditSampleSelect.innerHTML = '<option value="">Failed to load audits</option>';
-      if (auditSampleSubmit) auditSampleSubmit.disabled = true;
-      if (auditSampleNotes) auditSampleNotes.disabled = true;
-      if (auditSampleUseCurrentUrl) auditSampleUseCurrentUrl.disabled = true;
-      toast(auditSampleStatus, `Failed to load audits: ${errorText(e)}`, 'danger');
-    }
-  }
-
-  if (window.bootstrap?.Modal && auditSampleModalEl) {
-    window.bootstrap.Modal.getOrCreateInstance(auditSampleModalEl).show();
-  }
-}
-
-async function submitAuditSample() {
-  const auditId = (auditSampleSelect?.value || '').trim();
-  if (!auditId) {
-    toast(auditSampleStatus, 'Start an Audit first, then sample this event into it.', 'warning');
-    return;
-  }
-  const btn = auditSampleSubmit;
-  const prev = btn.textContent;
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Sampling';
-  }
-  try {
-    const evidence_url = auditSampleUseCurrentUrl?.checked ? _currentEventRelativeUrl() : null;
-    const body = {
-      event_id: currentEvent.id,
-      evidence_url,
-      notes: auditSampleNotes?.value || '',
-      title: currentEvent.summary || 'Keen event evidence',
-    };
-    await apiPost(`/api/v1/audits/${encodeURIComponent(auditId)}/evidence`, body);
-    rememberSamplingAudit(auditId);
-    toast(status, 'Evidence sampled into audit', 'success');
-    await refreshAuditSamples(currentEvent.id);
-    if (window.bootstrap?.Modal && auditSampleModalEl) {
-      window.bootstrap.Modal.getOrCreateInstance(auditSampleModalEl).hide();
-    }
-  } catch (e) {
-    toast(auditSampleStatus, `Failed: ${errorText(e)}`, 'danger');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = prev;
-    }
-  }
+  await sampleEventIntoAudit({
+    me,
+    event: currentEvent,
+    framework: pageFramework,
+    statusEl: status,
+    onSampled: () => refreshAuditSamples(currentEvent.id),
+  });
 }
 
 document.getElementById('btnSampleAudit')?.addEventListener('click', openAuditSampleModal);
-auditSampleSubmit?.addEventListener('click', submitAuditSample);
 
 // ------------------------------------------------------------------
 // Comments

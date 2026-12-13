@@ -49,6 +49,10 @@ export async function loadUi(
     fmtTs: (value) => String(value),
     isoDateToDisplay: (value) => value || '',
     safeExternalHref: unsupported,
+    shorten: (value, max) => {
+      const text = String(value ?? '');
+      return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+    },
     toast: unsupported,
     errorText: (err) => {
       console.debug('STUB-ERRORTEXT', err);

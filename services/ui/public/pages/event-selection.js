@@ -2,7 +2,21 @@
 // them, or to add them to one. Story authors see the story actions and
 // incident managers the incident actions. The selection survives paging and
 // filtering until it is cleared or used.
-import { errorText, apiGet, apiPost, esc, node, toast, withFramework } from '/app.js';
+//
+// A row's right-click menu also acts on that one event: administrators create
+// a mapping rule from it, and auditors sample it into an audit, as the event's
+// own page does.
+import {
+  errorText,
+  apiGet,
+  apiPost,
+  canSampleIntoAudit,
+  esc,
+  node,
+  toast,
+  withFramework,
+} from '/app.js';
+import { canMapEvents, mappingRuleHref, sampleEventIntoAudit } from '/pages/event-actions.js';
 import { featureEnabled } from '/pages/feature-availability.js';
 import { canManageIncidents, incidentHref } from '/pages/incident-related.js';
 
@@ -16,6 +30,12 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
   );
   const incidents = canManageIncidents(me);
   const enabled = stories || incidents;
+  // What the menu offers for the one event under the pointer.
+  const mapping = canMapEvents(me);
+  const sampling = canSampleIntoAudit(me, 'event');
+  const menuEnabled = enabled || mapping || sampling;
+  const mappingLink = menu?.querySelector('[data-mapping-action]');
+  let menuEvent = null; // the event the menu was opened on
   const selected = new Map(); // event id -> summary
   const count = bar?.querySelector('[data-selection-count]');
   const titleInput = bar?.querySelector('[data-story-title]');
@@ -31,6 +51,12 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
   for (const host of [bar, menu].filter(Boolean)) {
     for (const el of host.querySelectorAll('[data-story-actions]')) el.hidden = !stories;
     for (const el of host.querySelectorAll('[data-incident-actions]')) el.hidden = !incidents;
+    for (const el of host.querySelectorAll('[data-selection-actions]')) el.hidden = !enabled;
+    for (const el of host.querySelectorAll('[data-mapping-action]')) el.hidden = !mapping;
+    for (const el of host.querySelectorAll('[data-sample-action]')) el.hidden = !sampling;
+    // The rule between the selection's actions and the event's own.
+    for (const el of host.querySelectorAll('[data-event-actions-divider]'))
+      el.hidden = !(enabled && (mapping || sampling));
   }
 
   function storyUrl(id) {
@@ -216,19 +242,23 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
   }
 
   function hideMenu() {
-    if (menu) menu.hidden = true;
+    menu.hidden = true;
   }
 
   function showMenu(ev, row) {
     ev.preventDefault();
     const id = row.dataset.eventId;
-    if (!selected.has(id)) toggle(id, row.querySelector('[data-event-summary]')?.textContent, true);
+    if (enabled && !selected.has(id))
+      toggle(id, row.querySelector('[data-event-summary]')?.textContent, true);
     for (const el of menu.querySelectorAll('[data-selection-count]'))
       el.textContent = String(selected.size);
+    // The event's own summary: the row shows a shortened one.
+    menuEvent = { id, summary: row.querySelector('.story-select-cell').dataset.summary };
+    mappingLink.href = mappingRuleHref(id, framework);
     menu.hidden = false;
     menu.style.left = `${ev.pageX}px`;
     menu.style.top = `${ev.pageY}px`;
-    menu.querySelector('button:not([hidden])')?.focus();
+    menu.querySelector('.dropdown-item:not([hidden])')?.focus();
   }
 
   // What each menu action does: most move to the bar's field for it.
@@ -249,6 +279,7 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
       loadIncidents();
       incidentTarget?.focus();
     },
+    sample: () => sampleEventIntoAudit({ me, event: menuEvent, framework, statusEl }),
     clear,
   };
 
@@ -258,11 +289,6 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
       const box = ev.target.closest('[data-select-event]');
       const row = box.closest('tr[data-event-id]');
       toggle(box.value, row?.querySelector('[data-event-summary]')?.textContent, box.checked);
-    });
-    tbody.addEventListener('contextmenu', (ev) => {
-      const row = ev.target.closest('tr[data-event-id]');
-      if (!row || !tbody.contains(row)) return;
-      showMenu(ev, row);
     });
     document.getElementById('selectAll')?.addEventListener('change', (ev) => {
       // Each toggle redraws the header box, so read its state once.
@@ -295,14 +321,23 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
       act('[data-add-to-incident]', addToIncident);
       incidentTarget?.addEventListener('focus', loadIncidents);
     }
-    menu?.addEventListener('click', (ev) => {
-      const action = ev.target.closest('[data-menu-action]')?.dataset.menuAction;
-      if (!Object.hasOwn(ACTIONS, action)) return;
+  }
+  if (menu && menuEnabled) {
+    tbody.addEventListener('contextmenu', (ev) => {
+      const row = ev.target.closest('tr[data-event-id]');
+      if (!row || !tbody.contains(row)) return;
+      showMenu(ev, row);
+    });
+    menu.addEventListener('click', (ev) => {
+      const item = ev.target.closest('.dropdown-item');
+      if (!item) return;
       hideMenu();
-      ACTIONS[action]();
+      // The mapping link has no action of its own: the browser follows it.
+      const action = item.dataset.menuAction;
+      if (Object.hasOwn(ACTIONS, action)) ACTIONS[action]();
     });
     document.addEventListener('click', (ev) => {
-      if (menu && !menu.hidden && !menu.contains(ev.target)) hideMenu();
+      if (!menu.hidden && !menu.contains(ev.target)) hideMenu();
     });
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') hideMenu();
@@ -317,9 +352,11 @@ export function createEventSelection({ me, framework, tbody, bar, menu, statusEl
     cellHtml(event) {
       // Header sorting reads each row's cells by header position, and the
       // hidden selection header still holds the first one.
-      if (!enabled) return '<td class="story-select-cell" hidden></td>';
+      // The cell also carries the event's summary for the row's menu.
       const summary = String(event.summary);
-      return `<td class="story-select-cell"><input class="form-check-input" type="checkbox" data-select-event value="${esc(event.id)}" aria-label="Select ${esc(summary.slice(0, 80) || 'event')}"></td>`;
+      if (!enabled)
+        return `<td class="story-select-cell" data-summary="${esc(summary)}" hidden></td>`;
+      return `<td class="story-select-cell" data-summary="${esc(summary)}"><input class="form-check-input" type="checkbox" data-select-event value="${esc(event.id)}" aria-label="Select ${esc(summary.slice(0, 80) || 'event')}"></td>`;
     },
     rendered: syncRows,
     clear,

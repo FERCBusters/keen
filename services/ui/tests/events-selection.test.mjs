@@ -14,7 +14,16 @@ const EVENTS = [
 
 async function events(
   t,
-  { me, post, globals, stories = [], incidents = [], items = EVENTS, sorting = false } = {},
+  {
+    me,
+    post,
+    globals,
+    stories = [],
+    incidents = [],
+    audits = [],
+    items = EVENTS,
+    sorting = false,
+  } = {},
 ) {
   let win;
   const calls = { get: [], post: [] };
@@ -44,6 +53,7 @@ async function events(
         return { items: incidents };
       }
       if (u.pathname === '/api/v1/incidents/i1') return { id: 'i1', title: 'Outage', version: 3 };
+      if (u.pathname === '/api/v1/audits') return { items: audits };
       throw new Error('Unexpected GET ' + u);
     },
     post:
@@ -72,6 +82,98 @@ test('readers without story rights see no selection column', async (t) => {
   assert.equal(ui.el('selectionBar').hidden, true);
   // Colspans fit the table without the extra column.
   assert.equal(ui.document.querySelector('#rows tr td').getAttribute('colspan'), null);
+  // With nothing to offer, a right-click keeps the browser's own menu.
+  const context = new ui.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+  ui.document.querySelector('#rows tr[data-event-id]').dispatchEvent(context);
+  assert.equal(context.defaultPrevented, false);
+  assert.equal(ui.el('rowMenu').hidden, true);
+});
+
+const FRAMEWORK_A = {
+  location: {
+    origin: 'https://keen.example',
+    href: 'https://keen.example/events.html?framework=A',
+    pathname: '/events.html',
+    search: '?framework=A',
+  },
+};
+const rightClick = (ui, id) =>
+  ui.document
+    .querySelector(`#rows tr[data-event-id="${id}"]`)
+    .dispatchEvent(new ui.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+const offered = (ui) =>
+  [...ui.el('rowMenu').querySelectorAll('.dropdown-item:not([hidden])')].map((item) =>
+    item.textContent.trim(),
+  );
+
+test('a story author is offered no mapping or sampling action', async (t) => {
+  const { ui } = await events(t, { me: { can_manage_stories: true } });
+  rightClick(ui, 'e1');
+  assert.deepEqual(offered(ui), [
+    'Create story from 1 selected',
+    'Add selected to a story',
+    'Clear selection',
+  ]);
+  assert.equal(ui.el('rowMenu').querySelector('[data-event-actions-divider]').hidden, true);
+});
+
+test('an administrator creates a mapping rule from the event under the pointer', async (t) => {
+  const { ui, boxes } = await events(t, { me: { is_admin: true }, globals: FRAMEWORK_A });
+  rightClick(ui, 'e2');
+  const menu = ui.el('rowMenu');
+  assert.deepEqual(offered(ui).slice(-3), [
+    'Clear selection',
+    'Create mapping from this event',
+    'Sample this event into audit',
+  ]);
+  assert.equal(menu.querySelector('[data-event-actions-divider]').hidden, false);
+  const link = menu.querySelector('[data-mapping-action]');
+  assert.equal(link.getAttribute('href'), '/admin.html?framework=A&from_event=e2#evidence-config');
+  // The link is the event's own, whatever else is selected.
+  rightClick(ui, 'e1');
+  assert.equal(link.getAttribute('href'), '/admin.html?framework=A&from_event=e1#evidence-config');
+  assert.deepEqual(
+    boxes().map((b) => b.checked),
+    [true, true],
+  );
+  // Following it closes the menu; the browser does the rest.
+  menu.addEventListener('click', (ev) => ev.preventDefault());
+  link.click();
+  assert.equal(menu.hidden, true);
+});
+
+test('an auditor samples the event under the pointer into an audit', async (t) => {
+  const long = 'Deploy <v2> '.repeat(20).trim();
+  const { ui, calls, boxes } = await events(t, {
+    me: { can_manage_audits: true, user_id: 'u1' },
+    globals: FRAMEWORK_A,
+    audits: [{ id: 'a1', title: 'Q1 review', status: 'open', created_by_user_id: 'u1' }],
+    items: [EVENTS[1], { ...EVENTS[0], summary: long }],
+  });
+  // Nothing is selected by an account that has no use for a selection.
+  assert.equal(boxes().length, 0);
+  rightClick(ui, 'e1');
+  assert.deepEqual(offered(ui), ['Sample this event into audit']);
+  assert.equal(ui.el('selectionBar').hidden, true);
+  ui.el('rowMenu').querySelector('[data-menu-action="sample"]').click();
+  assert.equal(ui.el('rowMenu').hidden, true);
+  await settle(() => ui.el('entityAuditSampleSelect').value === 'a1');
+  assert.ok(calls.get.includes('/api/v1/audits?framework=A&limit=500'));
+  ui.el('entityAuditSampleNotes').value = 'Checked';
+  ui.el('entityAuditSampleSubmit').click();
+  await settle(() => ui.el('status').textContent === 'Evidence sampled into audit');
+  // The evidence is titled with the whole summary and points at the event's page.
+  assert.deepEqual(plain(calls.post), [
+    [
+      '/api/v1/audits/a1/evidence',
+      {
+        event_id: 'e1',
+        evidence_url: '/event.html?id=e1&framework=A',
+        title: long,
+        notes: 'Checked',
+      },
+    ],
+  ]);
 });
 
 test('a story author selects events and creates a story from them', async (t) => {

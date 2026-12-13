@@ -295,39 +295,6 @@
 
 
 
-  <!-- Sample into an audit engagement -->
-  <div class="modal fade" id="auditSampleModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2 class="modal-title h5">Sample evidence into audit</h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          <div id="auditSampleStatus" class="alert alert-info" style="display:none;" role="status"></div>
-          <div class="mb-3">
-            <label class="form-label small-muted mb-1">Audit</label>
-            <select id="auditSampleSelect" class="form-select"></select>
-            <div class="form-text">Only open and in-progress audits can receive sampled evidence. Start an audit if none are available.</div>
-          </div>
-          <div class="mb-3">
-            <label class="form-label small-muted mb-1">Audit notes for this evidence</label>
-            <textarea id="auditSampleNotes" class="form-control" rows="4" placeholder="Why this event was sampled, what was verified, screenshots taken, etc."></textarea>
-          </div>
-          <div class="form-check">
-            <input id="auditSampleUseCurrentUrl" class="form-check-input" type="checkbox" checked>
-            <label class="form-check-label" for="auditSampleUseCurrentUrl">Store the current event URL as the evidence reference</label>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <a id="auditSampleCreate" class="btn btn-outline-primary me-auto" href="/audit-wizard.html">Start an audit</a>
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button id="auditSampleSubmit" type="button" class="btn btn-primary">Sample into audit</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
   <script src="/vendor/html2canvas/html2canvas.min.js"></script>
   <script type="module" src="/pages/event.js"></script>

@@ -25,7 +25,7 @@ async function sampling(t, { audits = AUDITS, auditsError, post, url, globals } 
   const modal = { shown: 0, hidden: 0 };
   const ui = await loadUi('app.js', {
     html: '<div id="pageStatus"></div>',
-    url: url ?? 'https://keen.example/event.html?id=e1&framework=A',
+    url: url ?? 'https://keen.example/risk.html?id=r1&framework=A',
     globals,
     setup(window) {
       window.bootstrap = {
@@ -61,8 +61,8 @@ async function sampling(t, { audits = AUDITS, auditsError, post, url, globals } 
   const open = (options = {}) =>
     ui.api.openAuditSampleModal({
       me: AUDITOR,
-      entityType: 'event',
-      entityId: 'e1',
+      entityType: 'risk',
+      entityId: 'r1',
       title: 'Deploy',
       framework: 'A',
       statusEl: el('pageStatus'),
@@ -102,9 +102,13 @@ test('sampling records the item, its notes and its page in the chosen audit', as
   const sampled = [];
   const ui = await sampling(t);
   await ui.open({
-    evidenceUrl: '/event.html?id=e1&framework=A',
+    evidenceUrl: '/risks.html?risk=r1&framework=A',
     onSampled: (auditId) => sampled.push(auditId),
   });
+  assert.equal(
+    ui.el('entityAuditSampleUseCurrentUrlLabel').textContent,
+    'Store the current page URL as the evidence reference',
+  );
   ui.el('entityAuditSampleSelect').value = 'a4';
   ui.el('entityAuditSampleNotes').value = 'Approvals checked';
 
@@ -114,9 +118,9 @@ test('sampling records the item, its notes and its page in the chosen audit', as
     method: 'POST',
     path: '/api/v1/audits/a4/evidence',
     body: {
-      entity_type: 'event',
-      entity_id: 'e1',
-      evidence_url: '/event.html?id=e1&framework=A',
+      entity_type: 'risk',
+      entity_id: 'r1',
+      evidence_url: '/risks.html?risk=r1&framework=A',
       title: 'Deploy',
       notes: 'Approvals checked',
     },
@@ -272,4 +276,62 @@ test('the dialog starts with the audit being worked on and remembers the last on
   await plain.submit();
   assert.ok(plain.calls.some((c) => c.method === 'POST'));
   plain.api.rememberSamplingAudit('a4');
+});
+
+// An audit keeps a sampled event by the event's id, apart from other records.
+test('an event is sampled by its id, with wording for an event', async (t) => {
+  const ui = await sampling(t, { url: 'https://keen.example/events.html?framework=A' });
+  const summary = 'Deploy '.repeat(40).trim();
+  await ui.open({
+    entityType: 'event',
+    entityId: 'e1',
+    title: summary,
+    evidenceUrl: '/event.html?id=e1&framework=A',
+  });
+  // A long summary is shortened in the heading and sent whole.
+  const heading = ui.el('entityAuditSampleTitle').textContent;
+  assert.match(heading, /^Sample “Deploy Deploy .*…” into audit$/);
+  assert.ok(heading.length < summary.length);
+  assert.equal(
+    ui.el('entityAuditSampleUseCurrentUrlLabel').textContent,
+    'Store the event URL as the evidence reference',
+  );
+  assert.equal(
+    ui.el('entityAuditSampleNotes').placeholder,
+    'Why this event was sampled, what was verified, screenshots taken, etc.',
+  );
+  ui.el('entityAuditSampleNotes').value = 'Approvals checked';
+  await ui.submit();
+  assert.deepEqual(ui.calls.at(-1), {
+    method: 'POST',
+    path: '/api/v1/audits/a1/evidence',
+    body: {
+      event_id: 'e1',
+      evidence_url: '/event.html?id=e1&framework=A',
+      title: summary,
+      notes: 'Approvals checked',
+    },
+  });
+  assert.deepEqual(ui.toasts.at(-1), {
+    el: 'pageStatus',
+    message: 'Evidence sampled into audit',
+    type: 'success',
+  });
+
+  // An event without a summary is titled generically.
+  await ui.open({ entityType: 'event', entityId: 'e1', title: '' });
+  assert.equal(ui.el('entityAuditSampleTitle').textContent, 'Sample event into audit');
+  await ui.submit();
+  assert.equal(ui.calls.at(-1).body.title, 'Keen event evidence');
+  ui.el('entityAuditSampleSelect').add(new ui.window.Option('Choose', ''));
+  ui.el('entityAuditSampleSelect').value = '';
+  await ui.submit();
+  assert.equal(ui.toasts.at(-1).message, 'Start an Audit first, then sample this event into it.');
+
+  const none = await sampling(t, { audits: [] });
+  await none.open({ entityType: 'event', entityId: 'e1' });
+  assert.equal(
+    none.toasts.at(-1).message,
+    'No open or in-progress audits are available. Start an Audit first, then sample this event into it.',
+  );
 });
