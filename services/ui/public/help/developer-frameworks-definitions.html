@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Evidence definitions - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<div class="chapter-pages">
+<a aria-current="page" href="developer-frameworks-definitions.html">Evidence definitions</a>
+<a href="developer-frameworks-matching.html">Rule matching and field conditions</a>
+</div>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#5-evidence-definitions-and-managed-configuration">Evidence definitions and managed configuration</a>
+<a href="#managed-configuration">Managed configuration</a>
+<a href="#definition-identities">Source and collection identity</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Evidence definitions</h1>
+<p class="edition">Chapter 3 of 6 · page 2 of 3</p>
+<!-- content -->
+<h2 id="5-evidence-definitions-and-managed-configuration">Evidence definitions and managed configuration</h2>
+<p>An evidence definition combines a source adapter, a collection input, matching conditions and framework targets.</p>
+<ul>
+<li>The API implementation is <code>api/routes/managed_configurations.py</code>.</li>
+<li>The editor is <code>pages/evidence-config.js</code>, within Admin → Sources &amp; evidence mapping.</li>
+</ul>
+<h2 id="managed-configuration">Managed configuration</h2>
+<p>ManagedConfiguration stores named documents and their versions. ManagedConfigurationRevision stores prior documents.</p>
+<p><code>core/managed_configuration.py</code> reads a database document first. It falls back to a shipped input only when no database document exists.</p>
+<p>The migration chain initialises these documents, so migrated installations use PostgreSQL as the working source of configuration.</p>
+<div class="callout callout-caution"><p><strong>Input and rule publish together.</strong> <code>PUT /v1/admin/evidence-definitions/{rule_id}</code> validates the adapter, input section, stable collection key, rule identity and targets.</p><p>For a collection-specific definition, it locks configuration documents in a consistent order, and checks both submitted versions. It commits the input and rule revisions in one transaction. A 409 tells the caller to reload and reconcile.</p><p>Publishing a query without its matching rule is a partial update.</p></div>
+<h2 id="definition-identities">Source and collection identity</h2>
+<p>Source-wide definitions use the selected source, without a collector condition. Collection-specific definitions obtain their collector identity through shared mapping helpers.</p>
+<p>Source identity and collection identity are distinct, because several queries can emit events with the same adapter source.</p>
+<details class="more"><summary>Going deeper: catalogue and credentials</summary>
+<p>The source catalogue exposes enablement and observed activity. The BookStack catalogue makes server-side requests using the selected connection.</p>
+<p>Input and adapter JSON panels reject secret-like content.</p>
+<p>The connection editor stores credentials encrypted in the database. Environment and deployment-file connections are also supported.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-frameworks-rules.html" rel="prev">← Previous: Frameworks, rules and field conditions</a><a href="developer-frameworks-matching.html" rel="next">Next: Rule matching and field conditions →</a></nav>
+</main>
+</div>
+</body>
+</html>

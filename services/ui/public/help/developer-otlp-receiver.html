@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>The receiver - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<div class="chapter-pages">
+<a aria-current="page" href="developer-otlp-receiver.html">The receiver</a>
+<a href="developer-otlp-catalogues.html">Published catalogues</a>
+<a href="developer-otlp-tests.html">Test ingestion</a>
+</div>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#the-receiver">The receiver</a>
+<a href="#receiver-authentication">Authenticating a request</a>
+<a href="#receiver-body">Opening the body</a>
+<a href="#receiver-evidence">Storing the evidence</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>The receiver</h1>
+<p class="edition">Chapter 5 of 6 · page 2 of 4</p>
+<!-- content -->
+<h2 id="the-receiver">The receiver</h2>
+<p><code>app/security/agent_signatures.py</code> parses and verifies request signatures, batch manifests and key proofs, with <code>cryptography</code>'s Ed25519.</p>
+<h2 id="receiver-authentication">Authenticating a request</h2>
+<p><code>app/agents/credentials.py</code> authenticates a request before its body is read:</p>
+<ol class="steps">
+<li>It parses the covered headers.</li>
+<li>It checks the operation, and the five-minute window.</li>
+<li>It verifies the signature with the agent's active key.</li>
+<li>It records the nonce in Valkey, failing closed.</li>
+</ol>
+<h2 id="receiver-body">Opening the body</h2>
+<ol class="steps">
+<li>The route reads a bounded body, and checks it against the signed <code>Content-Digest</code>.</li>
+<li>It opens it with <code>app/agents/server_keys.py</code>: Keen's identity and rotating HPKE keys. It answers 415 for plaintext, and 421 for a key Keen no longer holds.</li>
+<li>It seals a success response with the one-time key the request carried.</li>
+</ol>
+<p>The service takes the agent row lock, and rechecks the key. Revocation, renewal and ingestion serialise on that lock.</p>
+<p>Bearer tokens authenticate only identities registered as token collectors.</p>
+<h2 id="receiver-evidence">Storing the evidence</h2>
+<ul>
+<li><code>app/agents/otlp.py</code> splits a request into UEU resources, and ordinary log records.</li>
+<li><code>app/agents/ueu/</code> holds the strict canonical parser, the envelope validator and the catalogue loader. The parser refuses duplicate names, non-integers and lone surrogates.</li>
+<li><code>app/services/ueu_evidence.py</code> verifies each resource's manifest, and places envelopes in the agent's chain. It applies catalogue-aware redaction with a custody record.</li>
+<li>It stores each envelope with <code>store_event_with_artifact(commit=False)</code>, and a <code>ueu_evidence</code> provenance row. The whole request commits together.</li>
+</ul>
+<figure class="diagram"><img alt="The retry contract spans a durable, chained local queue and a transactional Keen batch." loading="lazy" src="diagrams/agent-delivery.svg"/><figcaption>The retry contract spans a durable, chained local queue and a transactional Keen batch.</figcaption><details><summary>Diagram source (Mermaid)</summary><pre><code>flowchart TB
+  L["Logs, journal or posture probes"] --&gt; P["Recognise, minimise and redact"]
+  P --&gt; Q["Seal envelope: evidence ID, hash chain and checkpoint in one local transaction"]
+  Q --&gt; T["Sign batch manifest; encrypt the request to Keen's pinned key and sign it; send over verified HTTPS"]
+  T --&gt; A{"Request signed by the agent's current key?"}
+  A --&gt;|Yes| E{"Encrypted to a Keen key that is still held?"}
+  E --&gt;|Yes| V{"Envelopes canonical, valid for their catalogue and listed in the signed manifest?"}
+  E --&gt;|"No (421)"| K["Fetch Keen's key and check it against the pinned identity"]
+  K --&gt; T
+  V --&gt;|Yes| D{"Evidence ID already stored?"}
+  D --&gt;|Same hash| OK["Return success, encrypted with the request's one-time key"]
+  D --&gt;|New| S["Record chain position, redact with custody record, store artifact and event; commit"]
+  S --&gt; OK
+  OK --&gt; C{"Response opens with that key?"}
+  C --&gt;|Yes| R["Remove acknowledged envelopes from the queue"]
+  C --&gt;|No| B
+  A --&gt;|No| H["Pause delivery; retain envelopes"]
+  V --&gt;|No| H
+  D --&gt;|Different hash| H
+  T --&gt;|Network error or retryable response| B["Back off and retry the same envelopes"]
+  B --&gt; T
+</code></pre></details><a href="diagrams/agent-delivery.svg" rel="noopener" target="_blank">Open full-size diagram</a></figure>
+<details class="more"><summary>Going deeper: trust boundaries</summary>
+<p>Agent registration is session-admin only.</p>
+<p>Only the exact log, heartbeat, enrolment, renewal and server-key paths bypass browser session and CSRF handling. Each has its own authentication. The server-key document carries only public keys, signed by Keen's identity key.</p>
+<p>The registered name supplies the trusted Keen event system. Envelope source and asset blocks are producer claims. The exception: a key identity's envelopes must name the agent as their producer and stream.</p>
+</details>
+<details class="more"><summary>Going deeper: storage and digests</summary>
+<p>The evidence hash covers the canonical envelope, as the agent produced it.</p>
+<p>When Keen's redaction changes nothing, the stored artifact is those exact bytes. Otherwise the custody record keeps the original hash, and lists each changed path.</p>
+<p>Batch manifests and signatures are kept in <code>ueu_batches</code>. Retention removes them once no stored evidence names them.</p>
+<p>Each artifact persistence attempt gets a fresh object key. Storage and PostgreSQL do not share a transaction, so a failed database transaction can leave an unreferenced artifact, for retention-aware cleanup.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-otlp.html" rel="prev">← Previous: Agent and OTLP protocol</a><a href="developer-otlp-catalogues.html" rel="next">Next: Published catalogues →</a></nav>
+</main>
+</div>
+</body>
+</html>

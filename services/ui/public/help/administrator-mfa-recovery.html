@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Recover a locked-out account - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<div class="chapter-pages">
+<a href="administrator-permissions.html">How permissions work</a>
+<a href="administrator-permission-reference.html">Permission reference</a>
+<a href="administrator-starting-groups.html">Starting groups</a>
+<a href="administrator-mfa.html">Two-factor authentication</a>
+<a aria-current="page" href="administrator-mfa-recovery.html">Recover a locked-out account</a>
+<a href="administrator-sso-ldap.html">SSO email addresses and linking</a>
+<a href="administrator-ldap.html">LDAP directory sign-in</a>
+<a href="administrator-security-email.html">Security email</a>
+<a href="administrator-security-email-delivery.html">Security email delivery</a>
+<a href="administrator-client-ip.html">Client addresses behind proxies</a>
+</div>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#mfa-operator-recovery">Reset an account's second factors</a>
+<a href="#mfa-recovery-sso">What happens to SSO identities</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Recover a locked-out account</h1>
+<p class="edition">Chapter 2 of 14 · page 6 of 11</p>
+<!-- content -->
+<p>When someone has lost every second factor, an operator can reset them. This needs access to the API container and the database.</p>
+<p>First, confirm the account owner's identity through your organisation's recovery process.</p>
+<h2 id="mfa-operator-recovery">Reset an account's second factors</h2>
+<p>Run:</p>
+<pre><code>docker compose exec keen-api python scripts/mfa_admin.py alice --reset --confirm-username alice</code></pre>
+<p>The reset:</p>
+<ul>
+<li>removes the account's authenticators, recovery codes and pending challenges</li>
+<li>ends every session of the account</li>
+<li>records an operator-reset entry in the audit trail</li>
+<li>keeps the password</li>
+</ul>
+<p>If the policy requires a second factor, the person enrols again at their next sign-in.</p>
+<p>A password reset on its own leaves two-factor enrolment as it was.</p>
+<h2 id="mfa-recovery-sso">What happens to SSO identities</h2>
+<p>If the account can also sign in without SSO, the reset removes its SSO identities and SSO email addresses too. An identity that someone linked while they held the account then cannot sign in again. The owner verifies their own addresses afresh.</p>
+<p>An account that signs in only through SSO keeps its identities, because they are its only way in. To keep just the one the owner confirms:</p>
+<ol class="steps">
+<li>List the account's SSO identities and their IDs with <code>--list-identities</code>.</li>
+<li>Reset with <code>--reset --keep-identity ID</code>. This keeps that identity and removes every other SSO identity and SSO email address.</li>
+</ol>
+<div class="callout callout-caution"><p>Anyone with shell or database access can reset an account this way. Restrict that access accordingly.</p></div>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-mfa.html" rel="prev">← Previous: Two-factor authentication</a><a href="administrator-sso-ldap.html" rel="next">Next: SSO email addresses and linking →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Historical mapping and artefacts - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<div class="chapter-pages">
+<a aria-current="page" href="developer-ingestion-history.html">Historical mapping and artefacts</a>
+<a href="developer-ingestion-contract.html">The ingester contract</a>
+<a href="developer-ingestion-adding.html">Add an integration</a>
+</div>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#historical-mapping-jobs">Historical mapping jobs</a>
+<a href="#remap-and-backfill">Remap and backfill</a>
+<a href="#artefact-references">Artefact references</a>
+<a href="#control-statistics">Control-evidence statistics</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Historical mapping and artefacts</h1>
+<p class="edition">Chapter 4 of 6 · page 2 of 4</p>
+<!-- content -->
+<h2 id="historical-mapping-jobs">Historical mapping jobs</h2>
+<p>Saving a rule can queue historical evaluation.</p>
+<p>Rule-backfill jobs reconcile the rule's owned mappings against the saved definition:</p>
+<ul>
+<li>they add matches, and remove obsolete links,</li>
+<li>they preserve manual, imported and other supported mappings,</li>
+<li>legacy mappings with uncertain ownership remain, for explicit review.</li>
+</ul>
+<p>Records persist progress. Worker tasks process jobs. Beat schedules recovery. Completion is tracked separately from the configuration transaction.</p>
+<h2 id="remap-and-backfill">Remap and backfill</h2>
+<p>The broader remap action is additive, and can include already-mapped events. Rule-specific backfill reconciles mappings with exact rule ownership.</p>
+<p>The rule editor uses the resumable backfill workflow. Test rule tightening, concurrent edits and cancellation, alongside creation.</p>
+<h2 id="artefact-references">Artefact references</h2>
+<p>Artefacts have stored references and integrity metadata.</p>
+<p>In the hosted integration, S3 writes are conditional, and stored references include object version information for retrieval.</p>
+<ul>
+<li>The runtime uses its tenant role.</li>
+<li>It must not accept a reference to an arbitrary bucket.</li>
+<li>Version information must survive download.</li>
+</ul>
+<h2 id="control-statistics">Control-evidence statistics</h2>
+<p>Control-evidence statistics and caches are maintained separately from event storage. A discrepancy can arise from stale derived data, as well as missing evidence.</p>
+<p>Use the shared statistics service when adding an endpoint.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-ingestion.html" rel="prev">← Previous: Ingestion, evidence and artefacts</a><a href="developer-ingestion-contract.html" rel="next">Next: The ingester contract →</a></nav>
+</main>
+</div>
+</body>
+</html>

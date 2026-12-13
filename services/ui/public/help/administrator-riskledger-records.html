@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Risk Ledger records and mapping - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<div class="chapter-pages">
+<a href="administrator-redmine.html">Redmine</a>
+<a href="administrator-redmine-mapping.html">Redmine evidence and scans</a>
+<a href="administrator-taiga.html">Taiga</a>
+<a href="administrator-bookstack.html">BookStack</a>
+<a href="administrator-riskledger.html">Risk Ledger</a>
+<a aria-current="page" href="administrator-riskledger-records.html">Risk Ledger records and mapping</a>
+</div>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#riskledger-local-records">Keen's own records</a>
+<a href="#riskledger-mapping">Map the evidence snapshots</a>
+<a href="#riskledger-operation">Runs and limits</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Risk Ledger records and mapping</h1>
+<p class="edition">Chapter 11 of 14 · page 7 of 7</p>
+<!-- content -->
+<h2 id="riskledger-local-records">Keen's own records</h2>
+<p>Stable organisation and resource IDs stop Keen creating duplicates.</p>
+<ul>
+<li>Imports create missing vendors, supplier-service assets, risks, controls and domain links.</li>
+<li>Fields you edited in Keen stay as you edited them.</li>
+<li>A record that changes in Risk Ledger produces another evidence snapshot.</li>
+<li>A record that disappears from Risk Ledger stays in Keen, with its earlier evidence.</li>
+<li>An imported record you delete in Keen is recreated by a later import, while import stays on.</li>
+</ul>
+<div class="callout callout-note"><p><strong>Review imported ratings.</strong> Risk Ledger's scores, impact, likelihood, owner names and numeric status are kept in snapshot fields and the risk's first note.</p><p>Assign Keen's ratings, owner and treatment state yourself. Keen's 5×5 scales and accounts mean their own things. Keen creates no accounts or People entries from Risk Ledger's names.</p></div>
+<details class="more"><summary>Going deeper: names, controls and links</summary>
+<p>Vendor names are never used to merge unrelated records. A name that clashes gets a stable Risk Ledger suffix.</p>
+<p>A risk with no imported supplier uses an organisation or supplier context asset, without inventing a vendor.</p>
+<p>When a risk names a control that is imported, Keen links the risk to that control.</p>
+<p>Controls use their Risk Ledger UUID as their stable reference. The title includes the domain letter and control number where Risk Ledger gives them. The description keeps the full question and guidance. Domain clauses group related controls.</p>
+<p>Imported control text is content fetched from your own account, with its source links kept.</p>
+</details>
+<h2 id="riskledger-mapping">Map the evidence snapshots</h2>
+<p>Choose source <code>riskledger</code>.</p>
+<ul>
+<li>The actions are <code>supplier.snapshot</code>, <code>risk.snapshot</code>, <code>control.snapshot</code> and <code>domain.snapshot</code>.</li>
+<li>The outcome is <code>info</code>.</li>
+<li>The event's timestamp is when Keen collected it. The original modification dates stay in the JSON payload.</li>
+</ul>
+<p>Use <strong>Create mapping from this event</strong>, or select structured fields. Useful paths include:</p>
+<ul>
+<li><code>fields → supplier.id</code>, <code>fields → control.id</code>, <code>fields → organisation.id</code></li>
+<li><code>riskledger → approvalStatus</code>, <code>riskledger → numEvidence</code></li>
+<li><code>riskledger → framework → level → id</code></li>
+<li><code>riskledger → likelihood</code>, <code>riskledger → impact</code>, <code>riskledger → riskType</code></li>
+</ul>
+<p>For example, a supplier snapshot in the expected approval state can support a supplier-review mapping. Check what that state means in your organisation.</p>
+<p>A snapshot shows what Risk Ledger recorded when Keen collected it. Evidence from assessment answers needs the answer or file itself. Keen asserts no evidence-to-control mapping from a framework definition alone.</p>
+<h2 id="riskledger-operation">Runs and limits</h2>
+<p>Scheduled and manual runs share a lock. Pause and resume work as for other sources.</p>
+<p>Each run scans the current records, and unchanged snapshots are stored once.</p>
+<p>Keen records the last successful run only after collection finishes. A failed run keeps the snapshots it finished, reports a partial result, and the next run scans again.</p>
+<details class="more"><summary>Going deeper: bounds, failures and retention</summary>
+<p>Pages, response sizes, request timeouts and run length are all bounded.</p>
+<p>HTTP 429 and other API failures end the run, with no immediate retry loop. Review the error, then wait for the next scheduled run or run it by hand later.</p>
+<p>For large accounts, change the page and run limits deliberately. Failures early in a run can stop it reaching later records until the cause is fixed.</p>
+<p>Keen's usual redaction applies before anything is stored, including imported text in Keen's own records. Snapshot artefacts use the configured local or S3 storage, and the usual evidence-retention rules.</p>
+<p>Imported vendors, assets and risks have their own lifecycle. Purging events does not delete these ISMS records.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-riskledger.html" rel="prev">← Previous: Risk Ledger</a><a href="administrator-service-sources.html" rel="next">Next: Identity, device and network services →</a></nav>
+</main>
+</div>
+</body>
+</html>

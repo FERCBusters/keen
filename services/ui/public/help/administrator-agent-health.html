@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Health, checks and filtering - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<div class="chapter-pages">
+<a href="administrator-agent-access.html">Set up agent access</a>
+<a href="administrator-agent-linux.html">Install on a Linux server</a>
+<a href="administrator-agent-workstations.html">Workstations</a>
+<a href="administrator-agent-parsers.html">Parsers and recognised events</a>
+<a href="administrator-agent-evidence-modes.html">Evidence modes and paths</a>
+<a href="administrator-agent-signed-evidence.html">Signed evidence and its checks</a>
+<a href="administrator-agent-delivery.html">Delivery and queues</a>
+<a href="administrator-agent-mapping.html">Evidence and mapping</a>
+<a href="administrator-agent-encryption.html">End-to-end encryption</a>
+<a href="administrator-agent-post-quantum.html">Post-quantum cryptography</a>
+<a href="administrator-agent-security.html">Security and privacy</a>
+<a href="administrator-agent-otlp.html">OTLP interoperability</a>
+<a aria-current="page" href="administrator-agent-health.html">Health, checks and filtering</a>
+<a href="administrator-agent-profiles.html">Enrollment profiles for fleets</a>
+<a href="administrator-agent-enrol-api.html">Enrolment API for provisioning tools</a>
+</div>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#agent-development-and-checks">Check an agent</a>
+<a href="#agent-013">Heartbeats</a>
+<a href="#journal-evidence">Journal evidence</a>
+<a href="#structured-agent-filtering">Filter before delivery</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Health, checks and filtering</h1>
+<p class="edition">Chapter 7 of 14 · page 14 of 16</p>
+<!-- content -->
+<h2 id="agent-development-and-checks">Check an agent</h2>
+<pre><code class="language-sh">keen-agent -command check
+keen-agent -command status
+systemctl status keen-agent
+journalctl -u keen-agent --since "1 hour ago"
+</code></pre>
+<p>Run the checks as the agent's service user, so they use the same file permissions as the service.</p>
+<ol class="steps">
+<li>Confirm that its configuration and selected logs are readable.</li>
+<li>Review queue size, source health and delivery counters.</li>
+<li>Open the agent inventory in Keen, and inspect a received event: its provenance, fields, retained artefact and mapped controls.</li>
+</ol>
+<h2 id="agent-013">Heartbeats</h2>
+<p>Agent heartbeats report:</p>
+<ul>
+<li>delivery counters and queue size</li>
+<li>source health, and the agent's chain position</li>
+<li>each source's evidence mode, and whether a source asks for more than the identity's limit allows</li>
+<li>for each source, how many lines were filtered out, and how many were read but not recognised as evidence in the chosen mode</li>
+</ul>
+<p>Review these in the agent inventory to spot collection failures or delivery backlogs. Use the agent's local status and service logs to investigate a reported problem.</p>
+<h2 id="journal-evidence">Journal evidence</h2>
+<p>Journal entries are recognised by their message, as for the <a href="administrator-agent-parsers.html">syslog parser</a>. For example, SSH authentication results become <code>user.authenticated</code>, sudo commands <code>privileged.action.completed</code>, and out-of-memory kills <code>system.fault.detected</code>. Any account is a pseudonymous subject.</p>
+<p>Drupal entries read from the journal are judged by their priority.</p>
+<p>In <code>all_lines</code> mode, other entries become <code>log.line.collected</code>, with the redacted line and their service, process, priority and host attributes.</p>
+<p>Inspect an event's structured fields when you choose mapping conditions.</p>
+<h2 id="structured-agent-filtering">Filter before delivery</h2>
+<p>Filtering on the host keeps noisy logs out of Keen altogether.</p>
+<p>Each source accepts <code>include_when</code> and <code>exclude_when</code> lists. Each condition has a <code>field</code> (a literal parsed field key), an <code>operator</code> and a <code>value</code>.</p>
+<table><thead><tr><th>Operators</th><th>Notes</th></tr></thead><tbody>
+<tr><td><code>equals</code>, <code>starts_with</code>, <code>contains</code>, <code>exists</code>, <code>in_cidr</code></td><td>Quote numeric values, such as <code>"404"</code>. A missing field does not match.</td></tr>
+</tbody></table>
+<p>By default each list uses OR. A record must match any include condition, if there are any. It is then discarded on any exclusion match.</p>
+<p>Set <code>exclude_match: all</code> under the source to require every <code>exclude_when</code> condition (AND). For example, <code>client.ip in 192.0.2.0/24</code> AND <code>status equals "200"</code> discards only status 200 requests from that network.</p>
+<ul>
+<li>Include conditions stay OR.</li>
+<li>An empty exclusion list discards nothing.</li>
+<li>A missing field prevents an AND exclusion.</li>
+</ul>
+<details class="more"><summary>Going deeper: what filtering changes</summary>
+<p>Redaction happens before structured filtering.</p>
+<p>Excluded records move checkpoints on, but never enter the queue. Events already queued are unaffected.</p>
+<p>Status and heartbeats report persistent <code>filtered_by_source</code> counters for structured filters, separately from rejected records. Raw regex filters are not included in those counters.</p>
+<p>Keep checkpoints when you adjust collection filters.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-agent-otlp.html" rel="prev">← Previous: OTLP interoperability</a><a href="administrator-agent-profiles.html" rel="next">Next: Enrollment profiles for fleets →</a></nav>
+</main>
+</div>
+</body>
+</html>

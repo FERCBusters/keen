@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Turn on Keen chat - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<div class="chapter-pages">
+<a href="administrator-mcp.html">Turn on MCP</a>
+<a href="administrator-mcp-access.html">How MCP connections are limited</a>
+<a href="administrator-mcp-changes.html">Let connections make changes</a>
+<a aria-current="page" href="administrator-chat.html">Turn on Keen chat</a>
+<a href="administrator-chat-limits.html">How Keen chat is limited</a>
+</div>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#keen-chat">Turn on Keen chat</a>
+<a href="#chat-model-network">Reaching the model</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Turn on Keen chat</h1>
+<p class="edition">Chapter 3 of 14 · page 5 of 6</p>
+<!-- content -->
+<p>Keen chat is a page where people with <code>chat.use</code> ask a language model about Keen's records.</p>
+<p>The model works only through Keen's own MCP tools, as the person and within their permissions. Every change it proposes waits for the person to approve it.</p>
+<p>Keen chat is off until you set <code>KEEN_CHAT_ENABLED=true</code>. While it is off, the chat routes answer 404.</p>
+<h2 id="keen-chat">Turn on Keen chat</h2>
+<ol class="steps">
+<li><a href="administrator-mcp.html">Turn on MCP</a>. Keen chat uses it inside Keen, so the MCP endpoint also serves external apps.</li>
+<li>Choose a model with an OpenAI-compatible chat completions API that supports tool calls. Then set:
+<ul>
+<li><code>KEEN_CHAT_BASE_URL</code> to the base URL its documentation gives. Keen posts to that URL's <code>/chat/completions</code>.</li>
+<li><code>KEEN_CHAT_MODEL</code> to the model's name.</li>
+<li><code>KEEN_CHAT_API_KEY</code>, if the model needs one.</li>
+</ul></li>
+<li>Set <code>KEEN_CHAT_ENABLED=true</code> and recreate the API container.</li>
+<li>Grant <code>chat.use</code> to the people or groups who should chat. Administrators can always chat.</li>
+<li>Optionally, set <code>KEEN_MCP_WRITE_ENABLED=true</code> to let the assistant propose changes. Without it, Keen chat only reads.</li>
+</ol>
+<table><thead><tr><th>Provider</th><th><code>KEEN_CHAT_BASE_URL</code></th></tr></thead><tbody>
+<tr><td>OpenAI</td><td><code>https://api.openai.com/v1</code></td></tr>
+<tr><td>Anthropic (Claude)</td><td><code>https://api.anthropic.com/v1</code>, with <code>KEEN_CHAT_TEMPERATURE</code> left empty</td></tr>
+</tbody></table>
+<h2 id="chat-model-network">Reaching the model</h2>
+<p>Keen reaches the model as it reaches its collectors:</p>
+<ul>
+<li>only over HTTPS, with a certificate Keen can verify</li>
+<li>never at a loopback or link-local address</li>
+<li>only inside <code>KEEN_INGESTION_ALLOWED_CIDRS</code>, when that is set</li>
+<li>without following redirects</li>
+</ul>
+<p>To run a local Ollama or vLLM server, put a TLS proxy in front of it, on its own host or container name.</p>
+<div class="callout callout-caution"><p><strong>Everything the assistant reads is sent to the model's provider.</strong> That includes questions, uploaded files and the records its tools return. Choose a provider whose terms suit the records your ISMS holds, or run the model yourself.</p></div>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-mcp-changes.html" rel="prev">← Previous: Let connections make changes</a><a href="administrator-chat-limits.html" rel="next">Next: How Keen chat is limited →</a></nav>
+</main>
+</div>
+</body>
+</html>

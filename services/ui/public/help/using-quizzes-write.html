@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Write a quiz - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<div class="chapter-pages">
+<a aria-current="page" href="using-quizzes-write.html">Write a quiz</a>
+<a href="using-quizzes-assign.html">Assign people and schedule rounds</a>
+<a href="using-quizzes-sit.html">Sit a quiz</a>
+<a href="using-quizzes-results.html">Grade and read results</a>
+</div>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#write-a-quiz">Write a quiz</a>
+<a href="#quiz-shuffling">Shuffling and changes</a>
+<a href="#quiz-review-rules">When people can review their answers</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Write a quiz</h1>
+<p class="edition">Chapter 14 of 18 · page 2 of 5</p>
+<!-- content -->
+<h2 id="write-a-quiz">Write a quiz</h2>
+<ol class="steps">
+<li>Open <strong>ISMS → Quizzes</strong> and choose <strong>New quiz</strong>. A quiz belongs to the framework selected in the top navigation, and starts as a draft.</li>
+<li>On the <strong>Overview</strong> tab, set:
+<ul>
+<li>the pass mark,</li>
+<li>how many questions each sitting draws (blank asks them all),</li>
+<li>how many appear on each page,</li>
+<li>and how many days each round stays open.</li>
+</ul></li>
+<li>Choose whether people see their own score and trophy. Choose when they can review their answers beside the right ones: when the round closes, as soon as they hand in, or never.</li>
+<li>Choose the controls the quiz tests, and save them. They are linked through the quiz's effectiveness measure.</li>
+<li>On the <strong>Questions</strong> tab, add questions, and save them:
+<ul>
+<li>multiple-choice questions, with two to ten options and one right answer,</li>
+<li>written questions, answered in a sentence or two.</li>
+</ul></li>
+<li>Choose <strong>Activate</strong>. A quiz needs at least one question to be active.</li>
+</ol>
+<p>A multiple-choice question's explanation appears with its answer. A written question's explanation is the guidance graders work from.</p>
+<p>A one-off quiz, with no schedule, opens straight away for its days to answer, and invites everyone assigned. A scheduled quiz opens on its first round's date.</p>
+<figure><a href="images/quiz-questions.jpg"><img alt="The question editor: multiple-choice questions with their right answer marked, and a written question with guidance for graders." loading="lazy" src="images/quiz-questions.jpg"/></a><figcaption>The question editor: multiple-choice questions with their right answer marked, and a written question with guidance for graders.</figcaption></figure>
+<h2 id="quiz-shuffling">Shuffling and changes</h2>
+<ul>
+<li>Each sitting shuffles the order of the questions, and of every question's options, so nobody learns answers by position.</li>
+<li>When a quiz holds more questions than a sitting draws, questions the person has not seen before come first.</li>
+<li>A change to the questions applies from the next sitting. Attempts keep the questions as they were shown.</li>
+</ul>
+<h2 id="quiz-review-rules">When people can review their answers</h2>
+<p>A review needs the quiz to show scores, since answers beside the right ones give a score away.</p>
+<ul>
+<li>It waits while the person still has another round of the quiz to sit.</li>
+<li>It closes once the quiz's next round opens, whether the schedule or a quiz manager opens it. Answers never carry from one round into another.</li>
+</ul>
+<p>People keep their scores. Quiz managers keep every attempt in full.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-quizzes.html" rel="prev">← Previous: Quizzes and training checks</a><a href="using-quizzes-assign.html" rel="next">Next: Assign people and schedule rounds →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Backups and restore - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+<div class="chapter-pages">
+<a aria-current="page" href="administrator-backups.html">Backups and restore</a>
+<a href="administrator-diagnose.html">Diagnose problems</a>
+</div>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#10-backups-and-restore">What to back up</a>
+<a href="#postgres-dump">Dump the database</a>
+<a href="#test-a-restore">Test a restore</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Backups and restore</h1>
+<p class="edition">Chapter 14 of 14 · page 2 of 3</p>
+<!-- content -->
+<h2 id="10-backups-and-restore">What to back up</h2>
+<ul>
+<li>PostgreSQL</li>
+<li>all the artefact storage it refers to</li>
+<li>configuration and secrets</li>
+<li>the release identifiers needed to rebuild the runtime</li>
+</ul>
+<p>Use an application-consistent database procedure. Send backups to encrypted destinations, with access controls that do not depend on normal application access.</p>
+<h2 id="postgres-dump">Dump the database</h2>
+<p>For the standard self-managed Compose service, create a custom-format PostgreSQL dump like this:</p>
+<pre><code>umask 077
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' &gt; keen-postgres.dump</code></pre>
+<p>Store the output on a protected backup destination, and watch the command's exit status.</p>
+<h2 id="test-a-restore">Test a restore</h2>
+<ol class="steps">
+<li>Restore into a separate, empty recovery database, with the matching artefacts and keys and a compatible release.</li>
+<li>Turn off outbound notifications and collection until you have checked it.</li>
+<li>Check representative records and artefact checksums.</li>
+<li>Keep production intact until the recovery copy is verified and a cutover is agreed.</li>
+</ol>
+<p>Record the last successful backup and the last successful restore test separately.</p>
+<details class="more"><summary>Going deeper: artefacts, keys and lifecycle policies</summary>
+<p>For S3, inventory object versions and retention dates. For local artefacts, include the shared artefact volume in the backup.</p>
+<p>Keep the metadata needed to resolve each stored artefact reference. Encrypted data can only be recovered while the matching keys and permissions are available.</p>
+<p>A retention period and a deletion policy are different things. Object Lock prevents early removal. Expiry does not by itself erase every retained version.</p>
+<p>Define and test lifecycle and deletion procedures, including noncurrent versions, legal holds and backup copies.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-maintenance.html" rel="prev">← Previous: Upgrades, backups and diagnosis</a><a href="administrator-diagnose.html" rel="next">Next: Diagnose problems →</a></nav>
+</main>
+</div>
+</body>
+</html>

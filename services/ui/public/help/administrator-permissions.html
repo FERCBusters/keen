@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>How permissions work - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<div class="chapter-pages">
+<a aria-current="page" href="administrator-permissions.html">How permissions work</a>
+<a href="administrator-permission-reference.html">Permission reference</a>
+<a href="administrator-starting-groups.html">Starting groups</a>
+<a href="administrator-mfa.html">Two-factor authentication</a>
+<a href="administrator-mfa-recovery.html">Recover a locked-out account</a>
+<a href="administrator-sso-ldap.html">SSO email addresses and linking</a>
+<a href="administrator-ldap.html">LDAP directory sign-in</a>
+<a href="administrator-security-email.html">Security email</a>
+<a href="administrator-security-email-delivery.html">Security email delivery</a>
+<a href="administrator-client-ip.html">Client addresses behind proxies</a>
+</div>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#administrators">What only administrators do</a>
+<a href="#every-account">What every account can do</a>
+<a href="#read-and-manage">Read and manage permissions</a>
+<a href="#wider-reach">Permissions that reach further</a>
+<a href="#named-on-a-record">Access from being named on a record</a>
+<a href="#ai-app-scopes">AI apps</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>How permissions work</h1>
+<p class="edition">Chapter 2 of 14 · page 2 of 11</p>
+<!-- content -->
+<p>Every account is either an administrator or it is not.</p>
+<p>Other accounts hold permissions. Grant a permission to the account itself in <strong>Admin → Users</strong>, or to one of its groups in <strong>Admin → Groups &amp; permissions</strong>. An account holds every permission granted either way.</p>
+<p>The <a href="administrator-permission-reference.html">permission reference</a> lists what each permission opens.</p>
+<h2 id="administrators">What only administrators do</h2>
+<p>The administrator role is not a permission. Administrators pass every permission check.</p>
+<p>No permission, and no mix of permissions, gives anyone else these jobs:</p>
+<ul>
+<li>managing accounts, groups and permissions</li>
+<li>managing sources, connections, schedules and mapping rules</li>
+<li>managing frameworks, and choosing the owners of controls and clauses</li>
+<li>setting evidence retention</li>
+<li>reading the audit trail and every register's change history</li>
+<li>managing Keen Agents</li>
+<li>adding or editing diary entries</li>
+</ul>
+<h2 id="every-account">What every account can do</h2>
+<p>Every signed-in account can do these things, even with no permissions at all:</p>
+<ul>
+<li>manage its own password, second factors, preferences and inbox</li>
+<li>list frameworks, controls and clauses, without evidence counts</li>
+<li>open the Statement of Applicability, where each section follows its own read permission</li>
+<li>sit the quizzes assigned to it</li>
+<li>read the audits it is named in as an attendee</li>
+<li>read the risks owned by an organisation role it belongs to</li>
+</ul>
+<h2 id="read-and-manage">Read and manage permissions</h2>
+<p>A permission that reads a record never changes it.</p>
+<p>A manage permission includes its own read permission. For example, <code>isms.manage</code> reads everything <code>isms.read</code> reads.</p>
+<p>Commenting has its own permission. <code>comment.create</code> starts a thread on any record its holder can read.</p>
+<h2 id="wider-reach">Permissions that reach further</h2>
+<p>Four permissions reach further than their names suggest:</p>
+<ul>
+<li><code>risk.read</code> also reads the ISMS registers and PESTLE(E).</li>
+<li><code>risk.manage</code> also manages the ISMS registers and PESTLE(E).</li>
+<li><code>audits.manage</code> and <code>audits.admin</code> include <code>events.read</code> and <code>isms.read</code>.</li>
+</ul>
+<p>The reverse does not hold. <code>isms.manage</code> opens no risk, and <code>events.read</code> opens no audit.</p>
+<h2 id="named-on-a-record">Access from being named on a record</h2>
+<p>Some access follows from being named on a record, whatever permissions the account holds:</p>
+<ul>
+<li>An audit's attendees read that audit.</li>
+<li>The people working on an incident read that incident. That is its coordinator, its subject-matter experts and its other participants.</li>
+<li>The members of an organisation role read the risks that role owns.</li>
+<li>A quiz's audience sits the quiz.</li>
+</ul>
+<p>Review a role's members before you choose the role as a risk's owner or a quiz's audience.</p>
+<h2 id="ai-app-scopes">AI apps</h2>
+<p>An AI app connected over MCP is limited to the scopes its person approved. Scopes carry the same names as permissions. They never go beyond that person's own permissions.</p>
+<p><code>rules.write</code> is a scope only, and only administrators are offered it. It is not a permission, so you cannot grant it to an account or group.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-identity.html" rel="prev">← Previous: Accounts, sign-in and permissions</a><a href="administrator-permission-reference.html" rel="next">Next: Permission reference →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>The Risks dashboard - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<div class="chapter-pages">
+<a href="using-risks-wizard.html">Add a risk with the wizard</a>
+<a href="using-risks-rating.html">Rate and treat a risk</a>
+<a aria-current="page" href="using-risks-dashboard.html">The Risks dashboard</a>
+<a href="using-risks-library.html">The risk library</a>
+<a href="using-risks-mitigator.html">The Mitigator</a>
+<a href="using-risks-ownership.html">Ownership by role</a>
+</div>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#risk-dashboard">The Risks dashboard</a>
+<a href="#risk-panel">The heatmap panel</a>
+<a href="#risk-page">A risk's own page</a>
+<a href="#risk-register-exchange-and-the-mitigator">Export and import the register</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>The Risks dashboard</h1>
+<p class="edition">Chapter 8 of 18 · page 4 of 7</p>
+<!-- content -->
+<h2 id="risk-dashboard">The Risks dashboard</h2>
+<p>The <strong>Risks</strong> dashboard has one tab per view.</p>
+<table><thead><tr><th>Tab</th><th>Shows</th></tr></thead><tbody>
+<tr><td><strong>Risks</strong></td><td>Everything, with its kind, who and what it affects, ratings and treatment, beside the 5×5 heatmap. Here you rate and treat a risk in place, set the severity thresholds, and export or import the register as CSV.</td></tr>
+<tr><td><strong>CIA risks</strong></td><td>The risks tagged with security properties.</td></tr>
+<tr><td><strong>PESTLE(E) method</strong></td><td>The PESTLE(E) items.</td></tr>
+<tr><td><strong>Risk library</strong></td><td>Reusable templates for every kind.</td></tr>
+<tr><td><strong>Visualisations</strong></td><td>Every kind of risk against the controls it is linked to. <strong>Show</strong> narrows the picture to simple risks, CIA risks or PESTLE(E) items. A risk's lines are weighted by its score, and a PESTLE(E) item's by its relevance to the control.</td></tr>
+<tr><td><strong>Controls without risks</strong></td><td>Coverage gaps.</td></tr>
+</tbody></table>
+<figure><a href="images/workflow-risks.jpg"><img alt="The Risks tab: a 5×5 heatmap of inherent or residual ratings beside every risk, with treatment decisions and linked controls for each scenario." loading="lazy" src="images/workflow-risks.jpg"/></a><figcaption>The Risks tab: a 5×5 heatmap of inherent or residual ratings beside every risk, with treatment decisions and linked controls for each scenario.</figcaption></figure>
+<h2 id="risk-panel">The heatmap panel</h2>
+<p>On the <strong>Risks</strong> tab, the heatmap, the severity thresholds and the CSV export and import share a panel. It sits at the left of the register on a wide screen, and above it on a narrow one.</p>
+<ul>
+<li><strong>Hide panel</strong> folds it away, so the register has the full width.</li>
+<li><strong>Heatmap and import</strong> brings it back.</li>
+<li>Keen remembers the choice in this browser.</li>
+</ul>
+<p>In the <strong>Affects</strong> column, a name longer than 32 characters is cut short. Hover over it to read it in full, and select it to open the record.</p>
+<h2 id="risk-page">A risk's own page</h2>
+<p>Open a risk to read it in full, or to ask questions about it.</p>
+<ul>
+<li><strong>Edit</strong> reopens it in the wizard.</li>
+<li><strong>Delete risk</strong> removes a risk that no longer applies, together with its links to controls, interested parties and posture checks.</li>
+</ul>
+<p>A risk's page lists the controls and clauses it is linked to. Its <strong>Visualisation</strong> tab draws them around the risk.</p>
+<p>A PESTLE(E) item's page has the same tab, with a thicker line for a higher relevance.</p>
+<p>Each control's Governance tab, and each clause's page, list the risks linked to it and the PESTLE(E) items rated against it.</p>
+<h2 id="risk-register-exchange-and-the-mitigator">Export and import the register</h2>
+<p>On the <strong>Risks</strong> tab, under <strong>Export and import</strong>:</p>
+<ul>
+<li><strong>Export CSV</strong> gives you the register for an external review, and the current column headers for an import.</li>
+<li><strong>Import</strong> creates new scenarios only. Edit existing records in the wizard.</li>
+</ul>
+<p>Export first, to get the headers. Check identifiers, scores, owner details and the framework used for control references before you import.</p>
+<details class="more"><summary>Going deeper: import limits</summary>
+<p>An import accepts up to 1,000 rows and 2 MB. It uses the intended framework for control references. It rejects the whole file if any row fails validation.</p>
+<p>Review ownership, scores and control references before importing. Re-importing the same file duplicates risks.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-risks-rating.html" rel="prev">← Previous: Rate and treat a risk</a><a href="using-risks-library.html" rel="next">Next: The risk library →</a></nav>
+</main>
+</div>
+</body>
+</html>

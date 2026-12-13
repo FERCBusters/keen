@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Schedule and activity - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<div class="chapter-pages">
+<a href="administrator-cloud-posture-results.html">Where results appear</a>
+<a aria-current="page" href="administrator-cloud-posture-schedule.html">Schedule and activity</a>
+<a href="administrator-cloud-posture-evidence.html">Evidence and mapping</a>
+<a href="administrator-cloud-posture-risks.html">Record a risk</a>
+<a href="administrator-aws.html">AWS</a>
+<a href="administrator-aws-setup.html">Set up AWS</a>
+<a href="administrator-azure.html">Microsoft Entra ID and Azure</a>
+<a href="administrator-azure-setup.html">Set up Microsoft Entra ID and Azure</a>
+<a href="administrator-google-cloud.html">Google Cloud</a>
+<a href="administrator-linode.html">Akamai Cloud (Linode)</a>
+<a href="administrator-digitalocean.html">DigitalOcean</a>
+<a href="administrator-scaleway.html">Scaleway</a>
+<a href="administrator-scaleway-setup.html">Set up Scaleway</a>
+</div>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#cloud-posture-schedule">Schedule settings</a>
+<a href="#cloud-activity-reads">How activity is read</a>
+<a href="#cloud-results-age">How long results last</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Schedule and activity</h1>
+<p class="edition">Chapter 8 of 14 · page 3 of 14</p>
+<!-- content -->
+<h2 id="cloud-posture-schedule">Schedule settings</h2>
+<table><thead><tr><th>Setting</th><th>Effect</th></tr></thead><tbody>
+<tr><td><code>KEEN_CLOUD_POSTURE_POLL_SECONDS</code></td><td><p>How often each provider's checks refresh, from 3600 to 86400 seconds. The default is 43200 (12 hours).</p><p>The scheduler looks every 15 minutes for a provider that is due, so a newly enabled provider is read soon after start-up.</p></td></tr>
+<tr><td><code>KEEN_CLOUD_ACTIVITY_POLL_SECONDS</code></td><td>How often each provider's activity is read, from 300 to 86400 seconds. The default is 1800 (30 minutes).</td></tr>
+<tr><td><code>KEEN_CLOUD_INACTIVE_DAYS</code></td><td>Users with no recorded use for this many days need attention. The default is 45. A user never used counts from when it was created.</td></tr>
+<tr><td><code>KEEN_CLOUD_KEY_AGE_DAYS</code></td><td>Access keys older than this many days need attention. The default is 90.</td></tr>
+</tbody></table>
+<h2 id="cloud-activity-reads">How activity is read</h2>
+<p>An activity read starts where the last one ended. On the first read, and after a longer pause, it starts one day back.</p>
+<p>Each read covers at most six hours. A provider that has fallen behind catches up over the following reads.</p>
+<p>Each entry is stored once, under the provider's own ID.</p>
+<details class="more"><summary>Going deeper: busy windows and gaps</summary>
+<p>A read keeps at most 1,000 entries. A window holding more is halved and read again, down to a minute, so nothing is passed over unread.</p>
+<p>A window that still cannot be read in full is stored as far as it was read, and recorded as an activity gap event. Examples are a minute holding more than 1,000 entries, or an Azure subscription Keen cannot read. The vendor page says so.</p>
+<p>Heavy activity can leave a provider up to a day behind. The vendor page then shows how far its activity has been read.</p>
+</details>
+<h2 id="cloud-results-age">How long results last</h2>
+<p>Results older than two refresh intervals are marked as such on the vendor page.</p>
+<p>Results not refreshed for 30 days are removed, with their identities.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-cloud-posture-results.html" rel="prev">← Previous: Where results appear</a><a href="administrator-cloud-posture-evidence.html" rel="next">Next: Evidence and mapping →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>IMAP polling and limits - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<div class="chapter-pages">
+<a href="administrator-loki.html">Loki</a>
+<a href="administrator-elasticsearch.html">Elasticsearch</a>
+<a href="administrator-cloudwatch.html">Amazon CloudWatch Logs</a>
+<a href="administrator-rss.html">RSS and Atom feeds</a>
+<a href="administrator-imap.html">IMAP mail</a>
+<a aria-current="page" href="administrator-imap-polling.html">IMAP polling and limits</a>
+</div>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#imap-polling">Polling and manual runs</a>
+<a href="#imap-tls">TLS, networking and credentials</a>
+<a href="#imap-limits">What one poll fetches</a>
+<a href="#imap-failures">Failures</a>
+<a href="#imap-uidvalidity">When the mailbox changes</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>IMAP polling and limits</h1>
+<p class="edition">Chapter 10 of 14 · page 7 of 7</p>
+<!-- content -->
+<h2 id="imap-polling">Polling and manual runs</h2>
+<p>The scheduler checks every five minutes. Each connection polls when its configured interval has passed since its last attempt, failed attempts included.</p>
+<ul>
+<li><strong>Collect now</strong> queues a poll for that connection. A request made before the interval has passed is skipped.</li>
+<li>Changing the interval keeps the mailbox checkpoint.</li>
+<li>Collection can happen on a later scheduler tick, or after a queue delay. Busy queues can delay polling beyond five minutes. Connections take turns, to share the worker.</li>
+</ul>
+<p><strong>Admin → Ingest runners → Run IMAP</strong> polls every enabled IMAP connection. It queues background work, so its confirmation means only that the work was queued. Check each connection's collection health for the results.</p>
+<p>The button is hidden while IMAP is disabled. Resume paused ingestion first.</p>
+<p>Providers that allow only OAuth sign-in need another supported way to collect.</p>
+<h2 id="imap-tls">TLS, networking and credentials</h2>
+<ul>
+<li>Only verified implicit TLS is supported. Fix an invalid or expired certificate at the server, because verification cannot be turned off.</li>
+<li>A private destination needs an explicit entry in <code>KEEN_INGESTION_ALLOWED_CIDRS</code>. Loopback and link-local addresses stay prohibited.</li>
+<li>Passwords are encrypted. A blank password field keeps the saved one. Changing the host, port or username needs the password again.</li>
+</ul>
+<details class="more"><summary>Going deeper: connections from a file</summary>
+<p>File-managed connections use type <code>imap</code>, with these configuration fields: <code>host</code>, <code>port</code>, <code>username</code>, <code>folder</code>, <code>fetch_body</code>, <code>body_max_chars</code> and <code>poll_interval_minutes</code>.</p>
+<p>Give them an empty inputs object and a <code>password</code> secret reference. Store every configuration value as a string, including <code>"true"</code> or <code>"false"</code>.</p>
+</details>
+<h2 id="imap-limits">What one poll fetches</h2>
+<ul>
+<li>At most ten messages, within a 100-UID window.</li>
+<li>Up to 4 MiB of responses.</li>
+<li>A 45-second collection alarm, which also stops slow-drip responses. The parent ends a stalled collector after 55 seconds.</li>
+</ul>
+<p>Headers and MIME metadata have bounds of their own. The collector may return fewer messages to keep its JSON output within 5 MiB. Unicode escaping can make that output larger than the original text. A later poll picks up the rest.</p>
+<details class="more"><summary>Going deeper: how bodies and headers are bounded</summary>
+<p>Only a bounded part of the body is fetched. <code>mail.body_truncated</code> records truncation, and <code>mail.body_omitted_reason</code> explains a body left out.</p>
+<p>Related MIME resources are left out. A related body whose root cannot be identified is left out too.</p>
+<p>Supported body character sets are UTF-8, ASCII, Latin-1 and Windows-1252. Any other, or an invalid transfer encoding, leaves the body out with reason <code>invalid_or_unsupported_body_encoding</code>. Headers are still kept.</p>
+<p>Headers-only polling never reads the MIME body structure.</p>
+<p>The JSON artifact holds selected headers and the optional body. <em>From</em> and <em>To</em> are always replaced whole with <code>[MASKED_EMAIL]</code>, whether or not optional event-data masking is on.</p>
+<p>The actor and system labels are cut to 128 characters, after redaction and masking. Fuller, bounded header values stay in the payload and artifact.</p>
+<p>The collector refuses unsolicited literals, and extra literals within one fetch, before reading their payload. Contradictory mailbox UID details stop the poll.</p>
+</details>
+<h2 id="imap-failures">Failures</h2>
+<p>A failed poll keeps its checkpoint, and backs off from two minutes up to an hour. The next attempt waits for both that backoff and the configured interval.</p>
+<p>To investigate:</p>
+<ul>
+<li>Read the worker's result and logs.</li>
+<li>Check the credentials and TLS.</li>
+<li>Look in the mailbox for oversized headers or malformed MIME structure.</li>
+<li>Make sure the dedicated worker is running. Only it reads the <code>imap</code> queue.</li>
+</ul>
+<p>Turning body collection off avoids BODYSTRUCTURE failures, and keeps collecting headers. Protocol identity or size failures still stop the poll.</p>
+<h2 id="imap-uidvalidity">When the mailbox changes</h2>
+<p>If the server changes UIDVALIDITY, collection pauses.</p>
+<ol class="steps">
+<li>Review the mailbox.</li>
+<li>Disable the old connection.</li>
+<li>Create a replacement to set a new starting point.</li>
+</ol>
+<p>Changing or replacing the account or folder can leave earlier uncollected mail before the new starting point. There is no automatic backfill of history.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-imap.html" rel="prev">← Previous: IMAP mail</a><a href="administrator-work-sources.html" rel="next">Next: Work tracking and suppliers →</a></nav>
+</main>
+</div>
+</body>
+</html>

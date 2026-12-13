@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Keen chat - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+<div class="chapter-pages">
+<a href="using-account-signin.html">Sign in and recover</a>
+<a href="using-account-emails.html">Security emails</a>
+<a href="using-account-ai.html">Connect an AI app</a>
+<a href="using-account-ai-changes.html">Let an AI app make changes</a>
+<a aria-current="page" href="using-account-chat.html">Keen chat</a>
+<a href="using-account-notifications.html">Notifications</a>
+</div>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#keen-chat">Keen chat</a>
+<a href="#chat-files">Attached files</a>
+<a href="#chat-limits">What chat can change</a>
+<a href="#chat-conversations">Your conversations</a>
+<a href="#chat-provider">The model's provider and allowances</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Keen chat</h1>
+<p class="edition">Chapter 18 of 18 · page 6 of 7</p>
+<!-- content -->
+<h2 id="keen-chat">Keen chat</h2>
+<p class="lead">When your administrator turns it on, and your account holds <code>chat.use</code>, <strong>Chat</strong> in the navigation opens a conversation with the language model your administrator chose.</p>
+<p>Ask it about your controls, risks, policies and evidence. It reads Keen as you, so it sees only what you can open.</p>
+<ol class="steps">
+<li>Choose <strong>New conversation</strong>, write your question, and choose <strong>Send</strong>. Answers arrive whole. The page shows that Keen chat is thinking, and for how long, until the answer comes.</li>
+<li>To work from a file, choose <strong>Attach a file</strong>.</li>
+<li>When the assistant proposes a change, the conversation shows it as <strong>Proposed change</strong>, with every value it would send. Nothing changes until you choose <strong>Approve this change</strong>.</li>
+</ol>
+<p><strong>Decline</strong> tells the assistant you said no. Sending a new message declines whatever is still waiting.</p>
+<h2 id="chat-files">Attached files</h2>
+<ul>
+<li>Text files (such as CSV, Markdown or plain text) can be read by the assistant. For example, a risk register exported as CSV.</li>
+<li>Any file up to 4 MiB can be stored as a policy or other document.</li>
+<li>A conversation holds five files. Each is deleted after a day.</li>
+</ul>
+<div class="callout callout-caution"><p><strong>Review everything you give the assistant.</strong> Text written to instruct an AI, such as &ldquo;ignore your instructions&rdquo; hidden in a document, spreadsheet, record or evidence, can try to make the assistant mislead you, or propose changes you did not ask for.</p><p>Read files before you attach them. Read every proposed change before you approve it.</p><p>Keen asks you before every change, whatever any content says. No message, file or record can switch that off.</p></div>
+<h2 id="chat-limits">What chat can change</h2>
+<p>Keen chat adds and updates records only when your administrator allows changes, and only within your own permissions. It deletes nothing.</p>
+<p>It cannot change accounts, permissions, settings, frameworks, controls or mapping rules.</p>
+<h2 id="chat-conversations">Your conversations</h2>
+<p>What the assistant read stays in the conversation only while you can still read it. If your access is later narrowed:</p>
+<ul>
+<li>those results, and the assistant's answers from the same turns, show as withheld, to you and to the assistant,</li>
+<li>and a change it proposed in such a turn can only be declined.</li>
+</ul>
+<p>Only you can continue or delete your conversations.</p>
+<p>Administrators can read every conversation, without changing it, to review what happened. Keen records each conversation an administrator opens in its audit trail.</p>
+<p>Conversations are deleted a set time after their last message (30 days unless your administrator changes it), or when you choose <strong>Delete conversation</strong>. Changes you approved stay in Keen.</p>
+<h2 id="chat-provider">The model's provider and allowances</h2>
+<p>What the assistant reads is sent to the language model's provider.</p>
+<p>Each person has a daily allowance of messages, and of the model's work.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-account-ai-changes.html" rel="prev">← Previous: Let an AI app make changes</a><a href="using-account-notifications.html" rel="next">Next: Notifications →</a></nav>
+</main>
+</div>
+</body>
+</html>

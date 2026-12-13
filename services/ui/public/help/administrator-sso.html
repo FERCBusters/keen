@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Sign-in providers - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<div class="chapter-pages">
+<a href="administrator-install.html">Deploy a self-managed installation</a>
+<a href="administrator-proxy.html">Put Keen behind HTTPS</a>
+<a href="administrator-workers.html">Workers, run budgets and upgrades</a>
+<a href="administrator-settings.html">Core settings and cookies</a>
+<a aria-current="page" href="administrator-sso.html">Sign-in providers</a>
+<a href="administrator-capacity.html">Capacity</a>
+<a href="administrator-storage.html">Storage, mail and masking</a>
+<a href="administrator-reminders-webhooks.html">Reminders and comment webhooks</a>
+<a href="administrator-midena.html">MIDENA diagrams</a>
+<a href="administrator-features.html">Choose the features available</a>
+</div>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#oidc-settings">Native OIDC, Google and GitHub</a>
+<a href="#sso-redirect">Redirect addresses</a>
+<a href="#remote-user">Sign-in through a trusted proxy</a>
+<a href="#hosted-mode">Hosted mode</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Sign-in providers</h1>
+<p class="edition">Chapter 1 of 14 · page 6 of 11</p>
+<!-- content -->
+<p>Besides local passwords and LDAP, Keen supports native OpenID Connect (OIDC), Google and GitHub sign-in, and sign-in through a trusted proxy.</p>
+<h2 id="oidc-settings">Native OIDC, Google and GitHub</h2>
+<p>Native OIDC uses <code>KEEN_OIDC_ENABLED</code> and these provider details:</p>
+<ul>
+<li>the issuer, authorisation and token endpoints</li>
+<li>the JWKS URI</li>
+<li>the client ID, client secret and scopes</li>
+<li>an exact redirect URI</li>
+</ul>
+<p>Google and GitHub have their own settings to enable them, and for their client and claims.</p>
+<h2 id="sso-redirect">Redirect addresses</h2>
+<p>Each provider's redirect URI sits on <code>KEEN_PUBLIC_BASE_URL</code>, and ends in one of these:</p>
+<ul>
+<li><code>/api/v1/auth/sso/oidc/callback</code></li>
+<li><code>/api/v1/auth/sso/google/callback</code></li>
+<li><code>/api/v1/auth/sso/github/callback</code></li>
+</ul>
+<p>Register the same address with the provider. Keen refuses provider sign-in until each enabled provider has its redirect URI set.</p>
+<p>Provision the local identities you authorise according to the mode you chose. Restrict automatic provisioning to the identities you mean to admit.</p>
+<p>To link more identities to an account, see <a href="administrator-sso-ldap.html">SSO email addresses and linking</a>.</p>
+<details class="more"><summary>Going deeper: the token endpoint and logout</summary>
+<p><code>KEEN_OIDC_TOKEN_ENDPOINT_AUTH_METHOD</code> chooses how Keen presents its client secret to the token endpoint. It is <code>client_secret_basic</code> by default, or <code>client_secret_post</code>.</p>
+<p>Configure matching logout URLs where the provider supports them. Keep TLS verification and the allowlist of asymmetric algorithms.</p>
+</details>
+<h2 id="remote-user">Sign-in through a trusted proxy</h2>
+<p>In trusted remote-user mode, a proxy tells Keen who the person is.</p>
+<ul>
+<li>The direct peer must be listed in <code>KEEN_REMOTE_USER_TRUSTED_CIDRS</code>. That list has no default, and Keen does not start in this mode without it.</li>
+<li>The proxy must remove incoming identity headers and supply exactly one verified identity.</li>
+<li>Keep Uvicorn's proxy-header rewriting off, as the supplied startup script does.</li>
+<li>Never trust an identity header from an internet client.</li>
+</ul>
+<p>Proxies in <code>KEEN_SECURITY_TRUSTED_PROXY_CIDRS</code> only forward client addresses. They name no account.</p>
+<h2 id="hosted-mode">Hosted mode</h2>
+<p>Hosted mode turns off local and trusted-header sign-in. It requires its configured owner subject and OIDC issuer.</p>
+<div class="callout callout-note"><p>Sign-in throttling keeps its state in Valkey: the per-address allowance, each account's growing waits for new browsers, and each recognised browser's own allowance. That makes Valkey's availability matter for security, not only for operations.</p></div>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-settings.html" rel="prev">← Previous: Core settings and cookies</a><a href="administrator-capacity.html" rel="next">Next: Capacity →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -842,13 +842,15 @@ def test_cloud_tasks_are_scheduled_on_the_http_ingestion_queue():
 
 
 def test_help_documents_the_shared_settings_and_actions():
-    from pathlib import Path
+    from tests.help_pages import help_words
 
-    page = (
-        Path(__file__).resolve().parents[2]
-        / "ui/public/help/administrator-cloud-posture.html"
+    text = help_words(
+        "administrator-cloud-posture.html",
+        "administrator-cloud-posture-results.html",
+        "administrator-cloud-posture-schedule.html",
+        "administrator-cloud-posture-evidence.html",
+        "administrator-cloud-posture-risks.html",
     )
-    text = page.read_text()
     for name in (
         "KEEN_CLOUD_POSTURE_POLL_SECONDS",
         "KEEN_CLOUD_ACTIVITY_POLL_SECONDS",

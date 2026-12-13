@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Feature availability - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<div class="chapter-pages">
+<a href="developer-architecture-request.html">Follow a request</a>
+<a href="developer-architecture-change.html">Develop and test a change</a>
+<a aria-current="page" href="developer-architecture-features.html">Feature availability</a>
+</div>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#feature-availability">Feature availability and cache behaviour</a>
+<a href="#feature-api">The admin API</a>
+<a href="#feature-enforcement">Where availability is enforced</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Feature availability</h1>
+<p class="edition">Chapter 1 of 6 · page 4 of 4</p>
+<!-- content -->
+<h2 id="feature-availability">Feature availability and cache behaviour</h2>
+<p><code>app/services/features.py</code> defines stable feature keys, parent dependencies and entity mappings.</p>
+<p><code>app/security/feature_policy.py</code> declares them to mosp, which keeps their defaults, state and settings (<code>mosp.services.features</code>).</p>
+<h2 id="feature-api">The admin API</h2>
+<ul>
+<li><code>GET /v1/admin/features</code> returns configured and effective settings.</li>
+<li><code>PUT /v1/admin/features</code> accepts an expected <code>version</code>, and a <code>changes</code> object of known boolean settings.</li>
+</ul>
+<p>Both require administrator authority. Normal CSRF, authentication and request limits apply.</p>
+<h2 id="feature-enforcement">Where availability is enforced</h2>
+<ul>
+<li><code>DomainRoute</code> applies the shared feature dependency to matched route owners and entity parameters. Existing permission checks remain authoritative.</li>
+<li><code>/v1/me</code> supplies the effective feature map during bootstrap.</li>
+<li>The shared frontend feature helper filters navigation and marked elements. Page loaders skip disabled subsections. The frontend checks are presentation only.</li>
+</ul>
+<p>Every new route or cross-feature operation needs an availability decision, and regression coverage, alongside its permission inventory entry.</p>
+<details class="more"><summary>Going deeper: how the setting is stored and cached</summary>
+<p>The document and its revisions use the existing managed configuration tables.</p>
+<ul>
+<li>Saving locks the current row and checks the revision.</li>
+<li>A competing initial insert is rejected by the primary key.</li>
+<li>Successful writes commit the document and revision together, and invalidate the local compiled cache.</li>
+</ul>
+<p>Each new guarded request reads the authoritative database revision. A worker reloads the bounded immutable document only when its revision changes.</p>
+<p>The cache is scoped to its database bind, and contains no account identity or permission decisions. Database and configuration errors fail closed.</p>
+<p>This avoids a stale time-to-live window. It adds one small indexed revision lookup per guarded request, however many features it checks.</p>
+<p>Public metric ingestion checks availability after its normal rate-limit and credential checks. Domain operations separately guard sampling, new scope associations and scheduled work. Existing historical audit references are retained.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-architecture-change.html" rel="prev">← Previous: Develop and test a change</a><a href="developer-security.html" rel="next">Next: Identity, MFA and security notifications →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Capacity - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<div class="chapter-pages">
+<a href="administrator-install.html">Deploy a self-managed installation</a>
+<a href="administrator-proxy.html">Put Keen behind HTTPS</a>
+<a href="administrator-workers.html">Workers, run budgets and upgrades</a>
+<a href="administrator-settings.html">Core settings and cookies</a>
+<a href="administrator-sso.html">Sign-in providers</a>
+<a aria-current="page" href="administrator-capacity.html">Capacity</a>
+<a href="administrator-storage.html">Storage, mail and masking</a>
+<a href="administrator-reminders-webhooks.html">Reminders and comment webhooks</a>
+<a href="administrator-midena.html">MIDENA diagrams</a>
+<a href="administrator-features.html">Choose the features available</a>
+</div>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#capacity-settings">API processes</a>
+<a href="#postgres-sizing">PostgreSQL sizing</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Capacity</h1>
+<p class="edition">Chapter 1 of 14 · page 7 of 11</p>
+<!-- content -->
+<p>Two things set how much load Keen handles: how many API processes serve requests, and how PostgreSQL is sized.</p>
+<h2 id="capacity-settings">API processes</h2>
+<p><code>KEEN_API_WORKERS</code> sets how many API processes serve requests, from 1 (the default) to 32.</p>
+<p>Each process works through its own requests. A slow dashboard or an agent's evidence upload then leaves the others free.</p>
+<ul>
+<li>Allow about one process per CPU core left after PostgreSQL and the workers. For example, three on a four-core host.</li>
+<li>Each process needs about 200 MB of memory.</li>
+<li>Each keeps up to 15 database connections. PostgreSQL allows 100 in all by default.</li>
+<li>Notification connection limits apply to each process.</li>
+</ul>
+<h2 id="postgres-sizing">PostgreSQL sizing</h2>
+<p>The supplied PostgreSQL service takes its sizing from these settings:</p>
+<table><thead><tr><th>Setting</th><th>Guide</th></tr></thead><tbody>
+<tr><td><code>KEEN_POSTGRES_SHARED_BUFFERS</code></td><td>About a quarter of the memory available to PostgreSQL.</td></tr>
+<tr><td><code>KEEN_POSTGRES_EFFECTIVE_CACHE_SIZE</code></td><td>About three quarters of it.</td></tr>
+<tr><td><code>KEEN_POSTGRES_WORK_MEM</code></td><td>The memory each sort or hash may use before it writes temporary files.</td></tr>
+<tr><td><code>KEEN_POSTGRES_RANDOM_PAGE_COST</code></td><td>1.1 on SSD storage.</td></tr>
+<tr><td><code>KEEN_POSTGRES_SHM_SIZE</code></td><td>The shared memory parallel queries may use. Keep it at least twelve times the work memory.</td></tr>
+</tbody></table>
+<p>Recreate the postgres container after a change.</p>
+<p><code>tools/keen-perf-trace.sh</code> records which pages wait on the database, and which queries write temporary files.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-sso.html" rel="prev">← Previous: Sign-in providers</a><a href="administrator-storage.html" rel="next">Next: Storage, mail and masking →</a></nav>
+</main>
+</div>
+</body>
+</html>

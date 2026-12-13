@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Back up and restore - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<div class="chapter-pages">
+<a href="using-operations-map.html">The Map</a>
+<a href="using-operations-settings.html">Search and preferences</a>
+<a href="using-operations-changes.html">Changes and common problems</a>
+<a href="using-operations-health.html">Workers and delivery</a>
+<a aria-current="page" href="using-operations-recovery.html">Back up and restore</a>
+<a href="using-operations-diagnose.html">Diagnose a failure</a>
+<a href="using-operations-notifications.html">Notifications and sign-in</a>
+</div>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#recovery">Back up and restore Keen</a>
+<a href="#restore-rehearsal">Rehearse a restore</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Back up and restore</h1>
+<p class="edition">Chapter 16 of 18 · page 6 of 8</p>
+<!-- content -->
+<h2 id="recovery">Back up and restore Keen</h2>
+<p>A complete backup covers:</p>
+<ul>
+<li>PostgreSQL,</li>
+<li>the referenced artefacts,</li>
+<li>the encryption material,</li>
+<li>the required configuration and secrets,</li>
+<li>and the release identifiers they belong to.</li>
+</ul>
+<p>Record backup success and restore-test success separately. Only the second proves you can recover.</p>
+<h2 id="restore-rehearsal">Rehearse a restore</h2>
+<ol class="steps">
+<li>Take a database dump to a protected destination, following the administrator guide. Inventory the matching S3 versions or local artefacts, and keep the keys needed to decrypt them.</li>
+<li>Restore into an isolated, empty recovery environment, with outbound integrations and schedules disabled. A rehearsal then cannot notify anyone, or ingest on behalf of the live service.</li>
+<li>Use a compatible application version. Check sign-in, a framework, a risk, a document version, an evidence mapping and an artefact download, with representative checksums.</li>
+<li>Rehearse migrations against the copy. Record the schema revisions before and after.</li>
+<li>Keep the original deployment intact until recovery is verified and cutover is deliberate.</li>
+</ol>
+<p>Rolling back only a container is safe only if the older code supports the migrated schema.</p>
+<details class="more"><summary>Going deeper: retention is not deletion</summary>
+<p>Object retention and eventual deletion are different policies.</p>
+<p>Include noncurrent versions, legal holds and backups in the lifecycle plan.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-operations-health.html" rel="prev">← Previous: Workers and delivery</a><a href="using-operations-diagnose.html" rel="next">Next: Diagnose a failure →</a></nav>
+</main>
+</div>
+</body>
+</html>

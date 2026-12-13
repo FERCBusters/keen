@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Quizzes - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+<div class="chapter-pages">
+<a href="developer-isms-documents.html">Documents, people and assets</a>
+<a href="developer-isms-swot.html">SWOT</a>
+<a aria-current="page" href="developer-isms-quizzes.html">Quizzes</a>
+<a href="developer-isms-schedules.html">Schedules and reminders</a>
+</div>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#quiz-model">Quizzes</a>
+<a href="#quiz-attempts-model">Attempts and answers</a>
+<a href="#quiz-locking">Locking</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Quizzes</h1>
+<p class="edition">Chapter 6 of 6 · page 4 of 5</p>
+<!-- content -->
+<h2 id="quiz-model">Quizzes</h2>
+<p><code>services/quizzes/</code> owns quizzes.</p>
+<table><thead><tr><th>Module</th><th>Owns</th></tr></thead><tbody>
+<tr><td><code>authoring.py</code></td><td>Settings, questions and status.</td></tr>
+<tr><td><code>audience.py</code></td><td>Assignment, participants and invitations.</td></tr>
+<tr><td><code>rounds.py</code></td><td>Rounds, and their worker jobs.</td></tr>
+<tr><td><code>attempts.py</code></td><td>A person's sittings.</td></tr>
+<tr><td><code>grading.py</code>, <code>results.py</code></td><td>Grading, and results.</td></tr>
+<tr><td><code>measure.py</code></td><td>Keeps each quiz's own effectiveness measure in step with it, and records round averages on it.</td></tr>
+<tr><td><code>scoring.py</code>, <code>progress.py</code></td><td>Pure functions.</td></tr>
+</tbody></table>
+<p><code>0019_quizzes</code> extends the active migration chain.</p>
+<h2 id="quiz-attempts-model">Attempts and answers</h2>
+<p>A <code>QuizAttempt</code> stores its <code>layout</code>: the questions and options in the order shown, with the answer key.</p>
+<p>The answer key leaves the server only in a quiz manager's view of the attempt, or the person's own open review. A review closes once a later round of the quiz opens.</p>
+<p>An attempt has one <code>QuizAnswer</code> row per question from the start. So saving a page updates rows, and a question edited or deleted later never changes an attempt.</p>
+<p>Scores are stored unrounded, and rounded for display.</p>
+<h2 id="quiz-locking">Locking</h2>
+<ul>
+<li>Saving a page or handing in takes a shared lock on the round.</li>
+<li>Closing a round takes its row lock. So a round's recorded average counts every attempt handed in before it closed, and an attempt handed in during the close is refused.</li>
+<li>Grading locks the attempt, then the round.</li>
+<li>Two starts of one attempt meet the unique round-and-person constraint. The second carries on with the first.</li>
+</ul>
+<p>Answers go in only from the account that started an attempt. Moving the account of a People record with quiz rounds needs <code>quiz.manage</code>.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-isms-swot.html" rel="prev">← Previous: SWOT</a><a href="developer-isms-schedules.html" rel="next">Next: Schedules and reminders →</a></nav>
+</main>
+</div>
+</body>
+</html>

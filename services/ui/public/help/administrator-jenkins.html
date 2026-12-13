@@ -1,13 +1,88 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Jenkins - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a href="using.html">Using Keen</a><a aria-current="true" href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="administrator-deployment.html">1. Install and configure Keen</a><a href="administrator-identity.html">2. Local accounts, MFA and security email</a><a href="administrator-sso-ldap.html">3. SSO linking and LDAP authentication</a><a href="administrator-frameworks.html">4. Organisation frameworks and risk library</a><a href="administrator-sources.html">5. Sources, connections and API ingesters</a><a href="administrator-rules.html">6. Manage rules, YAML and historical mapping</a><a href="administrator-scheduling.html">7. Schedules, pauses and metric submissions</a><a href="administrator-git.html">8. Choose a Git service</a><a aria-current="page" href="administrator-jenkins.html">9. Jenkins</a><a href="administrator-loki.html">10. Loki</a><a href="administrator-elasticsearch.html">11. Elasticsearch</a><a href="administrator-cloudwatch.html">12. Amazon CloudWatch Logs</a><a href="administrator-cloud-posture.html">13. Cloud vendor posture</a><a href="administrator-aws.html">14. AWS</a><a href="administrator-azure.html">15. Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html">16. Google Cloud</a><a href="administrator-linode.html">17. Akamai Cloud (Linode)</a><a href="administrator-digitalocean.html">18. DigitalOcean</a><a href="administrator-scaleway.html">19. Scaleway</a><a href="administrator-github.html">20. GitHub</a><a href="administrator-forgejo.html">21. Forgejo</a><a href="administrator-gitea.html">22. Gitea</a><a href="administrator-gitlab.html">23. GitLab</a><a href="administrator-rss.html">24. RSS / Atom</a><a href="administrator-imap.html">25. IMAP mail</a><a href="administrator-taiga.html">26. Taiga</a><a href="administrator-bookstack.html">27. BookStack</a><a href="administrator-google-workspace.html">28. Google Workspace</a><a href="administrator-webhooks.html">29. Incoming webhooks</a><a href="administrator-diary.html">30. Diary evidence</a><a href="administrator-api-ingesters.html">31. Custom API ingesters</a><a href="administrator-redmine.html">32. Redmine issues and journals</a><a href="administrator-riskledger.html">33. Risk Ledger suppliers, risks and framework</a><a href="administrator-1password.html">34. 1Password audit, item usage and sign-in events</a><a href="administrator-bitwarden.html">35. Bitwarden organisation event log</a><a href="administrator-mosyle.html">36. Mosyle administrator action logs</a><a href="administrator-cloudflare.html">37. Cloudflare account audit logs</a><a href="administrator-agents.html">38. Keen Agent installation and operation</a><a href="administrator-retention.html">39. Evidence storage and retention</a><a href="administrator-audit-trail.html">40. Audit trail and change history</a><a href="administrator-maintenance.html">41. Upgrades, backups and troubleshooting</a></nav></details><nav aria-label="On this page"><a href="#source-jenkins">Jenkins</a></nav></aside><main id="content"><p class="eyebrow">Administering Keen</p><h1>Jenkins</h1><p class="edition">Chapter 9 of 41</p><h2 id="source-jenkins">Jenkins</h2>
-<p class="lead">Jenkins builds become events with the job's kind as the action and its label as the system, so build results can prove that deployments, tests or scans ran.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Jenkins - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<div class="chapter-pages">
+<a href="administrator-github.html">GitHub</a>
+<a href="administrator-forgejo.html">Forgejo</a>
+<a href="administrator-gitea.html">Gitea</a>
+<a href="administrator-gitlab.html">GitLab</a>
+<a aria-current="page" href="administrator-jenkins.html">Jenkins</a>
+</div>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#source-jenkins">Turn it on</a>
+<a href="#jenkins-jobs">Choose jobs</a>
+<a href="#jenkins-mapping">Map the evidence</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Jenkins</h1>
+<p class="edition">Chapter 9 of 14 · page 6 of 6</p>
+<!-- content -->
+<p>Jenkins builds become events. The job's kind is the action and its label is the system, so build results can show that deployments, tests or scans ran.</p>
+<h2 id="source-jenkins">Turn it on</h2>
 <table><thead><tr><th>Setting</th><th>Purpose</th></tr></thead><tbody>
 <tr><td><code>KEEN_JENKINS_ENABLED</code></td><td>Turns the adapter on.</td></tr>
 <tr><td><code>KEEN_JENKINS_BASE_URL</code></td><td>The Jenkins server.</td></tr>
 <tr><td><code>JENKINS_USERNAME</code>, <code>JENKINS_API_TOKEN</code></td><td>An account that can read the jobs.</td></tr>
 </tbody></table>
-<p>Add a <code>jobs</code> collection with the job's stable name, label and kind. The adapter constructs <code>/job/&lt;name&gt;/api/json</code> for simple top-level jobs and reads every build started since its last run; its first run reads the newest 50. A build still running when it is read is stored as running, and its final result is stored when a later run finds it finished; Keen follows up to 100 running builds of a job at a time, and a run that finds more says so in its result. A longer backlog, as after an outage, is collected oldest part first, 1,000 builds a run.</p>
-<p>The payload contains <code>job</code>, <code>build</code>, <code>label</code> and <code>kind</code>. <code>build → result</code> exposes the upstream result, while the event's outcome contains Keen's normalised result.</p>
-<div class="callout callout-note"><p><strong>Match the values Keen records.</strong> A condition looking for <em>deploy</em> will not match an event whose action is <em>deployment</em>; inspect the actual evidence and use the exact values on the collected event.</p></div>
-<h3>Inspect and map evidence</h3><p>Inspect a collected event and use <strong>Create mapping from this event</strong>. Structured selectors expose the payload that this source actually returns; a useful starting path is <code>build → result</code>. Action and outcome filters use Keen's normalised event values. Preview matching and non-matching examples.</p><p>For file-managed deployments, collection inputs live in <code>config/jenkins.yml</code>. See <a href="administrator-sources.html#6-connect-operational-sources">the common collection workflow</a> for UI configuration and override behaviour.</p>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-git.html" rel="prev">← Previous: Choose a Git service</a><a href="administrator-loki.html" rel="next">Next: Loki →</a></nav></main></div></body></html>
+<h2 id="jenkins-jobs">Choose jobs</h2>
+<p>Add a <code>jobs</code> collection with each job's stable name, label and kind. For simple top-level jobs, the adapter reads <code>/job/&lt;name&gt;/api/json</code>.</p>
+<ul>
+<li>The first run reads the newest 50 builds. Later runs read every build started since the last run.</li>
+<li>A long backlog, such as after an outage, is collected oldest first, 1,000 builds a run.</li>
+<li>A build still running when it is read is stored as running. Its final result is stored when a later run finds it finished.</li>
+<li>Keen follows up to 100 running builds of a job at a time. A run that finds more says so in its result.</li>
+</ul>
+<h2 id="jenkins-mapping">Map the evidence</h2>
+<p>The payload contains <code>job</code>, <code>build</code>, <code>label</code> and <code>kind</code>. <code>build → result</code> is Jenkins's own result. The event's outcome holds Keen's normalised result.</p>
+<p>A useful starting path is <code>build → result</code>. See <a href="administrator-git.html#map-source-evidence">Map the evidence</a> for the steps.</p>
+<div class="callout callout-note"><p><strong>Match the values Keen records.</strong> A condition looking for <em>deploy</em> will not match an event whose action is <em>deployment</em>. Inspect the real evidence, and use the exact values on the collected event.</p></div>
+<p>File-managed deployments keep collection inputs in <code>config/jenkins.yml</code>.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-gitlab.html" rel="prev">← Previous: GitLab</a><a href="administrator-log-sources.html" rel="next">Next: Logs, feeds and mail →</a></nav>
+</main>
+</div>
+</body>
+</html>

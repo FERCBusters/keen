@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>MIDENA diagrams - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<div class="chapter-pages">
+<a href="administrator-install.html">Deploy a self-managed installation</a>
+<a href="administrator-proxy.html">Put Keen behind HTTPS</a>
+<a href="administrator-workers.html">Workers, run budgets and upgrades</a>
+<a href="administrator-settings.html">Core settings and cookies</a>
+<a href="administrator-sso.html">Sign-in providers</a>
+<a href="administrator-capacity.html">Capacity</a>
+<a href="administrator-storage.html">Storage, mail and masking</a>
+<a href="administrator-reminders-webhooks.html">Reminders and comment webhooks</a>
+<a aria-current="page" href="administrator-midena.html">MIDENA diagrams</a>
+<a href="administrator-features.html">Choose the features available</a>
+</div>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#midena-diagrams">Issue a token in MIDENA</a>
+<a href="#midena-settings">Configure Keen</a>
+<a href="#midena-token-refused">When MIDENA refuses the token</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>MIDENA diagrams</h1>
+<p class="edition">Chapter 1 of 14 · page 10 of 11</p>
+<!-- content -->
+<p>Keen can show diagrams kept in a MIDENA installation alongside policy and process documents.</p>
+<h2 id="midena-diagrams">Issue a token in MIDENA</h2>
+<ol class="steps">
+<li>MIDENA's deployment must turn API tokens on with <code>MIDENA_API_TOKENS_ENABLED=true</code>. They are off by default.</li>
+<li>A MIDENA administrator issues an API token under <strong>Administration → API tokens</strong>, for the account whose diagrams Keen may read.</li>
+</ol>
+<p>Keen then finds and shows exactly the diagrams that account can read. MIDENA refuses the token everything except listing and opening diagrams.</p>
+<p>Use an account that holds only the access Keen needs. Keep the token secret.</p>
+<h2 id="midena-settings">Configure Keen</h2>
+<ol class="steps">
+<li>Set <code>KEEN_MIDENA_BASE_URL</code> to MIDENA's own <code>https://</code> address, the one its users open.</li>
+<li>Set <code>KEEN_MIDENA_API_TOKEN</code> to the token exactly as MIDENA showed it.</li>
+<li>Restart Keen.</li>
+</ol>
+<p>Set both settings or neither.</p>
+<p>Keen reaches MIDENA as it reaches collection sources:</p>
+<ul>
+<li>over HTTPS, with the certificate verified</li>
+<li>without following redirects</li>
+<li>within one time limit, and with a bounded answer</li>
+<li>at a private address only if <code>KEEN_INGESTION_ALLOWED_CIDRS</code> admits it</li>
+</ul>
+<h2 id="midena-token-refused">When MIDENA refuses the token</h2>
+<p>MIDENA refuses the token when it is revoked or expires, or when MIDENA turns API tokens off. Deactivating the token's account revokes it.</p>
+<p>Adding and refreshing diagrams then report that MIDENA refused the token. Documents keep showing the diagram versions already captured.</p>
+<p>Ask a MIDENA administrator for a new token, and update <code>KEEN_MIDENA_API_TOKEN</code>.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-reminders-webhooks.html" rel="prev">← Previous: Reminders and comment webhooks</a><a href="administrator-features.html" rel="next">Next: Choose the features available →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,43 +1,91 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Policies, processes and documents - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a aria-current="true" href="using.html">Using Keen</a><a href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="using-start.html">1. Getting started</a><a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a><a href="using-collection.html">3. Collect evidence</a><a href="using-mapping.html">4. Build and preview evidence mappings</a><a href="using-structured-fields.html">5. Map structured log fields</a><a href="using-events.html">6. Review evidence, comments and incidents</a><a href="using-risks.html">7. Risks, treatments and ownership</a><a href="using-isms.html">8. Context, objectives and ISMS records</a><a href="using-swot.html">9. SWOT analysis and objective planning</a><a aria-current="page" href="using-documents.html">10. Policies, processes and documents</a><a href="using-people-assets.html">11. People, assets and access</a><a href="using-measures.html">12. Effectiveness measures and metric submissions</a><a href="using-quizzes.html">13. Quizzes and training checks</a><a href="using-audits.html">14. Plan audits and sample evidence</a><a href="using-operations.html">15. Review progress and collection health</a><a href="using-security-monitoring.html">16. Keen alongside SIEM and security monitoring</a><a href="using-account.html">17. Account security and preferences</a></nav></details><nav aria-label="On this page"><a href="#policies-and-processes">Policies, processes and documents</a><a href="#documents">Organise documents and preserve their history</a><a href="#document-workflows">Write, upload and link policies and procedures</a><a href="#midena-diagrams">Show diagrams from MIDENA</a></nav></aside><main id="content"><p class="eyebrow">Using Keen</p><h1>Policies, processes and documents</h1><p class="edition">Chapter 10 of 17</p><h2 id="policies-and-processes">Policies, processes and documents</h2>
-<p class="lead">A policy can live in Keen, as an uploaded file, or in another document system. Either way Keen keeps a <strong>document record</strong> that gives it a title, type, folder, tags and links to controls and clauses, so it takes part in the management system. This chapter shows the three content modes and how history is kept.</p>
-<h3 id="documents">Organise documents and preserve their history</h3>
-<figure><a href="images/workflow-documents.jpg"><img alt="Policies &amp; processes: documents written in Keen, uploaded or linked externally, each with its type, linked controls and last update." loading="lazy" src="images/workflow-documents.jpg"/></a><figcaption>Policies &amp; processes: documents written in Keen, uploaded or linked externally, each with its type, linked controls and last update.</figcaption></figure>
-<p><strong>ISMS → Policies &amp; processes</strong> holds the documents and the folders they are filed in. The <strong>Folders</strong> panel beside the table works like a file manager: choose a folder to list what is filed in it, <strong>All documents</strong> to list everything with each document's folder path, or <strong>Unfiled</strong> for documents in no folder. The number beside a folder counts the documents filed in it and in every folder inside it; point at the number to see how many are in the folder itself. The path above the table shows where you are, and each folder in it opens that folder. Open a document to read it, its revisions, its comments and its changelog.</p>
-<ol class="steps">
-<li>Create folders where they belong: open the parent folder and choose <strong>New folder</strong>, type the name and press Enter. A simple structure such as Governance, People, Operations and Reviews works well; control links connect material across it. Folder names are unique within their parent.</li>
-<li>Create a document with a title, type, folder and tags, and a short description of its purpose. Link the relevant controls and clauses.</li>
-<li>Choose the content mode: <strong>Write in Keen</strong>, <strong>Upload a file</strong> or <strong>Link to a URL</strong>.</li>
-<li>Save, reopen and read the actual content. Check an uploaded file is the right one; use headings and lists in written text so responsibilities and procedures are easy to find.</li>
-<li>For text written in Keen, each save of changed content creates a numbered revision. Open the document's <strong>Revisions</strong> tab to preview earlier content and its checksum.</li>
-<li>Use folders, types and coloured tags to keep current material findable, and check links after moving a document.</li>
-</ol>
-<h4 id="document-folders">Arrange folders and move documents</h4>
-<p>Anyone who manages the ISMS can rearrange the tree. Drag a document row onto a folder to file it there, or onto <strong>Unfiled</strong> to take it out of every folder. Drag a folder onto another folder to nest it, or onto <strong>All documents</strong> to move it to the top level; a folder cannot move into one of its own folders. The <strong>Move</strong> button in a document's actions, and <strong>Move folder</strong> in the panel's toolbar, choose the destination from a list instead.</p>
-<p>The tree works from the keyboard too. The arrow keys move between folders and open or close them, Home and End go to the first and last, Enter opens a folder, F2 renames it and Delete deletes it. <strong>Rename folder</strong> edits the name in place: Enter saves it and Escape keeps the old one. Only an empty folder can be deleted, so move its documents and folders out first. Moving a document is recorded in its changelog.</p>
-<div class="callout callout-note"><p><strong>What is versioned.</strong> Native text has revision history. File uploads and external URLs do not: a replacement upload changes the current file, and an external page can change at any time. When you must prove which version was reviewed, keep an explicitly versioned record or a captured audit artefact.</p></div>
-<p>Comments, on the document's <strong>Comments</strong> tab, are for discussion; a comment is not an approved revision. Record staff acknowledgement of a policy in People assurance records with the supporting evidence. If someone else saved first, Keen refuses the stale save: copy your text somewhere safe, reload and reconcile.</p>
-<h3 id="document-workflows">Write, upload and link policies and procedures</h3>
-<p>The record is separate from the content it refers to, which is what lets the three modes coexist. Pick the one that matches where the text is maintained.</p>
-<figure><a href="images/document-page.jpg"><img alt="A document page: the rendered content, its details, and the controls and clauses it is linked to." loading="lazy" src="images/document-page.jpg"/></a><figcaption>A document page: the rendered content, its details, and the controls and clauses it is linked to.</figcaption></figure>
-<h4 id="native-policies">Write a policy directly in Keen</h4>
-<ol class="steps">
-<li>In <strong>ISMS → Policies &amp; processes</strong>, create a document with a meaningful title, type, purpose, folder and tags.</li>
-<li>Select <strong>Write in Keen</strong> and write in the editor. For a policy, a useful structure is purpose, scope, responsibilities, requirements and review arrangements.</li>
-<li>Select the relevant clauses and controls, save, and open the document detail to check the rendered text and relationships.</li>
-<li>To continue writing, open the document and choose <strong>Edit document</strong>, change the text and save.</li>
-<li>Open a version on the document's <strong>Revisions</strong> tab to read its saved content and SHA-256 checksum. Choosing an old version shows a preview and leaves the current document unchanged.</li>
-<li>Use the <strong>Comments</strong> tab for discussion, and record formal approval the way your organisation's review process requires.</li>
-</ol>
-<h4 id="uploaded-policies">Upload an existing document</h4>
-<p>Select <strong>Upload a file</strong>, choose the file and save. Open the saved detail page to check the filename, uploader, upload time and the downloadable file; Keen records the stored file's size and checksum. Files up to 100 MiB are accepted, and the supplied nginx configuration allows the same; another reverse proxy may impose a smaller limit.</p>
-<h4 id="external-policies">Link a document maintained elsewhere</h4>
-<p>Select <strong>Link to a URL</strong> and enter the address, then add the title, description and control and clause links as for any document. Check the URL with an account typical of its intended readers, who also need permission in the external system.</p>
-<h4 id="midena-diagrams">Show diagrams from MIDENA</h4>
-<p>When Keen is connected to MIDENA, a document can show process diagrams kept there. On the document's page, ISMS managers choose <strong>Add from MIDENA</strong>, search MIDENA's diagrams by name, description or tag, and choose <strong>Add</strong>. Keen keeps the drawing of the diagram's current MIDENA version with its SHA-256 checksum, so the document shows that version, to every ISMS reader, until someone chooses <strong>Refresh</strong> to capture MIDENA's current version in its place. Each version a document shows is recorded in its <strong>Changelog</strong>, and <strong>Policies &amp; processes</strong> shows how many diagrams each document shows.</p>
-<p>A diagram reaches Keen only when the MIDENA account Keen reads as can read it. <strong>Open in MIDENA</strong> opens the diagram itself, for those with a MIDENA account that can read it. <strong>Remove</strong> stops showing a diagram with the document; the diagram stays in MIDENA. A document keeps showing the versions it captured while MIDENA is unreachable or after a diagram is deleted there.</p>
-<details class="more"><summary>Going deeper: BookStack and switching content modes</summary>
-<p>When the BookStack ingester is enabled, <strong>ISMS → Policies &amp; processes → BookStack pages &amp; sections</strong> lets you select a page or section, associate it with an ISMS document and a control or clause, and keep a snapshot as audit evidence. Document management permissions govern capture; readers can review retained snapshots.</p>
-<p>The content selector controls what you edit. When you switch a record between native text, upload and link, check the saved detail: the record can keep file metadata from an earlier upload.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Policies, processes and documents - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a aria-current="page" href="using-documents.html">11. Policies, processes and documents</a>
+<div class="chapter-pages">
+<a href="using-documents-organise.html">Folders and history</a>
+<a href="using-documents-write.html">Write a policy in Keen</a>
+<a href="using-documents-upload.html">Upload or link a document</a>
+<a href="using-documents-midena.html">Diagrams from MIDENA</a>
+</div>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
 </details>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-swot.html" rel="prev">← Previous: SWOT analysis and objective planning</a><a href="using-people-assets.html" rel="next">Next: People, assets and access →</a></nav></main></div></body></html>
+<nav aria-label="On this page">
+<a href="#policies-and-processes">Policies, processes and documents</a>
+<a href="#document-workflows">Three content modes</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Policies, processes and documents</h1>
+<p class="edition">Chapter 11 of 18 · page 1 of 5</p>
+<!-- content -->
+<p class="lead">A policy can live in Keen, as an uploaded file, or in another document system.</p>
+<p>Either way, Keen keeps a <strong>document record</strong>. It gives the policy a title, type, folder, tags, and links to controls and clauses, so it takes part in the management system.</p>
+<p>This chapter shows the three content modes, how folders work, and how history is kept.</p>
+<h2 id="policies-and-processes">Policies, processes and documents</h2>
+<figure><a href="images/workflow-documents.jpg"><img alt="Policies &amp; processes: documents written in Keen, uploaded or linked externally, each with its type, linked controls and last update." loading="lazy" src="images/workflow-documents.jpg"/></a><figcaption>Policies &amp; processes: documents written in Keen, uploaded or linked externally, each with its type, linked controls and last update.</figcaption></figure>
+<h2 id="document-workflows">Three content modes</h2>
+<p>The record is separate from the content it refers to. That is what lets the three modes coexist.</p>
+<table><thead><tr><th>Mode</th><th>Choose it when</th><th>History</th></tr></thead><tbody>
+<tr><td><strong>Write in Keen</strong></td><td>The text is maintained in Keen.</td><td>Each save of changed content creates a numbered revision.</td></tr>
+<tr><td><strong>Upload a file</strong></td><td>The document already exists as a file.</td><td>A replacement upload changes the current file.</td></tr>
+<tr><td><strong>Link to a URL</strong></td><td>The text is maintained in another system.</td><td>The external page can change at any time.</td></tr>
+</tbody></table>
+<p>Pick the one that matches where the text is maintained.</p>
+<figure><a href="images/document-page.jpg"><img alt="A document page: the rendered content, its details, and the controls and clauses it is linked to." loading="lazy" src="images/document-page.jpg"/></a><figcaption>A document page: the rendered content, its details, and the controls and clauses it is linked to.</figcaption></figure>
+<div class="callout callout-note"><p><strong>What is versioned.</strong> Native text has revision history. File uploads and external URLs do not.</p><p>When you must prove which version was reviewed, keep an explicitly versioned record, or a captured audit artefact.</p></div>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="using-documents-organise.html"><small>Page 2</small><h2>Folders and history</h2></a>
+<a href="using-documents-write.html"><small>Page 3</small><h2>Write a policy in Keen</h2></a>
+<a href="using-documents-upload.html"><small>Page 4</small><h2>Upload or link a document</h2></a>
+<a href="using-documents-midena.html"><small>Page 5</small><h2>Diagrams from MIDENA</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-swot-history.html" rel="prev">← Previous: History and problems</a><a href="using-documents-organise.html" rel="next">Next: Folders and history →</a></nav>
+</main>
+</div>
+</body>
+</html>

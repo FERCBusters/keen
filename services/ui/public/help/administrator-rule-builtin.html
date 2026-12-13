@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Built-in rules - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<div class="chapter-pages">
+<a href="administrator-rule-write.html">Write a definition</a>
+<a aria-current="page" href="administrator-rule-builtin.html">Built-in rules</a>
+<a href="administrator-rule-suggestions.html">Suggested rules</a>
+<a href="administrator-rule-insights.html">Rule insights and pausing</a>
+<a href="administrator-rule-yaml.html">Storage and YAML export</a>
+<a href="administrator-rule-history.html">Historical mapping</a>
+</div>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#built-in-rules">The built-in rules</a>
+<a href="#builtin-editing">Changing them</a>
+<a href="#builtin-past-evidence">Earlier evidence</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Built-in rules</h1>
+<p class="edition">Chapter 6 of 14 · page 3 of 7</p>
+<!-- content -->
+<p>Keen ships mapping rules for the evidence its own collectors produce. They map to the Keen Assurance Framework, so that evidence counts from its first collection.</p>
+<h2 id="built-in-rules">The built-in rules</h2>
+<p>Their IDs start with <code>keen-</code>:</p>
+<table><thead><tr><th>Prefix</th><th>What the rules map</th></tr></thead><tbody>
+<tr><td><code>keen-cloud-</code></td><td>Cloud vendors' posture checks.</td></tr>
+<tr><td><code>keen-host-</code></td><td>The Keen Agent's posture observations, from workstations and servers alike.</td></tr>
+<tr><td><code>keen-workstation-</code></td><td>Workstations' observations, to the controls for user devices, portable media and screen locks.</td></tr>
+<tr><td><code>keen-server-</code></td><td><p>What the Keen Agent recognises on servers: sign-ins, privileged commands, refused access, software changes and intrusion detection alerts.</p><p>Also host faults, clock synchronisation, name-resolution problems, application errors, account changes, the daily apt upgrade job and certificate renewals completing, and protections taking effect.</p></td></tr>
+</tbody></table>
+<h2 id="builtin-editing">Changing them</h2>
+<p>Each is an ordinary rule. Edit its conditions or controls, disable it or delete it. No upgrade adds it back.</p>
+<p>An upgrade adds a built-in rule only where no rule already uses its ID. It adds only the Keen Assurance Framework controls the installation still has.</p>
+<h2 id="builtin-past-evidence">Earlier evidence</h2>
+<p>A rule maps evidence collected after it is added. To map earlier evidence, open it and choose <strong>Apply saved rule to past evidence</strong>.</p>
+<p>Where an approved relationship links a Keen Assurance Framework control to a control in another framework, that control shows the evidence too.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-rule-write.html" rel="prev">← Previous: Write a definition</a><a href="administrator-rule-suggestions.html" rel="next">Next: Suggested rules →</a></nav>
+</main>
+</div>
+</body>
+</html>

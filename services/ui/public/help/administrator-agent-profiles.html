@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Enrollment profiles for fleets - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<div class="chapter-pages">
+<a href="administrator-agent-access.html">Set up agent access</a>
+<a href="administrator-agent-linux.html">Install on a Linux server</a>
+<a href="administrator-agent-workstations.html">Workstations</a>
+<a href="administrator-agent-parsers.html">Parsers and recognised events</a>
+<a href="administrator-agent-evidence-modes.html">Evidence modes and paths</a>
+<a href="administrator-agent-signed-evidence.html">Signed evidence and its checks</a>
+<a href="administrator-agent-delivery.html">Delivery and queues</a>
+<a href="administrator-agent-mapping.html">Evidence and mapping</a>
+<a href="administrator-agent-encryption.html">End-to-end encryption</a>
+<a href="administrator-agent-post-quantum.html">Post-quantum cryptography</a>
+<a href="administrator-agent-security.html">Security and privacy</a>
+<a href="administrator-agent-otlp.html">OTLP interoperability</a>
+<a href="administrator-agent-health.html">Health, checks and filtering</a>
+<a aria-current="page" href="administrator-agent-profiles.html">Enrollment profiles for fleets</a>
+<a href="administrator-agent-enrol-api.html">Enrolment API for provisioning tools</a>
+</div>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#agent-enrollment-profiles">Create a profile</a>
+<a href="#profile-actions">Manage a profile</a>
+<a href="#autoscale-config">Configure an autoscaling machine</a>
+<a href="#profile-network">Network and secret handling</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Enrollment profiles for fleets</h1>
+<p class="edition">Chapter 7 of 14 · page 15 of 16</p>
+<!-- content -->
+<p>When machines come and go, an enrollment profile lets each new machine register itself. Individual servers can keep using <strong>Register a collector</strong>.</p>
+<h2 id="agent-enrollment-profiles">Create a profile</h2>
+<ol class="steps">
+<li>Open <strong>Admin → Keen Agents → Enrollment profiles</strong>.</li>
+<li>Create a profile for each cluster or environment. Choose:
+<ul>
+<li>the lifetime of agent keys</li>
+<li>the evidence mode limit and pseudonym type for its agents</li>
+<li>optionally, an enrollment expiry and a total enrollment limit</li>
+<li>optionally, allowed client CIDRs and fleet labels</li>
+</ul></li>
+<li>Keen shows the bootstrap key once. Store it in the fleet's secret manager.</li>
+</ol>
+<p>Each enrollment creates an independent agent identity, bound to the machine's own key. The agent inventory shows its profile.</p>
+<h2 id="profile-actions">Manage a profile</h2>
+<table><thead><tr><th>Action</th><th>Effect</th></tr></thead><tbody>
+<tr><td><strong>Rotate bootstrap key</strong></td><td>Replaces the fleet's enrollment key. Enrolled agents keep their keys.</td></tr>
+<tr><td><strong>Pause enrollment</strong></td><td>Stops registrations. Existing agents can still submit evidence and renew their keys. Resume allows registrations again, subject to expiry and quota.</td></tr>
+<tr><td><strong>Revoke profile and agents</strong></td><td>Permanently disables the profile and all its agents, and revokes their keys. Existing evidence stays. Create a new profile for a replacement fleet.</td></tr>
+<tr><td><strong>Revoke an agent</strong></td><td>Disables that one identity and its keys.</td></tr>
+</tbody></table>
+<p>Profile expiry and enrollment limits apply to registration. Profile revocation also applies to ingestion and renewal.</p>
+<p>To cut off a compromised fleet's bootstrap access, revoke or rotate its key. An attacker who keeps a valid reusable key can keep trying new registrations.</p>
+<h2 id="autoscale-config">Configure an autoscaling machine</h2>
+<p>Start from <code>examples/autoscale.yaml</code> in the agent repository.</p>
+<ol class="steps">
+<li>Before starting the service, provision the bootstrap key from your secret manager to <code>/etc/keen-agent/bootstrap-key</code>, owned by <code>root:keen-agent</code> with mode <code>0640</code>.</li>
+<li>Configure the agent:
+<pre><code class="language-yaml">endpoint: https://keen.example.org/api/v1/otlp/logs
+enrollment:
+  bootstrap_key_file: /etc/keen-agent/bootstrap-key
+state_dir: /var/lib/keen-agent
+evidence_mode: events
+sources:
+  - name: system
+    kind: journal
+    parser: syslog
+</code></pre></li>
+<li>Start the service. On its first start, the agent generates its key pair, saves a private enrolment nonce, enrols, and saves its identity atomically in <code>/var/lib/keen-agent/identity.json</code> with mode <code>0600</code>.</li>
+<li>After enrolment, you can remove the bootstrap key file from that machine.</li>
+</ol>
+<ul>
+<li>The enrollment name defaults to the hostname. An optional <code>enrollment.name</code> sets a stable machine name.</li>
+<li>Configure <code>ca_file</code> when your receiver uses a private certificate authority. HTTPS verification stays on.</li>
+</ul>
+<div class="callout callout-caution"><p><strong>Keep the state directory private and persistent.</strong> It must be owned by the service user, with mode <code>0700</code>, as the supplied systemd unit sets it. Keep it across restarts, and out of reusable machine images.</p></div>
+<details class="more"><summary>Going deeper: renewal, recovery and blocked agents</summary>
+<p>The agent renews its key before it expires, and recovers interrupted requests using saved private nonces. Temporary network failures and rate limits use delayed retries. Collection continues into the bounded local queue while the agent is not enrolled.</p>
+<p><code>keen-agent -command status</code> reports the profile ID, agent ID, key ID, key expiry, readiness, next retry and any blocked reason.</p>
+<p>An authentication rejection persists across restarts. Resolve the cause with an administrator.</p>
+<p>For a paused profile, or a corrected network admission policy:</p>
+<ol class="steps">
+<li>Stop the service.</li>
+<li>Run <code>keen-agent -command retry-credentials</code> as the service user.</li>
+<li>Restart the service.</li>
+</ol>
+<p>Revoked or expired identities need a new enrolment code, or a new profile enrolment.</p>
+</details>
+<h2 id="profile-network">Network and secret handling</h2>
+<ul>
+<li>Restrict the enrolment endpoint at nginx, a load balancer or a private network. Block direct access around that restriction.</li>
+<li>Application-level CIDR checks use Keen's trusted-proxy configuration, and ignore forwarded addresses from untrusted peers.</li>
+<li>Enrolment and renewal have fail-closed rate limits backed by Valkey. Clients should honour <code>Retry-After</code>, and use bounded retry delays.</li>
+<li>Fetch bootstrap keys and enrolment codes from a secret manager, using the machine's workload identity where available. Keep them out of command-line arguments, images and logs.</li>
+<li>Removing a local bootstrap file does not remove copies held in user-data or provisioning logs.</li>
+<li>Use separate profiles to limit how far a leaked key reaches.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-agent-health.html" rel="prev">← Previous: Health, checks and filtering</a><a href="administrator-agent-enrol-api.html" rel="next">Next: Enrolment API for provisioning tools →</a></nav>
+</main>
+</div>
+</body>
+</html>

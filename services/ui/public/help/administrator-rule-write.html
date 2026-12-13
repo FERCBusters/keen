@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Write a definition - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<div class="chapter-pages">
+<a aria-current="page" href="administrator-rule-write.html">Write a definition</a>
+<a href="administrator-rule-builtin.html">Built-in rules</a>
+<a href="administrator-rule-suggestions.html">Suggested rules</a>
+<a href="administrator-rule-insights.html">Rule insights and pausing</a>
+<a href="administrator-rule-yaml.html">Storage and YAML export</a>
+<a href="administrator-rule-history.html">Historical mapping</a>
+</div>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#write-a-definition">The three steps</a>
+<a href="#matching-rules">How conditions match</a>
+<a href="#several-sources">One rule for several sources</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Write a definition</h1>
+<p class="edition">Chapter 6 of 14 · page 2 of 7</p>
+<!-- content -->
+<p>Choose <strong>Create mapping</strong>, or <strong>Create mapping from this event</strong> on an event.</p>
+<p>The editor has three steps, named in the numbered buttons at the top. A finished step's button takes you back to it. <strong>Next</strong> checks the current step before moving on.</p>
+<h2 id="write-a-definition">The three steps</h2>
+<ol class="steps">
+<li><strong>Matching events.</strong> Choose where the evidence comes from. Where it matters, choose the query, job, feed or page to collect.
+<p>Start from a recent event to copy its values. Then fill in only the conditions that matter: exact values, structured fields, and the extra filters and patterns under <strong>More filters</strong>.</p>
+<p>The sentence under the conditions says, in plain words, which events will match.</p></li>
+<li><strong>Name and controls.</strong> Name the mapping after what the evidence shows, in a sentence a reviewer will understand. Search for or tick each framework control or clause it supports. Review any suggestions based on descriptions.</li>
+<li><strong>Check and publish.</strong> The summary repeats the events, the name and the targets, each with <strong>Change</strong> to go back to its step.
+<p>Preview the matches. Check the near misses as well as the matches. Each example opens its event in a new tab, so you can compare its payload with the conditions, adjust them and preview again.</p>
+<p>Then choose <strong>Save rule</strong>. A saved rule also offers <strong>Apply saved rule to past evidence</strong>, its revision history and <strong>Delete definition</strong>.</p></li>
+</ol>
+<div class="callout callout-note"><p><strong>Keep the rule tied to its input.</strong> Choose <em>All events from this source</em> only when you mean to match the whole source. Otherwise, leave the rule on its query, job, feed, project, stream or page.</p><p>Stable collection identifiers stop evidence from another input being treated as the same, just because it uses the same adapter.</p></div>
+<h2 id="matching-rules">How conditions match</h2>
+<ul>
+<li>Every condition you fill in must match.</li>
+<li>Prefer exact field matches. Use advanced regex only where you need it.</li>
+<li>Another definition for the same collection item lets different outcomes map to different targets, without collecting twice.</li>
+</ul>
+<h2 id="several-sources">One rule for several sources</h2>
+<p>Some rules should match the same events from several sources, such as <code>posture.identity</code> checks from AWS, Azure, DigitalOcean and Linode.</p>
+<ol class="steps">
+<li>Under <em>Where does the evidence come from?</em>, choose <strong>Several sources…</strong>.</li>
+<li>Pick the sources with <strong>Choose sources</strong>. Keen saves your choice as a source pattern, shown under <strong>More filters</strong>.</li>
+</ol>
+<p>To reach sources by name instead, such as sources added later, choose none and write the pattern there.</p>
+<p>A rule for several sources reads every connection and collection of each source.</p>
+<p><strong>Change source</strong> on a saved rule changes what it reads. If it then reads different sources while <em>Apply this rule to previously collected evidence</em> is clear, saving asks whether to apply it to past evidence. Earlier matches are then checked again.</p>
+<details class="more"><summary>Going deeper: targets, predefinition and disabling</summary>
+<p>Target references must exist in the selected framework.</p>
+<p>Each target records whether it names a control or a clause. Matching evidence attaches only to that item, even where a clause and a control share a reference. Rename duplicated control references before targeting them.</p>
+<p>Tick <strong>Predefine this rule before evidence is available</strong>, under <strong>Advanced rule settings</strong>, only when no evidence exists yet. Schedule a review after the first collection.</p>
+<p>Confidence is between 0 and 1.</p>
+<p>Disabling a definition stops it being applied. It does not prove that every historical mapping has been removed.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-rules.html" rel="prev">← Previous: Mapping rules</a><a href="administrator-rule-builtin.html" rel="next">Next: Built-in rules →</a></nav>
+</main>
+</div>
+</body>
+</html>

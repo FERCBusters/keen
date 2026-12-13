@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Set up AWS - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<div class="chapter-pages">
+<a href="administrator-cloud-posture-results.html">Where results appear</a>
+<a href="administrator-cloud-posture-schedule.html">Schedule and activity</a>
+<a href="administrator-cloud-posture-evidence.html">Evidence and mapping</a>
+<a href="administrator-cloud-posture-risks.html">Record a risk</a>
+<a href="administrator-aws.html">AWS</a>
+<a aria-current="page" href="administrator-aws-setup.html">Set up AWS</a>
+<a href="administrator-azure.html">Microsoft Entra ID and Azure</a>
+<a href="administrator-azure-setup.html">Set up Microsoft Entra ID and Azure</a>
+<a href="administrator-google-cloud.html">Google Cloud</a>
+<a href="administrator-linode.html">Akamai Cloud (Linode)</a>
+<a href="administrator-digitalocean.html">DigitalOcean</a>
+<a href="administrator-scaleway.html">Scaleway</a>
+<a href="administrator-scaleway-setup.html">Set up Scaleway</a>
+</div>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#aws-posture-role">1. Create the read-only role in each account</a>
+<a href="#aws-posture-credentials">2. Give Keen its own credentials</a>
+<a href="#aws-posture-enable">3. Configure Keen</a>
+<a href="#aws-posture-verify">4. Check it works</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Set up AWS</h1>
+<p class="edition">Chapter 8 of 14 · page 7 of 14</p>
+<!-- content -->
+<p>Setting up AWS takes four steps: a read-only role in each account, credentials for Keen, Keen's settings, and a check.</p>
+<h2 id="aws-posture-role">1. Create the read-only role in each account</h2>
+<p>Choose an external ID: a random value that only Keen and your role trust policies know. For example, use <code>openssl rand -hex 24</code>.</p>
+<p>Save this permissions policy as <code>keen-posture.json</code>:</p>
+<pre><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "KeenPostureReadOnly",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetAccountSummary",
+        "iam:GenerateCredentialReport",
+        "iam:GetCredentialReport",
+        "iam:GetAccountAuthorizationDetails",
+        "iam:GetAccountPasswordPolicy",
+        "iam:ListAccountAliases",
+        "cloudtrail:DescribeTrails",
+        "cloudtrail:GetTrailStatus",
+        "cloudtrail:LookupEvents",
+        "s3:GetAccountPublicAccessBlock",
+        "ec2:DescribeRegions",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeNetworkInterfaces",
+        "rds:DescribeDBInstances",
+        "securityhub:GetFindings"
+      ],
+      "Resource": "*"
+    }
+  ]
+}</code></pre>
+<p>Save this trust policy as <code>keen-trust.json</code>. Name the IAM user Keen signs in as (step 2), and your external ID. If Keen runs with an instance profile or task role, name that role's ARN instead.</p>
+<pre><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::111122223333:user/keen-posture" },
+      "Action": "sts:AssumeRole",
+      "Condition": { "StringEquals": { "sts:ExternalId": "YOUR-EXTERNAL-ID" } }
+    }
+  ]
+}</code></pre>
+<p>Then create the role in each account Keen should read, signed in to that account:</p>
+<pre><code>aws iam create-role --role-name KeenPostureReadOnly \
+  --assume-role-policy-document file://keen-trust.json
+aws iam put-role-policy --role-name KeenPostureReadOnly \
+  --policy-name KeenPosture --policy-document file://keen-posture.json</code></pre>
+<ul>
+<li>In an AWS organisation, a CloudFormation StackSet can create the same role in every member account.</li>
+<li>Running <code>put-role-policy</code> again replaces the policy.</li>
+<li>With a single account, attach <code>keen-posture.json</code> to Keen's own IAM user from step 2, and skip the role.</li>
+</ul>
+<h2 id="aws-posture-credentials">2. Give Keen its own credentials</h2>
+<p>Create a dedicated IAM user, in a security or management account, that can only assume the posture roles. Save this policy as <code>keen-assume.json</code>:</p>
+<pre><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": "arn:aws:iam::*:role/KeenPostureReadOnly"
+    }
+  ]
+}</code></pre>
+<pre><code>aws iam create-user --user-name keen-posture
+aws iam put-user-policy --user-name keen-posture \
+  --policy-name KeenAssumePostureRoles --policy-document file://keen-assume.json
+aws iam create-access-key --user-name keen-posture</code></pre>
+<p>The last command prints the access key ID and secret access key once. Store them as Keen's posture credentials, and nowhere else.</p>
+<p>To rotate them, create a second key, update Keen, then delete the first.</p>
+<h2 id="aws-posture-enable">3. Configure Keen</h2>
+<table><thead><tr><th>Setting</th><th>Purpose</th></tr></thead><tbody>
+<tr><td><code>KEEN_AWS_ENABLED</code></td><td>Turns AWS posture on.</td></tr>
+<tr><td><code>AWS_POSTURE_ACCESS_KEY_ID</code>, <code>AWS_POSTURE_SECRET_ACCESS_KEY</code></td><td><p>The keys from step 2. Leave both blank to use the host's own role, such as an instance profile, task role or web identity.</p><p>Posture never reads <code>AWS_ACCESS_KEY_ID</code> or the AWS credential files. Those belong to CloudWatch Logs collection.</p></td></tr>
+<tr><td><code>AWS_POSTURE_SESSION_TOKEN</code></td><td>Only for temporary keys.</td></tr>
+<tr><td><code>AWS_POSTURE_EXTERNAL_ID</code></td><td>The external ID from step 1.</td></tr>
+<tr><td><code>KEEN_AWS_ROLE_ARNS</code></td><td><p>The role in each account, separated by commas, such as <code>arn:aws:iam::444455556666:role/KeenPostureReadOnly</code>. Up to 100.</p><p>Leave it blank to read only the account Keen's credentials belong to.</p></td></tr>
+<tr><td><code>KEEN_AWS_REGION</code></td><td>The region for STS, CloudTrail trails, S3 Control and Security Hub. The default is <code>us-east-1</code>. Use a China or GovCloud region in those partitions.</td></tr>
+<tr><td><code>KEEN_AWS_REGIONS</code></td><td>The regions the network checks read, separated by commas. Blank reads every region enabled in the account.</td></tr>
+</tbody></table>
+<h2 id="aws-posture-verify">4. Check it works</h2>
+<ol class="steps">
+<li>Recreate the API, worker and beat containers.</li>
+<li>Choose <strong>Admin → Ingest runners → Run AWS</strong>.</li>
+<li>Open the Amazon Web Services vendor's <strong>Cloud posture</strong> tab. Each account appears under its account alias, or its ID.</li>
+</ol>
+<p>A check that reads Not established names its reason:</p>
+<ul>
+<li><em>not allowed</em> means the role or its policy is missing an action.</li>
+<li><em>not set up, or the credentials were not accepted</em> covers wrong keys, an external ID that does not match the trust policy, a role in a different account from its ARN, and an account without Security Hub.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-aws.html" rel="prev">← Previous: AWS</a><a href="administrator-azure.html" rel="next">Next: Microsoft Entra ID and Azure →</a></nav>
+</main>
+</div>
+</body>
+</html>

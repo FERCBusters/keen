@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Sample evidence - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<div class="chapter-pages">
+<a href="using-audits-start.html">Start an audit</a>
+<a aria-current="page" href="using-audits-sample.html">Sample evidence</a>
+<a href="using-audits-findings.html">Findings and completion</a>
+<a href="using-audits-schedule.html">Scheduled audits</a>
+<a href="using-audits-coverage.html">Coverage and visualisations</a>
+</div>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#audit-sampling-detail">Select evidence</a>
+<a href="#sample-types">Sample a record</a>
+<a href="#sample-what">What you can sample</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Sample evidence</h1>
+<p class="edition">Chapter 15 of 18 · page 3 of 6</p>
+<!-- content -->
+<h2 id="audit-sampling-detail">Select evidence</h2>
+<p>Use <strong>Open</strong> while preparing an audit, and <strong>In progress</strong> while conducting it.</p>
+<p>Scope says what you plan to cover. Samples record what you examined, and what you found.</p>
+<figure><a href="images/audit-sampled-evidence.jpg"><img alt="Sampled evidence: each sample keeps its link, the controls it supports and audit-specific notes." loading="lazy" src="images/audit-sampled-evidence.jpg"/></a><figcaption>Sampled evidence: each sample keeps its link, the controls it supports, and audit-specific notes.</figcaption></figure>
+<h2 id="sample-types">Sample a record</h2>
+<ol class="steps">
+<li>On an evidence event, or another supported record, choose <strong>Sample into audit</strong>.</li>
+<li>Pick the audit.</li>
+<li>Add a title and notes: why this sample, which requirement, what you observed.</li>
+</ol>
+<ul>
+<li>Sampling the same record again updates its existing sample.</li>
+<li>Removing a sample only removes its association with the audit. The event or record itself is untouched.</li>
+</ul>
+<h2 id="sample-what">What you can sample</h2>
+<p>You can sample evidence events, risks, PESTLE(E) items, objectives, documents, BookStack policy snapshots, organisation-chart nodes, assets, access-matrix rows, meeting minutes, effectiveness measures, individual metric entries and stories.</p>
+<p>An audit also accepts supporting URL evidence.</p>
+<p>For context and response reviews, <a href="using-swot-audits.html#swot-audits">include SWOT items in scope and sample them</a>.</p>
+<figure><a href="images/audit-scope.jpg"><img alt="Audit scope: SWOT items, ISMS documents, clauses and controls are ticked into scope and saved together." loading="lazy" src="images/audit-scope.jpg"/></a><figcaption>Audit scope: SWOT items, ISMS documents, clauses and controls are ticked into scope, and saved together.</figcaption></figure>
+<details class="more"><summary>Going deeper: samples are references</summary>
+<p>Most sampled ISMS records are references to a record that can change after sampling.</p>
+<p>When you need a point-in-time record, keep the applicable native document version, or a captured artefact.</p>
+<p>A BookStack policy snapshot carries its own captured revision and checksum. It is sampled under its target framework.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-audits-start.html" rel="prev">← Previous: Start an audit</a><a href="using-audits-findings.html" rel="next">Next: Findings and completion →</a></nav>
+</main>
+</div>
+</body>
+</html>

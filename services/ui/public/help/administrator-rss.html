@@ -1,11 +1,84 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>RSS / Atom - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a href="using.html">Using Keen</a><a aria-current="true" href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="administrator-deployment.html">1. Install and configure Keen</a><a href="administrator-identity.html">2. Local accounts, MFA and security email</a><a href="administrator-sso-ldap.html">3. SSO linking and LDAP authentication</a><a href="administrator-frameworks.html">4. Organisation frameworks and risk library</a><a href="administrator-sources.html">5. Sources, connections and API ingesters</a><a href="administrator-rules.html">6. Manage rules, YAML and historical mapping</a><a href="administrator-scheduling.html">7. Schedules, pauses and metric submissions</a><a href="administrator-git.html">8. Choose a Git service</a><a href="administrator-jenkins.html">9. Jenkins</a><a href="administrator-loki.html">10. Loki</a><a href="administrator-elasticsearch.html">11. Elasticsearch</a><a href="administrator-cloudwatch.html">12. Amazon CloudWatch Logs</a><a href="administrator-cloud-posture.html">13. Cloud vendor posture</a><a href="administrator-aws.html">14. AWS</a><a href="administrator-azure.html">15. Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html">16. Google Cloud</a><a href="administrator-linode.html">17. Akamai Cloud (Linode)</a><a href="administrator-digitalocean.html">18. DigitalOcean</a><a href="administrator-scaleway.html">19. Scaleway</a><a href="administrator-github.html">20. GitHub</a><a href="administrator-forgejo.html">21. Forgejo</a><a href="administrator-gitea.html">22. Gitea</a><a href="administrator-gitlab.html">23. GitLab</a><a aria-current="page" href="administrator-rss.html">24. RSS / Atom</a><a href="administrator-imap.html">25. IMAP mail</a><a href="administrator-taiga.html">26. Taiga</a><a href="administrator-bookstack.html">27. BookStack</a><a href="administrator-google-workspace.html">28. Google Workspace</a><a href="administrator-webhooks.html">29. Incoming webhooks</a><a href="administrator-diary.html">30. Diary evidence</a><a href="administrator-api-ingesters.html">31. Custom API ingesters</a><a href="administrator-redmine.html">32. Redmine issues and journals</a><a href="administrator-riskledger.html">33. Risk Ledger suppliers, risks and framework</a><a href="administrator-1password.html">34. 1Password audit, item usage and sign-in events</a><a href="administrator-bitwarden.html">35. Bitwarden organisation event log</a><a href="administrator-mosyle.html">36. Mosyle administrator action logs</a><a href="administrator-cloudflare.html">37. Cloudflare account audit logs</a><a href="administrator-agents.html">38. Keen Agent installation and operation</a><a href="administrator-retention.html">39. Evidence storage and retention</a><a href="administrator-audit-trail.html">40. Audit trail and change history</a><a href="administrator-maintenance.html">41. Upgrades, backups and troubleshooting</a></nav></details><nav aria-label="On this page"><a href="#source-rss">RSS feeds</a><a href="#rss-source-setup">RSS: one source per feed</a></nav></aside><main id="content"><p class="eyebrow">Administering Keen</p><h1>RSS / Atom</h1><p class="edition">Chapter 24 of 41</p><h2 id="source-rss">RSS feeds</h2>
-<p class="lead">An RSS or Atom feed is the simplest source: one source per feed, no separate input step.</p>
-<h3 id="rss-source-setup">RSS: one source per feed</h3>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>RSS and Atom feeds - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<div class="chapter-pages">
+<a href="administrator-loki.html">Loki</a>
+<a href="administrator-elasticsearch.html">Elasticsearch</a>
+<a href="administrator-cloudwatch.html">Amazon CloudWatch Logs</a>
+<a aria-current="page" href="administrator-rss.html">RSS and Atom feeds</a>
+<a href="administrator-imap.html">IMAP mail</a>
+<a href="administrator-imap-polling.html">IMAP polling and limits</a>
+</div>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#rss-source-setup">Add a feed</a>
+<a href="#rss-credentials">Credentials</a>
+<a href="#rss-refused">Feeds Keen refuses</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>RSS and Atom feeds</h1>
+<p class="edition">Chapter 10 of 14 · page 5 of 7</p>
+<!-- content -->
+<p>An RSS or Atom feed is the simplest source. It is one source per feed, with no separate input step.</p>
+<h2 id="rss-source-setup">Add a feed</h2>
 <ol class="steps">
 <li>In <strong>Sources &amp; evidence mapping</strong>, choose <strong>Define a source → RSS</strong>.</li>
-<li>Enter a source name, the full feed URL and any optional authentication or headers. Saving the source configures its feed.</li>
-<li>Choose <strong>Collect now</strong> to fetch evidence or <strong>Add mapping rule</strong> to link it to controls.</li>
+<li>Enter a name, the full feed URL, and any authentication or headers it needs. Saving the source configures its feed.</li>
+<li>Choose <strong>Collect now</strong> to fetch evidence, or <strong>Add mapping rule</strong> to link it to controls.</li>
 </ol>
-<p>Each feed has its own credentials and collection progress; create another RSS source for another feed. Use <strong>Edit source</strong> to change its URL or credentials, which are sent only within the connection's base URL: its origin and, below that, its path. File-managed sources and existing sources containing multiple feeds retain their configured inputs. Keen's listings show their feed headers and credentials as <code>[withheld]</code>; collection still sends them. A feed document over 2 MiB, or one whose document type declaration defines entities or attribute defaults, is refused and that feed's run reports an error; the source's other feeds are unaffected.</p>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-gitlab.html" rel="prev">← Previous: GitLab</a><a href="administrator-imap.html" rel="next">Next: IMAP mail →</a></nav></main></div></body></html>
+<p>Each feed has its own credentials and collection progress. Create another RSS source for another feed.</p>
+<p>Use <strong>Edit source</strong> to change its URL or credentials.</p>
+<h2 id="rss-credentials">Credentials</h2>
+<p>A feed's credentials are sent only within the connection's base URL: its origin and, below that, its path.</p>
+<p>Keen's listings show feed headers and credentials as <code>[withheld]</code>. Collection still sends them.</p>
+<p>File-managed sources, and existing sources holding several feeds, keep their configured inputs.</p>
+<h2 id="rss-refused">Feeds Keen refuses</h2>
+<p>Keen refuses a feed document over 2 MiB, or one whose document type declaration defines entities or attribute defaults. That feed's run reports an error. The source's other feeds carry on.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-cloudwatch.html" rel="prev">← Previous: Amazon CloudWatch Logs</a><a href="administrator-imap.html" rel="next">Next: IMAP mail →</a></nav>
+</main>
+</div>
+</body>
+</html>

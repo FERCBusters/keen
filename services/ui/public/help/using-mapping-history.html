@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Map evidence already collected - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<div class="chapter-pages">
+<a href="using-mapping-values.html">What each source records</a>
+<a href="using-mapping-editor.html">The mapping editor</a>
+<a href="using-mapping-publish.html">Check and publish</a>
+<a aria-current="page" href="using-mapping-history.html">Map evidence already collected</a>
+<a href="using-mapping-from-event.html">Create a mapping from an event</a>
+</div>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#6-apply-rules-to-existing-evidence">Apply a rule to existing evidence</a>
+<a href="#mapping-maintenance">What the job changes</a>
+<a href="#mapping-remap">Remap a wider range</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Map evidence already collected</h1>
+<p class="edition">Chapter 4 of 18 · page 5 of 6</p>
+<!-- content -->
+<p>Rules change, and evidence already collected should follow. Saving a rule and mapping old evidence are separate events.</p>
+<h2 id="6-apply-rules-to-existing-evidence">Apply a rule to existing evidence</h2>
+<p>In the rule editor, <strong>Apply this rule to previously collected evidence in the background</strong> is selected by default. Review it before saving.</p>
+<p>The background job reports its own status. You can also run <strong>Apply saved rule to past evidence</strong> on a saved rule at any time.</p>
+<h2 id="mapping-maintenance">What the job changes</h2>
+<p><strong>Apply saved rule to past evidence</strong> reconciles the automatic mappings this rule owns:</p>
+<ul>
+<li>it adds matching controls,</li>
+<li>and it removes links to controls you removed from the rule, including links on events that no longer match.</li>
+</ul>
+<p>It leaves these untouched:</p>
+<ul>
+<li>manual and imported mappings,</li>
+<li>links still supported by another active rule,</li>
+<li>and older mappings whose rule ownership is uncertain.</li>
+</ul>
+<p>When the job finishes, reopen an event to review its controls.</p>
+<h2 id="mapping-remap">Remap a wider range</h2>
+<p><strong>Admin → Sources &amp; evidence mapping → Evidence mapping → Remap old events</strong> is the broader tool. It filters by date, limit, source, system, action and outcome.</p>
+<ul>
+<li>By default it processes events with no mappings.</li>
+<li><strong>Include already-mapped events</strong> adds new rule-based mappings to events already linked elsewhere.</li>
+</ul>
+<p>Adding mappings is a different operation from removing stale ones. Begin with a bounded range, and inspect the results.</p>
+<details class="more"><summary>Going deeper: version conflicts and revision history</summary>
+<p>If another administrator saved a newer configuration, reload it and reconcile the two versions before saving.</p>
+<p><strong>Restore this rule's revision</strong> is available for a saved rule. Its history:</p>
+<ul>
+<li>starts at revision 1 for that rule, and ignores edits to other rules,</li>
+<li>changes only the selected rule, and keeps collection settings and other rules,</li>
+<li>does not remap historical evidence.</li>
+</ul>
+<p>Deleting a definition keeps its historical mappings.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-mapping-publish.html" rel="prev">← Previous: Check and publish</a><a href="using-mapping-from-event.html" rel="next">Next: Create a mapping from an event →</a></nav>
+</main>
+</div>
+</body>
+</html>

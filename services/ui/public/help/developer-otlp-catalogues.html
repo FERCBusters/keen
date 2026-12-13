@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Published catalogues - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<div class="chapter-pages">
+<a href="developer-otlp-receiver.html">The receiver</a>
+<a aria-current="page" href="developer-otlp-catalogues.html">Published catalogues</a>
+<a href="developer-otlp-tests.html">Test ingestion</a>
+</div>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#ueu-catalogues">Published catalogues</a>
+<a href="#builtin-catalogue">The built-in catalogue</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Published catalogues</h1>
+<p class="edition">Chapter 5 of 6 · page 3 of 4</p>
+<!-- content -->
+<h2 id="ueu-catalogues">Published catalogues</h2>
+<p>Keen publishes every UEU catalogue it holds to signed-in accounts. The vocabulary can then be reviewed or adopted outside Keen.</p>
+<dl class="terms">
+<dt><code>GET /api/v1/ueu/catalogues</code></dt><dd>Lists each catalogue's ID, version, description, origin (<code>built-in</code>, or <code>deployment</code> for files in <code>KEEN_UEU_CATALOGUE_DIR</code>), event-type count, size, and the SHA-256 of its file.</dd>
+<dt><code>GET /api/v1/ueu/catalogues/{id}/{version}</code></dt><dd>Returns the file as a JSON download, byte for byte as Keen loaded it, so the listed hash identifies it.</dd>
+</dl>
+<p><code>app/services/ueu_catalogues.py</code> serves both from the catalogue loader. <code>test_ueu_catalogues.py</code> covers the listing, the download and the session requirement.</p>
+<h2 id="builtin-catalogue">The built-in catalogue</h2>
+<p>The built-in catalogue, <code>keen@2026.10</code>, defines these event types:</p>
+<table><thead><tr><th>Event type</th><th>Class</th><th>Object type</th></tr></thead><tbody><tr><td><code>endpoint.disk_encryption.observed</code></td><td>observation</td><td><code>disk_encryption</code></td></tr><tr><td><code>endpoint.screen_lock.observed</code></td><td>observation</td><td><code>screen_lock</code></td></tr><tr><td><code>endpoint.antivirus.observed</code></td><td>observation</td><td><code>antivirus</code></td></tr><tr><td><code>endpoint.firewall.observed</code></td><td>observation</td><td><code>firewall</code></td></tr><tr><td><code>endpoint.automatic_updates.observed</code></td><td>observation</td><td><code>automatic_updates</code></td></tr><tr><td><code>endpoint.session_inventory.observed</code></td><td>observation</td><td><code>session_inventory</code></td></tr><tr><td><code>software.package.changed</code></td><td>event</td><td><code>package</code></td></tr><tr><td><code>user.authenticated</code></td><td>event</td><td><code>account</code></td></tr><tr><td><code>privileged.action.completed</code></td><td>event</td><td><code>command</code></td></tr><tr><td><code>access.denied</code></td><td>event</td><td><code>resource</code></td></tr><tr><td><code>security.alert.generated</code></td><td>event</td><td><code>alert</code></td></tr><tr><td><code>log.line.collected</code></td><td>event</td><td><code>log_line</code></td></tr><tr><td><code>evidence.collection.completed</code></td><td>event</td><td><code>collection</code></td></tr><tr><td><code>evidence.records.discarded</code></td><td>event</td><td><code>queue</code></td></tr></tbody></table>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-otlp-receiver.html" rel="prev">← Previous: The receiver</a><a href="developer-otlp-tests.html" rel="next">Next: Test ingestion →</a></nav>
+</main>
+</div>
+</body>
+</html>

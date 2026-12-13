@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>How Keen chat is limited - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<div class="chapter-pages">
+<a href="administrator-mcp.html">Turn on MCP</a>
+<a href="administrator-mcp-access.html">How MCP connections are limited</a>
+<a href="administrator-mcp-changes.html">Let connections make changes</a>
+<a href="administrator-chat.html">Turn on Keen chat</a>
+<a aria-current="page" href="administrator-chat-limits.html">How Keen chat is limited</a>
+</div>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#chat-token">The assistant's access</a>
+<a href="#chat-approval">Which calls need approval</a>
+<a href="#chat-limits">Size and usage limits</a>
+<a href="#chat-review">Conversations and review</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>How Keen chat is limited</h1>
+<p class="edition">Chapter 3 of 14 · page 6 of 6</p>
+<!-- content -->
+<p>Keen chat acts as the person, through the same MCP tools and limits as any app. This page lists what bounds it.</p>
+<h2 id="chat-token">The assistant's access</h2>
+<p>For each turn, Keen issues a fifteen-minute MCP access token for the person's chat grant. It calls its own MCP endpoint with that token, inside Keen, and removes it when the turn ends. The browser never holds it.</p>
+<p>The grant carries the scopes the account could grant an app: read scopes and, with writes on, change scopes. It never carries <code>rules.write</code>, so the mapping-rule tools are not offered.</p>
+<p>Each request is narrowed to those scopes and the account's current permissions. It reaches only the tools' routes, and counts against the connection's allowance, as for any app.</p>
+<p>The grant is not listed under <strong>Account → Settings → Security</strong>. Its client cannot be used through Keen's OAuth endpoints.</p>
+<h2 id="chat-approval">Which calls need approval</h2>
+<p>Keen decides from the tool alone:</p>
+<ul>
+<li>The reading tools, an import's preview and reading an uploaded file run at once.</li>
+<li>Every other call is stored with its arguments. It is made exactly as shown, and only when the person approves it.</li>
+</ul>
+<p>Nothing the model, a record or a file says can change that or add a tool. The model has no way to make Keen send a request anywhere but this Keen.</p>
+<h2 id="chat-limits">Size and usage limits</h2>
+<ul>
+<li>Each turn asks the model at most six times, with at most eight tool calls each, and stops after five minutes.</li>
+<li>Keen reads the model's answers through the same boundary as its collectors: a 16 MiB limit, one deadline, and no redirects or proxies. Answers are shown as plain text.</li>
+<li>A message holds at most 8,000 characters.</li>
+</ul>
+<table><thead><tr><th>Setting</th><th>Default</th><th>What it bounds</th></tr></thead><tbody>
+<tr><td><code>KEEN_CHAT_CONTEXT_CHARS</code></td><td>100,000</td><td>The conversation text sent with each request. A turn reads at most half of it from tools. Lower it for a model with a small context window.</td></tr>
+<tr><td><code>KEEN_CHAT_MAX_OUTPUT_TOKENS</code></td><td>4,096</td><td>The most the model may write in one answer. For a model that thinks before answering, its thinking counts too, so raise it if answers are cut short.</td></tr>
+<tr><td><code>KEEN_CHAT_TEMPERATURE</code></td><td>empty</td><td>The sampling temperature, from 0 to 2. Keen sends none unless it is set, because some models, such as recent Claude models, refuse any value but their default.</td></tr>
+<tr><td><code>KEEN_CHAT_MESSAGES_PER_DAY</code></td><td>200</td><td>Each person's messages a day.</td></tr>
+<tr><td><code>KEEN_CHAT_TOKENS_PER_DAY</code></td><td>2,000,000</td><td>Each person's tokens a day, as the model reports them.</td></tr>
+</tbody></table>
+<h2 id="chat-review">Conversations and review</h2>
+<p>Only a conversation's owner continues or deletes it.</p>
+<p>Administrators can read everyone's conversations, read only, under <strong>Everyone's conversations</strong> on the Chat page. They see the changes proposed and their results, to review what an assistant did. This works while chat is switched off too. The audit trail records each conversation an administrator opens.</p>
+<p>Uploaded files are kept in the database for a day at most, and are never served back.</p>
+<p><strong>Administration → Retention</strong> sets how long conversations are kept after their last message.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-chat.html" rel="prev">← Previous: Turn on Keen chat</a><a href="administrator-frameworks.html" rel="next">Next: Frameworks and the risk library →</a></nav>
+</main>
+</div>
+</body>
+</html>

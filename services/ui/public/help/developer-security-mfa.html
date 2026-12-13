@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Local MFA and security email - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<div class="chapter-pages">
+<a href="developer-security-oidc.html">OIDC, hosting and CSRF</a>
+<a aria-current="page" href="developer-security-mfa.html">Local MFA and security email</a>
+</div>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#local-mfa-design">Local MFA authentication boundary</a>
+<a href="#pending-challenge">The pending challenge</a>
+<a href="#mfa-sessions">Sessions and audit</a>
+<a href="#security-email-outbox">Security email outbox</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Local MFA and security email</h1>
+<p class="edition">Chapter 2 of 6 · page 3 of 3</p>
+<!-- content -->
+<h2 id="local-mfa-design">Local MFA authentication boundary</h2>
+<p class="lead">Password verification never produces a session on its own when MFA is enrolled or required. It produces a short-lived pending challenge. Only a verified second factor turns that into an application session.</p>
+<h2 id="pending-challenge">The pending challenge</h2>
+<p>The pending challenge lasts five minutes, and is opaque.</p>
+<ul>
+<li>The browser receives an HttpOnly, SameSite=Strict cookie.</li>
+<li>The database stores the token hash, user, purpose, stage, credential-version snapshot, password-hash digest and expiry.</li>
+<li>It never enters the application-session namespace. It cannot authorise API access or WebSocket handshakes.</li>
+<li>Successful verification consumes it, before a fresh local session is issued.</li>
+</ul>
+<h2 id="mfa-sessions">Sessions and audit</h2>
+<p>Sessions carry the user's MFA version and verification state.</p>
+<ul>
+<li>Factor changes invalidate older local sessions at subsequent authentication checks.</li>
+<li>A password change or reset ends every session, SSO ones included, through the account's session version.</li>
+<li>Account and operator changes write MFA audit entries, without storing submitted codes or secrets.</li>
+</ul>
+<details class="more"><summary>Going deeper: factor management</summary>
+<ul>
+<li>Factor management starts with fresh password verification, and an existing factor when enrolled.</li>
+<li>All MFA POSTs enforce the configured exact Origin.</li>
+<li>Verification rate limits fail closed when Valkey is unavailable.</li>
+<li>Database row locks serialise factor changes and recovery-code consumption, per user.</li>
+<li>TOTP verification accepts a narrow clock window, and rejects a previously accepted time step.</li>
+</ul>
+</details>
+<details class="more"><summary>Going deeper: WebAuthn</summary>
+<p>WebAuthn registration and authentication use the maintained Python webauthn verifier. It checks challenge, RP ID, origin, user presence, signatures and counters. It rejects cross-origin ceremonies and mismatched user handles.</p>
+<p>User verification is preferred. The local password supplies the first factor, and a security key without a biometric or PIN can supply the second.</p>
+<p>Attestation is not used to restrict hardware vendors.</p>
+</details>
+<details class="more"><summary>Going deeper: storage, tests and presentation</summary>
+<p>The database stores user MFA state, encrypted TOTP secrets, WebAuthn credentials, recovery hashes and pending challenges.</p>
+<p><code>tests/test_local_mfa.py</code> exercises PostgreSQL persistence, TOTP and recovery replay, origin and expiry handling, policy, session revocation, and cryptographically signed WebAuthn ceremonies. Hardware and browser interoperability belongs in deployment acceptance testing.</p>
+<p>MFA presentation selects a registered key by default, and remembers a successful normal factor per account and browser.</p>
+<ul>
+<li>Verification completion finishes a login automatically.</li>
+<li>Management ceremonies stay on the security settings screen.</li>
+<li>Enrolment requires explicit recovery-code acknowledgement.</li>
+<li>Recovery codes are never remembered as the preferred method.</li>
+</ul>
+</details>
+<h2 id="security-email-outbox">Security email outbox</h2>
+<p>Security notifications use a unique user/IP history, and a database outbox.</p>
+<ul>
+<li>Successful local and native SSO session issuance records the canonical client IP, using an atomic <code>INSERT ON CONFLICT</code>.</li>
+<li>Account mutations enqueue their change alert in the same transaction.</li>
+<li>Celery beat schedules <code>security_notifications_task</code>.</li>
+<li>Workers claim due rows using <code>FOR UPDATE SKIP LOCKED</code>, and record delivery or bounded retry state.</li>
+<li>They avoid logging SMTP exception messages.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-security-oidc.html" rel="prev">← Previous: OIDC, hosting and CSRF</a><a href="developer-frameworks-rules.html" rel="next">Next: Frameworks, rules and field conditions →</a></nav>
+</main>
+</div>
+</body>
+</html>

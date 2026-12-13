@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Request records - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<div class="chapter-pages">
+<a href="administrator-evidence-storage.html">Evidence storage and integrity</a>
+<a href="administrator-retention-policy.html">Evidence retention</a>
+<a href="administrator-retention-overrides.html">Retention overrides</a>
+<a href="administrator-purge.html">Purge all collected evidence</a>
+<a href="administrator-audit-trail.html">The audit trail</a>
+<a aria-current="page" href="administrator-audit-requests.html">Request records</a>
+</div>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#audit-trail-sign-ins">Sign-in attempts</a>
+<a href="#requests-recorded">What is recorded</a>
+<a href="#requests-retention">How long records are kept</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Request records</h1>
+<p class="edition">Chapter 13 of 14 · page 7 of 7</p>
+<!-- content -->
+<p>The <strong>Requests</strong> tab of the audit trail shows each request's time, username, HTTP method, path and query string, response status, duration in milliseconds, client IP address and user agent.</p>
+<p>Filter by username, part of the path or method, then choose <strong>Apply</strong>. Pagination reaches earlier records.</p>
+<h2 id="audit-trail-sign-ins">Sign-in attempts</h2>
+<p>Each sign-in attempt also records a row with the path <code>/action/sign-in</code>. It gives the method (local, LDAP or the SSO provider) and the outcome: <code>failed</code>, <code>mfa-required</code> or <code>signed-in</code>.</p>
+<p>A failed attempt names the account only when its username matches an existing account. A password typed into the username field is therefore never stored.</p>
+<p>Second-factor steps appear under <code>/v1/auth/mfa/</code>.</p>
+<h2 id="requests-recorded">What is recorded</h2>
+<ul>
+<li>Routine polls are not recorded. Nor are reads of the public status, sign-in methods and agent server-key documents.</li>
+<li>A request without a sign-in or a verified machine credential, whatever its status, is recorded at most 60 times a minute for each client address, or for each /64 network of IPv6 addresses. That covers refusals, and requests with no credential, such as signing out. Such requests go unrecorded while Valkey is unavailable.</li>
+<li>Each request whose agent key, webhook secret, measure signature or enrolment credential verified is recorded. Accepted webhook deliveries are an example.</li>
+</ul>
+<h2 id="requests-retention">How long records are kept</h2>
+<p>Request and action records are deleted once they are older than <code>KEEN_AUDIT_LOG_RETENTION_DAYS</code>, which is 400 days by default. The worker removes them each night from 01:50 UTC.</p>
+<p>Set it to 0 to keep them indefinitely. Archive the records elsewhere if you must keep them longer than the setting.</p>
+<p>Entity changelog entries are kept.</p>
+<details class="more"><summary>Going deeper: reading methods and status codes</summary>
+<ul>
+<li>GET usually retrieves information. POST, PUT, PATCH and DELETE commonly submit changes.</li>
+<li>A 2xx status is a successful response. A 4xx status is a rejected or invalid request. A 5xx status is a server-side failure.</li>
+<li>One operation in the interface may make several requests.</li>
+<li>A successful response may acknowledge a background job that carries on separately.</li>
+</ul>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-audit-trail.html" rel="prev">← Previous: The audit trail</a><a href="administrator-maintenance.html" rel="next">Next: Upgrades, backups and diagnosis →</a></nav>
+</main>
+</div>
+</body>
+</html>

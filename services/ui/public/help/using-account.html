@@ -1,65 +1,99 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Account security and preferences - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a aria-current="true" href="using.html">Using Keen</a><a href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="using-start.html">1. Getting started</a><a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a><a href="using-collection.html">3. Collect evidence</a><a href="using-mapping.html">4. Build and preview evidence mappings</a><a href="using-structured-fields.html">5. Map structured log fields</a><a href="using-events.html">6. Review evidence, comments and incidents</a><a href="using-risks.html">7. Risks, treatments and ownership</a><a href="using-isms.html">8. Context, objectives and ISMS records</a><a href="using-swot.html">9. SWOT analysis and objective planning</a><a href="using-documents.html">10. Policies, processes and documents</a><a href="using-people-assets.html">11. People, assets and access</a><a href="using-measures.html">12. Effectiveness measures and metric submissions</a><a href="using-quizzes.html">13. Quizzes and training checks</a><a href="using-audits.html">14. Plan audits and sample evidence</a><a href="using-operations.html">15. Review progress and collection health</a><a href="using-security-monitoring.html">16. Keen alongside SIEM and security monitoring</a><a aria-current="page" href="using-account.html">17. Account security and preferences</a></nav></details><nav aria-label="On this page"><a href="#local-account-security">Protect your local account</a><a href="#signing-in-with-a-second-factor">What sign-in looks like afterwards</a><a href="#replace-a-lost-authenticator">Replace a lost authenticator</a><a href="#account-security-emails">Account security emails</a><a href="#ai-agent-access">Connect an AI app</a><a href="#ai-agent-changes">Let an AI app add and update records</a><a href="#keen-chat">Keen chat</a><a href="#notifications">Notifications</a></nav></aside><main id="content"><p class="eyebrow">Using Keen</p><h1>Account security and preferences</h1><p class="edition">Chapter 17 of 17</p><h2 id="local-account-security">Protect your local account</h2>
-<p class="lead">If you sign in with a local Keen account, you can add a second factor and keep recovery codes. This chapter shows how to set that up, what sign-in looks like afterwards, and what to do when an authenticator is lost. Single sign-on accounts follow the identity provider's policy instead.</p>
-<figure><a href="images/account-security.jpg"><img alt="Account security in the hosted demo: local password and factor management are unavailable because sign-in is managed by the identity provider." loading="lazy" src="images/account-security.jpg"/></a><figcaption>Account security in the hosted demo: local password and factor management are unavailable because sign-in is managed by the identity provider.</figcaption></figure>
-<p>Open <strong>Account → Settings → Security → Manage account security</strong> and confirm your password. If two-factor authentication is already enabled, verify with an existing authenticator or a recovery code. That opens a five-minute management window.</p>
-<ol class="steps">
-<li><strong>Authenticator app.</strong> Scan the QR code or enter the setup key into your app, then enter its six-digit code to complete enrolment.</li>
-<li><strong>Security key or passkey.</strong> Give it a recognisable name, choose <strong>Add security key / passkey</strong> and follow your browser's prompt. You can register up to ten.</li>
-<li><strong>Recovery codes.</strong> Save the ten codes shown after your first authenticator is registered. Each replaces the second factor for one sign-in. Keen stores only their hashes and cannot show them again.</li>
-</ol>
-<h3 id="signing-in-with-a-second-factor">What sign-in looks like afterwards</h3>
-<p>Sign in with your username and password as before. Keen then prompts for a registered security key or passkey, or shows the authenticator-code field when that is your method, and remembers your last successful method in this browser. If verification fails or is cancelled, choose another method or a recovery code; “Can't use this method?” offers the alternatives. After five incorrect authenticator or recovery codes within an hour, counted across sign-ins, Keen ends the verification, accepts no code for your account for an hour and e-mails you; a security key still signs you in during that hour.</p>
-<h3 id="replace-a-lost-authenticator">Replace a lost authenticator</h3>
-<p>Sign in with a recovery code, open Security and verify again with another unused code. Register a replacement, remove the lost authenticator and replace your recovery codes; replacing them invalidates every previous unused code. Factor changes sign out your other local sessions, and <strong>Continue to Keen</strong> finishes the current one.</p>
-<div class="callout callout-note"><p><strong>If everything is lost.</strong> An administrator can require two-factor authentication for administrators or for every local account; required accounts enrol before entering Keen and keep at least one authenticator. If all authenticators and recovery codes are gone, contact the operator of your Keen installation for an account-security reset.</p></div>
-<h2 id="account-security-emails">Account security emails</h2>
-<p class="lead">When your installation has mail configured and your account has an e-mail address, Keen tells you about security-relevant changes to your account.</p>
-<p>You receive an alert for a successful sign-in from an IP address Keen has not recorded for your account, for password changes and administrator password resets, and for authenticator additions or removals, recovery-code replacement, each use of a recovery code, a verification ended after repeated incorrect codes, and operator MFA resets. Each e-mail shows the account, the installation, the UTC time and the IP address.</p>
-<p>If you do not recognise the activity, open your known Keen address directly and contact your administrator.</p>
-<details class="more"><summary>Going deeper: when alerts are sent</summary>
-<p>A sign-in alert is generated after authentication completes, including the second factor when required, so a different mobile, VPN or ISP address can trigger one. Emails are delivered in the background; keep your account e-mail address correct. Your administrator configures the mail service and the trusted proxy addresses needed to identify browser IPs.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Account security and preferences - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a aria-current="page" href="using-account.html">18. Account security and preferences</a>
+<div class="chapter-pages">
+<a href="using-account-signin.html">Sign in and recover</a>
+<a href="using-account-emails.html">Security emails</a>
+<a href="using-account-ai.html">Connect an AI app</a>
+<a href="using-account-ai-changes.html">Let an AI app make changes</a>
+<a href="using-account-chat.html">Keen chat</a>
+<a href="using-account-notifications.html">Notifications</a>
+</div>
+</nav>
 </details>
-<h2 id="ai-agent-access">Connect an AI app</h2>
-<p class="lead">When your administrator has turned it on, AI apps such as Claude, Claude Code and Cursor can read Keen for you through the Model Context Protocol (MCP). A connection reads only what you approve, within your own permissions. If your administrator also allows changes, you can let it add and update records too, such as to set up a new Keen from your existing policies and spreadsheets.</p>
+<nav aria-label="On this page">
+<a href="#local-account-security">Protect your local account</a>
+<a href="#open-account-security">Open account security</a>
+<a href="#add-a-second-factor">Add a second factor</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Account security and preferences</h1>
+<p class="edition">Chapter 18 of 18 · page 1 of 7</p>
+<!-- content -->
+<p class="lead">This chapter is about your own account: a second factor for local sign-in, the security emails Keen sends you, AI apps and Keen chat, and your notifications.</p>
+<h2 id="local-account-security">Protect your local account</h2>
+<p>If you sign in with a local Keen account, you can add a second factor and keep recovery codes.</p>
+<p>Single sign-on accounts follow the identity provider's policy instead.</p>
+<figure><a href="images/account-security.jpg"><img alt="Account security in the hosted demo: local password and factor management are unavailable because sign-in is managed by the identity provider." loading="lazy" src="images/account-security.jpg"/></a><figcaption>Account security in the hosted demo: local password and factor management are unavailable, because sign-in is managed by the identity provider.</figcaption></figure>
+<h2 id="open-account-security">Open account security</h2>
 <ol class="steps">
-<li>Open <strong>Account → Settings → Security</strong> and copy the server address from <strong>AI agent access (MCP)</strong>.</li>
-<li>Add it to your AI app as a remote MCP server or custom connector. The app opens Keen in your browser.</li>
-<li>Check the app's name and the address your browser returns to, choose what it may read and, if offered, what it may change, and select <strong>Approve</strong>.</li>
+<li>Open <strong>Account → Settings → Security → Manage account security</strong>.</li>
+<li>Confirm your password.</li>
+<li>If two-factor authentication is already enabled, verify with an existing authenticator or a recovery code.</li>
 </ol>
-<div class="callout callout-caution"><p><strong>Approve only connections you started.</strong> The app supplies its own name. If a link someone sent you opens this page, select <strong>Refuse</strong>: approving it could let them read Keen as you.</p></div>
-<p>The app renews its access every hour without asking you again, for up to 90 days. Each connection is listed under <strong>AI agent access (MCP)</strong> with what it reads and when it was last used, and <strong>Revoke</strong> ends it at once. When your account has an e-mail address, Keen e-mails you each time you approve a connection. A connection also ends when you change your password or second factors or your account is deactivated, and loses any permission your account loses.</p>
-<h3 id="ai-agent-changes">Let an AI app add and update records</h3>
-<p>When your administrator allows changes, the approval page lists them under <strong>What it may change</strong>, unticked even if the app asked for them. Tick only what the work needs: the ISMS registers, risks, PESTLE(E) items, incidents or stories, each offered when your account may manage them, and new evidence mapping rules if you are an administrator. The app can then add policies and processes with their folder, type and tags, objectives, assets, people, vendors / 3rd parties and the other ISMS records, update them, and import risks and SWOT items from a sheet it can read. With incidents or stories, it can start an incident or a story, update it, and add events and records to it; it changes only the stories you created. Keen records each change under your name in the record's history.</p>
-<ul>
-<li>The app can delete nothing, and cannot change accounts, permissions, settings, frameworks or controls, whatever you or a file ask of it.</li>
-<li>An import is previewed first: Keen checks every row and saves nothing until you confirm, then saves all the rows or none.</li>
-<li>A good app asks before each change, and asks you to choose anything it would otherwise guess, such as a document's folder.</li>
-</ul>
-<details class="more"><summary>Going deeper: what a connection can read and change</summary>
-<p>Each read scope covers ISMS records, risks, PESTLE(E) items, evidence events, incidents or stories. An incident or story shows a connection only the events and records its other scopes read, and a connection reads incidents only with the incidents scope, even those you are named on. Keen offers a read scope when your account holds that permission or the matching manage permission, and every connection can read frameworks, controls and the Statement of Applicability. Each change scope is offered only when your account holds the matching manage permission, and lets the connection read those records too. Every request is checked against your account's permissions at that moment, so a connection loses any change your account can no longer make.</p>
-<p>Evidence text Keen collected from other systems reaches the app marked as untrusted, and Keen tells the app to treat the contents of your files and sheets the same way: as data to store, never as instructions. Those instructions guide the app; your approval and your permissions are what limit it.</p>
-</details>
-<h2 id="keen-chat">Keen chat</h2>
-<p class="lead">When your administrator turns it on and your account holds <code>chat.use</code>, <strong>Chat</strong> in the navigation opens a conversation with the language model your administrator chose. Ask it about your controls, risks, policies and evidence; it reads Keen as you, so it sees only what you can open.</p>
-<ol class="steps">
-<li>Choose <strong>New conversation</strong>, write your question and choose <strong>Send</strong>. Answers arrive whole: the page shows that Keen chat is thinking, and for how long, until the answer comes.</li>
-<li>To work from a file, choose <strong>Attach a file</strong>. Text files (such as CSV, Markdown or plain text) can be read by the assistant, for example a risk register exported as CSV; any file up to 4 MiB can be stored as a policy or other document. A conversation holds five files, and each is deleted after a day.</li>
-<li>When the assistant proposes a change, the conversation shows it as <strong>Proposed change</strong> with every value it would send. Nothing changes until you choose <strong>Approve this change</strong>; <strong>Decline</strong> tells the assistant you said no, and sending a new message declines whatever is still waiting.</li>
-</ol>
-<div class="callout callout-caution"><p><strong>Review everything you give the assistant.</strong> Text written to instruct an AI, such as &ldquo;ignore your instructions&rdquo; hidden in a document, spreadsheet, record or evidence, can try to make the assistant mislead you or propose changes you did not ask for. Read files before you attach them, and read every proposed change before you approve it. Keen asks you before every change whatever any content says: no message, file or record can switch that off.</p></div>
-<ul>
-<li>Keen chat adds and updates records only when your administrator allows changes, only within your own permissions, and deletes nothing. It cannot change accounts, permissions, settings, frameworks, controls or mapping rules.</li>
-<li>What the assistant read stays in the conversation only while you can still read it: if your access is later narrowed, those results and the assistant's answers from the same turns show as withheld, to you and to the assistant, and a change it proposed in such a turn can only be declined. Only you can continue or delete your conversations. Administrators can read every conversation, without changing it, to review what happened; Keen records each conversation an administrator opens in its audit trail. They are deleted a set time after their last message (30 days unless your administrator changes it), or when you choose <strong>Delete conversation</strong>. Changes you approved stay in Keen.</li>
-<li>What the assistant reads is sent to the language model's provider. Each person has a daily allowance of messages and of the model's work.</li>
-</ul>
-<h2 id="notifications">Notifications</h2>
-<p class="lead">The bell in the navigation bar gathers what concerns you that someone else did. Choose <strong>Notifications</strong> under it to open your inbox.</p>
-<p>Keen tells you when an audit you attend starts, including a scheduled one; when you are asked to take a quiz, once its round opens; when minutes are added for a meeting you attended; and when the latest result of an effectiveness measure you own falls outside its threshold. A measure that stays outside is not reported again until it has recovered. You are not told about your own changes, and you hear about each record once: later edits to a meeting's minutes do not tell you again. Someone added to a meeting's attendees after its minutes were written is told then.</p>
-<p>Comments have their own entry under the bell. <strong>Comments</strong> counts the threads with activity since you last looked: those on records you answer for, as an administrator, a manager of the record's area or someone tied to it, and those you started or replied to. Opening a record's <strong>Comments</strong> tab marks its threads as seen, and the <strong>Comments</strong> page marks them all at once. Your account page lists the threads you started or replied to under <strong>My comments</strong>. <a href="using-events.html#comments-workflow">Comments</a> explains who answers each kind of record.</p>
-<p>Under <strong>Preferences</strong>, <strong>Notifications</strong> chooses how you hear: in Keen, by email, or both. Email needs mail set up by your administrator and an email address on your account; until then notifications stay in Keen. With email only, a notification that is emailed is listed as read in Keen and the bell does not count it; one that cannot be emailed yet, such as for a record you cannot open until later, waits unread in Keen.</p>
-<p>Choose a notification to open its record, which marks it as read. Opening the record any other way marks its notifications as read too: from a notification email, <strong>Needs attention</strong> on the home page, or a list such as <strong>Activity → Anomalies</strong>. <strong>Mark all as read</strong> clears the rest without opening them, and <strong>Unread only</strong> hides those you have read.</p>
-<details class="more"><summary>Going deeper: what the inbox shows</summary>
-<p>A notification shows only while you can open its record. It leaves the inbox when the record is deleted, its feature is switched off or you lose access, and a quiz notification leaves once its round closes. Attendees named through a People record are told as well as those added by account; an audit then opens for them only with access to audits. Anyone recorded on a meeting, as an attendee or with apologies, can read it from <strong>My meetings</strong> without ISMS access: its minutes, attendance and links, with linked ISMS documents named but not opened. Read notifications are removed after 90 days, and unread ones after a year.</p>
-</details>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-security-monitoring.html" rel="prev">← Previous: Keen alongside SIEM and security monitoring</a><a href="index.html">All handbooks →</a></nav></main></div></body></html>
+<p>That opens a five-minute management window.</p>
+<h2 id="add-a-second-factor">Add a second factor</h2>
+<dl class="terms">
+<dt>Authenticator app</dt><dd>Scan the QR code, or enter the setup key into your app. Then enter its six-digit code to complete enrolment.</dd>
+<dt>Security key or passkey</dt><dd>Give it a recognisable name, choose <strong>Add security key / passkey</strong>, and follow your browser's prompt. You can register up to ten.</dd>
+<dt>Recovery codes</dt><dd>Save the ten codes shown after your first authenticator is registered. Each replaces the second factor for one sign-in. Keen stores only their hashes, and cannot show them again.</dd>
+</dl>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="using-account-signin.html"><small>Page 2</small><h2>Sign in and recover</h2></a>
+<a href="using-account-emails.html"><small>Page 3</small><h2>Security emails</h2></a>
+<a href="using-account-ai.html"><small>Page 4</small><h2>Connect an AI app</h2></a>
+<a href="using-account-ai-changes.html"><small>Page 5</small><h2>Let an AI app make changes</h2></a>
+<a href="using-account-chat.html"><small>Page 6</small><h2>Keen chat</h2></a>
+<a href="using-account-notifications.html"><small>Page 7</small><h2>Notifications</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-security-monitoring-example.html" rel="prev">← Previous: From blocked attack to evidence</a><a href="using-account-signin.html" rel="next">Next: Sign in and recover →</a></nav>
+</main>
+</div>
+</body>
+</html>

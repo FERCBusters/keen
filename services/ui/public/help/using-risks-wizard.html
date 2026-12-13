@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Add a risk with the wizard - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<div class="chapter-pages">
+<a aria-current="page" href="using-risks-wizard.html">Add a risk with the wizard</a>
+<a href="using-risks-rating.html">Rate and treat a risk</a>
+<a href="using-risks-dashboard.html">The Risks dashboard</a>
+<a href="using-risks-library.html">The risk library</a>
+<a href="using-risks-mitigator.html">The Mitigator</a>
+<a href="using-risks-ownership.html">Ownership by role</a>
+</div>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#risk-assessment">Assess a risk through to treatment</a>
+<a href="#risk-wizard-creates">The wizard creates what it needs</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Add a risk with the wizard</h1>
+<p class="edition">Chapter 8 of 18 · page 2 of 7</p>
+<!-- content -->
+<p><strong>Risks → Add a risk</strong> opens the wizard.</p>
+<p>It asks for the kind of risk first. Then it shows only the questions that kind needs, one step at a time. Each step says what it needs and why. Nothing is saved until the last step.</p>
+<h2 id="risk-assessment">Assess a risk through to treatment</h2>
+<ol class="steps">
+<li>Open <strong>Risks → Add a risk</strong>, or choose <strong>Use template</strong> in the library. Choose the kind of risk: a simple risk, a CIA risk, or a PESTLE(E) item.</li>
+<li>Pick the asset, or type a new one with its category and subcategory. A PESTLE(E) item names no asset, and skips this step.</li>
+<li>Choose the people, vendors / 3rd parties and assets the risk affects. Or type a name to add a new person or vendor / 3rd party. This step can be skipped and completed later.</li>
+<li>Give the risk a short name. Describe what could happen, and its business consequence. “Cyber risk” on its own names a topic: say what could happen to what.
+<ul>
+<li>For a CIA risk, tick the security properties it affects.</li>
+<li>For a PESTLE(E) item, choose its type, lens and overall relevance.</li>
+</ul></li>
+<li>Rate likelihood and impact today, then after the intended treatment, using the words beside each scale. Name the owner, and record the treatment strategy, status, plan and due date. A PESTLE(E) item has no likelihood or impact, and skips this step.</li>
+<li>Tick the controls that reduce the risk. Suggested controls from the Mitigator or a template are pre-ticked and labelled. Out-of-scope controls are labelled too. For a PESTLE(E) item, tick the controls it bears on, and choose how relevant it is to each.</li>
+<li>Where the framework has clauses, tick the clauses the risk relates to. A PESTLE(E) item rates its relevance to each. This step can be skipped.</li>
+<li>Check the summary. Use <strong>Change</strong> beside anything to go back to its step, and save. Keen says what else it created for you, and offers to open the risk or add another.</li>
+</ol>
+<h2 id="risk-wizard-creates">The wizard creates what it needs</h2>
+<p>You never leave the wizard to add a prerequisite:</p>
+<ul>
+<li>Type an asset name that does not exist, and it is added under the category and subcategory you give.</li>
+<li>Type the name of someone affected who is not recorded, and it becomes a new person or vendor / 3rd party. You complete their details later.</li>
+</ul>
+<p>Existing assets, people and vendors / 3rd parties are offered as you type.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-risks.html" rel="prev">← Previous: Risks, treatments and ownership</a><a href="using-risks-rating.html" rel="next">Next: Rate and treat a risk →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Client addresses behind proxies - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<div class="chapter-pages">
+<a href="administrator-permissions.html">How permissions work</a>
+<a href="administrator-permission-reference.html">Permission reference</a>
+<a href="administrator-starting-groups.html">Starting groups</a>
+<a href="administrator-mfa.html">Two-factor authentication</a>
+<a href="administrator-mfa-recovery.html">Recover a locked-out account</a>
+<a href="administrator-sso-ldap.html">SSO email addresses and linking</a>
+<a href="administrator-ldap.html">LDAP directory sign-in</a>
+<a href="administrator-security-email.html">Security email</a>
+<a href="administrator-security-email-delivery.html">Security email delivery</a>
+<a aria-current="page" href="administrator-client-ip.html">Client addresses behind proxies</a>
+</div>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Client addresses behind proxies</h1>
+<p class="edition">Chapter 2 of 14 · page 11 of 11</p>
+<!-- content -->
+<p>Keen records each client's address for security email, the audit trail and rate limits. Behind a reverse proxy, it needs to know which hops to trust.</p>
+<h2 id="security-notification-ip">List your proxies</h2>
+<p>Set <code>KEEN_SECURITY_TRUSTED_PROXY_CIDRS</code> to the addresses or CIDRs of your real reverse proxies. Include the UI's nginx hop where there is one.</p>
+<ul>
+<li><strong>With the supplied Compose file</strong>, an empty value trusts the keen-ui container and the network gateway. Connections to the host's published port arrive through the gateway, for example from a TLS proxy on the same host.</li>
+<li><strong>Without Compose</strong>, an empty value makes Keen use the socket address. Behind a proxy that is the proxy itself, so every client shares one sign-in allowance.</li>
+</ul>
+<p>Before you rely on unfamiliar-address alerts:</p>
+<ul>
+<li>configure the real proxy chain</li>
+<li>trust only the hops you run</li>
+<li>block direct access to the API</li>
+</ul>
+<div class="callout callout-note"><p>The Compose gateway admits every process on the Docker host. That is why remote-user identity headers are accepted only from the proxies in a separate list, <code>KEEN_REMOTE_USER_TRUSTED_CIDRS</code>.</p></div>
+<details class="more"><summary>Going deeper: how the client address is chosen</summary>
+<p>Keen reads <code>X-Forwarded-For</code> from right to left while each hop is trusted. It stops at the first address it does not trust.</p>
+<p>Proxies must append the peer that actually connected, or overwrite the header at the public edge. Avoid broad trusted ranges that include untrusted clients.</p>
+<p>If Uvicorn rewrites client addresses, either run it with <code>--no-proxy-headers</code> and let Keen make this check, or give Uvicorn an equally strict trusted-proxy list.</p>
+</details>
+<details class="more"><summary>Going deeper: the address history behind alerts</summary>
+<p>The history starts when the feature is deployed. Each account's first recorded address therefore sends one alert, once mail is configured.</p>
+<p>Addresses are normalised, including IPv4-mapped IPv6. Concurrent sign-ins from one account and address queue one alert. Known addresses are kept until the account is deleted.</p>
+<p>VPNs and network changes can rightly trigger alerts.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-security-email-delivery.html" rel="prev">← Previous: Security email delivery</a><a href="administrator-ai.html" rel="next">Next: AI apps and Keen chat →</a></nav>
+</main>
+</div>
+</body>
+</html>

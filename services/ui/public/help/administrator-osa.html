@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Open Security Architecture catalogues - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<div class="chapter-pages">
+<a href="administrator-framework-editor.html">Edit frameworks and controls</a>
+<a href="administrator-risk-library.html">The risk library</a>
+<a aria-current="page" href="administrator-osa.html">Open Security Architecture catalogues</a>
+</div>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#framework-catalogue-provenance">How OSA catalogues are named</a>
+<a href="#osa-starting-state">On a fresh installation</a>
+<a href="#osa-upgrades">When an upgrade brings a newer snapshot</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Open Security Architecture catalogues</h1>
+<p class="edition">Chapter 4 of 14 · page 4 of 4</p>
+<!-- content -->
+<p>Of Keen's 102 frameworks, 96 come from an offline snapshot of <a href="https://www.opensecurityarchitecture.org/">Open Security Architecture (OSA)</a>, dated 12 November 2026.</p>
+<p>The other six are Keen's own:</p>
+<ul>
+<li>Keen Assurance</li>
+<li>UK Digital Verification Services Trust Framework</li>
+<li>Cyber Essentials</li>
+<li>Risk Ledger</li>
+<li>ISO 9001:2015, including Amendment 1:2024</li>
+<li>ISO 9001:2026</li>
+</ul>
+<h2 id="framework-catalogue-provenance">How OSA catalogues are named</h2>
+<p>OSA machine names and clause references match OSA's API, for example <code>iso_27001_2022</code>, <code>soc2_tsc</code> and <code>hipaa_sr</code>. The HIPAA catalogue covers the Security Rule.</p>
+<p>ISO/IEC 27001, ISO/IEC 27002, BIO2 and ANSSI controls keep the standards' own titles, where OSA now publishes short descriptions of its own.</p>
+<h2 id="osa-starting-state">On a fresh installation</h2>
+<p>Only Keen Assurance is enabled. The imported frameworks start disabled.</p>
+<p>Their details and nodes stay editable. You can add local controls, or create new frameworks. A control's page shows its source details and the related-control crosswalk.</p>
+<h2 id="osa-upgrades">When an upgrade brings a newer snapshot</h2>
+<p>The upgrade updates these catalogues in place.</p>
+<ul>
+<li>A control OSA still publishes keeps its scope decision, tags, evidence and links, and takes OSA's current NIST mapping. A description you wrote, or a title you changed, stays yours.</li>
+<li>A control OSA has stopped publishing is removed when nothing depends on it.</li>
+<li>Otherwise it is kept, and its page says OSA no longer publishes it. Move what depends on it to a current control, then delete it in the framework editor.</li>
+</ul>
+<details class="more"><summary>Going deeper: licences and cross-framework links</summary>
+<p>OSA's data and Keen's adaptation of the catalogues are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, separately from Keen's software licence.</p>
+<p>Control details keep source references, coverage estimates, rationale and gaps. The catalogues carry OSA's descriptions and assessments of the requirements. Follow the upstream links for the authoritative text and usage rights.</p>
+<p>Keen derives related-control links between frameworks through shared NIST SP 800-53 references:</p>
+<ul>
+<li>Directly mapped evidence appears under related controls without duplicating events.</li>
+<li>Each event counts once for each control.</li>
+<li>Inheritance is one hop. Inherited evidence does not pass on any further.</li>
+</ul>
+<p>Shared references guide an assessment of the overlap. Review the linked requirements and evidence for your own decisions. Keen's own reviewed links between its frameworks are attributed separately.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-risk-library.html" rel="prev">← Previous: The risk library</a><a href="administrator-sources.html" rel="next">Next: Sources and collection →</a></nav>
+</main>
+</div>
+</body>
+</html>

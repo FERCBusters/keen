@@ -104,7 +104,7 @@ test('admin help follows the selected pane and mapping tab', async (t) => {
   ui.document.querySelector('section').id = 'pane-features';
   assert.equal(
     ui.api.resolveHelp(trigger).url,
-    '/help/administrator-deployment.html#installation-features',
+    '/help/administrator-features.html#installation-features',
   );
 });
 
@@ -185,19 +185,22 @@ test('page help follows the page and the active tab', async (t) => {
     }
     return ui.api.resolveHelp(trigger);
   };
-  assert.equal(select('timelineTab').url, '/help/using-events.html#stories');
+  assert.equal(select('timelineTab').url, '/help/using-stories.html#stories');
   assert.equal(select('flowTab').title, 'Story flow chart');
-  assert.equal(select('flowTab').url, '/help/using-events.html#build-the-story');
+  assert.equal(select('flowTab').url, '/help/using-stories-build.html#build-the-story');
   assert.equal(select('frameworkTab').title, 'Story controls and clauses');
-  assert.equal(select('frameworkTab').url, '/help/using-events.html#story-controls-and-clauses');
-  assert.equal(select('commentsTab').url, '/help/using-events.html#comments-and-incidents');
+  assert.equal(
+    select('frameworkTab').url,
+    '/help/using-stories-build.html#story-controls-and-clauses',
+  );
+  assert.equal(select('commentsTab').url, '/help/using-comments.html#comments-and-incidents');
   assert.equal(
     select('changelogTab').url,
     '/help/administrator-audit-trail.html#audit-trail-entity-changes',
   );
   // Tabs that are not a subject of their own keep the page topic.
   ui.document.getElementById('timelineTab').id = 'detailsTab';
-  assert.equal(select('detailsTab').url, '/help/using-events.html#stories');
+  assert.equal(select('detailsTab').url, '/help/using-stories.html#stories');
   // Other pages: ISMS tabs, recurring visualisation tabs and the account security tab.
   const cases = [
     ['isms', 'documentsTab', '/help/using-documents.html'],
@@ -206,25 +209,33 @@ test('page help follows the page and the active tab', async (t) => {
     ['isms', 'overviewTab', '/help/using-isms.html'],
     ['events', 'eventsVisualisationsTab', '/help/using-operations.html#visualisation-tabs'],
     ['events', 'eventsRegisterTab', '/help/using-events.html'],
-    ['source', 'sourceInsightsTab', '/help/using-events.html#source-insights'],
+    ['source', 'sourceInsightsTab', '/help/using-events-sources.html#source-insights'],
     ['source', 'sourceEventsTab', '/help/using-events.html'],
     ['risks', 'riskVisualisationsTab', '/help/using-operations.html#visualisation-tabs'],
     ['account', 'security-tab', '/help/using-account.html#local-account-security'],
     ['account', 'preferences-tab', '/help/using-account.html'],
-    ['pestle', 'pestleItemsTab', '/help/using-isms.html#context'],
-    ['comments', 'none', '/help/using-events.html#comments-and-incidents'],
+    ['pestle', 'pestleItemsTab', '/help/using-isms-context.html#context'],
+    ['comments', 'none', '/help/using-comments.html#comments-and-incidents'],
     ['isms-document', 'documentDetailsTab', '/help/using-documents.html'],
-    ['soa', 'soaControlsTab', '/help/using-frameworks.html#4-controls-clauses-and-applicability'],
-    ['controls', 'controlRequirementsTab', '/help/using-frameworks.html#control-requirements'],
+    [
+      'soa',
+      'soaControlsTab',
+      '/help/using-frameworks-controls.html#4-controls-clauses-and-applicability',
+    ],
+    [
+      'controls',
+      'controlRequirementsTab',
+      '/help/using-frameworks-requirements.html#control-requirements',
+    ],
     ['controls', 'controlEvidenceTab', '/help/using-events.html'],
     ['quizzes', 'none', '/help/using-quizzes.html'],
     ['quiz', 'quizOverviewTab', '/help/using-quizzes.html'],
     ['quiz', 'quizQuestionsTab', '/help/using-quizzes.html'],
-    ['quiz', 'quizResultsTab', '/help/using-quizzes.html#read-the-results'],
-    ['quiz', 'quizGradingTab', '/help/using-quizzes.html#grade-written-answers'],
-    ['quiz-take', 'none', '/help/using-quizzes.html#sit-a-quiz'],
-    ['account', 'my-quizzes-tab', '/help/using-quizzes.html#sit-a-quiz'],
-    ['notifications', 'none', '/help/using-account.html#notifications'],
+    ['quiz', 'quizResultsTab', '/help/using-quizzes-results.html#read-the-results'],
+    ['quiz', 'quizGradingTab', '/help/using-quizzes-results.html#grade-written-answers'],
+    ['quiz-take', 'none', '/help/using-quizzes-sit.html#sit-a-quiz'],
+    ['account', 'my-quizzes-tab', '/help/using-quizzes-sit.html#sit-a-quiz'],
+    ['notifications', 'none', '/help/using-account-notifications.html#notifications'],
   ];
   for (const [page, tab, url] of cases) {
     ui.document.body.dataset.page = page;

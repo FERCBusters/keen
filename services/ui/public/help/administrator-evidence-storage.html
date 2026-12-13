@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Evidence storage and integrity - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<div class="chapter-pages">
+<a aria-current="page" href="administrator-evidence-storage.html">Evidence storage and integrity</a>
+<a href="administrator-retention-policy.html">Evidence retention</a>
+<a href="administrator-retention-overrides.html">Retention overrides</a>
+<a href="administrator-purge.html">Purge all collected evidence</a>
+<a href="administrator-audit-trail.html">The audit trail</a>
+<a href="administrator-audit-requests.html">Request records</a>
+</div>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#evidence-storage">Who protects what</a>
+<a href="#readable-evidence">Keep evidence readable</a>
+<a href="#verify-storage">Check your setup</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Evidence storage and integrity</h1>
+<p class="edition">Chapter 13 of 14 · page 2 of 7</p>
+<!-- content -->
+<p>An artifact record stores its URI, SHA-256 digest, content type, size and capture information.</p>
+<p>Redaction runs before anything is stored. The recorded checksum therefore describes the stored, redacted bytes.</p>
+<figure class="diagram"><img alt="Artifact references preserve provenance; storage policies determine which overwrite and deletion operations are prevented." loading="lazy" src="diagrams/s3-evidence.svg"/><figcaption>Artifact references keep provenance. Storage policies decide which overwrites and deletions are prevented.</figcaption><details><summary>Diagram source (Mermaid)</summary><pre><code>flowchart TB
+  K["Keen writes a redacted artifact"] --&gt; W{"Configured backend"}
+  W --&gt;|Local| L["Create a new file; refuse replacement"]
+  W --&gt;|S3| S["PutObject to the configured bucket"]
+  P["Bucket and IAM policy"] --&gt; S
+  H["Hosted mode: conditional create and required versioning"] --&gt; S
+  S --&gt; V["Return object version ID when available"]
+  L --&gt; D["PostgreSQL: artifact URI, SHA-256 and event reference"]
+  V --&gt; D
+  D --&gt; R["Read the recorded object version for review or export"]
+  O["Optional Object Lock: operator-configured retention or legal hold"] -.-&gt; S
+</code></pre></details><a href="diagrams/s3-evidence.svg" rel="noopener" target="_blank">Open full-size diagram</a></figure>
+<h2 id="evidence-storage">Who protects what</h2>
+<table><thead><tr><th>Storage</th><th>What Keen does</th><th>What you configure</th></tr></thead><tbody>
+<tr><td>Local artifacts</td><td>Creates a new file, and refuses to replace one at an existing key.</td><td>Filesystem access, disk encryption, backups, and protection from privileged changes or deletion.</td></tr>
+<tr><td>General S3 storage</td><td>Writes an object. Records and reads its version ID, when the provider returns one.</td><td>Versioning, encryption, least-privilege IAM, deletion policy and provider support.</td></tr>
+<tr><td>Hosted S3 write protection</td><td>Sends <code>If-None-Match: *</code>, and requires a returned version ID. The supplied host-role bucket policy denies deletion and requires conditional creation.</td><td>The deployed role, bucket policy and versioning. Recovery and operator permissions are separate.</td></tr>
+<tr><td>S3 Object Lock</td><td>Uses the bucket's own behaviour. The artifact writer sets no legal hold or retention period on individual objects.</td><td>Enable Object Lock, with a suitable default retention policy or legal hold, through the storage platform. Check it is enforced on new objects.</td></tr>
+</tbody></table>
+<div class="callout callout-note"><p><strong>Choose the protection your retention policy needs.</strong></p><ul><li>Versioning keeps object versions, and a recorded version ID selects the captured one.</li><li>SHA-256 detects a change when the bytes are checked against the recorded digest.</li><li>AWS Object Lock protects object versions according to governance or compliance retention and legal holds.</li></ul><p>The supplied short-lived hosted bucket configuration leaves Object Lock off. A long-lived installation sets up that guarantee separately.</p></div>
+<h2 id="readable-evidence">Keep evidence readable</h2>
+<p>Keep database backups and the object versions they refer to together. Protect encryption keys for as long as retained evidence must stay readable.</p>
+<p>Review lifecycle rules for current objects, noncurrent versions, abandoned objects and backups. Where Object Lock applies, cleanup must respect its retention and hold rules. Governance bypass depends on the permissions granted. Compliance retention is stricter.</p>
+<h2 id="verify-storage">Check your setup</h2>
+<ol class="steps">
+<li>Capture an approved test object.</li>
+<li>Confirm its version and its reference in Keen.</li>
+<li>Test overwriting and deleting it with the application's role.</li>
+<li>Check its retention metadata, if configured.</li>
+</ol>
+<p>Keep recovery credentials apart from the runtime.</p>
+<p>References: <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html">AWS Object Lock behaviour</a> and <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-configure.html">Object Lock configuration</a>.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-retention.html" rel="prev">← Previous: Retention and the audit trail</a><a href="administrator-retention-policy.html" rel="next">Next: Evidence retention →</a></nav>
+</main>
+</div>
+</body>
+</html>

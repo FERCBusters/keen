@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Workstations - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<div class="chapter-pages">
+<a href="administrator-agent-access.html">Set up agent access</a>
+<a href="administrator-agent-linux.html">Install on a Linux server</a>
+<a aria-current="page" href="administrator-agent-workstations.html">Workstations</a>
+<a href="administrator-agent-parsers.html">Parsers and recognised events</a>
+<a href="administrator-agent-evidence-modes.html">Evidence modes and paths</a>
+<a href="administrator-agent-signed-evidence.html">Signed evidence and its checks</a>
+<a href="administrator-agent-delivery.html">Delivery and queues</a>
+<a href="administrator-agent-mapping.html">Evidence and mapping</a>
+<a href="administrator-agent-encryption.html">End-to-end encryption</a>
+<a href="administrator-agent-post-quantum.html">Post-quantum cryptography</a>
+<a href="administrator-agent-security.html">Security and privacy</a>
+<a href="administrator-agent-otlp.html">OTLP interoperability</a>
+<a href="administrator-agent-health.html">Health, checks and filtering</a>
+<a href="administrator-agent-profiles.html">Enrollment profiles for fleets</a>
+<a href="administrator-agent-enrol-api.html">Enrolment API for provisioning tools</a>
+</div>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#agent-workstations">Install on a workstation</a>
+<a href="#workstation-measurements">What each run sends</a>
+<a href="#server-posture">Posture on Linux servers</a>
+<a href="#workstation-targets">Apply your own policy</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Workstations</h1>
+<p class="edition">Chapter 7 of 14 · page 4 of 16</p>
+<!-- content -->
+<h2 id="agent-workstations">Install on a workstation</h2>
+<ol class="steps">
+<li>On Windows and macOS, install the signed desktop package from <a href="https://keen.cloud/agent">keen.cloud/agent</a>.</li>
+<li>Register the device in Keen as a <strong>Workstation</strong>, linked to its person.</li>
+<li>Paste the enrolment code into the setup window that opens after installation. The setup helper enrols the native posture companion, saves its identity where only the system service can read it, and starts it.</li>
+</ol>
+<p>On Linux workstations, install the server package and turn on its posture collection, as the agent repository describes.</p>
+<h2 id="workstation-measurements">What each run sends</h2>
+<p>Each run measures the five checks. It sends one observation for each measured setting and scope, then a coverage record listing the checks it attempted, measured and could not measure.</p>
+<ul>
+<li>A setting that cannot be measured is reported as unavailable. It never becomes evidence of a passing or failing state.</li>
+<li>Local account identifiers become pseudonymous subjects before they leave the device.</li>
+</ul>
+<h2 id="server-posture">Posture on Linux servers</h2>
+<p>On a Linux server, the package's host collector observes the firewall (ufw, firewalld, nftables and iptables), disk encryption, automatic updates and antivirus. The sending agent stays unprivileged.</p>
+<ul>
+<li>The collector runs hourly, from <code>keen-posture-host.timer</code>, as a short-lived root job.</li>
+<li>It is confined to the <code>CAP_NET_ADMIN</code> and <code>CAP_NET_RAW</code> capabilities, with a read-only file system and no network access.</li>
+<li>It writes its observations to the journal. A source with the <code>posture</code> parser forwards them.</li>
+<li>For iptables and nftables, the observations carry the INPUT policy and rule counts, without the rules themselves.</li>
+</ul>
+<p>Keen maps a server's observations to the controls workstations and servers share, through the <code>keen-host-</code> rules. People pages, and the controls for user devices, take workstations' observations only.</p>
+<h2 id="workstation-targets">Apply your own policy</h2>
+<p>People pages show the result for each device. Keen judges the observations with versioned rules, and the result names that version.</p>
+<p>To apply your own policy, create effectiveness measures with these metric keys:</p>
+<table><thead><tr><th>Metric key</th><th>Unit</th><th>Applies to</th></tr></thead><tbody>
+<tr><td><code>keen.workstation.screen_lock_seconds</code></td><td><code>seconds</code></td><td>The longest permitted idle time before the screen locks, for example <code>lte 900</code>.</td></tr>
+<tr><td><code>keen.workstation.antivirus_signature_age_days</code></td><td><code>days</code></td><td>The oldest permitted antivirus signatures, for example <code>lte 3</code>.</td></tr>
+</tbody></table>
+<ul>
+<li>With a target set, a configured screen lock or antivirus product meets the check only when its measured value meets the target. The observation shows both.</li>
+<li>A measure with a different unit is ignored.</li>
+<li>Without a measure, a configured protection meets the check.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-agent-linux.html" rel="prev">← Previous: Install on a Linux server</a><a href="administrator-agent-parsers.html" rel="next">Next: Parsers and recognised events →</a></nav>
+</main>
+</div>
+</body>
+</html>

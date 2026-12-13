@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>LDAP directory sign-in - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<div class="chapter-pages">
+<a href="administrator-permissions.html">How permissions work</a>
+<a href="administrator-permission-reference.html">Permission reference</a>
+<a href="administrator-starting-groups.html">Starting groups</a>
+<a href="administrator-mfa.html">Two-factor authentication</a>
+<a href="administrator-mfa-recovery.html">Recover a locked-out account</a>
+<a href="administrator-sso-ldap.html">SSO email addresses and linking</a>
+<a aria-current="page" href="administrator-ldap.html">LDAP directory sign-in</a>
+<a href="administrator-security-email.html">Security email</a>
+<a href="administrator-security-email-delivery.html">Security email delivery</a>
+<a href="administrator-client-ip.html">Client addresses behind proxies</a>
+</div>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#ldap-directory-auth">Turn on LDAP sign-in</a>
+<a href="#ldap-settings">Other settings</a>
+<a href="#ldap-groups">Limit sign-in to directory groups</a>
+<a href="#ldap-accounts">LDAP accounts</a>
+<a href="#ldap-troubleshooting">When sign-in says &quot;LDAP authentication unavailable&quot;</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>LDAP directory sign-in</h1>
+<p class="edition">Chapter 2 of 14 · page 8 of 11</p>
+<!-- content -->
+<p>Directory sign-in lets people use their existing directory password. Keen still owns each account's permissions and second factor.</p>
+<h2 id="ldap-directory-auth">Turn on LDAP sign-in</h2>
+<ol class="steps">
+<li>In <code>.env</code>, set <code>KEEN_LDAP_ENABLED=true</code>, <code>KEEN_LDAP_URL</code>, <code>KEEN_LDAP_BIND_DN</code>, <code>KEEN_LDAP_BIND_PASSWORD</code> and <code>KEEN_LDAP_BASE_DN</code>.
+<ul>
+<li>Use a read-only service account for searching.</li>
+<li>A base such as <code>ou=People,dc=example,dc=org</code> limits sign-in to that OU and the OUs below it.</li>
+</ul></li>
+<li>Choose how to connect. Both ways verify the certificate and hostname.
+<ul>
+<li><code>ldap://host:389</code> uses StartTLS, which is required.</li>
+<li><code>ldaps://host:636</code> uses LDAPS.</li>
+</ul>
+For a private CA, mount its PEM certificate into the API container. Set <code>KEEN_LDAP_CA_CERT_PATH</code> to its path in the container, such as <code>/app/config/ldap-ca.pem</code>. Left empty, Keen uses system trust.</li>
+<li>Recreate the API container. Test with a directory user while a local administrator stays available.</li>
+</ol>
+<h2 id="ldap-settings">Other settings</h2>
+<table><thead><tr><th>Setting</th><th>Default</th><th>Notes</th></tr></thead><tbody>
+<tr><td><code>KEEN_LDAP_USERNAME_ATTRIBUTE</code></td><td><code>uid</code></td><td>Active Directory commonly uses <code>sAMAccountName</code>.</td></tr>
+<tr><td><code>KEEN_LDAP_EMAIL_ATTRIBUTE</code></td><td><code>mail</code></td><td></td></tr>
+<tr><td><code>KEEN_LDAP_ID_ATTRIBUTE</code></td><td><code>entryUUID</code></td><td>A stable identity. Active Directory commonly uses <code>objectGUID</code>.</td></tr>
+<tr><td><code>KEEN_LDAP_USER_FILTER</code></td><td></td><td>A directory-specific restriction. Exactly one entry must match.</td></tr>
+<tr><td><code>KEEN_LDAP_GROUP_FILTER</code></td><td></td><td>Optional. Sign-in also needs a group matching this filter to list the user.</td></tr>
+<tr><td><code>KEEN_LDAP_GROUP_MEMBER_ATTRIBUTE</code></td><td><code>member</code></td><td><code>memberUid</code> is compared with the directory username. Any other attribute is compared with the user's DN.</td></tr>
+<tr><td><code>KEEN_LDAP_GROUP_BASE_DN</code></td><td></td><td>Where groups are searched. Empty uses <code>KEEN_LDAP_BASE_DN</code>.</td></tr>
+<tr><td><code>KEEN_LDAP_AUTO_PROVISION</code></td><td></td><td><code>false</code> allows only LDAP identities provisioned before.</td></tr>
+</tbody></table>
+<h2 id="ldap-groups">Limit sign-in to directory groups</h2>
+<p>Use the form in which your directory records membership.</p>
+<p><strong>Membership on the user entry.</strong> Where user entries carry <code>memberOf</code>, as in Active Directory, add it to the user filter:</p>
+<pre><code>KEEN_LDAP_USER_FILTER=(&amp;(objectClass=person)(memberOf=cn=staff,ou=Groups,dc=example,dc=org))</code></pre>
+<p><strong>Membership on the group entry.</strong> With <code>posixGroup</code> and its <code>memberUid</code> values, a user filter has nothing to match. Set a group filter instead, and Keen searches the groups for the user with the service account:</p>
+<pre><code>KEEN_LDAP_USER_FILTER=(objectClass=inetOrgPerson)
+KEEN_LDAP_GROUP_FILTER=(&amp;(objectClass=posixGroup)(|(cn=staff)(cn=auditors)))
+KEEN_LDAP_GROUP_MEMBER_ATTRIBUTE=memberUid</code></pre>
+<p>The service account must be able to read the groups and their member attribute.</p>
+<p>Someone outside the groups is told their username or password is wrong. No account is created for them.</p>
+<h2 id="ldap-accounts">LDAP accounts</h2>
+<p>A first successful LDAP sign-in creates an ordinary Keen account with a separate directory identity. Administrators assign its permissions.</p>
+<p>A matching email address or username does not link a local account to an LDAP one. If you change the LDAP server URL, plan an identity migration.</p>
+<details class="more"><summary>Going deeper: second factors, passwords and disabling accounts</summary>
+<p>LDAP sign-in follows Keen's two-factor policy. People enter their directory password to manage their authenticators, security keys and recovery codes in <strong>Account → Settings → Security</strong>. They change the directory password itself in the directory.</p>
+<p>A password tried from a browser that has not signed in with that name before also counts against the directory entry's own throttle. That throttle has the same growing waits as the name's, so spellings the directory treats as one name share it. While it holds, sign-in to that entry is refused as a wrong password. A browser that has signed in with the name before is still heard.</p>
+<p>Disabling the Keen user blocks access at once. Disabling the directory account, or changing OU restrictions or group membership, takes effect at the next password sign-in. Existing sessions keep Keen's configured lifetime.</p>
+</details>
+<h2 id="ldap-troubleshooting">When sign-in says "LDAP authentication unavailable"</h2>
+<p>The directory, or Keen's settings for it, could not answer. The API log has a line starting <code>LDAP sign-in unavailable:</code> with the reason. Examples are a bind DN set without its password, a refused service bind, a failed group search, or the type of a connection or TLS failure.</p>
+<p>That line leaves out directory names, passwords and server diagnostics.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-sso-ldap.html" rel="prev">← Previous: SSO email addresses and linking</a><a href="administrator-security-email.html" rel="next">Next: Security email →</a></nav>
+</main>
+</div>
+</body>
+</html>

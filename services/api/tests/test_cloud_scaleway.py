@@ -699,13 +699,12 @@ def test_names_leave_out_principals_without_a_usable_id():
 
 
 def test_help_documents_permission_sets_checks_and_settings():
-    from pathlib import Path
+    from tests.help_pages import help_words
 
-    page = (
-        Path(__file__).resolve().parents[2]
-        / "ui/public/help/administrator-scaleway.html"
+    text = help_words(
+        "administrator-scaleway.html",
+        "administrator-scaleway-setup.html",
     )
-    text = page.read_text()
     for name in scw.PERMISSION_SETS:
         assert f"<code>{name}</code>" in text, name
     for key, label in scw.CHECKS.items():

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>SWOT - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+<div class="chapter-pages">
+<a href="developer-isms-documents.html">Documents, people and assets</a>
+<a aria-current="page" href="developer-isms-swot.html">SWOT</a>
+<a href="developer-isms-quizzes.html">Quizzes</a>
+<a href="developer-isms-schedules.html">Schedules and reminders</a>
+</div>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#swot-model">SWOT domain and access boundaries</a>
+<a href="#swot-target-access">Target access</a>
+<a href="#swot-audits-model">Audits</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>SWOT</h1>
+<p class="edition">Chapter 6 of 6 · page 3 of 5</p>
+<!-- content -->
+<h2 id="swot-model">SWOT domain and access boundaries</h2>
+<p><code>services/isms/swot.py</code> owns SWOT validation, hierarchy edits, version checks, bounded search and relationships. HTTP adapters retain the ISMS read/manage dependencies.</p>
+<ul>
+<li><code>IsmsSwot</code> stores a separate context entity.</li>
+<li><code>IsmsSwotLink</code> stores validated references.</li>
+<li>The existing ISMS control and clause link tables store framework-specific mappings.</li>
+</ul>
+<p>A PostgreSQL transaction advisory lock serialises structural and relationship writes. <code>expected_version</code> rejects stale item edits.</p>
+<table><thead><tr><th>Bound</th><th>Limit</th></tr></thead><tbody>
+<tr><td>Hierarchy depth</td><td>12 levels</td></tr>
+<tr><td>Relationship writes</td><td>200 links per item</td></tr>
+<tr><td>Framework mapping payloads</td><td>100 references per kind</td></tr>
+<tr><td>List responses</td><td>200 rows</td></tr>
+</tbody></table>
+<h2 id="swot-target-access">Target access</h2>
+<p>Related targets are resolved at read time.</p>
+<ul>
+<li>Risk links require the existing per-risk access predicate, on both writes and reads.</li>
+<li>Deleted targets are omitted.</li>
+<li>Target text and identifiers are excluded from relationship changelog entries, so target permissions cannot be bypassed.</li>
+<li>Question targets use <code>isms_swot</code>, and recheck source access through the shared question service.</li>
+</ul>
+<h2 id="swot-audits-model">Audits</h2>
+<p>Audit samples use the existing source and destination permission checks.</p>
+<ul>
+<li><code>audit_swot_scope</code> records explicit audit selection.</li>
+<li>Selected titles and quadrants are deliberately shared with audit readers.</li>
+<li>Scope edits require ISMS source access, and existing audit ownership or admin authority.</li>
+<li>Omitting <code>swot_ids</code> preserves existing selections.</li>
+</ul>
+<details class="more"><summary>Going deeper: the planning views</summary>
+<p><code>planning-views.js</code> supplies shared boards, timelines, hierarchy and direct relationship visualisations, using the existing local D3 asset.</p>
+<ul>
+<li>Labels use text nodes, or the shared HTML escaping helper.</li>
+<li>Status updates use protected API helpers.</li>
+<li>Drag-and-drop has a select-control alternative.</li>
+<li>New scripts remain external, and use the supplied CSP.</li>
+</ul>
+<p>SWOT and Objective dates use ISO calendar dates. <code>0010_swot_planning</code> extends the active migration chain.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-isms-documents.html" rel="prev">← Previous: Documents, people and assets</a><a href="developer-isms-quizzes.html" rel="next">Next: Quizzes →</a></nav>
+</main>
+</div>
+</body>
+</html>

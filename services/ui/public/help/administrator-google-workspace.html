@@ -1,21 +1,102 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Google Workspace - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a href="using.html">Using Keen</a><a aria-current="true" href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="administrator-deployment.html">1. Install and configure Keen</a><a href="administrator-identity.html">2. Local accounts, MFA and security email</a><a href="administrator-sso-ldap.html">3. SSO linking and LDAP authentication</a><a href="administrator-frameworks.html">4. Organisation frameworks and risk library</a><a href="administrator-sources.html">5. Sources, connections and API ingesters</a><a href="administrator-rules.html">6. Manage rules, YAML and historical mapping</a><a href="administrator-scheduling.html">7. Schedules, pauses and metric submissions</a><a href="administrator-git.html">8. Choose a Git service</a><a href="administrator-jenkins.html">9. Jenkins</a><a href="administrator-loki.html">10. Loki</a><a href="administrator-elasticsearch.html">11. Elasticsearch</a><a href="administrator-cloudwatch.html">12. Amazon CloudWatch Logs</a><a href="administrator-cloud-posture.html">13. Cloud vendor posture</a><a href="administrator-aws.html">14. AWS</a><a href="administrator-azure.html">15. Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html">16. Google Cloud</a><a href="administrator-linode.html">17. Akamai Cloud (Linode)</a><a href="administrator-digitalocean.html">18. DigitalOcean</a><a href="administrator-scaleway.html">19. Scaleway</a><a href="administrator-github.html">20. GitHub</a><a href="administrator-forgejo.html">21. Forgejo</a><a href="administrator-gitea.html">22. Gitea</a><a href="administrator-gitlab.html">23. GitLab</a><a href="administrator-rss.html">24. RSS / Atom</a><a href="administrator-imap.html">25. IMAP mail</a><a href="administrator-taiga.html">26. Taiga</a><a href="administrator-bookstack.html">27. BookStack</a><a aria-current="page" href="administrator-google-workspace.html">28. Google Workspace</a><a href="administrator-webhooks.html">29. Incoming webhooks</a><a href="administrator-diary.html">30. Diary evidence</a><a href="administrator-api-ingesters.html">31. Custom API ingesters</a><a href="administrator-redmine.html">32. Redmine issues and journals</a><a href="administrator-riskledger.html">33. Risk Ledger suppliers, risks and framework</a><a href="administrator-1password.html">34. 1Password audit, item usage and sign-in events</a><a href="administrator-bitwarden.html">35. Bitwarden organisation event log</a><a href="administrator-mosyle.html">36. Mosyle administrator action logs</a><a href="administrator-cloudflare.html">37. Cloudflare account audit logs</a><a href="administrator-agents.html">38. Keen Agent installation and operation</a><a href="administrator-retention.html">39. Evidence storage and retention</a><a href="administrator-audit-trail.html">40. Audit trail and change history</a><a href="administrator-maintenance.html">41. Upgrades, backups and troubleshooting</a></nav></details><nav aria-label="On this page"><a href="#source-google-workspace">Google Workspace</a><a href="#google-workspace-posture">Posture on the vendor page</a></nav></aside><main id="content"><p class="eyebrow">Administering Keen</p><h1>Google Workspace</h1><p class="edition">Chapter 28 of 41</p><h2 id="source-google-workspace">Google Workspace</h2>
-<p class="lead">Google Workspace collection reads admin report streams through a delegated service account, so sign-ins, sharing and administrative changes can stand as evidence.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Google Workspace - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<div class="chapter-pages">
+<a aria-current="page" href="administrator-google-workspace.html">Google Workspace</a>
+<a href="administrator-1password.html">1Password</a>
+<a href="administrator-1password-mapping.html">1Password evidence</a>
+<a href="administrator-bitwarden.html">Bitwarden</a>
+<a href="administrator-bitwarden-mapping.html">Bitwarden evidence</a>
+<a href="administrator-mosyle.html">Mosyle</a>
+<a href="administrator-cloudflare.html">Cloudflare</a>
+<a href="administrator-cloudflare-mapping.html">Cloudflare evidence</a>
+</div>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#source-google-workspace">Turn it on</a>
+<a href="#google-workspace-streams">Choose report streams</a>
+<a href="#google-workspace-posture">Posture on the vendor page</a>
+<a href="#google-workspace-mapping">Map the evidence</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Google Workspace</h1>
+<p class="edition">Chapter 12 of 14 · page 2 of 9</p>
+<!-- content -->
+<p>Google Workspace collection reads admin report streams through a delegated service account. Sign-ins, sharing and administrative changes can then stand as evidence.</p>
+<h2 id="source-google-workspace">Turn it on</h2>
 <table><thead><tr><th>Setting</th><th>Purpose</th></tr></thead><tbody>
 <tr><td><code>KEEN_GOOGLE_WORKSPACE_ENABLED</code></td><td>Turns the adapter on.</td></tr>
 <tr><td><code>GOOGLE_WORKSPACE_IMPERSONATE</code></td><td>The delegated administrator identity.</td></tr>
-<tr><td><code>GOOGLE_WORKSPACE_SA_KEYFILE</code>, <code>GOOGLE_WORKSPACE_SA_JSON</code> or <code>GOOGLE_WORKSPACE_SA_JSON_B64</code></td><td>The service-account material. A keyfile path must exist inside the running container.</td></tr>
+<tr><td><code>GOOGLE_WORKSPACE_SA_KEYFILE</code>, <code>GOOGLE_WORKSPACE_SA_JSON</code> or <code>GOOGLE_WORKSPACE_SA_JSON_B64</code></td><td>The service account's key material. A keyfile path must exist inside the running container.</td></tr>
 </tbody></table>
-<p>Grant the required upstream scopes and delegation deliberately, and keep private-key material out of collection definitions and browser-visible settings. Add named report streams under <code>streams</code> with the application, user key and system to query. The retained payload is under <code>google_workspace</code>; the upstream report application and event type determine its content.</p>
-<h3 id="google-workspace-posture">Posture on the vendor page</h3>
-<p>Google Workspace posture reads the users of the delegated administrator's own customer, with the same service account and <code>GOOGLE_WORKSPACE_IMPERSONATE</code>, and shows them on the Google Workspace vendor's <strong>Cloud posture</strong> tab (see <a href="administrator-cloud-posture.html">Cloud vendor posture</a>). Set <code>KEEN_GOOGLE_WORKSPACE_POSTURE_ENABLED</code> and add <code>https://www.googleapis.com/auth/admin.directory.user.readonly</code> to the service account's domain-wide delegation in the Admin console, under <strong>Security → Access and data control → API controls → Manage domain-wide delegation</strong>. The report streams above provide the vendor page's recent activity. Choose <strong>Admin → Ingest runners → Run Google Workspace posture</strong> to read it at once.</p>
+<p>Grant Google's scopes and delegation deliberately. Keep private-key material out of collection definitions, and out of settings a browser can see.</p>
+<h2 id="google-workspace-streams">Choose report streams</h2>
+<p>Add named report streams under <code>streams</code>, each with the application, user key and system to query.</p>
+<p>The payload sits under <code>google_workspace</code>. What it holds depends on the report's application and event type.</p>
+<h2 id="google-workspace-posture">Posture on the vendor page</h2>
+<p>Google Workspace posture reads the users of the delegated administrator's own customer. It uses the same service account and <code>GOOGLE_WORKSPACE_IMPERSONATE</code>, and shows the results on the Google Workspace vendor's <strong>Cloud posture</strong> tab. See <a href="administrator-cloud-posture.html">Cloud vendor posture</a>.</p>
+<ol class="steps">
+<li>Set <code>KEEN_GOOGLE_WORKSPACE_POSTURE_ENABLED</code>.</li>
+<li>In Google's Admin console, open <strong>Security → Access and data control → API controls → Manage domain-wide delegation</strong>. Add <code>https://www.googleapis.com/auth/admin.directory.user.readonly</code> to the service account's delegation.</li>
+<li>To read posture at once, choose <strong>Admin → Ingest runners → Run Google Workspace posture</strong>.</li>
+</ol>
+<p>The report streams above supply the vendor page's recent activity.</p>
 <table><thead><tr><th>Check</th><th>Action</th><th>Met when</th></tr></thead><tbody>
 <tr><td>2-Step Verification</td><td><code>posture.identity.mfa</code></td><td>Every active user is enrolled in 2-Step Verification.</td></tr>
 <tr><td>2-Step Verification enforcement</td><td><code>posture.identity.mfa_enforced</code></td><td>2-Step Verification is enforced for every active user.</td></tr>
 <tr><td>2-Step Verification for administrators</td><td><code>posture.identity.admin_mfa</code></td><td>Every super and delegated administrator is enrolled.</td></tr>
-<tr><td>Administrators</td><td><code>posture.identity.admins</code></td><td>Reported for information: the super and delegated administrators.</td></tr>
+<tr><td>Administrators</td><td><code>posture.identity.admins</code></td><td>Reported for information. It lists the super and delegated administrators.</td></tr>
 <tr><td>Unused accounts</td><td><code>posture.identity.inactive</code></td><td>No active user has gone without signing in for <code>KEEN_CLOUD_INACTIVE_DAYS</code>.</td></tr>
 </tbody></table>
-<p>Suspended and archived users are left out. Every user the listing returns must belong to one customer; otherwise the refresh reads <em>not set up</em>.</p>
-<h3>Inspect and map evidence</h3><p>Inspect a collected event and use <strong>Create mapping from this event</strong>. Structured selectors expose the payload that this source actually returns; a useful starting path is <code>google_workspace</code>. Action and outcome filters use Keen's normalised event values. Preview matching and non-matching examples.</p><p>For file-managed deployments, collection inputs live in <code>config/google_workspace.yml</code>. See <a href="administrator-sources.html#6-connect-operational-sources">the common collection workflow</a> for UI configuration and override behaviour.</p>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-bookstack.html" rel="prev">← Previous: BookStack</a><a href="administrator-webhooks.html" rel="next">Next: Incoming webhooks →</a></nav></main></div></body></html>
+<p>Suspended and archived users are left out. Every user the listing returns must belong to one customer. Otherwise the refresh reads <em>not set up</em>.</p>
+<h2 id="google-workspace-mapping">Map the evidence</h2>
+<p>A useful starting path is <code>google_workspace</code>. See <a href="administrator-git.html#map-source-evidence">Map the evidence</a> for the steps.</p>
+<p>File-managed deployments keep collection inputs in <code>config/google_workspace.yml</code>.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-service-sources.html" rel="prev">← Previous: Identity, device and network services</a><a href="administrator-1password.html" rel="next">Next: 1Password →</a></nav>
+</main>
+</div>
+</body>
+</html>

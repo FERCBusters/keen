@@ -116,13 +116,9 @@ def test_failures_become_reasons(status, reason):
 
 
 def test_help_documents_the_posture_setting_and_scope():
-    from pathlib import Path
+    from tests.help_pages import help_words
 
-    page = (
-        Path(__file__).resolve().parents[2]
-        / "ui/public/help/administrator-google-workspace.html"
-    )
-    text = page.read_text()
+    text = help_words("administrator-google-workspace.html")
     assert "<code>KEEN_GOOGLE_WORKSPACE_POSTURE_ENABLED</code>" in text
     assert workspace.DIRECTORY in text
     for key, label in workspace.CHECKS.items():

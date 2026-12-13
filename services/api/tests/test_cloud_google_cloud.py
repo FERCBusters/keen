@@ -590,13 +590,9 @@ def test_activity_beyond_the_ceiling_keeps_the_newest(monkeypatch, configured):
 
 
 def test_help_documents_roles_checks_and_settings():
-    from pathlib import Path
+    from tests.help_pages import help_words
 
-    page = (
-        Path(__file__).resolve().parents[2]
-        / "ui/public/help/administrator-google-cloud.html"
-    )
-    text = page.read_text()
+    text = help_words("administrator-google-cloud.html")
     for role in gc.ROLES:
         assert f"<code>{role}</code>" in text, role
     for key, label in gc.CHECKS.items():

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Install on a Linux server - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<div class="chapter-pages">
+<a href="administrator-agent-access.html">Set up agent access</a>
+<a aria-current="page" href="administrator-agent-linux.html">Install on a Linux server</a>
+<a href="administrator-agent-workstations.html">Workstations</a>
+<a href="administrator-agent-parsers.html">Parsers and recognised events</a>
+<a href="administrator-agent-evidence-modes.html">Evidence modes and paths</a>
+<a href="administrator-agent-signed-evidence.html">Signed evidence and its checks</a>
+<a href="administrator-agent-delivery.html">Delivery and queues</a>
+<a href="administrator-agent-mapping.html">Evidence and mapping</a>
+<a href="administrator-agent-encryption.html">End-to-end encryption</a>
+<a href="administrator-agent-post-quantum.html">Post-quantum cryptography</a>
+<a href="administrator-agent-security.html">Security and privacy</a>
+<a href="administrator-agent-otlp.html">OTLP interoperability</a>
+<a href="administrator-agent-health.html">Health, checks and filtering</a>
+<a href="administrator-agent-profiles.html">Enrollment profiles for fleets</a>
+<a href="administrator-agent-enrol-api.html">Enrolment API for provisioning tools</a>
+</div>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#agent-build-and-install-on-a-linux-server">Enrol and start the agent</a>
+<a href="#agent-commands">What the commands do</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Install on a Linux server</h1>
+<p class="edition">Chapter 7 of 14 · page 3 of 16</p>
+<!-- content -->
+<p>Install the signed package from the repository described at <a href="https://keen.cloud/agent">keen.cloud/agent</a>:</p>
+<ul>
+<li><code>apt install keen-agent</code> on Debian and Ubuntu</li>
+<li><code>dnf install keen-agent</code> on Fedora and RHEL-compatible systems</li>
+</ul>
+<p>The package creates the <code>keen-agent</code> service account, the configuration directory and the hardened systemd unit. Keep the configuration and the state directory during an upgrade.</p>
+<h2 id="agent-build-and-install-on-a-linux-server">Enrol and start the agent</h2>
+<ol class="steps">
+<li>Edit <code>/etc/keen-agent/config.yaml</code>. Set <code>endpoint</code>, enable only sources that exist on the server, and choose an <code>evidence_mode</code>.</li>
+<li>Save the enrolment code as a single line that only the service can read:
+<pre><code class="language-sh">sudo install -o root -g keen-agent -m 0640 /dev/null /etc/keen-agent/enrollment-code
+sudoedit /etc/keen-agent/enrollment-code
+</code></pre></li>
+<li>Give the service account read access to the selected logs. For journald, where the group exists:
+<pre><code class="language-sh">sudo usermod -aG systemd-journal keen-agent
+</code></pre></li>
+<li>Check, enrol, start and watch:
+<pre><code class="language-sh">sudo -u keen-agent keen-agent -command check
+sudo -u keen-agent keen-agent -command enroll
+sudo rm /etc/keen-agent/enrollment-code
+sudo systemctl enable --now keen-agent
+sudo journalctl -u keen-agent -f
+sudo -u keen-agent keen-agent -command status
+</code></pre></li>
+</ol>
+<h2 id="agent-commands">What the commands do</h2>
+<ul>
+<li><code>check</code> validates the configuration, file permissions and CA loading.</li>
+<li><code>enroll</code> generates the agent's Ed25519 key pair in <code>/var/lib/keen-agent/identity.json</code> (mode 0600). It checks that the server holds the Keen identity key named at the end of the code. Then it sends Keen the public key, with proof that the agent holds the private key, encrypted to Keen, and saves the binding Keen returns.</li>
+<li><code>status</code> reads the latest local report while the service runs.</li>
+</ul>
+<p>The service also enrols on its first start if a code file is configured. It reports health to Keen about once a minute.</p>
+<div class="callout callout-caution"><p><strong>Keep codes and identities out of arguments, YAML and shell history.</strong> The private key never leaves <code>identity.json</code>. Back up the state directory with the same protection as other host secrets, or re-enrol a replacement machine with a new code.</p><p>Avoid granting write access, <code>CAP_AUDIT_CONTROL</code> or <code>CAP_DAC_READ_SEARCH</code>. The shipped service runs without capabilities.</p></div>
+<details class="more"><summary>Going deeper: manual builds</summary>
+<p>Keen Agent is maintained in its own repository. Its release guide describes the packages for each platform, and how to verify their signatures.</p>
+<p>A manual build installs the same files:</p>
+<ol class="steps">
+<li>Build with the Go version in <code>go.mod</code>.</li>
+<li>Create a <code>keen-agent</code> system account with home <code>/var/lib/keen-agent</code>.</li>
+<li>Install the binary to <code>/usr/bin/keen-agent</code>.</li>
+<li>Install <code>examples/config.yaml</code> to <code>/etc/keen-agent/config.yaml</code>, owned by <code>root:keen-agent</code>, mode 0640.</li>
+<li>Install <code>packaging/keen-agent.service</code> as the systemd unit.</li>
+</ol>
+</details>
+<details class="more"><summary>Going deeper: log permissions and the systemd unit</summary>
+<p>For files, use a dedicated log-reader group or narrowly scoped ACLs.</p>
+<p>Auditd commonly restricts both <code>/var/log/audit</code> traversal and the log file itself. Configure its <code>log_group</code> and directory permissions to suit local policy. Make sure logrotate and auditd rotation create replacement files with the same read access.</p>
+<p>Tetragon creates its JSON export with mode 0600, unless started with <code>--export-file-perm 640</code>. That lets a default ACL on its directory give <code>keen-agent</code> read access to each new file. The agent repository's <code>docs/tetragon.md</code> describes the export flags, an export allow-list and the evidence each event becomes.</p>
+<p>The service uses <code>/var/lib/keen-agent</code> with mode 0700. The systemd unit limits privileges, memory, process count and writable paths.</p>
+<p>Keep <code>state_dir</code> at its default, unless you also update the unit's <code>StateDirectory</code> and <code>ReadWritePaths</code>. Test the unit against your distribution's security policy, including SELinux or AppArmor.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-agent-access.html" rel="prev">← Previous: Set up agent access</a><a href="administrator-agent-workstations.html" rel="next">Next: Workstations →</a></nav>
+</main>
+</div>
+</body>
+</html>

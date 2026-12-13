@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Security and privacy - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<div class="chapter-pages">
+<a href="administrator-agent-access.html">Set up agent access</a>
+<a href="administrator-agent-linux.html">Install on a Linux server</a>
+<a href="administrator-agent-workstations.html">Workstations</a>
+<a href="administrator-agent-parsers.html">Parsers and recognised events</a>
+<a href="administrator-agent-evidence-modes.html">Evidence modes and paths</a>
+<a href="administrator-agent-signed-evidence.html">Signed evidence and its checks</a>
+<a href="administrator-agent-delivery.html">Delivery and queues</a>
+<a href="administrator-agent-mapping.html">Evidence and mapping</a>
+<a href="administrator-agent-encryption.html">End-to-end encryption</a>
+<a href="administrator-agent-post-quantum.html">Post-quantum cryptography</a>
+<a aria-current="page" href="administrator-agent-security.html">Security and privacy</a>
+<a href="administrator-agent-otlp.html">OTLP interoperability</a>
+<a href="administrator-agent-health.html">Health, checks and filtering</a>
+<a href="administrator-agent-profiles.html">Enrollment profiles for fleets</a>
+<a href="administrator-agent-enrol-api.html">Enrolment API for provisioning tools</a>
+</div>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#agent-security-and-privacy">What the agent can do</a>
+<a href="#agent-minimisation">Minimisation at source</a>
+<a href="#agent-redaction">Redaction</a>
+<a href="#agent-keys">Keys and renewal</a>
+<a href="#agent-revocation">Replace or revoke an agent</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Security and privacy</h1>
+<p class="edition">Chapter 7 of 14 · page 12 of 16</p>
+<!-- content -->
+<h2 id="agent-security-and-privacy">What the agent can do</h2>
+<p>The agent has no inbound listener, remote command channel, plugin loading, template execution or shell-based parser.</p>
+<p>On servers, its only child processes are <code>/usr/bin/journalctl</code>, with fixed arguments, and the read-only posture probes. Parsing uses bounded inputs and Go regular expressions.</p>
+<p>Install the binary, configuration, CA files and log directories under trusted ownership.</p>
+<h2 id="agent-minimisation">Minimisation at source</h2>
+<p>Each event type declares the fields it may carry. The agent drops prohibited and undeclared fields, and records each removal by field name in the envelope's privacy transformations.</p>
+<p>Usernames, user IDs and Windows SIDs become HMAC-SHA256 pseudonyms:</p>
+<ul>
+<li><strong>Pairwise</strong> pseudonyms use a key that never leaves the device. The same account on two devices gives unrelated values.</li>
+<li><strong>Public</strong> pseudonyms use a key Keen issues to every agent configured for them. The same account matches across devices.</li>
+</ul>
+<h2 id="agent-redaction">Redaction</h2>
+<p>Default redaction covers common password and token assignments, bearer tokens, and authentication and cookie headers.</p>
+<p><code>redact</code> adds RE2 expressions of your own.</p>
+<p>Keen applies its own redaction, and optional privacy masking, again before storage.</p>
+<div class="callout callout-caution"><p><strong>The agent does not encrypt its private spool.</strong> Use host disk encryption if you need it.</p><p>Keen stores no agent secret. Enrolment codes and bootstrap keys are hashed, and agents hold their own private keys.</p></div>
+<h2 id="agent-keys">Keys and renewal</h2>
+<p>Each request is signed once. Keen keeps each signature's nonce for ten minutes and refuses a repeat. It refuses requests while it cannot record nonces.</p>
+<p>A signature made for heartbeats cannot submit evidence or renew a key.</p>
+<p>The agent renews its key before it expires. It generates a new key pair, and asks Keen, in a request signed by the current key, to bind the new public key. The old key stops working at once.</p>
+<h2 id="agent-revocation">Replace or revoke an agent</h2>
+<p><strong>Issue enrolment code</strong> on an agent's card gives a replacement machine a new code. The current key keeps working until the code is used, and is then retired.</p>
+<p>Revocation is permanent for the identity, and revokes all its keys. It takes effect after any ingestion transaction already running finishes. It keeps historical evidence, and the verification results recorded when it arrived.</p>
+<p>A key only authenticates evidence submission, heartbeats and its own renewal. It cannot read evidence, edit controls or administer Keen.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-agent-post-quantum.html" rel="prev">← Previous: Post-quantum cryptography</a><a href="administrator-agent-otlp.html" rel="next">Next: OTLP interoperability →</a></nav>
+</main>
+</div>
+</body>
+</html>

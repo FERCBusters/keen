@@ -1,23 +1,95 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>IMAP mail - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a href="using.html">Using Keen</a><a aria-current="true" href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="administrator-deployment.html">1. Install and configure Keen</a><a href="administrator-identity.html">2. Local accounts, MFA and security email</a><a href="administrator-sso-ldap.html">3. SSO linking and LDAP authentication</a><a href="administrator-frameworks.html">4. Organisation frameworks and risk library</a><a href="administrator-sources.html">5. Sources, connections and API ingesters</a><a href="administrator-rules.html">6. Manage rules, YAML and historical mapping</a><a href="administrator-scheduling.html">7. Schedules, pauses and metric submissions</a><a href="administrator-git.html">8. Choose a Git service</a><a href="administrator-jenkins.html">9. Jenkins</a><a href="administrator-loki.html">10. Loki</a><a href="administrator-elasticsearch.html">11. Elasticsearch</a><a href="administrator-cloudwatch.html">12. Amazon CloudWatch Logs</a><a href="administrator-cloud-posture.html">13. Cloud vendor posture</a><a href="administrator-aws.html">14. AWS</a><a href="administrator-azure.html">15. Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html">16. Google Cloud</a><a href="administrator-linode.html">17. Akamai Cloud (Linode)</a><a href="administrator-digitalocean.html">18. DigitalOcean</a><a href="administrator-scaleway.html">19. Scaleway</a><a href="administrator-github.html">20. GitHub</a><a href="administrator-forgejo.html">21. Forgejo</a><a href="administrator-gitea.html">22. Gitea</a><a href="administrator-gitlab.html">23. GitLab</a><a href="administrator-rss.html">24. RSS / Atom</a><a aria-current="page" href="administrator-imap.html">25. IMAP mail</a><a href="administrator-taiga.html">26. Taiga</a><a href="administrator-bookstack.html">27. BookStack</a><a href="administrator-google-workspace.html">28. Google Workspace</a><a href="administrator-webhooks.html">29. Incoming webhooks</a><a href="administrator-diary.html">30. Diary evidence</a><a href="administrator-api-ingesters.html">31. Custom API ingesters</a><a href="administrator-redmine.html">32. Redmine issues and journals</a><a href="administrator-riskledger.html">33. Risk Ledger suppliers, risks and framework</a><a href="administrator-1password.html">34. 1Password audit, item usage and sign-in events</a><a href="administrator-bitwarden.html">35. Bitwarden organisation event log</a><a href="administrator-mosyle.html">36. Mosyle administrator action logs</a><a href="administrator-cloudflare.html">37. Cloudflare account audit logs</a><a href="administrator-agents.html">38. Keen Agent installation and operation</a><a href="administrator-retention.html">39. Evidence storage and retention</a><a href="administrator-audit-trail.html">40. Audit trail and change history</a><a href="administrator-maintenance.html">41. Upgrades, backups and troubleshooting</a></nav></details><nav aria-label="On this page"><a href="#imap-mail">IMAP mail</a></nav></aside><main id="content"><p class="eyebrow">Administering Keen</p><h1>IMAP mail</h1><p class="edition">Chapter 25 of 41</p><h2 id="imap-mail">IMAP mail</h2>
-<p class="lead">IMAP collects new messages from a mailbox as evidence: one named connection per account and folder, headers only unless you choose to keep part of the body. Existing mail is never imported, and nothing in the mailbox is marked, moved or deleted. IMAP is unavailable in demo environments.</p>
-<ol class="steps"><li>Set <code>KEEN_IMAP_ENABLED=true</code> for API, worker and beat, keep <code>KEEN_INTEGRATION_SECRET_KEY</code> consistent on the workers, and start the dedicated worker with <code>docker compose --profile imap up -d</code> (for local builds, <code>docker compose -f docker-compose.yml -f docker-compose.build.yml --profile imap up -d --build</code>).</li><li>Open <strong>Admin → Sources &amp; evidence mapping → Define a source</strong>, choose <strong>IMAP mail</strong>, name the connection, and enter its hostname, port (normally 993), username, password or app password, and folder (normally INBOX). The account needs permission to read that folder.</li><li>Set the <strong>Collection interval</strong>: the default and minimum are <strong>5 minutes</strong>, in five-minute increments up to <strong>1,440 minutes (24 hours)</strong>.</li><li>Leave <strong>Fetch message body</strong> off for headers only, or enable it and choose a character limit (default <strong>4,000 characters</strong>; range 1-65,536). Plain text is preferred, attachments are excluded, and HTML is kept as raw text inside JSON and never rendered.</li><li>Choose <strong>Collect now</strong> to establish the current mailbox position. From then on each connection polls when its interval has elapsed.</li><li>Inspect Events for source <code>imap</code> and your connection, then write connection-specific mapping rules using structured fields such as <code>mail.headers.subject</code> or <code>mail.body</code>.</li></ol>
-<div class="at-a-glance"><p><strong>What an event looks like.</strong> The summary is the subject, the actor is the masked <em>From</em> value, the action is <code>mail.received</code>, the event timestamp is the collection time, and the message's own <em>Date</em> header stays in <code>mail.headers.date</code>. The <em>From</em> and <em>To</em> headers, including any display names, are always replaced with <code>[MASKED_EMAIL]</code>.</p></div>
-<div class="callout callout-caution"><p><strong>Body collection can retain personal or confidential prose.</strong> Choose the folder, character limit and retention policy accordingly. Keen replaces the From and To headers, including display names, with <code>[MASKED_EMAIL]</code> and applies configured sensitive-key redaction and privacy masking before storage.</p></div>
-<details class="more"><summary>Going deeper: polling, manual runs and timing</summary>
-<p>The scheduler checks every five minutes and each connection polls when its configured interval has elapsed. Another <strong>Collect now</strong> queues a poll for that connection; manual actions and scheduled runs both respect the interval from the last attempt, including failed attempts, and a request made too early is skipped. Changing the interval retains the mailbox checkpoint. Actual collection can occur on a later scheduler tick or after a queue delay, and busy queues can delay polling beyond five minutes; connection order rotates to share worker capacity.</p>
-<p><strong>Admin → Ingest runners → Run IMAP</strong> polls all enabled IMAP connections. It queues background work, so the confirmation means the work was queued; inspect each connection's collection health for results. The button is hidden when IMAP is disabled, and paused ingestion must be resumed first. Providers requiring OAuth-only authentication need another supported collection route.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>IMAP mail - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<div class="chapter-pages">
+<a href="administrator-loki.html">Loki</a>
+<a href="administrator-elasticsearch.html">Elasticsearch</a>
+<a href="administrator-cloudwatch.html">Amazon CloudWatch Logs</a>
+<a href="administrator-rss.html">RSS and Atom feeds</a>
+<a aria-current="page" href="administrator-imap.html">IMAP mail</a>
+<a href="administrator-imap-polling.html">IMAP polling and limits</a>
+</div>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
 </details>
-<details class="more"><summary>Going deeper: TLS, networking, credentials and file-managed connections</summary>
-<p>Only verified implicit TLS is supported; fix an invalid or expired certificate at the server, because verification cannot be disabled. Private destinations require explicit entries in <code>KEEN_INGESTION_ALLOWED_CIDRS</code>, and loopback and link-local addresses remain prohibited. Passwords are encrypted; blank password fields preserve an existing credential, and changing the host, port or username requires re-entering it.</p>
-<p>File-managed connections use type <code>imap</code>, configuration fields <code>host</code>, <code>port</code>, <code>username</code>, <code>folder</code>, <code>fetch_body</code>, <code>body_max_chars</code> and <code>poll_interval_minutes</code>, an empty inputs object, and a <code>password</code> secret reference. Store configuration values as strings, including <code>"true"</code> or <code>"false"</code>.</p>
-</details>
-<details class="more"><summary>Going deeper: what one poll fetches and how bodies are bounded</summary>
-<p>Each poll handles at most ten messages within a 100-UID window, up to 4 MiB of responses, and a 45-second collection alarm that also stops slow-drip responses; the parent terminates a stalled collector subprocess after 55 seconds. Headers and MIME metadata have separate bounds. The collector may return fewer messages to keep its serialised JSON output within 5 MiB, and remaining messages are picked up by a later poll; Unicode escaping can use more output bytes than the original text. Unsolicited literals and additional literals within one fetch are rejected before their payload is read, and contradictory mailbox UID metadata stops the poll.</p>
-<p>Only a bounded partial body is fetched; <code>mail.body_truncated</code> records truncation and <code>mail.body_omitted_reason</code> explains omissions. Related MIME resources are excluded, and a related body whose root cannot be identified is omitted. Supported body charsets are UTF-8, ASCII, Latin-1 and Windows-1252; unsupported charsets or invalid transfer encodings omit the body with reason <code>invalid_or_unsupported_body_encoding</code> while headers are retained. Headers-only polling avoids MIME body structure entirely. The JSON artifact contains selected headers and the optional body; <em>From</em> and <em>To</em> are always replaced whole with <code>[MASKED_EMAIL]</code>, including any display names, whether or not optional event-data masking is enabled. The actor and system display labels are limited to 128 characters after redaction and masking, and fuller bounded header values remain in the payload and artifact.</p>
-</details>
-<details class="more"><summary>Going deeper: failures, backoff and a changed mailbox</summary>
-<p>Failed polls keep their checkpoint and use exponential backoff from two minutes to one hour; the next attempt waits for both that backoff and the configured interval. Inspect the worker result and logs, verify credentials and TLS, and investigate oversized headers or malformed MIME structure in the mailbox. Disabling body collection avoids BODYSTRUCTURE failures while continuing to collect headers; protocol identity or size failures still stop the poll. The dedicated worker must be running to consume the <code>imap</code> queue; the ordinary worker does not.</p>
-<p>If the server changes UIDVALIDITY, collection pauses: review the mailbox, disable the old connection and create a replacement to establish a new baseline. Replacing or changing the account or folder can leave earlier uncollected mail outside that baseline, and there is no automatic historical backfill.</p>
-</details>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-rss.html" rel="prev">← Previous: RSS / Atom</a><a href="administrator-taiga.html" rel="next">Next: Taiga →</a></nav></main></div></body></html>
+<nav aria-label="On this page">
+<a href="#imap-mail">Set up a mailbox</a>
+<a href="#imap-event">What an event looks like</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>IMAP mail</h1>
+<p class="edition">Chapter 10 of 14 · page 6 of 7</p>
+<!-- content -->
+<p>IMAP collects new messages from a mailbox as evidence. Each named connection covers one account and folder.</p>
+<ul>
+<li>It collects headers only, unless you choose to keep part of the body.</li>
+<li>It never imports existing mail.</li>
+<li>It never marks, moves or deletes anything in the mailbox.</li>
+</ul>
+<p>IMAP is not available in demo environments.</p>
+<h2 id="imap-mail">Set up a mailbox</h2>
+<ol class="steps">
+<li>Set <code>KEEN_IMAP_ENABLED=true</code> for the API, worker and beat. Keep <code>KEEN_INTEGRATION_SECRET_KEY</code> the same on the workers.</li>
+<li>Start the dedicated worker with <code>docker compose --profile imap up -d</code>. For local builds, use <code>docker compose -f docker-compose.yml -f docker-compose.build.yml --profile imap up -d --build</code>.</li>
+<li>Open <strong>Admin → Sources &amp; evidence mapping → Define a source</strong>, and choose <strong>IMAP mail</strong>. Name the connection, and enter its hostname, port (normally 993), username, password or app password, and folder (normally INBOX). The account needs permission to read that folder.</li>
+<li>Set the <strong>Collection interval</strong>. The default and minimum is <strong>5 minutes</strong>, in five-minute steps up to <strong>1,440 minutes (24 hours)</strong>.</li>
+<li>Leave <strong>Fetch message body</strong> off for headers only. Or turn it on and choose a character limit, from 1 to 65,536 (default <strong>4,000 characters</strong>).</li>
+<li>Choose <strong>Collect now</strong> to set the current mailbox position. From then on, the connection polls whenever its interval has passed.</li>
+<li>Inspect Events for source <code>imap</code> and your connection. Write mapping rules for the connection using structured fields such as <code>mail.headers.subject</code> or <code>mail.body</code>.</li>
+</ol>
+<h2 id="imap-event">What an event looks like</h2>
+<ul>
+<li>The summary is the subject.</li>
+<li>The actor is the masked <em>From</em> value.</li>
+<li>The action is <code>mail.received</code>.</li>
+<li>The event's timestamp is when Keen collected it. The message's own <em>Date</em> header stays in <code>mail.headers.date</code>.</li>
+</ul>
+<p>With body collection on, plain text is preferred and attachments are left out. HTML is kept as raw text inside JSON, and never rendered.</p>
+<div class="callout callout-caution"><p><strong>Message bodies can hold personal or confidential text.</strong> Choose the folder, character limit and retention policy with that in mind.</p><p>Keen always replaces the <em>From</em> and <em>To</em> headers whole, display names included, with <code>[MASKED_EMAIL]</code>. It applies configured sensitive-key redaction and privacy masking before storing anything.</p></div>
+<p><a href="administrator-imap-polling.html">IMAP polling and limits</a> covers timing, TLS, limits and failures.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-rss.html" rel="prev">← Previous: RSS and Atom feeds</a><a href="administrator-imap-polling.html" rel="next">Next: IMAP polling and limits →</a></nav>
+</main>
+</div>
+</body>
+</html>

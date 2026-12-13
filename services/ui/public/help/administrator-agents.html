@@ -1,9 +1,85 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Keen Agent installation and operation - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a href="using.html">Using Keen</a><a aria-current="true" href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="administrator-deployment.html">1. Install and configure Keen</a><a href="administrator-identity.html">2. Local accounts, MFA and security email</a><a href="administrator-sso-ldap.html">3. SSO linking and LDAP authentication</a><a href="administrator-frameworks.html">4. Organisation frameworks and risk library</a><a href="administrator-sources.html">5. Sources, connections and API ingesters</a><a href="administrator-rules.html">6. Manage rules, YAML and historical mapping</a><a href="administrator-scheduling.html">7. Schedules, pauses and metric submissions</a><a href="administrator-git.html">8. Choose a Git service</a><a href="administrator-jenkins.html">9. Jenkins</a><a href="administrator-loki.html">10. Loki</a><a href="administrator-elasticsearch.html">11. Elasticsearch</a><a href="administrator-cloudwatch.html">12. Amazon CloudWatch Logs</a><a href="administrator-cloud-posture.html">13. Cloud vendor posture</a><a href="administrator-aws.html">14. AWS</a><a href="administrator-azure.html">15. Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html">16. Google Cloud</a><a href="administrator-linode.html">17. Akamai Cloud (Linode)</a><a href="administrator-digitalocean.html">18. DigitalOcean</a><a href="administrator-scaleway.html">19. Scaleway</a><a href="administrator-github.html">20. GitHub</a><a href="administrator-forgejo.html">21. Forgejo</a><a href="administrator-gitea.html">22. Gitea</a><a href="administrator-gitlab.html">23. GitLab</a><a href="administrator-rss.html">24. RSS / Atom</a><a href="administrator-imap.html">25. IMAP mail</a><a href="administrator-taiga.html">26. Taiga</a><a href="administrator-bookstack.html">27. BookStack</a><a href="administrator-google-workspace.html">28. Google Workspace</a><a href="administrator-webhooks.html">29. Incoming webhooks</a><a href="administrator-diary.html">30. Diary evidence</a><a href="administrator-api-ingesters.html">31. Custom API ingesters</a><a href="administrator-redmine.html">32. Redmine issues and journals</a><a href="administrator-riskledger.html">33. Risk Ledger suppliers, risks and framework</a><a href="administrator-1password.html">34. 1Password audit, item usage and sign-in events</a><a href="administrator-bitwarden.html">35. Bitwarden organisation event log</a><a href="administrator-mosyle.html">36. Mosyle administrator action logs</a><a href="administrator-cloudflare.html">37. Cloudflare account audit logs</a><a aria-current="page" href="administrator-agents.html">38. Keen Agent installation and operation</a><a href="administrator-retention.html">39. Evidence storage and retention</a><a href="administrator-audit-trail.html">40. Audit trail and change history</a><a href="administrator-maintenance.html">41. Upgrades, backups and troubleshooting</a></nav></details><nav aria-label="On this page"><a href="#keen-agent">Operate Keen Agent and OTLP collectors</a><a href="#agent-install-the-keen-receiver">Set up agent access</a><a href="#agent-build-and-install-on-a-linux-server">Install and enrol on a Linux server</a><a href="#agent-workstations">Workstations</a><a href="#agent-configuration-and-log-semantics">Configuration and log semantics</a><a href="#agent-signed-evidence">Signed evidence and its checks</a><a href="#agent-delivery-rotation-and-retention">Delivery, rotation and retention</a><a href="#agent-evidence-and-framework-mapping">Evidence and framework mapping</a><a href="#agent-end-to-end-encryption">End-to-end encryption</a><a href="#agent-post-quantum">Post-quantum cryptography</a><a href="#agent-security-and-privacy">Security and privacy</a><a href="#agent-otlp-interoperability">OTLP interoperability</a><a href="#agent-development-and-checks">Check agent operation</a><a href="#agent-enrollment-profiles">Enrollment profiles for autoscaling fleets</a><a href="#agent-013">Agent health and journal evidence</a><a href="#structured-agent-filtering">Filter before agent delivery</a></nav></aside><main id="content"><p class="eyebrow">Administering Keen</p><h1>Keen Agent installation and operation</h1><p class="edition">Chapter 38 of 41</p><h2 id="keen-agent">Operate Keen Agent and OTLP collectors</h2>
-<p class="lead">Keen Agent is a small service that sends signed evidence to Keen: recognised activity from server logs and, on workstations, measured security settings. Getting one running takes three steps: register it in Keen, install and enrol the agent with a single-use code, and confirm the first evidence arrives. Everything else in this chapter is detail for when you need it.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Keen Agent - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a aria-current="page" href="administrator-agents.html">7. Keen Agent</a>
+<div class="chapter-pages">
+<a href="administrator-agent-access.html">Set up agent access</a>
+<a href="administrator-agent-linux.html">Install on a Linux server</a>
+<a href="administrator-agent-workstations.html">Workstations</a>
+<a href="administrator-agent-parsers.html">Parsers and recognised events</a>
+<a href="administrator-agent-evidence-modes.html">Evidence modes and paths</a>
+<a href="administrator-agent-signed-evidence.html">Signed evidence and its checks</a>
+<a href="administrator-agent-delivery.html">Delivery and queues</a>
+<a href="administrator-agent-mapping.html">Evidence and mapping</a>
+<a href="administrator-agent-encryption.html">End-to-end encryption</a>
+<a href="administrator-agent-post-quantum.html">Post-quantum cryptography</a>
+<a href="administrator-agent-security.html">Security and privacy</a>
+<a href="administrator-agent-otlp.html">OTLP interoperability</a>
+<a href="administrator-agent-health.html">Health, checks and filtering</a>
+<a href="administrator-agent-profiles.html">Enrollment profiles for fleets</a>
+<a href="administrator-agent-enrol-api.html">Enrolment API for provisioning tools</a>
+</div>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#keen-agent">What the agent does</a>
+<a href="#agent-delivery-diagram">How evidence travels</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Keen Agent</h1>
+<p class="edition">Chapter 7 of 14 · page 1 of 16</p>
+<!-- content -->
+<p class="lead">Keen Agent is a small service that sends signed evidence to Keen: recognised activity from server logs and, on workstations, measured security settings.</p>
+<p>Getting one running takes three steps:</p>
+<ol class="steps">
+<li>Register it in Keen. See <a href="administrator-agent-access.html">Set up agent access</a>.</li>
+<li>Install the agent and enrol it with a single-use code. See <a href="administrator-agent-linux.html">Install on a Linux server</a> or <a href="administrator-agent-workstations.html">Workstations</a>.</li>
+<li>Confirm that the first evidence arrives.</li>
+</ol>
+<p>The rest of this chapter is detail for when you need it.</p>
 <div class="at-a-glance">
 <dl class="terms">
-<dt>Agent identity</dt><dd>One registered collector. A Keen Agent proves it is that identity with its own key pair; Keen keeps only the public key.</dd>
+<dt>Agent identity</dt><dd>One registered collector. A Keen Agent proves it is that identity with its own key pair. Keen keeps only the public key.</dd>
 <dt>Enrolment code</dt><dd>A single-use code, valid for 24 hours, that binds a new agent's key to a registered identity.</dd>
 <dt>Enrollment profile</dt><dd>A bootstrap key that lets an autoscaling fleet register its own agents.</dd>
 <dt>Evidence envelope</dt><dd>One Universal Evidence Utility (UEU) record: a typed, signed description of something observed or something that happened.</dd>
@@ -11,7 +87,15 @@
 <dt>Source</dt><dd>One log file pattern or journal selection on a server, with a parser that recognises its events.</dd>
 </dl>
 </div>
-<figure class="diagram"><img alt="The agent seals each envelope into a hash chain, signs each batch, encrypts each request to Keen and signs it, and Keen checks every signature, envelope and chain position before storing evidence; the agent trusts only an acknowledgement encrypted with the request's one-time key." loading="lazy" src="diagrams/agent-delivery.svg"/><figcaption>The agent seals each envelope into a hash chain, signs each batch, encrypts each request to Keen and signs it, and Keen checks every signature, envelope and chain position before storing evidence; the agent trusts only an acknowledgement encrypted with the request's one-time key.</figcaption><details><summary>Diagram source (Mermaid)</summary><pre><code>flowchart TB
+<h2 id="keen-agent">What the agent does</h2>
+<p>The agent is a standalone Go service for Linux, Windows and macOS.</p>
+<ul>
+<li><strong>On servers</strong>, it recognises package changes, authentications, privileged commands, denied access and security alerts in selected logs.</li>
+<li><strong>On workstations</strong>, a native companion measures disk encryption, screen locking, antivirus, firewall and automatic updates.</li>
+</ul>
+<p>Each item becomes a UEU envelope, named by an event type from an event catalogue. Keen checks it against that catalogue, renders it, and applies the existing mapping rules.</p>
+<h2 id="agent-delivery-diagram">How evidence travels</h2>
+<figure class="diagram"><img alt="The agent seals each envelope into a hash chain, signs each batch, encrypts each request to Keen and signs it, and Keen checks every signature, envelope and chain position before storing evidence; the agent trusts only an acknowledgement encrypted with the request's one-time key." loading="lazy" src="diagrams/agent-delivery.svg"/><figcaption>The agent seals each envelope into a hash chain, signs each batch, and encrypts and signs each request to Keen. Keen checks every signature, envelope and chain position before storing evidence. The agent trusts only an acknowledgement encrypted with the request's one-time key.</figcaption><details><summary>Diagram source (Mermaid)</summary><pre><code>flowchart TB
   L["Logs, journal or posture probes"] --&gt; P["Recognise, minimise and redact"]
   P --&gt; Q["Seal envelope: evidence ID, hash chain and checkpoint in one local transaction"]
   Q --&gt; T["Sign batch manifest; encrypt the request to Keen's pinned key and sign it; send over verified HTTPS"]
@@ -33,238 +117,26 @@
   T --&gt;|Network error or retryable response| B["Back off and retry the same envelopes"]
   B --&gt; T
 </code></pre></details><a href="diagrams/agent-delivery.svg" rel="noopener" target="_blank">Open full-size diagram</a></figure>
-<p>The agent is a standalone Go service for Linux, Windows and macOS. On servers it recognises package changes, authentications, privileged commands, denied access and security alerts in selected logs. On workstations a native companion measures disk encryption, screen locking, antivirus, firewall and automatic updates. Each item becomes a UEU envelope named by an event type from an event catalogue, and Keen checks it against that catalogue, renders it and applies the existing mapping rules.</p>
-<h3 id="agent-install-the-keen-receiver">Set up agent access</h3>
-<ol class="steps">
-<li>Open <strong>Admin → Keen Agents</strong> and select <strong>Register a collector</strong>. Choose <strong>Keen Agent (signed evidence)</strong>, the device type, the key lifetime (1-365 days, default 90), the evidence mode limit and the account pseudonym type.</li>
-<li>Keen shows a single-use enrolment code once. Copy it to the machine; it expires after 24 hours or at its first use, whichever comes first.</li>
-<li>Note the endpoint. Through the standard reverse proxy it is <code>https://keen.example.org/api/v1/otlp/logs</code>; direct API deployments use <code>/v1/otlp/logs</code>. TLS must terminate at a trusted reverse proxy.</li>
-</ol>
-<figure><a href="images/keen-agents.jpg"><img alt="Keen Agent administration, including server and workstation types; registration is disabled in this hosted demo." loading="lazy" src="images/keen-agents.jpg"/></a><figcaption>Keen Agent administration, including server and workstation types; registration is disabled in this hosted demo.</figcaption></figure>
-<p>For an autoscaling fleet, create an enrollment profile instead (see <a href="administrator-agents.html#agent-enrollment-profiles">below</a>). Choose <strong>Other OTLP collector (bearer token)</strong> only for a standard OpenTelemetry collector, which cannot sign requests. Keen Agent identities need <code>KEEN_INTEGRATION_SECRET_KEY</code> on the API and worker, because Keen stores its own agent keys, and the shared key for public account pseudonyms, encrypted with it.</p>
-<p>Every enrolment code and bootstrap key ends with the fingerprint of Keen's identity key, also shown on the Keen Agents page. Keen Agent 0.3 and later encrypt everything they send to the Keen holding that key (see <a href="administrator-agents.html#agent-end-to-end-encryption">End-to-end encryption</a>); earlier agents, and codes or bootstrap keys issued before Keen supported it, must be replaced.</p>
-<p>Agents registered before Keen Agent 0.2 hold bearer tokens. They keep sending ordinary records until their tokens expire, and they cannot renew or report workstation posture. After upgrading such an agent, select <strong>Move to key</strong> on its card: its token stops working at once and Keen shows an enrolment code. In the agent's configuration, replace <code>token_file</code> with <code>enrollment.code_file</code>, install and use the code as described below, and restart the service. Keen Agent 0.1 sent every parsed line; to keep doing so, set <code>evidence_mode: all_lines</code> on the agent and raise its evidence mode limit here. The upgraded agent resumes from its saved log positions and sends the records 0.1 had queued as signed evidence.</p>
-<h3 id="agent-build-and-install-on-a-linux-server">Install and enrol on a Linux server</h3>
-<p>Install the signed package from the repository described at <a href="https://keen.cloud/agent">keen.cloud/agent</a>: <code>apt install keen-agent</code> on Debian and Ubuntu, or <code>dnf install keen-agent</code> on Fedora and RHEL-compatible systems. The package creates the <code>keen-agent</code> service account, the configuration directory and the hardened systemd unit. Keep the configuration and the state directory during an upgrade.</p>
-<ol class="steps">
-<li>Edit <code>/etc/keen-agent/config.yaml</code>: set <code>endpoint</code>, enable only sources that exist on the server and choose an <code>evidence_mode</code>.</li>
-<li>Save the enrolment code as a single line, readable by the service only:
-<pre><code class="language-sh">sudo install -o root -g keen-agent -m 0640 /dev/null /etc/keen-agent/enrollment-code
-sudoedit /etc/keen-agent/enrollment-code
-</code></pre></li>
-<li>Grant the service account read access to the selected logs. For journald, where the group exists: <pre><code class="language-sh">sudo usermod -aG systemd-journal keen-agent
-</code></pre></li>
-<li>Check, enrol, start and watch:
-<pre><code class="language-sh">sudo -u keen-agent keen-agent -command check
-sudo -u keen-agent keen-agent -command enroll
-sudo rm /etc/keen-agent/enrollment-code
-sudo systemctl enable --now keen-agent
-sudo journalctl -u keen-agent -f
-sudo -u keen-agent keen-agent -command status
-</code></pre></li>
-</ol>
-<p><code>check</code> validates configuration, file permissions and CA loading. <code>enroll</code> generates the agent's Ed25519 key pair in <code>/var/lib/keen-agent/identity.json</code> (mode 0600), checks that the server holds the Keen identity key named at the end of the code, sends Keen the public key with proof that the agent holds the private key, encrypted to Keen, and saves the binding Keen returns. The service also enrols on its first start if a code file is configured. <code>status</code> reads the latest local report while the service runs. The service reports health to Keen about once a minute.</p>
-<div class="callout callout-caution"><p><strong>Keep codes and identities out of arguments, YAML and shell history.</strong> The private key never leaves <code>identity.json</code>; back up the state directory with the same protection as other host secrets, or re-enrol a replacement machine with a new code. Avoid granting write access, <code>CAP_AUDIT_CONTROL</code> or <code>CAP_DAC_READ_SEARCH</code>; the shipped service runs without capabilities.</p></div>
-<details class="more"><summary>Going deeper: manual builds, file permissions and the systemd unit</summary>
-<p>Keen Agent is maintained in its own repository, whose release guide describes the packages for each platform and how to verify their signatures. A manual build installs the same files: build with the Go version in <code>go.mod</code>, create a <code>keen-agent</code> system account with home <code>/var/lib/keen-agent</code>, install the binary to <code>/usr/bin/keen-agent</code>, <code>examples/config.yaml</code> to <code>/etc/keen-agent/config.yaml</code> (owned by <code>root:keen-agent</code>, mode 0640) and <code>packaging/keen-agent.service</code> as the systemd unit.</p>
-<p>For files, use a dedicated log-reader group or narrowly scoped ACLs. Auditd commonly restricts both <code>/var/log/audit</code> traversal and the log file itself: configure its <code>log_group</code> and directory permissions according to local policy, and ensure logrotate and auditd rotation create replacement files with the same read access. Tetragon creates its JSON export with mode 0600 unless started with <code>--export-file-perm 640</code>, which lets a default ACL on its directory grant <code>keen-agent</code> read access to each new file; the agent repository's <code>docs/tetragon.md</code> describes the export flags, an export allow-list and the evidence each event becomes.</p>
-<p>The service uses <code>/var/lib/keen-agent</code> with mode 0700. The systemd unit limits privileges, memory, process count and writable paths; keep <code>state_dir</code> at its default unless you also update the unit's <code>StateDirectory</code> and <code>ReadWritePaths</code>, and test the unit against your distribution's security policy (including SELinux/AppArmor).</p>
-</details>
-<h3 id="agent-workstations">Workstations</h3>
-<p>On Windows and macOS, install the signed desktop package from <a href="https://keen.cloud/agent">keen.cloud/agent</a>. Register the device in Keen as a <strong>Workstation</strong> linked to its person, then paste the enrolment code into the setup window that opens after installation. The setup helper enrols the native posture companion, saves its identity where only the system service can read it and starts it. On Linux workstations, install the server package and enable its posture collection as described in the agent repository.</p>
-<p>Each run measures the five checks and sends one observation per measured setting and scope, followed by a coverage record listing the checks it attempted, measured and could not measure. Settings that cannot be measured are reported as unavailable; they never become evidence of a passing or failing state. Local account identifiers become pseudonymous subjects before they leave the device.</p>
-<p>On a Linux server, the package's host collector observes the firewall (ufw, firewalld, nftables and iptables), disk encryption, automatic updates and antivirus while the sending agent stays unprivileged. The collector runs hourly from <code>keen-posture-host.timer</code> as a short-lived root job confined to the <code>CAP_NET_ADMIN</code> and <code>CAP_NET_RAW</code> capabilities, with a read-only file system and no network access, and writes its observations to the journal; a source with the <code>posture</code> parser forwards them. For iptables and nftables the observations carry the INPUT policy and rule counts, without the rules themselves. Keen maps a server's observations to the controls workstations and servers share, through the <code>keen-host-</code> rules; People pages and the controls for user devices take workstations' observations only.</p>
-<p>People pages show the result for each device. Keen judges the observations with versioned rules, and the result names that version. To apply your own policy, create effectiveness measures with these metric keys:</p>
-<table><thead><tr><th>Metric key</th><th>Unit</th><th>Applies to</th></tr></thead><tbody>
-<tr><td><code>keen.workstation.screen_lock_seconds</code></td><td><code>seconds</code></td><td>The longest permitted idle time before the screen locks, for example <code>lte 900</code>.</td></tr>
-<tr><td><code>keen.workstation.antivirus_signature_age_days</code></td><td><code>days</code></td><td>The oldest permitted antivirus signatures, for example <code>lte 3</code>.</td></tr>
-</tbody></table>
-<p>With a target set, a configured screen lock or antivirus product meets the check only when its measured value satisfies the target; the observation shows both. A measure whose unit differs is ignored, and without a measure a configured protection meets the check.</p>
-<h3 id="agent-configuration-and-log-semantics">Configuration and log semantics</h3>
-<p><code>examples/config.yaml</code> holds the complete configuration with commented source examples. Each source names a path pattern or journal selection and a parser. Parsing is deliberately conservative: only records a parser recognises become events.</p>
-<table>
-<thead><tr><th>Parser</th><th>Recognised events</th></tr></thead>
-<tbody>
-<tr><td><code>dpkg</code>, <code>apt</code>, <code>dnf</code></td><td><code>software.package.changed</code>: package installs, upgrades, removals and transactions, with versions and the requesting account as a pseudonymous subject</td></tr>
-<tr><td><code>syslog</code></td><td><code>user.authenticated</code> for SSH, su, sudo, console and Drupal sign-ins and failures; <code>privileged.action.completed</code> for sudo commands, su and commands a root shell logs; <code>access.denied</code> for refused sudo, AppArmor and SELinux access; <code>security.alert.generated</code> for fail2ban bans; and the host events below</td></tr>
-<tr><td><code>auditd</code></td><td>Authentication and login records, privileged commands, and denied system calls and SELinux or AppArmor refusals (<code>access.denied</code>)</td></tr>
-<tr><td><code>php</code></td><td><code>application.error.logged</code> for PHP fatal, parse and recoverable errors</td></tr>
-<tr><td><code>ossec</code></td><td><code>security.alert.generated</code> with rule, level, groups and description</td></tr>
-<tr><td><code>tetragon</code></td><td><code>security.alert.generated</code> for Tetragon tracing policy matches, named by the policy, with a category from the kernel hook (such as <code>file.read</code> or <code>kernel.module.load</code>), a level from 0 to 10, the policy's tags as groups, and the login account as a pseudonymous subject; also for starts of programs the export allow-list keeps, such as a shell started by a web server. <code>privileged.action.completed</code> for gaining root through <code>sudo</code>, <code>su</code>, <code>pkexec</code>, <code>doas</code> or <code>run0</code>, once per escalation</td></tr>
-<tr><td><code>raw</code>, <code>json</code>, <code>nginx</code></td><td>Lines only, in <code>all_lines</code> mode</td></tr>
-</tbody>
-</table>
-<p>The <code>syslog</code> parser, reading the journal or a syslog file, also recognises these host events:</p>
-<table><thead><tr><th>Event type</th><th>Messages</th></tr></thead><tbody>
-<tr><td><code>system.fault.detected</code></td><td>Out-of-memory kills, I/O, filesystem and hardware errors, segfaults, hung tasks and kernel errors; failed systemd units; core dumps; PHP-FPM reaching its worker limit; and <code>No space left on device</code> from any program. The <code>fault</code> attribute names which.</td></tr>
-<tr><td><code>clock.sync.changed</code></td><td>chrony selecting a time source, and systemd-timesyncd contacting a time server or first synchronising the clock, with the outcome <code>success</code>; chrony, ntpd, ntpsec's ntpdate and systemd-timesyncd losing their time sources, stepping the clock, or reporting an offset, a spike (jitter), a frequency error or an unsynchronised clock, with the outcome <code>failure</code> and any offset in milliseconds. The <code>condition</code> attribute names which; the time server is not sent.</td></tr>
-<tr><td><code>dns.lookup.failed</code></td><td>Failed name resolution in any program, and systemd-resolved falling back to a degraded feature set or failing DNSSEC validation; the name looked up is not sent</td></tr>
-<tr><td><code>application.error.logged</code></td><td>PHP fatal, parse and recoverable errors, and Drupal watchdog entries written by its syslog module at error priority or worse, or PHP errors</td></tr>
-<tr><td><code>user.account.changed</code></td><td>Accounts and groups created, deleted, locked or changed with <code>useradd</code>, <code>userdel</code>, <code>usermod</code>, <code>groupadd</code>, <code>groupdel</code>, <code>gpasswd</code>, <code>passwd</code> or <code>chpasswd</code>, and Drupal accounts created, deleted or blocked, with the account as a pseudonymous subject</td></tr>
-<tr><td><code>routine.task.completed</code></td><td>systemd finishing <code>apt-daily-upgrade.service</code>, the daily apt job that runs unattended-upgrades where it is installed and enabled, with the <code>task</code> attribute <code>patching</code>. The event shows the job ran to completion; unattended-upgrades records the updates it installs, and its own errors, in its log. Also systemd finishing <code>certbot.service</code>, with the <code>task</code> attribute <code>certificate_renewal</code>: certbot renews quietly and fails its unit when any renewal fails. A job that fails is a failed unit under <code>system.fault.detected</code>.</td></tr>
-<tr><td><code>system.protection.activated</code></td><td>systemd finishing <code>apparmor.service</code>, which loads the AppArmor profiles at boot, with the <code>protection</code> attribute <code>mandatory_access_control</code></td></tr>
-</tbody></table>
-<p>The agent recognises completed units only in the journal, from systemd itself: the record must come from process 1, which journald records for each sender, so a program writing under the name <code>systemd</code> cannot report another unit's run, and a syslog file, where the sender writes its own process ID, is not used for them. It matches the forms systemd 257 logs on Debian 13, <code>Finished &lt;unit&gt; - &lt;description&gt;.</code>, and systemd 249 logs on Ubuntu 22.04, <code>Finished &lt;description&gt;.</code>. ufw's unit is not used, since it finishes when ufw is disabled as well; in a container where AppArmor is not started, <code>apparmor.service</code> still finishes. Other recognised messages are as trustworthy as the log they come from, since a local program can write a message under any name.</p>
-<p>Commands run in a root shell are recognised when the shell logs each one with <code>logger</code> as <code>shell user [&lt;pid&gt;]: Executing command [CWD=&lt;dir&gt; ; &lt;status&gt;]: &lt;command&gt;</code>, for example from a <code>PROMPT_COMMAND</code> hook. Each becomes <code>privileged.action.completed</code> with the mechanism <code>shell</code> and the account as a pseudonymous subject. The executable is named only when the command starts with a program installed in the system directories (<code>/usr/local/sbin</code>, <code>/usr/local/bin</code>, <code>/usr/sbin</code>, <code>/usr/bin</code>, <code>/sbin</code>, <code>/bin</code>) and ran, so builtins such as <code>cd</code>, aliases and functions are recorded without one. In the <code>events</code> mode the rest of the command line, its directory and its status stay on the server; <code>events_with_lines</code> and <code>all_lines</code> also send the redacted line. Only journal records that journald attributes to user 0 and the syslog socket count, so another account's shell, an account writing such a line under another name, and a container's output relayed by a root daemon add nothing.</p>
-<p>These seven event types belong to Keen's 2026.11 event catalogue. Keen grants it to agents when they enrol or renew and in its replies to their health reports; an agent sends them only once granted, so an agent upgraded before Keen never sends evidence Keen would refuse. Until then those messages are sent only as lines in <code>all_lines</code> mode, with their recognised fields, such as <code>fault</code>, as line attributes. Those fields also serve <code>include_when</code> and <code>exclude_when</code> filters.</p>
-<p>A server without OSSEC or Tetragon therefore sends these recognised events in the default <code>events</code> mode, without its log lines. To collect other messages as well, use <code>all_lines</code> on a source narrowed by <code>units</code>, <code>include</code> or <code>include_when</code>, and map the lines with rules on their attributes.</p>
-<p>Each source's <code>evidence_mode</code> (or the global default) chooses what it sends:</p>
-<table><thead><tr><th>Mode</th><th>Sends</th></tr></thead><tbody>
-<tr><td><code>events</code></td><td>Recognised events with typed attributes. The source line is represented by its SHA-256 hash and a file offset or journal cursor.</td></tr>
-<tr><td><code>events_with_lines</code></td><td>Recognised events with their redacted source line included.</td></tr>
-<tr><td><code>all_lines</code></td><td>Recognised events with their lines, and every other line as <code>log.line.collected</code>.</td></tr>
-</tbody></table>
-<p>The identity's evidence mode limit in Keen is the most it accepts. An agent learns the limit when it enrols or renews its key and sends no more than it allows; Keen also enforces the limit on receipt. Above the limit, Keen removes an event's included line and records the removal in its custody record, and keeps no <code>log.line.collected</code> envelopes, while still recording their place in the agent's chain.</p>
-<div class="callout callout-note"><p><strong>Choose paths carefully.</strong> Source paths are restricted to <code>/var/log</code>, a newly discovered file starts at byte zero, and a journal source's initial read uses <code>initial_lookback</code>, so a broad pattern can import an unintended archive. Unknown YAML keys and unknown parsers are rejected.</p></div>
-<details class="more"><summary>Going deeper: file safety, grouping and timestamps</summary>
-<p>Configuration must be non-writable by group and others, credential files must also deny all access to others, and symlinks in any path component and non-regular files are refused. Keep log directories and configuration owned by trusted administrators.</p>
-<p>Dpkg and legacy syslog times use the agent host's timezone. Auditd records are grouped across reads and restarts, with interleaved IDs supported; an EOE record closes a group, and groups also close after three seconds without a new record or at the size limit. Hex-encoded audit EXECVE/PROCTITLE values remain encoded.</p>
-<p><code>multiline_start</code> groups file records until the next matching line or idle/size boundary. Journald uses its native message boundaries and durable cursors; auditd grouping and multiline options apply to file sources.</p>
-</details>
-<h3 id="agent-signed-evidence">Signed evidence and its checks</h3>
-<p>Every envelope follows Keen's profile of the draft UEU specification, <code>0.1-keen</code>. It names its event type and the catalogue that defines it, the agent and asset that produced it, the outcome, typed facts or attributes, a pseudonymous subject where the type allows one, the privacy transformations applied at source and its place in the agent's hash chain. Its evidence hash is the SHA-256 of its RFC 8785 canonical JSON.</p>
-<p>The agent signs a manifest listing every envelope's evidence ID and hash in each batch, encrypts the request to Keen, and signs it (RFC 9421 HTTP Message Signatures over the method, operation, encryption key, encrypted body digest and content type). Keen checks, in order:</p>
-<ol>
-<li>the request signature, its time (within five minutes), its single use and that it was made for this endpoint, then opens the encrypted body;</li>
-<li>that each envelope is exactly its canonical form, follows the profile and, for a catalogue Keen holds, uses only that type's declared fields with their declared types and none of its prohibited fields;</li>
-<li>the batch manifest signature and that the manifest lists exactly the batch's envelopes;</li>
-<li>each envelope's place in the agent's chain.</li>
-</ol>
-<p>A failure in steps 1 to 3 rejects the whole request, so nothing from it is stored. The event page shows the outcome of each check under <strong>Evidence provenance</strong>:</p>
-<table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody>
-<tr><td>Signature verified</td><td>The batch was signed with a key Keen holds for its producer.</td></tr>
-<tr><td>Unsigned</td><td>The producer sent no batch signature. The content is as received.</td></tr>
-<tr><td>Signed by an unknown key</td><td>The batch is signed with a key Keen does not hold, so the signature could not be checked.</td></tr>
-<tr><td>Continuous, stream started, gap, restarted, chain broken, out of order</td><td>How the envelope follows the previous one Keen received from the agent. A gap means envelopes in between did not arrive; the agent sends an <code>evidence.records.discarded</code> envelope when it discards queued evidence, which accounts for the gap.</td></tr>
-<tr><td>Catalogue checked, or catalogue not held</td><td>Whether Keen validated the typed fields against the named catalogue, or only the envelope structure.</td></tr>
-<tr><td>Stored as signed, or changes by Keen</td><td>Whether Keen's redaction changed anything before storage, with each changed path and the reason.</td></tr>
-</tbody></table>
-<p>Booleans, integers and timestamps cannot hold a secret, so Keen keeps typed measurements such as <code>password_required: true</code> whatever their names, and redacts text with its usual rules. The asset type an envelope declares is stored as the type Keen enrolled the identity as, so mapping rules for workstation controls read evidence only from identities enrolled as workstations; an agent reassigned to another type declares its earlier type until it renews its key. When Keen changes an envelope, the stored copy no longer hashes to the evidence hash; its custody record keeps the original hash and lists the change. With no changes, the stored artifact is the exact signed bytes.</p>
-<p>Each agent event's page shows the results of these checks: the batch signature, the place in the agent's chain, the catalogue validation and any changes Keen made before storage, with the evidence ID, hash, sequence and signing key. Reviewers read them there; Keen does not package evidence for offline verification.</p>
-<details class="more"><summary>Going deeper: catalogues</summary>
-<p>An event catalogue is the implementor's vocabulary, much as OpenID Connect leaves claim names to implementations. Keen ships its own catalogue, <code>keen@2026.10</code>, and accepts envelopes naming another catalogue with structural checks only. Operators can install further catalogues as JSON files in <code>KEEN_UEU_CATALOGUE_DIR</code> (default <code>/app/config/ueu/catalogues</code>); Keen loads them at start-up and refuses duplicates and catalogues that declare personal data or authentication secrets as sendable fields. Any signed-in account can list and download the catalogues Keen holds (<a href="developer-otlp.html#ueu-catalogues">published catalogues</a>).</p>
-</details>
-<h3 id="agent-delivery-rotation-and-retention">Delivery, rotation and retention</h3>
-<p>Every envelope receives a UUIDv7 evidence ID and is committed to the local queue together with its chain position and its file offset or journal cursor in one synchronised bbolt transaction. After Keen acknowledges a batch, those envelopes are removed. A crash before acknowledgement resends the same envelopes, and Keen deduplicates by identity and evidence ID while rejecting different content under the same ID.</p>
-<p>The result is at-least-once delivery for evidence durably collected, with server-side deduplication while the events remain retained. The status file and agent card show queue bytes, record count, dropped records, chain position, source errors, key expiry and last contact; “Connected” means recent authenticated contact, so also inspect source status and queue growth.</p>
-<div class="callout callout-caution"><p><strong>Continuity depends on the state directory.</strong> Clearing it, or registering a new identity, starts a new chain. Never copy one agent's state to another machine: the agent refuses to run with a used chain and a missing identity. Source deletion, log rotation during a long outage, disk failure, explicit queue expiry or deleting Keen evidence can also affect these guarantees.</p></div>
-<details class="more"><summary>Going deeper: retries, pauses and queue limits</summary>
-<ul>
-<li>Network errors, 408, 429 and server errors retry with exponential backoff and jitter, honouring Retry-After up to one hour. Redirects are refused and TLS certificates and hostnames are verified; there is no insecure TLS switch.</li>
-<li>Permanent client errors (including 400, 401, 403, 409, 413 and 415) pause delivery. Envelopes remain queued, collection continues until capacity, and health reports show the pause. Fix the problem and restart the service.</li>
-<li><code>queue_mb</code> bounds serialised queued envelopes and checkpoint bytes. At capacity, collection pauses without advancing the affected checkpoint. bbolt reuses freed pages and retains its allocated high-water size; allow disk headroom above the payload limit.</li>
-<li><code>retention_days: 0</code> retains unsent envelopes indefinitely. A positive value permits removal of envelopes older than that many days since queueing; each removal is itself recorded as an <code>evidence.records.discarded</code> envelope with the sequence range it covers. <code>keen-agent -command purge-queue -confirm-discard</code> does the same for every queued envelope.</li>
-</ul>
-</details>
-<details class="more"><summary>Going deeper: log rotation, archives and size limits</summary>
-<ul>
-<li>File identity uses device/inode plus a prefix fingerprint. Configure both the live filename and uncompressed rotated files. Rename rotation is supported when the rotated file remains matched. Copy-truncate is detected when its size or prefix changes and increments the gap counter.</li>
-<li>Compressed archives are not replayed. Set an uncompressed retention window longer than expected outages. A missing journal cursor reports an error; resolve journal retention or start a new source name with a chosen lookback, accepting possible replay.</li>
-<li>Lines over 60,000 bytes are consumed without unbounded allocation and counted as dropped. Source paths are capped at 256 matched files, each source at 32 pending groups, and retained checkpoints at 4,096.</li>
-</ul>
-<p>A quiet generic OTLP collector may show no recent contact because it does not send Keen heartbeats.</p>
-</details>
-<h3 id="agent-evidence-and-framework-mapping">Evidence and framework mapping</h3>
-<p>The server assigns <code>source=keen-agent</code> and binds <code>system</code> to the registered name. Each event's <code>action</code> is its event type, its outcome comes from the envelope and its actor is the pseudonymous subject, where there is one. The normalised payload holds the stored envelope under <code>ueu</code>, so structured-field conditions can use paths such as <code>ueu.attributes.manager</code>, <code>ueu.observation.facts.encrypted</code> or <code>ueu.source.component</code>.</p>
-<p>Use <strong>Admin → Sources &amp; evidence mapping</strong> to create rules for your own framework and controls. Useful criteria include <code>source=keen-agent</code> with <code>action=software.package.changed</code>, <code>action=privileged.action.completed</code> or <code>action=access.denied</code>, or <code>action=user.authenticated</code> with <code>outcome=failure</code>. Keen ships <a href="administrator-rules.html#built-in-rules">built-in rules</a> for these events and for workstation observations, mapped to the Keen Assurance Framework; edit or disable them there, and preview any rule you write in the rule editor.</p>
-<details class="more"><summary>Going deeper: what agent evidence proves</summary>
-<p>A signed envelope proves which enrolled key produced it and that it is unchanged since; it cannot prove that the host told the truth, because a compromised host can sign false observations. A recorded update demonstrates an observed maintenance action; a claim about patch timeliness additionally needs asset scope, applicable requirements, deadlines and measurements. Preserve independent corroboration where required.</p>
-</details>
-<h3 id="agent-end-to-end-encryption">End-to-end encryption</h3>
-<p>TLS protects agent traffic only as far as whatever holds a certificate for Keen's address: the reverse proxy, a load balancer or CDN, an inspecting middlebox on a workstation's network, or an impostor that obtained a certificate. Keen Agent therefore encrypts every request, enrolment codes included, to Keen itself, and believes a response only when it proves it came from Keen.</p>
-<ul>
-<li><strong>Identity key.</strong> Keen holds an Ed25519 identity key, made when it first issues an agent credential. Its fingerprint ends every enrolment code and bootstrap key. Before sending anything, the agent fetches <code>/v1/agents/server-key</code> and checks the fingerprint; it pins the identity for as long as it is enrolled.</li>
-<li><strong>Encryption keys.</strong> Agents encrypt each request with HPKE (hybrid post-quantum MLKEM768-X25519, HKDF-SHA256, AES-256-GCM; see <a href="administrator-agents.html#agent-post-quantum">Post-quantum cryptography</a>) to Keen's current encryption key, which the identity key signs. Keen makes a new one every 30 days; agents follow it automatically and may use a key for 37 days, after which Keen erases its private half. Recorded traffic therefore cannot later be opened with keys taken from Keen.</li>
-<li><strong>Responses.</strong> Each request carries a one-time key that only Keen can read, and Keen encrypts its answer with it. An agent removes evidence from its queue, or applies a new key or settings, only on a response that opens with that key. A server that merely holds a certificate for Keen's address sees ciphertext and can delay delivery, but cannot acknowledge evidence away or change an agent.</li>
-</ul>
-<p>Keen stores its private keys encrypted with <code>KEEN_INTEGRATION_SECRET_KEY</code>; back that key up separately from PostgreSQL. The worker rotates the encryption key and erases expired ones hourly. Database backups keep erased keys for as long as they are retained, so keep backups that hold agent keys no longer than about 37 days, or apart from the secret key, if recorded traffic must stay unreadable. This protects traffic, not Keen itself: whoever controls the Keen server can read what it receives.</p>
-<div class="callout callout-caution"><p><strong>Replacing the identity key strands every agent.</strong> Do it only if the identity key may have been exposed: run <code>python scripts/agent_server_key.py --reset --confirm-fingerprint=&lt;current fingerprint&gt;</code> in the API container, restart the API and worker, then issue every agent a new enrolment code and every enrollment profile a new bootstrap key. The reset also revokes every agent key, so a copied agent key authenticates nothing afterwards; each agent's requests are refused until it enrols again. Without <code>--reset</code> the script prints the current fingerprint.</p></div>
-<h3 id="agent-post-quantum">Post-quantum cryptography</h3>
-<p>Keen Agent's request encryption is post-quantum. Each request's key comes from two key exchanges at once: <strong>ML-KEM-768</strong>, the NIST-standardised post-quantum algorithm (FIPS 203), and <strong>X25519</strong>, the classical elliptic-curve exchange used in TLS. Reading the request means breaking both. Request bodies and Keen's responses are encrypted with AES-256-GCM, which remains strong against quantum attacks.</p>
-<p>This closes off <em>harvest now, decrypt later</em>: traffic recorded today, at a proxy, an inspecting middlebox or by an impostor holding a certificate, cannot be opened by a quantum computer built later. Evidence about your systems and people can matter for years, so confidentiality is where that long-term risk lies.</p>
-<p>Authentication is still classical. Keen's identity key, agent keys, and the request, batch and evidence signatures use Ed25519, which a large quantum computer could forge. A forgery helps only an attacker who can make it while traffic is flowing; recorded traffic cannot be impersonated after the fact. Stored evidence also rests on Keen's own record of what it received and when, so passing off forged evidence as historical still needs write access to Keen.</p>
-<p>TLS can add a second layer. Since Go 1.24 the agent's TLS client offers the hybrid X25519MLKEM768 key exchange, and a reverse proxy whose TLS library supports it (for example OpenSSL 3.5 or later) negotiates it. Other Keen traffic (browsers, integrations, webhooks and bearer-token OTLP collectors) relies on TLS alone, and is post-quantum only where both ends negotiate such an exchange.</p>
-<h3 id="agent-security-and-privacy">Security and privacy</h3>
-<p>The agent has no inbound listener, remote command channel, plugin loading, template execution or shell-based parser. Its only child processes on servers are <code>/usr/bin/journalctl</code> with fixed arguments and the read-only posture probes, and parsing uses bounded inputs and Go regular expressions. Install the binary, configuration, CA files and log directories under trusted ownership.</p>
-<p>Minimisation happens at source: each event type declares the fields it may carry, and the agent drops prohibited and undeclared fields and records each removal by field name in the envelope's privacy transformations. Usernames, user IDs and Windows SIDs become HMAC-SHA256 pseudonyms. <strong>Pairwise</strong> pseudonyms use a key that never leaves the device, so the same account on two devices yields unrelated values; <strong>public</strong> pseudonyms use a key Keen issues to every agent configured for them, so the same account matches across devices. Default redaction covers common password and token assignments, bearer tokens and authentication and cookie headers; <code>redact</code> adds RE2 expressions, and Keen applies its own redaction and optional privacy masking again before storage.</p>
-<div class="callout callout-caution"><p><strong>The private spool is not encrypted</strong> by the agent; use host disk encryption if required. Keen stores no agent secret: enrolment codes and bootstrap keys are hashed, and agents hold their own private keys.</p></div>
-<details class="more"><summary>Going deeper: keys, rotation and revocation</summary>
-<p>Each request is signed once: Keen keeps each signature's nonce for ten minutes and refuses a repeat, and refuses requests while it cannot record nonces. A signature made for heartbeats cannot submit evidence or renew a key. The agent renews its key before it expires: it generates a new key pair and asks Keen, in a request signed by the current key, to bind the new public key; the old key stops working at once.</p>
-<p><strong>Issue enrolment code</strong> on an agent's card gives a replacement machine a new code; the current key keeps working until the code is used, then is retired. Revocation is permanent for the identity, revokes all its keys and takes effect after any already-running ingestion transaction completes; it preserves historical evidence and the verification results recorded when it was received. A key only authenticates evidence submission, heartbeats and its own renewal; it cannot read evidence, edit controls or administer Keen.</p>
-</details>
-<h3 id="agent-otlp-interoperability">OTLP interoperability</h3>
-<p>The receiver implements the <strong>logs signal over OTLP/HTTP JSON</strong> at <code>/v1/otlp/logs</code> (or <code>/api/v1/otlp/logs</code> through the UI proxy). Keen Agent's records carry the canonical envelope as the log body, with <code>event.name</code>, <code>ueu.spec_version</code> and <code>ueu.evidence_id</code> attributes; the batch manifest, its signature and key ID travel as resource attributes. Other collectors registered with a bearer token can send ordinary log records, or forward UEU envelopes unchanged: forwarded batches keep their producer's signature, which Keen verifies when it holds the producer's key.</p>
-<div class="callout callout-note"><p>Fluent Bit's OpenTelemetry output currently sends OTLP Protobuf, which this JSON receiver cannot accept directly. An OTLP-capable intermediary must export JSON, use the Keen logs endpoint and bearer credential, and limit batches to 64 records and the receiver's byte bounds.</p></div>
-<p>Ordinary log records from token collectors may carry these optional attributes:</p>
-<table>
-<thead><tr><th>Attribute</th><th>Meaning</th></tr></thead>
-<tbody>
-<tr><td><code>keen.event.id</code></td><td>Stable UUID; assigned once before queueing</td></tr>
-<tr><td><code>keen.source</code></td><td>Configured log source name</td></tr>
-<tr><td><code>keen.action</code>, <code>keen.outcome</code>, <code>keen.actor</code></td><td>Parsed activity</td></tr>
-<tr><td><code>keen.summary</code></td><td>Bounded summary</td></tr>
-<tr><td><code>keen.field.*</code></td><td>Additional parsed context</td></tr>
-</tbody>
-</table>
-<details class="more"><summary>Going deeper: generic records and deduplication</summary>
-<p>Generic records use <code>action=log.record</code>, <code>source=otlp</code> within their normalised payload, and a deterministic UUID derived from the authenticated identity and canonical record content. This deduplicates identical retries; supply a stable <code>keen.event.id</code> when distinct identical records must be preserved. Keen Agent identities send UEU envelopes only.</p>
-</details>
-<details class="more"><summary>Going deeper: receiver limits and responses</summary>
-<p>Receiver limits: 256 UEU envelopes or 64 ordinary records per request; 1 MiB compressed and decompressed body; gzip or identity encoding (a signed request's digest covers the bytes as sent); 64 KiB per envelope and 60,000 bytes per included line; 48 typed fields per envelope. Envelope times must lie between 2000 and five minutes into the future. Rate limits are 60 log requests a minute per identity and 120 rejected credentials a minute per client address, plus separate heartbeat, enrolment and renewal limits. The receiver fails closed if its rate-limit or nonce store is unavailable.</p>
-<p>A successful response is <code>{}</code> after the complete batch commits. Evidence ID conflicts return 409; invalid batches return 400 with a UEU error code such as <code>UEU_SCHEMA_VALIDATION_FAILED</code> or <code>UEU_EVIDENCE_VERIFICATION_FAILED</code>; oversized requests 413; unsupported encodings 415. Server errors leave the transaction uncommitted for retry.</p>
-</details>
-<h3 id="agent-development-and-checks">Check agent operation</h3>
-<pre><code class="language-sh">keen-agent -command check
-keen-agent -command status
-systemctl status keen-agent
-journalctl -u keen-agent --since "1 hour ago"
-</code></pre>
-<p>Run the checks as the agent service user so they use the same file permissions as the service. Confirm that its configuration and selected logs are readable, review queue size, source health and delivery counters, then open the agent inventory in Keen and inspect a received event: its provenance, fields, retained artefact and mapped controls.</p>
-<h3 id="agent-enrollment-profiles">Enrollment profiles for autoscaling fleets</h3>
-<p>When machines come and go, an enrollment profile lets each new machine register itself. Open <strong>Admin → Keen Agents → Enrollment profiles</strong> and create a profile for each cluster or environment: choose the lifetime of agent keys, the evidence mode limit and pseudonym type for its agents, an optional enrollment expiry, an optional total enrollment limit, and optional allowed client CIDRs and fleet labels. Keen shows the bootstrap key once; store it in the fleet's secret manager.</p>
-<p>Each enrollment creates an independent agent identity bound to the machine's own key, and the agent inventory identifies its profile. Individual servers can continue using <strong>Register a collector</strong>.</p>
-<table><thead><tr><th>Profile action</th><th>Effect</th></tr></thead><tbody>
-<tr><td><strong>Rotate bootstrap key</strong></td><td>Replaces the fleet's enrollment key. Enrolled agents keep their keys.</td></tr>
-<tr><td><strong>Pause enrollment</strong></td><td>Stops registrations. Existing agents can submit evidence and renew their keys. Resume permits registrations again, subject to expiry and quota.</td></tr>
-<tr><td><strong>Revoke profile and agents</strong></td><td>Permanently disables the profile and all its agents and revokes their keys. Create a new profile for a replacement fleet; existing evidence remains.</td></tr>
-<tr><td><strong>Revoke an agent</strong></td><td>Disables that individual identity and its keys.</td></tr>
-</tbody></table>
-<p>Profile expiry and enrollment limits apply to registration; profile revocation also applies to ingestion and renewal. Revoking a compromised fleet's bootstrap access requires revoking or rotating its key, because an attacker who retains a valid reusable key can attempt new registrations.</p>
-<h4>Configure keen-agent for an autoscaling machine</h4>
-<p>Use <code>examples/autoscale.yaml</code> from the agent repository as a starting point. Provision the bootstrap key from your secret manager before starting the service, at <code>/etc/keen-agent/bootstrap-key</code>, owned by <code>root:keen-agent</code> with mode <code>0640</code>, and configure the agent with:</p>
-<pre><code class="language-yaml">endpoint: https://keen.example.org/api/v1/otlp/logs
-enrollment:
-  bootstrap_key_file: /etc/keen-agent/bootstrap-key
-state_dir: /var/lib/keen-agent
-evidence_mode: events
-sources:
-  - name: system
-    kind: journal
-    parser: syslog
-</code></pre>
-<p>The enrollment name defaults to the hostname; an optional <code>enrollment.name</code> sets a stable machine name. Configure <code>ca_file</code> when your receiver uses a private certificate authority; HTTPS verification remains enabled. On its first start the agent generates its key pair, saves a private enrolment nonce, enrols and saves its identity atomically in <code>/var/lib/keen-agent/identity.json</code> with mode <code>0600</code>. After enrolment the bootstrap key file can be removed from that machine.</p>
-<div class="callout callout-caution"><p><strong>Keep the state directory private and persistent.</strong> It must be owned by the service user with mode <code>0700</code> (the supplied systemd unit provides it). Preserve it across restarts and keep it out of reusable machine images.</p></div>
-<details class="more"><summary>Going deeper: renewal, recovery and blocked agents</summary>
-<p>The agent renews its key before it expires and recovers interrupted requests using saved private nonces. Temporary network failures and rate limits use delayed retries, and collection continues into the bounded local queue while the agent is not enrolled.</p>
-<p><code>keen-agent -command status</code> reports the profile ID, agent ID, key ID, key expiry, readiness, next retry and any blocked reason. An authentication rejection persists across restarts; resolve the cause with an administrator. For a paused profile or corrected network admission policy, stop the service, run <code>keen-agent -command retry-credentials</code> as the service user and restart it. Revoked or expired identities need a new enrolment code or a new profile enrolment.</p>
-</details>
-<h4>Enrolment and renewal API for provisioning clients</h4>
-<p>Provisioning tools can enrol without the agent's built-in support. Every enrolment request is encrypted to Keen, and the credential travels only inside it: never put an enrolment code or bootstrap key in a header or an unencrypted body, because Keen refuses plaintext (415) only after the credential has crossed every proxy on the way. Fetch <code>/api/v1/agents/server-key</code>, check its identity key against the fingerprint that ends the credential, and verify the encryption key it signs. Seal a fresh 32-byte response key followed by the JSON below with HPKE (MLKEM768-X25519, HKDF-SHA256, AES-256-GCM) to that encryption key, and POST it over verified HTTPS to <code>/api/v1/agents/enroll</code> as <code>application/vnd.keen.sealed</code>, naming the key in <code>Keen-Encryption-Key</code>; Keen's answer is sealed with your response key. The JSON contains <code>credential</code> (the enrolment code, <code>kc_…</code>, or bootstrap key, <code>ke_…</code>), <code>public_key</code> (the raw 32-byte Ed25519 public key, unpadded base64url) <code>created</code> (the current time in Unix seconds), <code>proof_nonce</code> (32 fresh random bytes as unpadded base64url) and <code>proof</code>: an Ed25519 signature, unpadded base64url, over the RFC 8785 canonical JSON of <code>{"context":"keen-agent-enroll-v2","created":…,"credential_sha256":"&lt;hex SHA-256 of the credential&gt;","proof_nonce":"…","public_key":"&lt;public key&gt;"}</code>. Keen accepts a proof within five minutes of <code>created</code> and each proof nonce once, so sign a new proof for every attempt, retries included. Profile enrolment adds <code>name</code> and a <code>nonce</code> of 32 random bytes as unpadded base64url; persist the nonce privately before sending the first request.</p>
-<p>The response names the agent, its <code>key_id</code>, the pseudonym type and key, the evidence mode limit and the catalogue. Retrying with the same code, or the same name, nonce and key, and a fresh proof returns the same binding; any other key is refused.</p>
-<p>To renew, sign a POST to <code>/api/v1/agents/renew</code> with the current key (operation <code>renew</code>) carrying a new <code>public_key</code>, a fresh <code>nonce</code> and a <code>proof</code> by the new key over <code>{"context":"keen-agent-renew-v1","agent_id":…,"previous_key_id":…,"public_key":…}</code>. For 24 hours the retired key and the same nonce can recover the same response after a lost reply. The agent repository's <code>docs/evidence-format.md</code> specifies request sealing and signing and the envelope profile, with test vectors.</p>
-<h4>Network and secret handling</h4>
-<p>Restrict the enrolment endpoint at nginx, a load balancer or a private network, and prevent direct access around that restriction. Application-level CIDR checks use Keen's trusted-proxy configuration and ignore forwarded addresses from untrusted peers. Enrolment and renewal have fail-closed rate limits backed by Valkey, so clients should honour Retry-After and use bounded retry delays.</p>
-<p>Fetch bootstrap keys and enrolment codes from a secret manager using the machine's workload identity where available, and keep them out of command-line arguments, images and logs. Removing a local bootstrap file does not remove copies held in user-data or provisioning logs. Use separate profiles to limit a leaked key's reach.</p>
-<h2 id="agent-013">Agent health and journal evidence</h2>
-<p>Agent heartbeats report delivery counters, queue size, source health, the agent's chain position, each source's evidence mode and whether a source asks for more than the identity's limit allows. Review these in the agent inventory to identify collection failures or delivery backlogs, and use the agent's local status and service logs to investigate a reported problem. Heartbeats also report, per source, how many lines were filtered out and how many were read but not recognised as evidence in the chosen mode.</p>
-<p>Journal entries are recognised by their message, as for the <code>syslog</code> parser above: SSH authentication results become <code>user.authenticated</code>, sudo commands <code>privileged.action.completed</code>, out-of-memory kills <code>system.fault.detected</code>, and so on, with any account as a pseudonymous subject. Drupal entries read from the journal are judged by their priority. In <code>all_lines</code> mode, other entries become <code>log.line.collected</code> with the redacted line and their service, process, priority and host attributes. Inspect an event's structured fields when choosing mapping conditions.</p>
-<h2 id="structured-agent-filtering">Filter before agent delivery</h2>
-<p>Filtering on the host keeps noisy logs out of Keen altogether. Each source accepts <code>include_when</code> and <code>exclude_when</code> lists, and each condition has a <code>field</code> (a literal parsed field key), an <code>operator</code> and a <code>value</code>.</p>
-<table><thead><tr><th>Operators</th><th>Notes</th></tr></thead><tbody>
-<tr><td><code>equals</code>, <code>starts_with</code>, <code>contains</code>, <code>exists</code>, <code>in_cidr</code></td><td>Quote numeric values such as <code>"404"</code>. Missing fields do not match.</td></tr>
-</tbody></table>
-<p>By default each list uses OR: a record must match any include condition if any are given, and is then discarded on any exclusion match. Set <code>exclude_match: all</code> under the source to require every <code>exclude_when</code> condition (AND); for example, <code>client.ip in 192.0.2.0/24</code> AND <code>status equals "200"</code> discards only status 200 requests from that network. Include conditions remain OR, empty exclusion lists discard nothing, and a missing field prevents an AND exclusion.</p>
-<details class="more"><summary>Going deeper: what filtering changes</summary>
-<p>Redaction precedes structured filtering. Excluded records advance checkpoints but never enter the queue, and already queued events are unaffected. Status and heartbeats report persistent <code>filtered_by_source</code> counters for structured filters, separately from rejected records; raw regex filters are not included in those counters. Keep checkpoints when adjusting collection filters.</p>
-</details>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-cloudflare.html" rel="prev">← Previous: Cloudflare account audit logs</a><a href="administrator-retention.html" rel="next">Next: Evidence storage and retention →</a></nav></main></div></body></html>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="administrator-agent-access.html"><small>Page 2</small><h2>Set up agent access</h2></a>
+<a href="administrator-agent-linux.html"><small>Page 3</small><h2>Install on a Linux server</h2></a>
+<a href="administrator-agent-workstations.html"><small>Page 4</small><h2>Workstations</h2></a>
+<a href="administrator-agent-parsers.html"><small>Page 5</small><h2>Parsers and recognised events</h2></a>
+<a href="administrator-agent-evidence-modes.html"><small>Page 6</small><h2>Evidence modes and paths</h2></a>
+<a href="administrator-agent-signed-evidence.html"><small>Page 7</small><h2>Signed evidence and its checks</h2></a>
+<a href="administrator-agent-delivery.html"><small>Page 8</small><h2>Delivery and queues</h2></a>
+<a href="administrator-agent-mapping.html"><small>Page 9</small><h2>Evidence and mapping</h2></a>
+<a href="administrator-agent-encryption.html"><small>Page 10</small><h2>End-to-end encryption</h2></a>
+<a href="administrator-agent-post-quantum.html"><small>Page 11</small><h2>Post-quantum cryptography</h2></a>
+<a href="administrator-agent-security.html"><small>Page 12</small><h2>Security and privacy</h2></a>
+<a href="administrator-agent-otlp.html"><small>Page 13</small><h2>OTLP interoperability</h2></a>
+<a href="administrator-agent-health.html"><small>Page 14</small><h2>Health, checks and filtering</h2></a>
+<a href="administrator-agent-profiles.html"><small>Page 15</small><h2>Enrollment profiles for fleets</h2></a>
+<a href="administrator-agent-enrol-api.html"><small>Page 16</small><h2>Enrolment API for provisioning tools</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-rule-history.html" rel="prev">← Previous: Historical mapping</a><a href="administrator-agent-access.html" rel="next">Next: Set up agent access →</a></nav>
+</main>
+</div>
+</body>
+</html>

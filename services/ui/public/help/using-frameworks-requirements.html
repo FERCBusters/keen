@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Read a control's requirements - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<div class="chapter-pages">
+<a href="using-frameworks-manage.html">Choose and edit frameworks</a>
+<a href="using-frameworks-controls.html">Controls and clauses</a>
+<a href="using-frameworks-applicability.html">Owners and applicability</a>
+<a aria-current="page" href="using-frameworks-requirements.html">Read a control's requirements</a>
+<a href="using-frameworks-design.html">Design a framework</a>
+<a href="using-frameworks-reuse.html">Reuse evidence across frameworks</a>
+</div>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#control-requirements">The three parts</a>
+<a href="#requirements-column">The Requirements column</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Read a control's requirements</h1>
+<p class="edition">Chapter 2 of 18 · page 5 of 7</p>
+<!-- content -->
+<p><strong>Requirements</strong> shows what a control expects, and what it has.</p>
+<p>Three tiles at the top summarise the parts below. A tick marks a part that is in place. An exclamation mark marks one that needs attention. Select a tile to move to its part.</p>
+<figure><a href="images/control-requirements.jpg"><img alt="Requirements summarises linked policies, evidence and measures/tests, with direct links to the supporting records." loading="lazy" src="images/control-requirements.jpg"/></a><figcaption>Requirements summarises linked policies, evidence, and measures and tests, with direct links to the supporting records.</figcaption></figure>
+<h2 id="control-requirements">The three parts</h2>
+<table><thead><tr><th>Part</th><th>What it shows</th></tr></thead><tbody>
+<tr><td><strong>Policies and processes</strong></td><td><p>The documents from <strong>ISMS → Policies and processes</strong> linked to the control, with their type, how each is kept, its version and its last update.</p><p>Link a document to a control from the document's own page.</p></td></tr>
+<tr><td><strong>Evidence</strong></td><td><p>The events mapped to the control, counted by source, with the latest from each. The Diary is one of the sources.</p><p>Select a count to open the evidence list filtered to that source.</p><p>Administrators can add Diary evidence from here. The Diary form opens with this control already chosen.</p></td></tr>
+<tr><td><strong>Measures and tests</strong></td><td><p>The effectiveness measures linked to the control, with the latest result, the target, and whether the result meets it.</p><p>People who manage ISMS records can record a result from here. Automated tests and metrics can submit results through the measurement webhook.</p></td></tr>
+</tbody></table>
+<h2 id="requirements-column">The Requirements column</h2>
+<p>The Controls list sums this up in its <strong>Requirements</strong> column. A ring fills for each part in place, and reads <strong>Met</strong> when every part you can see is.</p>
+<p>A part counts as in place when the control:</p>
+<ul>
+<li>has evidence</li>
+<li>has at least one policy or process linked</li>
+<li>has measures whose latest results all meet their targets, with none waiting for a first result</li>
+</ul>
+<p><strong>Controls meeting every requirement</strong> counts the in-scope controls that do. <strong>Unmet requirements only</strong> lists the rest.</p>
+<details class="more"><summary>Going deeper: what each part counts</summary>
+<p>The evidence counts follow the Evidence tab. They include inherited evidence, and only the Diary entries you can see.</p>
+<p>Linking an ISMS record or a risk to the control adds an automatic Diary entry. It counts as an entry recorded when a record was linked.</p>
+<p>Evidence needs evidence read access. Policies and measures need ISMS read access. Each part shows for people who have it.</p>
+<p>Counts can lag newly collected events by up to a minute.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-frameworks-applicability.html" rel="prev">← Previous: Owners and applicability</a><a href="using-frameworks-design.html" rel="next">Next: Design a framework →</a></nav>
+</main>
+</div>
+</body>
+</html>

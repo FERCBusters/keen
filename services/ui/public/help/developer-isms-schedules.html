@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Schedules and reminders - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+<div class="chapter-pages">
+<a href="developer-isms-documents.html">Documents, people and assets</a>
+<a href="developer-isms-swot.html">SWOT</a>
+<a href="developer-isms-quizzes.html">Quizzes</a>
+<a aria-current="page" href="developer-isms-schedules.html">Schedules and reminders</a>
+</div>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#quiz-opening">Opening quiz rounds</a>
+<a href="#shared-schedules">Shared schedules</a>
+<a href="#schedule-tasks">Worker tasks</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Schedules and reminders</h1>
+<p class="edition">Chapter 6 of 6 · page 5 of 5</p>
+<!-- content -->
+<h2 id="quiz-opening">Opening quiz rounds</h2>
+<p>Saving an active quiz runs <code>open_due_round</code>.</p>
+<ul>
+<li>A one-off quiz opens its round as it is activated.</li>
+<li>A scheduled quiz opens the round its schedule has due today.</li>
+</ul>
+<p>So a quiz activated or rescheduled after the day's worker run still opens on time.</p>
+<p><code>quiz_availability</code> tells the quiz page and the register whether people can take a quiz now, or when they next can.</p>
+<h2 id="shared-schedules">Shared schedules</h2>
+<p><code>services/schedules.py</code> holds what scheduled audits and quizzes share:</p>
+<ul>
+<li>the recurrence rules, over the <code>ScheduleColumns</code> mixin,</li>
+<li>the materialiser that creates one run per date, under the schedule's row lock,</li>
+<li>and <code>deliver_once</code>.</li>
+</ul>
+<p><code>deliver_once</code> claims a recipient row's timestamp before sending. Overlapping workers never send twice, and a failed delivery is tried again.</p>
+<p>It reads what each email needs in a short transaction, and sends it outside any transaction.</p>
+<h2 id="schedule-tasks">Worker tasks</h2>
+<table><thead><tr><th>Task</th><th>Does</th></tr></thead><tbody>
+<tr><td><code>send_quiz_invitations_task</code></td><td>Sends the quiz invitations requests hand to it.</td></tr>
+<tr><td><code>quiz_rounds_task</code></td><td>Invites anyone a round has missed. Daily, it closes due rounds, and then opens scheduled ones.</td></tr>
+<tr><td><code>send_reminders_task</code></td><td>Reminds audit attendees and quiz participants.</td></tr>
+</tbody></table>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-isms-quizzes.html" rel="prev">← Previous: Quizzes</a></nav>
+</main>
+</div>
+</body>
+</html>

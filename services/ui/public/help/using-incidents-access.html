@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Incident access - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<div class="chapter-pages">
+<a href="using-comments-replies.html">Who is told of comments</a>
+<a href="using-stories.html">Start a story</a>
+<a href="using-stories-build.html">Build a story</a>
+<a href="using-stories-use.html">Use and share a story</a>
+<a href="using-incidents.html">Run an incident</a>
+<a aria-current="page" href="using-incidents-access.html">Incident access</a>
+</div>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#incident-permissions">Who can see what in an incident</a>
+<a href="#incident-restricted-records">Records you cannot open</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Incident access</h1>
+<p class="edition">Chapter 7 of 18 · page 7 of 7</p>
+<!-- content -->
+<h2 id="incident-permissions">Who can see what in an incident</h2>
+<table><thead><tr><th>Permission</th><th>Allows</th></tr></thead><tbody>
+<tr><td><strong>incident.read</strong></td><td>Reading every incident.</td></tr>
+<tr><td><strong>incident.manage</strong></td><td>Also creating incidents, and editing any of them, including who works on each.</td></tr>
+<tr><td><strong>incident.delete</strong></td><td>Deleting incidents, held with either of the others.</td></tr>
+</tbody></table>
+<p>The people named on an incident read that incident from the Incidents page, whatever their permissions. They no longer can once they are taken off it.</p>
+<h2 id="incident-restricted-records">Records you cannot open</h2>
+<p>An incident is a container. Each event, story and related record is shown only to readers who can open it:</p>
+<ul>
+<li>events need evidence access,</li>
+<li>stories need <code>stories.read</code>,</li>
+<li>risks need their own read rule,</li>
+<li>documents and assets need ISMS read access.</li>
+</ul>
+<p>An event or story you cannot open appears as a placeholder, without its title. A related record you cannot open is left out.</p>
+<p>Linking a record needs the same access. A save keeps the records its author cannot see. The changelog counts linked records without naming them.</p>
+<details class="more"><summary>Going deeper: attachments, retention and deletion</summary>
+<p>Attached files belong to the incident, and open as downloads. A file that a browser could run, such as HTML, downloads as a plain file.</p>
+<p>Attaching and removing files needs <code>incident.manage</code>. The incident's <strong>Changelog</strong> records each file added or removed, by name. The Events list and evidence exports leave them out.</p>
+<p>Evidence retention and the evidence purge keep the events an incident gathers, as they keep audit samples. Once the incident is deleted, or the event removed from it, retention treats the event like any other.</p>
+<p>Deleting an incident leaves its events, stories and records where they are. It deletes its attached files.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-incidents.html" rel="prev">← Previous: Run an incident</a><a href="using-risks.html" rel="next">Next: Risks, treatments and ownership →</a></nav>
+</main>
+</div>
+</body>
+</html>

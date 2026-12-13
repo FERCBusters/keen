@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Retention and audit samples - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<div class="chapter-pages">
+<a href="using-events-find.html">Find events</a>
+<a href="using-events-read.html">Read and chart events</a>
+<a href="using-events-actions.html">Actions on an event</a>
+<a href="using-events-page.html">The event page</a>
+<a href="using-events-sources.html">Source activity insights</a>
+<a href="using-events-anomalies.html">Anomalies</a>
+<a href="using-events-anomalies-settle.html">Settle and tune anomalies</a>
+<a aria-current="page" href="using-events-retention.html">Retention and audit samples</a>
+</div>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Retention and audit samples</h1>
+<p class="edition">Chapter 6 of 18 · page 9 of 9</p>
+<!-- content -->
+<h2 id="evidence-lifecycle">Evidence retention and audit samples</h2>
+<p class="lead">Evidence does not stay forever unless something protects it. Here is how retention and audit samples interact.</p>
+<p>An administrator can retain evidence by maximum age, or by maximum event count. Or they can leave automatic retention off.</p>
+<ul>
+<li>Evidence sampled into an audit is protected while that audit exists.</li>
+<li>Removing the sample from the audit does not release the hold. Deleting the audit does.</li>
+<li>Evidence also protected by another audit stays protected.</li>
+</ul>
+<details class="more"><summary>Going deeper: counts, purges and storage cleanup</summary>
+<p>A maximum event count applies to unprotected events. Audit-protected evidence can make the total larger.</p>
+<p>A purge removes eligible evidence and schedules storage cleanup. Object-lock or retention rules in the storage provider may delay physical deletion. Administrators can inspect pending cleanup.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-events-anomalies-settle.html" rel="prev">← Previous: Settle and tune anomalies</a><a href="using-comments.html" rel="next">Next: Comments, stories and incidents →</a></nav>
+</main>
+</div>
+</body>
+</html>

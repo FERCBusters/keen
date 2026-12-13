@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Anomalies - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<div class="chapter-pages">
+<a href="using-events-find.html">Find events</a>
+<a href="using-events-read.html">Read and chart events</a>
+<a href="using-events-actions.html">Actions on an event</a>
+<a href="using-events-page.html">The event page</a>
+<a href="using-events-sources.html">Source activity insights</a>
+<a aria-current="page" href="using-events-anomalies.html">Anomalies</a>
+<a href="using-events-anomalies-settle.html">Settle and tune anomalies</a>
+<a href="using-events-retention.html">Retention and audit samples</a>
+</div>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#anomalies">Anomalies</a>
+<a href="#anomalies-who">Who is told</a>
+<a href="#anomalies-open">Open an anomaly</a>
+<a href="#anomalies-context">Read the context</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Anomalies</h1>
+<p class="edition">Chapter 6 of 18 · page 7 of 9</p>
+<!-- content -->
+<h2 id="anomalies">Anomalies</h2>
+<p>Every hour, Keen judges each source's latest hours. It opens an <strong>anomaly</strong> when a source spikes, goes quiet, or its collection keeps failing.</p>
+<p>Sources whose changes start within two hours of each other share one anomaly, so a common cause is reviewed once.</p>
+<h2 id="anomalies-who">Who is told</h2>
+<ul>
+<li>Administrators and holders of <code>anomaly.manage</code> are told in Keen. They are also told by email when their notification setting includes it.</li>
+<li>An administrator can also send anomalies to a chat channel or webhook (<a href="using-operations-notifications.html#notification-configuration">Configure comment and anomaly delivery</a>).</li>
+<li><code>anomaly.read</code> reads anomalies, without being told of them.</li>
+</ul>
+<h2 id="anomalies-open">Open an anomaly</h2>
+<p><strong>Activity → Anomalies</strong> lists open anomalies first. Open anomalies are also listed under <strong>Needs attention</strong> on the home page.</p>
+<ul>
+<li><em>Open, still going</em> lists those whose change continues.</li>
+<li><em>Open, ended, awaiting review</em> lists those whose sources are back to their rhythm. <strong>Lasted</strong> shows how long each ended one lasted.</li>
+</ul>
+<p>An anomaly stays open when its change ends. A source that recovers, or a burst that passes, still needs someone to look at what happened.</p>
+<p>Select one, or the notification, to open its page. It shows each source's change, when it started and ended, and the events seen against those usually seen.</p>
+<ul>
+<li>A source's name opens its Insights tab.</li>
+<li><strong>View events</strong> opens the Events page with that source and the change's time window already set. This needs <code>events.read</code>.</li>
+<li><strong>← Anomalies</strong> returns to the list.</li>
+</ul>
+<h2 id="anomalies-context">Read the context</h2>
+<ul>
+<li><em>Sources changed together</em> means sources that do not usually rise and fall together changed at about the same time.</li>
+<li>A note that most watched sources changed at once points at Keen's own collection or network first.</li>
+<li>A source whose hourly counts usually move with another's, such as two feeds from the same host, is marked as such.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-events-sources.html" rel="prev">← Previous: Source activity insights</a><a href="using-events-anomalies-settle.html" rel="next">Next: Settle and tune anomalies →</a></nav>
+</main>
+</div>
+</body>
+</html>

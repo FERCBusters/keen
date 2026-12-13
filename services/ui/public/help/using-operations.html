@@ -1,73 +1,95 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Review progress and collection health - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a aria-current="true" href="using.html">Using Keen</a><a href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="using-start.html">1. Getting started</a><a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a><a href="using-collection.html">3. Collect evidence</a><a href="using-mapping.html">4. Build and preview evidence mappings</a><a href="using-structured-fields.html">5. Map structured log fields</a><a href="using-events.html">6. Review evidence, comments and incidents</a><a href="using-risks.html">7. Risks, treatments and ownership</a><a href="using-isms.html">8. Context, objectives and ISMS records</a><a href="using-swot.html">9. SWOT analysis and objective planning</a><a href="using-documents.html">10. Policies, processes and documents</a><a href="using-people-assets.html">11. People, assets and access</a><a href="using-measures.html">12. Effectiveness measures and metric submissions</a><a href="using-quizzes.html">13. Quizzes and training checks</a><a href="using-audits.html">14. Plan audits and sample evidence</a><a aria-current="page" href="using-operations.html">15. Review progress and collection health</a><a href="using-security-monitoring.html">16. Keen alongside SIEM and security monitoring</a><a href="using-account.html">17. Account security and preferences</a></nav></details><nav aria-label="On this page"><a href="#review-and-preferences">Review progress and personalize Keen</a><a href="#visualisation-tabs">Explore the Visualisations tabs</a><a href="#13-search-visualisations-and-personal-settings">Search, visualisations and personal settings</a><a href="#14-review-changes-and-resolve-problems">Review changes and resolve problems</a><a href="#review-cycle">Keep the management system current</a><a href="#daily-operations">Collection health, notifications and recovery</a><a href="#scheduler-health">Check workers, schedules and metric delivery</a><a href="#recovery">Back up and restore Keen</a><a href="#diagnostic-order">Diagnose from the failed boundary</a><a href="#notification-configuration">Configure comment and anomaly delivery</a><a href="#installation-authentication">Choose authentication for your installation</a></nav></aside><main id="content"><p class="eyebrow">Using Keen</p><h1>Review progress and collection health</h1><p class="edition">Chapter 15 of 17</p><h2 id="review-and-preferences">Review progress and personalize Keen</h2>
-<p class="lead">This chapter is about the regular rhythm of using Keen: reading the visualisations, keeping your own settings comfortable, finding out what changed, and knowing what to check when something looks wrong. The second half is for the people who keep the installation healthy.</p>
-<h3 id="visualisation-tabs">Explore the Visualisations tabs</h3>
-<p>Where a page offers a <strong>Visualisations</strong> tab, it shows the same records as graphs, relationships, distributions or trends: which sources contribute evidence, how controls and risks relate, or how a measurement changes over time. The charts offered depend on the page.</p>
-<p>Before you read a chart, check the selected framework, the chart's own filters, its date range and its legend. Zoom, select and follow linked records where the graph offers them, then open the underlying evidence or assessment. A sparse graph usually reflects the current scope or filters, so widen them before concluding that evidence is missing.</p>
-<h3 id="map">See how records relate on the Map</h3>
-<p><strong>Map</strong> in the navigation draws the records you can open as one picture: controls and clauses with the risks, PESTLE(E) items, policies and processes, objectives, assets, people, vendors, SWOT items, legal register items, effectiveness measures, meetings, organisation roles, stories, incidents and audits that refer to them, the anomalies and quizzes around them, and the links those records keep to each other. An incident is linked to the stories, documents, assets and risks it includes and the controls and clauses it bears on; its events, like every event, are left out, and so are the people working on it. An anomaly is linked to the sources whose rhythm changed and to the story or incident made from it. A quiz is linked to the effectiveness measure its results are recorded on, and through it to the controls it tests; quiz managers also see the people and organisation roles it is assigned to. Each kind of record has its own colour, and a record with more links is drawn larger. The Map follows the framework selected in the navigation bar.</p>
-<ul>
-<li><strong>Choose a record</strong> by clicking it, or type part of its name or reference in <strong>Find a record</strong>. The panel beside the map says what it is, lists every record linked to it and how, and opens the record's own page. Pointing at a record dims everything it is not linked to.</li>
-<li><strong>Follow a thread.</strong> The overview leaves out events, and the controls and clauses that nothing refers to. Double-click a record, or choose <strong>Show related records</strong>, to add everything one link away: a control brings its clauses and the sources that supply its evidence, a source brings the controls it supplies and the anomalies that name it, and an anomaly brings the sources that changed with the evidence they supply. A link to a source says how many events it stands for and opens them on the Events page.</li>
-<li><strong>Decide what is drawn.</strong> The legend under the search box hides or shows a kind of record. <strong>Evidence sources</strong> adds every source with the controls it supplies evidence to, and the sources an anomaly names are drawn with it either way; <strong>Records with no links</strong> adds the records nothing is linked to yet, which are often the ones that need attention. <strong>Start again</strong> returns to the overview.</li>
-<li><strong>Move around.</strong> Drag the background to pan, scroll to zoom, and drag a record to where it reads best. Names appear as you zoom in; the best linked records keep theirs on show.</li>
-</ul>
-<p>The Map shows you only records you could open yourself, and only while the feature that owns them is switched on, so two people can see different maps of the same organisation. A missing link usually means the relationship has not been recorded yet: open either record and add it there. A very large organisation's map is cut to its best connected records, within the most Keen reads at once, and says so beside the count of records shown; search for a record or open it from its own page to see the rest.</p>
-<h3 id="13-search-visualisations-and-personal-settings">Search, visualisations and personal settings</h3>
-<p>Search and filters work together. When results look incomplete, check the active framework and date range first. <strong>Saved searches</strong>, also called Shortcuts, keep useful combinations for later.</p>
-<p>Your <strong>account</strong> page gathers the comments and records you own or relate to, including audits, risks, objectives, organisation roles, assets and meetings. Its preferences cover date format, timezone, default landing page, default framework, theme and filter behaviour.</p><p>Open <strong>Account → Settings → Preferences</strong> to choose a light or dark palette; new accounts start on <strong>Ink</strong>. Theme changes apply immediately. Set date format, timezone, landing page, default framework, automatic filter application and source badge colours, then use <strong>Save preferences</strong> for the saved settings. Screenshots in this handbook use Sand.</p><figure><a href="images/account-preferences.jpg"><img alt="Account preferences with Sand selected, alongside timezone, date, landing-page, framework and filter options." loading="lazy" src="images/account-preferences.jpg"/></a><figcaption>Account preferences with Sand selected, alongside timezone, date, landing-page, framework and filter options.</figcaption></figure>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Review progress and collection health - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a aria-current="page" href="using-operations.html">16. Review progress and collection health</a>
+<div class="chapter-pages">
+<a href="using-operations-map.html">The Map</a>
+<a href="using-operations-settings.html">Search and preferences</a>
+<a href="using-operations-changes.html">Changes and common problems</a>
+<a href="using-operations-health.html">Workers and delivery</a>
+<a href="using-operations-recovery.html">Back up and restore</a>
+<a href="using-operations-diagnose.html">Diagnose a failure</a>
+<a href="using-operations-notifications.html">Notifications and sign-in</a>
+</div>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#review-and-preferences">Review progress and personalize Keen</a>
+<a href="#visualisation-tabs">Explore the Visualisations tabs</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Review progress and collection health</h1>
+<p class="edition">Chapter 16 of 18 · page 1 of 8</p>
+<!-- content -->
+<p class="lead">This chapter is about the regular rhythm of using Keen: reading the visualisations, keeping your own settings comfortable, finding out what changed, and knowing what to check when something looks wrong.</p>
+<p>The later pages are for the people who keep the installation healthy.</p>
+<h2 id="review-and-preferences">Review progress and personalize Keen</h2>
 <p>Counts and connections in a visualisation show recorded relationships. Follow one back to its record before you draw an assurance conclusion.</p>
-<h3 id="14-review-changes-and-resolve-problems">Review changes and resolve problems</h3>
-<p>Two records answer “what happened?”. The <strong>Entity Changelog</strong> records semantic changes to supported records: who changed what, when, and the field differences. <strong>Admin → Audit trail</strong> holds the request audit trail of API requests, response status and timing. Use the changelog for the content change and the request log for the activity around it; neither is a complete recording of every click.</p>
-<table><thead><tr><th>Situation</th><th>Check</th></tr></thead><tbody>
-<tr><td>a control has no evidence</td><td>the active framework, the target reference, the source collection, the event fields and the definition preview</td></tr>
-<tr><td>old mappings remain after a rule change</td><td>run <strong>Apply saved rule to past evidence</strong> and confirm its background job completes</td></tr>
-<tr><td>a save conflicts</td><td>reload the latest record and reconcile before saving again</td></tr>
-<tr><td>an action is unavailable</td><td>your permissions, with an administrator; reading and managing are separate</td></tr>
-</tbody></table>
-<h3 id="review-cycle">Keep the management system current</h3>
-<p>Agree a review cadence and work through the same list each time: overdue risk treatments, ownership changes, expiring personnel assurance, supplier changes, document revisions, missing metric periods and audit coverage. Record decisions in meeting minutes, then update the underlying records.</p>
-<p>Make Keen comfortable to return to: choose a light palette or its dark variant, such as Purple (dark) or Teal (dark), from the Theme list, set your default framework and landing page, and save Shortcuts for the views you repeat. When information seems to be missing, check the framework and date filters before changing any data.</p>
-<h2 id="daily-operations">Collection health, notifications and recovery</h2>
-<p class="lead">The rest of this chapter is for the people who run Keen. It explains what to look at when scheduled work does not appear, how to back up and restore, how to diagnose from the failed boundary, and how notifications and sign-in are chosen. Administering Keen has the detailed settings.</p>
-<h3 id="scheduler-health">Check workers, schedules and metric delivery</h3>
-<p>Celery beat enqueues scheduled work and the workers execute it. When a collection, an audit occurrence or a historical mapping job is missing, look at both sides: is beat running (one instance only), and is a worker consuming its queue? Audit creation also waits for the configured look-ahead window, so a template can exist before its first audit does.</p>
-<ul>
-<li>For effectiveness metrics, send one authenticated payload and confirm it appears under the intended measure with the right key, value, unit, period and source. When a trend looks odd, distinguish repeated delivery, missing observations and automatically recorded zeros.</li>
-<li>Mail, calendar invitations and comment webhooks each need their own outbound configuration. Diagnose delivery failures without repeatedly notifying recipients, and keep the application record and the upstream acknowledgement as separate evidence.</li>
-</ul>
-<h3 id="recovery">Back up and restore Keen</h3>
-<p>A complete backup covers PostgreSQL, the referenced artefacts, the encryption material, the required configuration and secrets, and the release identifiers they belong to. Record backup success and restore-test success separately: only the second proves you can recover.</p>
+<h2 id="visualisation-tabs">Explore the Visualisations tabs</h2>
+<p>Where a page offers a <strong>Visualisations</strong> tab, it shows the same records as graphs, relationships, distributions or trends. Examples: which sources contribute evidence, how controls and risks relate, or how a measurement changes over time.</p>
+<p>The charts offered depend on the page.</p>
 <ol class="steps">
-<li>Take a database dump to a protected destination, following the administrator guide. Inventory the matching S3 versions or local artefacts and keep the keys needed to decrypt them.</li>
-<li>Restore into an isolated, empty recovery environment with outbound integrations and schedules disabled, so a rehearsal cannot notify anyone or ingest on behalf of the live service.</li>
-<li>Use a compatible application version and check sign-in, a framework, a risk, a document version, an evidence mapping and an artefact download, with representative checksums.</li>
-<li>Rehearse migrations against the copy and record the schema revisions before and after.</li>
-<li>Keep the original deployment intact until recovery is verified and cutover is deliberate. Rolling back only a container is safe only if the older code supports the migrated schema.</li>
+<li>Before you read a chart, check the selected framework, the chart's own filters, its date range and its legend.</li>
+<li>Zoom, select and follow linked records, where the graph offers them.</li>
+<li>Then open the underlying evidence or assessment.</li>
 </ol>
-<details class="more"><summary>Going deeper: retention is not deletion</summary>
-<p>Object retention and eventual deletion are different policies. Include noncurrent versions, legal holds and backups in the lifecycle plan.</p>
-</details>
-<h3 id="diagnostic-order">Diagnose from the failed boundary</h3>
-<p>Start at the first thing that failed and confirm each recovery before moving on.</p>
-<table><thead><tr><th>Symptom</th><th>Check first</th><th>Confirm recovery</th></tr></thead><tbody>
-<tr><td>EC2 terminates before bootstrap</td><td>EC2 state reason, regional KMS calls, provisioner role and key state</td><td>Instance runs and bootstrap begins</td></tr>
-<tr><td>Server runs but Keen is unavailable</td><td>Service logs, image pulls, database migrations, DNS and HTTPS</td><td>Readiness checks pass and owner can sign in</td></tr>
-<tr><td>Browser reports 401 or 403</td><td>OIDC issuer/client/callback, exact origin, session state and account permissions</td><td>Expected user succeeds; unauthorised identity remains denied</td></tr>
-<tr><td>Events arrive without mappings</td><td>Collection identity, actual normalised fields, definition preview and target references</td><td>Positive and negative samples behave as intended</td></tr>
-<tr><td>Old automatic mappings remain</td><td>Stale-mapping review and historical job status</td><td>Reviewed stale links removed; manual/imported links preserved</td></tr>
-<tr><td>Audit or metric period missing</td><td>Beat, workers, look-ahead window or ingestion source and date range</td><td>Intended occurrence appears without duplicates</td></tr>
-<tr><td>S3 AccessDenied</td><td>Principal, bucket/prefix, KMS key and conditional-write requirements</td><td>Own-tenant operation succeeds; other-tenant access stays denied</td></tr>
-</tbody></table>
-<p>Keep useful identifiers and timestamps in problem reports, and keep environment files, private state, tokens and credentials out of shared logs. Fix the failed permission or configuration while preserving TLS verification, isolation and request verification.</p>
-<h3 id="notification-configuration">Configure comment and anomaly delivery</h3>
-<p>Comments work inside Keen on their own, and the bell counts unread threads for each person. To tell other systems as well, administrators can set <code>KEEN_COMMENT_WEBHOOK_SLACK_URLS</code>, <code>KEEN_COMMENT_WEBHOOK_TEAMS_URLS</code>, <code>KEEN_COMMENT_WEBHOOK_GOOGLE_CHAT_URLS</code> and <code>KEEN_COMMENT_WEBHOOK_GENERIC_URLS</code>, which receive new threads and replies on every record, and the matching <code>KEEN_COMMENT_REPLY_WEBHOOK_*</code> settings to send replies elsewhere; generic headers and webhook signing have their own settings, and <a href="administrator-deployment.html#storage-mail-and-privacy-settings">Install and configure Keen</a> shows how a receiver checks a signed delivery. Test with a clearly labelled test comment.</p>
-<p>Anomalies notify administrators and holders of <code>anomaly.manage</code> in Keen and, by each person's notification setting, by email. To tell a channel as well, set <code>KEEN_ANOMALY_WEBHOOK_SLACK_URLS</code>, <code>KEEN_ANOMALY_WEBHOOK_TEAMS_URLS</code>, <code>KEEN_ANOMALY_WEBHOOK_GOOGLE_CHAT_URLS</code> and <code>KEEN_ANOMALY_WEBHOOK_GENERIC_URLS</code>, which receive each anomaly as it opens, again when sources that do not usually move together join it, and when it ends while still open for review, with when it ended and how long it lasted. Messages carry the sources, their counts and a link, never event content. Generic deliveries use the comment webhooks' headers, signing secret and timeout, and every delivery goes through the same checked transport as the comment webhooks.</p>
-<p>Grant <code>comment.create</code> and <code>comment.delete</code> according to responsibilities. Reading a record lets a person read its comments; starting a thread needs <code>comment.create</code>, and replies are for the thread's author and the people who answer for the record: administrators, the managers of its area and the people tied to it.</p>
-<h3 id="installation-authentication">Choose authentication for your installation</h3>
-<p>An ordinary installation can use local accounts, generic OIDC, Google, GitHub or trusted-proxy authentication, as configured on the server. For OIDC, register the exact HTTPS callback and origin and test with an ordinary user as well as an administrator.</p>
-<details class="more"><summary>Going deeper: hosted mode and deployment basics</summary>
-<p><code>KEEN_HOSTED_MODE</code> is a separate opt-in, owner-only deployment policy. Leave it disabled for an ordinary multi-user installation: it requires a configured OIDC owner identity and additional security settings, and it deliberately restricts other sign-in paths. Running on a cloud server is no reason to enable it.</p>
-<p>For deployment and recovery, use your installation's Compose configuration and secrets, keep the mounted configuration and framework files, and back up the database and artefact storage. The API runs database migrations at startup before serving requests; review new migrations against a restored copy before upgrading.</p>
-</details>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-audits.html" rel="prev">← Previous: Plan audits and sample evidence</a><a href="using-security-monitoring.html" rel="next">Next: Keen alongside SIEM and security monitoring →</a></nav></main></div></body></html>
+<p>A sparse graph usually reflects the current scope or filters. Widen them before concluding that evidence is missing.</p>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="using-operations-map.html"><small>Page 2</small><h2>The Map</h2></a>
+<a href="using-operations-settings.html"><small>Page 3</small><h2>Search and preferences</h2></a>
+<a href="using-operations-changes.html"><small>Page 4</small><h2>Changes and common problems</h2></a>
+<a href="using-operations-health.html"><small>Page 5</small><h2>Workers and delivery</h2></a>
+<a href="using-operations-recovery.html"><small>Page 6</small><h2>Back up and restore</h2></a>
+<a href="using-operations-diagnose.html"><small>Page 7</small><h2>Diagnose a failure</h2></a>
+<a href="using-operations-notifications.html"><small>Page 8</small><h2>Notifications and sign-in</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-audits-coverage.html" rel="prev">← Previous: Coverage and visualisations</a><a href="using-operations-map.html" rel="next">Next: The Map →</a></nav>
+</main>
+</div>
+</body>
+</html>

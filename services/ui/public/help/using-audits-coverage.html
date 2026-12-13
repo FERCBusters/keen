@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Coverage and visualisations - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<div class="chapter-pages">
+<a href="using-audits-start.html">Start an audit</a>
+<a href="using-audits-sample.html">Sample evidence</a>
+<a href="using-audits-findings.html">Findings and completion</a>
+<a href="using-audits-schedule.html">Scheduled audits</a>
+<a aria-current="page" href="using-audits-coverage.html">Coverage and visualisations</a>
+</div>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#audit-scope-coverage">Check audit scope coverage</a>
+<a href="#read-evidence-visualisations">Read the evidence visualisations</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Coverage and visualisations</h1>
+<p class="edition">Chapter 15 of 18 · page 6 of 6</p>
+<!-- content -->
+<h2 id="audit-scope-coverage">Check audit scope coverage</h2>
+<p>In <strong>Audits → Scope coverage</strong>, choose the audit source, date range and filters. It shows which controls, clauses and documents have been included in audits, with links back to those audits.</p>
+<p>Documents and their counts appear for accounts with ISMS read access.</p>
+<p>Use the gaps to plan coverage. Then judge sample sufficiency and findings for each requirement.</p>
+<figure><a href="images/audit-scope-coverage.jpg"><img alt="Scope coverage: how many controls, clauses and documents audits have included so far, and a gap matrix of what still needs coverage." loading="lazy" src="images/audit-scope-coverage.jpg"/></a><figcaption>Scope coverage: how many controls, clauses and documents audits have included so far, and a gap matrix of what still needs coverage.</figcaption></figure>
+<h2 id="read-evidence-visualisations">Read the evidence visualisations</h2>
+<p>Open <strong>Controls → Visualisations</strong> to explore source-to-control graphs, heatmaps and a control sunburst.</p>
+<ul>
+<li>Graph edges show mapped-event relationships.</li>
+<li><strong>Break sources down by</strong> splits a source into its connections, systems, actors, actions or outcomes.</li>
+</ul>
+<p>In the sunburst, inner segments are controls, and outer segments the sources contributing to them.</p>
+<ul>
+<li>Click an inner segment to zoom in.</li>
+<li>Click an outer segment to open the filtered events.</li>
+<li>Click the centre to zoom out.</li>
+</ul>
+<figure class="workflow-screenshot"><a href="images/evidence-relationships.jpg" rel="noopener" target="_blank"><img alt="The bidirectional graph connects coloured sources to framework controls. Follow a relationship to inspect the evidence." decoding="async" loading="lazy" src="images/evidence-relationships.jpg"/></a><figcaption>The bidirectional graph connects coloured sources to framework controls. Follow a relationship to inspect the evidence.</figcaption></figure>
+<p>Use the coverage views to find controls without evidence for the selected period. Use <strong>Audits → Scope coverage</strong> for requirements and documents still outside audit scope in the chosen window.</p>
+<p>Read evidence quality and findings alongside the counts.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-audits-schedule.html" rel="prev">← Previous: Scheduled audits</a><a href="using-operations.html" rel="next">Next: Review progress and collection health →</a></nav>
+</main>
+</div>
+</body>
+</html>

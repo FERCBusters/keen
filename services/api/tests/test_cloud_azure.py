@@ -1161,12 +1161,9 @@ def test_activity_skips_subscriptions_outside_the_tenant(monkeypatch, credential
 
 
 def test_help_documents_permissions_checks_and_settings():
-    from pathlib import Path
+    from tests.help_pages import help_words
 
-    page = (
-        Path(__file__).resolve().parents[2] / "ui/public/help/administrator-azure.html"
-    )
-    text = page.read_text()
+    text = help_words("administrator-azure.html", "administrator-azure-setup.html")
     for permission in (*az.PERMISSIONS, *az.AZURE_ROLES):
         assert f"<code>{permission}</code>" in text, permission
     for key, label in az.CHECKS.items():

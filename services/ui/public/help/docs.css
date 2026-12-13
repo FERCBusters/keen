@@ -246,6 +246,15 @@ figcaption,
 .chapter-menu {
   margin-bottom: 1rem;
 }
+/* The current chapter's pages, under its entry in the chapter menu. */
+.chapter-pages {
+  margin: 0.15rem 0 0.5rem 0.85rem;
+  padding-left: 0.35rem;
+  border-left: 2px solid var(--docs-border);
+}
+.chapter-pages a {
+  padding: 0.3rem 0.6rem;
+}
 .chapter-pagination {
   display: flex;
   gap: 1rem;

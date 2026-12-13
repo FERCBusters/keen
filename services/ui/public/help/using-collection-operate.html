@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Run and remove integrations - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<div class="chapter-pages">
+<a href="using-collection-sequence.html">Steps every source follows</a>
+<a href="using-collection-connections.html">Connections, inputs and RSS</a>
+<a href="using-collection-rollout.html">Bring a connector into service</a>
+<a href="using-collection-builder.html">Build an API integration</a>
+<a aria-current="page" href="using-collection-operate.html">Run and remove integrations</a>
+<a href="using-collection-agent.html">Server evidence from Keen Agent</a>
+</div>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#integration-operations">How published ingesters run</a>
+<a href="#integration-records">How records are stored</a>
+<a href="#remove-api-ingesters">Remove an ingester or connection</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Run and remove integrations</h1>
+<p class="edition">Chapter 3 of 18 · page 6 of 7</p>
+<!-- content -->
+<h2 id="integration-operations">How published ingesters run</h2>
+<p>A published ingester runs on its schedule, one job at a time.</p>
+<ul>
+<li>A failed scheduled run is tried again at the next interval. After three failed runs, the ingester pauses until someone resumes it.</li>
+<li>A run waits its turn for the collection worker, which every source shares. It keeps its place behind a long collection.</li>
+<li>A run the worker has not reached within a day, such as while it is stopped, is cancelled and tried again at the next interval. Waiting does not count as a failure.</li>
+</ul>
+<p>Before resuming, look at the last error, the worker and broker health, and the connection.</p>
+<h2 id="integration-records">How records are stored</h2>
+<p>Evidence is stored as it arrives. The cursor moves only after a successful full run.</p>
+<p>A record the field mappings cannot use is left out. Examples are an empty summary, an unreadable or future timestamp, or a link that is not HTTP or HTTPS. The run's message counts it with its reason, and the rest of the run is stored. The cursor moves only past stored records, so a future-dated record is collected once its time arrives.</p>
+<p>A retry recognises stable record IDs and completes missing measurements, so an interrupted run leaves no gaps or duplicates.</p>
+<details class="more"><summary>Going deeper: deployment settings and limits</summary>
+<p>The deployment administrator sets:</p>
+<ul>
+<li><code>KEEN_INTEGRATION_ALLOWED_HOSTS</code>: comma-separated hosts. A bare hostname permits HTTPS port 443, and host:port permits an explicit port. An empty list denies all outbound builder requests. Sample previews still work.</li>
+<li><code>KEEN_INTEGRATION_PRIVATE_CIDRS</code>, optionally, for approved private HTTPS services.</li>
+<li>a persistent <code>KEEN_INTEGRATION_SECRET_KEY</code> on both the API and the worker. Generate it once with <code>python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'</code>. Keep it apart from database backups, and never regenerate it at start-up.</li>
+</ul>
+<p>Requests validate TLS and pinned DNS addresses, refuse redirects, and keep pagination on the connection's origin. Loopback, link-local and reserved addresses are prohibited.</p>
+<p>The defaults are 20 pages and 2,000 records. The hard limits are 100 pages, 10,000 records, 4 MiB per response, 16 MiB combined, and 100 requests including related details.</p>
+<p>A breached limit fails the run, and keeps the old cursor, so the next attempt resumes from the same place. Beat marks jobs not finished within ten minutes as failed.</p>
+<p>Pausing stops future schedules. It does not cancel a job already queued or running.</p>
+</details>
+<details class="more"><summary>Going deeper: revisions, rollback, export and source identity</summary>
+<p>Published revision history lets you restore an earlier definition. Connection credentials and URLs use the current shared configuration across revisions.</p>
+<p>Rollback keeps the cursor. Resetting it is a separate, explicit replay action. Neither is allowed while a job is queued or running.</p>
+<p>Export and import use versioned JSON without credentials. After importing, choose a local connection, and reassign local measurement IDs.</p>
+<p>Repeated upstream IDs are stored once, so use revision-specific IDs where versions matter.</p>
+<p>An integration's source identity differs from a specialist adapter's. Recreate equivalent rules before replacing an adapter, and avoid collecting the same records through both.</p>
+</details>
+<h2 id="remove-api-ingesters">Remove an ingester or connection</h2>
+<p>In the API ingester builder, choose <strong>Delete ingester</strong> on an ingester card, or <strong>Delete connection</strong> beside a saved connection. Review the affected items, and type the displayed name to confirm.</p>
+<ul>
+<li>Deleting a connection also removes its ingesters.</li>
+<li>Deleting one ingester keeps the connection for reuse.</li>
+<li>Collected evidence stays available either way.</li>
+</ul>
+<p><a href="administrator-api-ingesters.html#delete-api-ingesters">Deletion details</a> cover rules, mappings and run history.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-collection-builder.html" rel="prev">← Previous: Build an API integration</a><a href="using-collection-agent.html" rel="next">Next: Server evidence from Keen Agent →</a></nav>
+</main>
+</div>
+</body>
+</html>

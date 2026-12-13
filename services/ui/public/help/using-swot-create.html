@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Create a SWOT item - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<div class="chapter-pages">
+<a aria-current="page" href="using-swot-create.html">Create a SWOT item</a>
+<a href="using-swot-links.html">Link frameworks and records</a>
+<a href="using-swot-views.html">Views and statuses</a>
+<a href="using-swot-objectives.html">From response to objective</a>
+<a href="using-swot-audits.html">Comments, audits and export</a>
+<a href="using-swot-history.html">History and problems</a>
+</div>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#swot-create">Create a useful SWOT item</a>
+<a href="#swot-significance">Agree how to rate significance</a>
+<a href="#swot-hierarchy">Group issues into a hierarchy</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Create a SWOT item</h1>
+<p class="edition">Chapter 10 of 18 · page 2 of 7</p>
+<!-- content -->
+<h2 id="swot-create">Create a useful SWOT item</h2>
+<ol class="steps">
+<li>Choose your framework, open <strong>SWOT analysis</strong> and select <strong>New SWOT item</strong>. Each quadrant also has a <strong>New item</strong> button that preselects its type.</li>
+<li>Enter a short <strong>Title</strong>, and the <strong>Quadrant</strong>. Use one record per issue that needs its own owner, response or evaluation.</li>
+<li>Choose <strong>Significance (1 low - 5 high)</strong>. Explain it in <strong>Context and significance rationale</strong>: the affected activities, the supporting observations, and why the rating fits.</li>
+<li>Set an <strong>Accountable owner</strong> and <strong>Status</strong>. Optionally set a <strong>Planned start</strong> and <strong>Target completion</strong>. Dates are optional in every quadrant, strengths included. A target must be on or after the start.</li>
+<li>In <strong>Planned response and evaluation</strong>, describe the action, resources, success criteria, and how you will review it. Link an objective when the response needs a measurable target.</li>
+<li>Select a <strong>Parent item</strong> if this belongs to a broader issue. Add control and clause references for the selected framework. Open <strong>Related items</strong> to attach supporting records.</li>
+<li>Select <strong>Save SWOT item and relationships</strong>.</li>
+</ol>
+<p>Details, mappings and relationships save together. A failed save keeps your draft.</p>
+<p>Comments and audit sampling become available after the first save.</p>
+<h2 id="swot-significance">Agree how to rate significance</h2>
+<p>Significance is a whole number from 1 to 5. It is independent of any linked risk's likelihood and impact.</p>
+<p>Agree one interpretation for your organisation. A workable starting point:</p>
+<ul>
+<li>1 for a limited local effect,</li>
+<li>3 for an issue needing coordinated attention,</li>
+<li>5 for an issue central to a strategic or continuity outcome.</li>
+</ul>
+<p>Whatever scale you choose, record the rationale on the item.</p>
+<p>Revisit the rating when circumstances change. A completed response can leave an important strength or threat relevant to future planning. Say so in the item, and use the changelog to follow the changes.</p>
+<h2 id="swot-hierarchy">Group issues into a hierarchy</h2>
+<p>Create the parent first. Then select it in each child's <strong>Parent item</strong> field.</p>
+<p>For example, a Threat called “Pandemic” can have the children “Sickness / staff absenteeism” and “Supply chain issues”. Each child has its own owner, rating, status, dates and related records.</p>
+<details class="more"><summary>Going deeper: hierarchy rules</summary>
+<ul>
+<li>Parents and children share a quadrant.</li>
+<li>Hierarchies support up to 12 levels, and reject circular relationships.</li>
+<li>Ratings and statuses belong to individual records, so evaluate parent progress explicitly.</li>
+<li>To move an item to another quadrant, first resolve any parent or child relationship that would cross quadrants.</li>
+<li><strong>Top level</strong> removes a parent.</li>
+</ul>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-swot.html" rel="prev">← Previous: SWOT analysis and objective planning</a><a href="using-swot-links.html" rel="next">Next: Link frameworks and records →</a></nav>
+</main>
+</div>
+</body>
+</html>

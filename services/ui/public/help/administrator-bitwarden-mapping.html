@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Bitwarden evidence - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<div class="chapter-pages">
+<a href="administrator-google-workspace.html">Google Workspace</a>
+<a href="administrator-1password.html">1Password</a>
+<a href="administrator-1password-mapping.html">1Password evidence</a>
+<a href="administrator-bitwarden.html">Bitwarden</a>
+<a aria-current="page" href="administrator-bitwarden-mapping.html">Bitwarden evidence</a>
+<a href="administrator-mosyle.html">Mosyle</a>
+<a href="administrator-cloudflare.html">Cloudflare</a>
+<a href="administrator-cloudflare-mapping.html">Cloudflare evidence</a>
+</div>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#bitwarden-mapping">Map Bitwarden evidence</a>
+<a href="#bitwarden-examples">Examples</a>
+<a href="#bitwarden-windows">Windows and late events</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Bitwarden evidence</h1>
+<p class="edition">Chapter 12 of 14 · page 6 of 9</p>
+<!-- content -->
+<h2 id="bitwarden-mapping">Map Bitwarden evidence</h2>
+<p>Choose <strong>Create mapping</strong> with source <code>bitwarden</code>. Bitwarden identifies each kind of event by a number, which Keen names in the event's action:</p>
+<table><thead><tr><th>Types</th><th>Event actions</th></tr></thead><tbody>
+<tr><td>1000–1010</td><td><code>user.logged_in</code>, <code>user.changed_password</code>, <code>user.updated_two_step_login</code>, <code>user.disabled_two_step_login</code>, <code>user.failed_login</code>, <code>user.failed_two_step_login</code>, <code>user.exported_vault</code> and other account events</td></tr>
+<tr><td>1100–1117</td><td><code>item.created</code>, <code>item.edited</code>, <code>item.deleted</code>, <code>item.viewed</code>, <code>item.password_viewed</code>, <code>item.password_copied</code>, <code>item.autofilled</code>, <code>item.trashed</code>, <code>item.restored</code> and other item events</td></tr>
+<tr><td>1300–1402</td><td><code>collection.created</code>, <code>collection.edited</code>, <code>collection.deleted</code>, <code>group.created</code>, <code>group.edited</code>, <code>group.deleted</code></td></tr>
+<tr><td>1500–1516</td><td><code>member.invited</code>, <code>member.confirmed</code>, <code>member.edited</code>, <code>member.removed</code>, <code>member.revoked</code>, <code>member.restored</code>, <code>member.password_reset</code>, <code>member.device_approved</code> and other membership events</td></tr>
+<tr><td>1600–1609</td><td><code>organization.settings_edited</code>, <code>organization.vault_purged</code>, <code>organization.vault_exported</code>, <code>organization.sso_enabled</code>, <code>organization.sso_disabled</code> and other organisation events</td></tr>
+<tr><td>1700, 2000–2003, 2100</td><td><code>policy.modified</code>, <code>domain.added</code>, <code>domain.removed</code>, <code>domain.verified</code>, <code>domain.not_verified</code>, <code>secret.accessed</code></td></tr>
+</tbody></table>
+<ul>
+<li>A type Keen does not know yet is stored as <code>event.</code> and its number, such as <code>event.4242</code>. You can map it by that action.</li>
+<li>Failed sign-ins (<code>user.failed_login</code> and <code>user.failed_two_step_login</code>) have outcome <code>failure</code>. Every other event has <code>info</code>.</li>
+<li>The actor is the acting user's Bitwarden identifier. The Public API's event log carries no names or email addresses.</li>
+</ul>
+<h2 id="bitwarden-examples">Examples</h2>
+<ul>
+<li>Source <code>bitwarden</code> with action <code>organization.vault_exported</code>, mapped to your data-export control.</li>
+<li>A mapping on outcome <code>failure</code> records failed sign-ins.</li>
+</ul>
+<details class="more"><summary>Going deeper: useful JSON paths</summary>
+<ul>
+<li><code>event.type</code>, <code>event.date</code>, <code>event.ipAddress</code>, <code>event.device</code></li>
+<li><code>event.actingUserId</code>, <code>event.memberId</code>, <code>event.groupId</code>, <code>event.collectionId</code>, <code>event.policyId</code>, <code>event.itemId</code></li>
+</ul>
+<p>The whole event Bitwarden returned is kept under <code>event</code>, in the payload and in the artifact. It goes through Keen's usual redaction, artifact storage, SHA-256 and framework-rule pipeline.</p>
+<p>Keen's redaction treats any field whose name contains “secret” as a secret. A Secrets Manager event's <code>secretId</code> is therefore stored as <code>REDACTED</code>.</p>
+</details>
+<h2 id="bitwarden-windows">Windows and late events</h2>
+<p>Keen reads the log in windows of time, oldest first, from its cursor to the present.</p>
+<ul>
+<li>Each page of a window is stored and committed before the next is asked for.</li>
+<li>The cursor moves to a window's end only when every page of it is stored, so a failure never skips events.</li>
+<li>A run that reaches <code>max_pages</code> inside a window keeps Bitwarden's paging value, and the next run carries on with that window. If Bitwarden no longer accepts the value, the window is read again from its first page.</li>
+</ul>
+<details class="more"><summary>Going deeper: late events, duplicates and failures</summary>
+<p>Bitwarden apps report some events a little after they happen, such as an item being viewed. Each window therefore reaches back <code>overlap_minutes</code> before its start.</p>
+<p>Bitwarden gives an event no identifier, so Keen recognises one it has already stored by its content. A window read twice stores nothing twice. Two events alike in every field, the time to a fraction of a second included, are stored as one.</p>
+<p>An entry that is not an event object is left out, and counted as <code>invalid_records</code> in the run's result. An event with no readable date is dated when it was collected.</p>
+<p>HTTP 429 and passing failures keep the cursor, and are retried at the next scheduled run.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-bitwarden.html" rel="prev">← Previous: Bitwarden</a><a href="administrator-mosyle.html" rel="next">Next: Mosyle →</a></nav>
+</main>
+</div>
+</body>
+</html>

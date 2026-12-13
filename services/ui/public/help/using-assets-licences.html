@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Licences - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<div class="chapter-pages">
+<a href="using-people.html">The People directory</a>
+<a href="using-people-workstations.html">Workstation posture</a>
+<a href="using-vendors.html">Vendors and 3rd parties</a>
+<a href="using-assets.html">Add an asset</a>
+<a href="using-assets-matrix.html">The asset matrix</a>
+<a href="using-assets-stock.html">Assignments, stock and files</a>
+<a aria-current="page" href="using-assets-licences.html">Licences</a>
+<a href="using-assets-access.html">The access matrix</a>
+<a href="using-assets-register.html">A connected asset register</a>
+</div>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#asset-licences">The licence register</a>
+<a href="#licence-page">A licence's page</a>
+<a href="#licence-codes">Licence codes</a>
+<a href="#licence-notices">End-of-term notices</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Licences</h1>
+<p class="edition">Chapter 12 of 18 · page 8 of 10</p>
+<!-- content -->
+<h2 id="asset-licences">The licence register</h2>
+<p><strong>ISMS → Licences</strong>, listed under Records beside the asset matrix, is the licence register.</p>
+<p>It holds open-source licences such as Apache-2.0, alongside subscriptions and keyed software. Each shows its term, whether a code is recorded, and how many assets name it.</p>
+<ul>
+<li>Search by name or description.</li>
+<li>Filter to the licences <strong>Due soon</strong>, <strong>Expired</strong>, or either.</li>
+<li>ISMS managers add licences here.</li>
+</ul>
+<h2 id="licence-page">A licence's page</h2>
+<p>Beside its name and description, a licence may record:</p>
+<ul>
+<li>its term (start and end dates),</li>
+<li>whether it renews automatically,</li>
+<li>how many days before its end its assets' owners are told (30 by default),</li>
+<li>and a licence code.</li>
+</ul>
+<p>Its page lists the assets naming it, with their status and owner. It keeps <strong>Files</strong>, such as its contract or certificate, and <strong>Links</strong> to outside pages, such as the supplier's portal, under the same rules as an asset's.</p>
+<p>Its <strong>Comments</strong> tab holds discussions about it. Its <strong>Changelog</strong> tab holds its history.</p>
+<p>A licence that assets name cannot be deleted. Choose another licence for them first.</p>
+<h2 id="licence-codes">Licence codes</h2>
+<p>A licence code is encrypted with <code>KEEN_INTEGRATION_SECRET_KEY</code> before it is stored. Keen refuses to record one while that key is not set.</p>
+<ul>
+<li>Readers of the ISMS see only that a code is recorded.</li>
+<li>ISMS managers choose <strong>Show</strong> on the licence's page to read it, one request at a time. Each read is recorded in the licence's changelog.</li>
+<li>To change a code, enter the new one. To remove it, tick <strong>Remove the recorded code</strong>.</li>
+<li>A code recorded under an earlier key cannot be read once the key is replaced. Enter it again.</li>
+<li>Connections from AI assistants never set or read a code.</li>
+</ul>
+<h2 id="licence-notices">End-of-term notices</h2>
+<p>From its notice before the end date, the owners of each active asset naming the licence are told once for that end date. They are told by the save that brings it into its notice, or by the daily reminder run.</p>
+<p>A licence that renews automatically is reported as renewing.</p>
+<p>Recording a new end date withdraws the earlier notifications. The notification opens the licence's page.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-assets-stock.html" rel="prev">← Previous: Assignments, stock and files</a><a href="using-assets-access.html" rel="next">Next: The access matrix →</a></nav>
+</main>
+</div>
+</body>
+</html>

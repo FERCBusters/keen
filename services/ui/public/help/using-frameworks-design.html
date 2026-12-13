@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Design a framework - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<div class="chapter-pages">
+<a href="using-frameworks-manage.html">Choose and edit frameworks</a>
+<a href="using-frameworks-controls.html">Controls and clauses</a>
+<a href="using-frameworks-applicability.html">Owners and applicability</a>
+<a href="using-frameworks-requirements.html">Read a control's requirements</a>
+<a aria-current="page" href="using-frameworks-design.html">Design a framework</a>
+<a href="using-frameworks-reuse.html">Reuse evidence across frameworks</a>
+</div>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#framework-design">Build a framework</a>
+<a href="#assess-effectiveness">Assess a control</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Design a framework</h1>
+<p class="edition">Chapter 2 of 18 · page 6 of 7</p>
+<!-- content -->
+<p>Building your own framework uses the same editor. The order below keeps relationships valid as you go.</p>
+<figure><a href="images/soa.jpg"><img alt="The Statement of Applicability lists every control with its scope and justification, with tabs for the ISMS records that support it." loading="lazy" src="images/soa.jpg"/></a><figcaption>The Statement of Applicability lists every control with its scope and justification, with tabs for the ISMS records that support it.</figcaption></figure>
+<h2 id="framework-design">Build a framework</h2>
+<ol class="steps">
+<li>In <strong>Admin → Frameworks</strong>, choose an existing framework or <strong>New framework</strong>. Save the framework's details first.</li>
+<li>Add nodes with <strong>New node</strong>: Clause, Control or Custom, with a reference, title, description, sort order and upstream link. Choose a parent of the same category when you build a hierarchy.</li>
+<li>For controls, select related clauses, so a clause review can draw on its controls. Evidence mappings connect events to controls separately.</li>
+<li>Set <strong>In scope</strong> deliberately, and choose each control's <strong>Justification</strong>. Clearing <strong>In scope</strong> on a control asks why it is out of scope, and the node saves only with a reason.</li>
+<li>Open the result, and check its reference, title and relationships.</li>
+<li>Review the <strong>Statement of Applicability</strong>. Its Justification column shows each control's justification, or why it is out of scope.</li>
+</ol>
+<p>Revisit scope after a material change to services, suppliers, assets or obligations.</p>
+<h2 id="assess-effectiveness">Assess a control</h2>
+<p>Use the supplied KEEN-AF controls as editable working material. For other standards, follow upstream links to authorised source material.</p>
+<p>When you assess a control's effectiveness, look at:</p>
+<ul>
+<li>the time period</li>
+<li>the event outcomes</li>
+<li>the assessment rationale</li>
+<li>whether the evidence addresses the requirement</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-frameworks-requirements.html" rel="prev">← Previous: Read a control's requirements</a><a href="using-frameworks-reuse.html" rel="next">Next: Reuse evidence across frameworks →</a></nav>
+</main>
+</div>
+</body>
+</html>

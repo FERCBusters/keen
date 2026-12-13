@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>The mapping editor - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<div class="chapter-pages">
+<a href="using-mapping-values.html">What each source records</a>
+<a aria-current="page" href="using-mapping-editor.html">The mapping editor</a>
+<a href="using-mapping-publish.html">Check and publish</a>
+<a href="using-mapping-history.html">Map evidence already collected</a>
+<a href="using-mapping-from-event.html">Create a mapping from an event</a>
+</div>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#5-configure-collection-and-mapping-with-evidence-definitions">What a mapping combines</a>
+<a href="#mapping-step-matching-events">Step 1: Matching events</a>
+<a href="#mapping-step-name-and-controls">Step 2: Name and controls</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>The mapping editor</h1>
+<p class="edition">Chapter 4 of 18 · page 3 of 6</p>
+<!-- content -->
+<p>The full editor is in <strong>Admin → Sources &amp; evidence mapping</strong>. Choose <strong>Create mapping</strong> to open its three steps.</p>
+<p>The example on these pages follows a mapping for “Successful production deployments recorded by the approved deployment job.”</p>
+<h2 id="5-configure-collection-and-mapping-with-evidence-definitions">What a mapping combines</h2>
+<p>A mapping is also called an evidence definition elsewhere in these guides. It combines three things:</p>
+<ul>
+<li>a source input,</li>
+<li>the events from it that count as evidence,</li>
+<li>and the controls or clauses they support.</li>
+</ul>
+<p>One input can feed several mappings. One event can support several frameworks.</p>
+<dl class="terms">
+<dt>Adapter</dt><dd>Connects to a service.</dd>
+<dt>Collection item</dt><dd>One input from an adapter: a query, job, feed, project or page. Reuse collection items when several mappings share an input.</dd>
+<dt>Mapping</dt><dd>Says which events from that input support which controls.</dd>
+</dl>
+<h2 id="mapping-step-matching-events">Step 1: Matching events</h2>
+<figure><a href="images/keen-evidence-matching.jpg"><img alt="Step 1, Matching events: choose the source, copy the match values from a recent event, then narrow which events match." loading="lazy" src="images/keen-evidence-matching.jpg"/></a><figcaption>Step 1, Matching events: choose the source, copy the match values from a recent event, then narrow which events match.</figcaption></figure>
+<ol class="steps">
+<li>Under <strong>Where does the evidence come from?</strong>, choose the source. Where it has several connections, choose one.</li>
+<li>Open <strong>Limit to a particular query, job, feed or page</strong> to restrict the mapping to one collection item, or to set one up. Leave it unset only when every input from that source belongs.</li>
+<li>Under <strong>Start from a real event</strong>, pick a <strong>Recent event</strong> and choose <strong>Copy its match values</strong>. The conditions take the exact values the event recorded, including distinctions such as “deploy” and “deployment”.</li>
+<li>Adjust <strong>Which events should match?</strong> Every condition you fill in has to match, and a blank box allows any value. Use <strong>Structured event fields</strong> and <strong>More filters</strong> for narrower conditions.</li>
+</ol>
+<p>Prefer system, action, outcome, actor, severity or label values you can see on real events. Keep regex for patterns that exact values cannot express.</p>
+<h2 id="mapping-step-name-and-controls">Step 2: Name and controls</h2>
+<figure><a href="images/workflow-mapping-controls.jpg"><img alt="Step 2, Name and controls: name what the evidence demonstrates, then add each control or clause it supports; suggestions come from the name you typed." loading="lazy" src="images/workflow-mapping-controls.jpg"/></a><figcaption>Step 2, Name and controls: name what the evidence demonstrates, then add each control or clause it supports. Suggestions come from the name you typed.</figcaption></figure>
+<ol class="steps">
+<li>Write the <strong>Mapping name</strong> as a statement of what the matching events demonstrate.</li>
+<li>Pick a framework, then choose its controls and clauses. Type part of a reference or title to search, and press Enter to add the only match. Or tick them in the list.</li>
+<li>Pick another framework to add targets there too. The list beneath shows every target across frameworks, each with its title beside its reference and a <strong>Remove</strong> button.</li>
+<li>Optionally choose <strong>Suggest relevant controls</strong>. Suggestions come from the mapping name, and are candidates for you to review.</li>
+</ol>
+<p>The framework list starts on the one selected in the navigation bar.</p>
+<div class="callout callout-caution"><p><strong>Only targets in the list are saved.</strong> A control still selected in the picker without <strong>Add</strong> is left out. <strong>Next</strong> waits until the list has at least one target.</p></div>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-mapping-values.html" rel="prev">← Previous: What each source records</a><a href="using-mapping-publish.html" rel="next">Next: Check and publish →</a></nav>
+</main>
+</div>
+</body>
+</html>

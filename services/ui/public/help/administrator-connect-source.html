@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Connect and check a source - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<div class="chapter-pages">
+<a href="administrator-define-source.html">Define a source</a>
+<a aria-current="page" href="administrator-connect-source.html">Connect and check a source</a>
+<a href="administrator-connections.html">Named connections</a>
+<a href="administrator-scheduling.html">Schedules and manual runs</a>
+<a href="administrator-cursors.html">Cursors</a>
+<a href="administrator-pause.html">Pause and resume collection</a>
+<a href="administrator-webhooks.html">Incoming webhooks</a>
+<a href="administrator-measurement-submissions.html">Measurement submissions</a>
+<a href="administrator-api-ingesters.html">Custom API ingesters</a>
+<a href="administrator-diary.html">Diary evidence</a>
+</div>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#6-connect-operational-sources">Connect and check a source</a>
+<a href="#web-ui-and-yaml">Web settings and YAML files</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Connect and check a source</h1>
+<p class="edition">Chapter 5 of 14 · page 3 of 11</p>
+<!-- content -->
+<h2 id="6-connect-operational-sources">Connect and check a source</h2>
+<ol class="steps">
+<li>Follow the source's own page to enable its adapter and configure credentials. Apply environment settings to the API, worker and beat containers, then recreate them.</li>
+<li>Open <strong>Sources &amp; evidence mapping</strong>. Find the source in the catalogue or the connection view, and choose <strong>Add collection</strong>. Select the remote objects to collect.</li>
+<li>Use <strong>Ingest runners</strong> for a small test. Inspect the collection result and one real event.</li>
+<li>Create a mapping from that event, or use the mapping builder. Preview its matches before saving.</li>
+</ol>
+<figure><a href="images/source-catalogue.jpg"><img alt="Source catalogue and collection health shows every adapter, whether it is enabled, and lets you pause a source type." loading="lazy" src="images/source-catalogue.jpg"/></a><figcaption>Source catalogue and collection health shows every adapter and whether it is enabled, and lets you pause a source type.</figcaption></figure>
+<div class="callout callout-note"><p><strong>Configure a collection before you rely on a mapping.</strong> Collection inputs decide what Keen fetches. Mapping rules attribute the collected events to controls or clauses. A mapping for all events still needs a configured collection.</p></div>
+<h2 id="web-ui-and-yaml">Web settings and YAML files</h2>
+<p>Once saved, configuration made in the web interface overrides the matching YAML file. Administrators can manage the YAML before creating an override. Each source's page names its file.</p>
+<p>Related pages:</p>
+<ul>
+<li><a href="administrator-rules.html">Mapping rules</a> explains exporting mappings.</li>
+<li><a href="administrator-scheduling.html">Schedules and manual runs</a> and <a href="administrator-cursors.html">Cursors</a> cover run timing and saved progress.</li>
+<li><a href="administrator-retention.html">Storage and retention</a> covers evidence artefacts.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-define-source.html" rel="prev">← Previous: Define a source</a><a href="administrator-connections.html" rel="next">Next: Named connections →</a></nav>
+</main>
+</div>
+</body>
+</html>

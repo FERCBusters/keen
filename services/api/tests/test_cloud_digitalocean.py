@@ -339,13 +339,9 @@ def test_actions_past_what_a_read_lists_are_not_narrowed_in_vain(use, monkeypatc
 
 
 def test_help_documents_scopes_checks_and_settings():
-    from pathlib import Path
+    from tests.help_pages import help_words
 
-    page = (
-        Path(__file__).resolve().parents[2]
-        / "ui/public/help/administrator-digitalocean.html"
-    )
-    text = page.read_text()
+    text = help_words("administrator-digitalocean.html")
     for scope in do.SCOPES:
         assert f"<code>{scope}</code>" in text, scope
     for key, label in do.CHECKS.items():

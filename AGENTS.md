@@ -45,7 +45,7 @@
 
 ## Validation
 
-- Help is hand-written HTML in `services/ui/public/help`, and Keen's copy is the source that keen.cloud mirrors. After editing a Help page run `bash build-help-index.sh`, which rebuilds `search-index.js` from the pages; `help-site.test.mjs` fails while the two differ. Never edit `search-index.js` by hand.
+- Help is hand-written HTML in `services/ui/public/help`, and Keen's copy is the source that keen.cloud mirrors. Each page holds its own words between `<!-- content -->` and `<!-- /content -->`, and `contents.json` lists the handbooks, their chapters and each chapter's pages. After editing a page or the contents, run `bash build-help-index.sh`. It rebuilds every page's frame (head, sidebar, chapter cards and Previous/Next links) and `generated-pages.json` from `contents.json`, then `search-index.js` from the pages. `help-site.test.mjs` fails while any of them differ. Never edit a page's frame, `generated-pages.json` or `search-index.js` by hand.
 - Use `.github/workflows/tests.yml` and `tests.sh` as the authoritative test workflow. Run against a disposable PostgreSQL database and Valkey; the suite changes database contents. Never point tests at an operational installation.
 - For focused local work, run the affected backend tests against the same disposable PostgreSQL database, as `TESTING.md` shows, and `bash tests-ui.sh`. Keen supports PostgreSQL only; the database contracts fail without one.
 - Measure every time budget in a test with `tests.timing.measured`, which keeps collection of the rest of the test process out of the budget; `tests/test_time_budgets.py` refuses a bare clock.
@@ -101,6 +101,16 @@ Be as comprehensive in any security review of your completed work as you possibl
 - When delivering an incremental patch, state its base, verify application against that base, and include new files. Use a text patch compatible with `patch -p1`; handle binary changes separately.
 - Avoid contrastive-negation language.
 - Write in Australian or British English.
+
+## Writing Help
+
+- Help is read by busy people. Write short sentences, and give each new point a sentence of its own. Keep semicolons out of prose: split the clauses into sentences, or into a list.
+- Keep paragraphs to one to three sentences. Use `ol.steps` for a procedure, a list for a set of items, a table for reference values and `dl.terms` for definitions.
+- Give each page one task or idea, in roughly 150 to 600 words. When a page grows past that, split it into another page of the same chapter and add that page to `contents.json`. A chapter's first page introduces the chapter in a `.lead` and a few sentences, and the build lists its other pages beneath as cards.
+- Put detail most readers can skip in a `details.more` panel whose summary begins "Going deeper:". Use `callout-note` for something to keep in mind, `callout-caution` for something that can go wrong or lose data, and `callout-tip` for a worked example.
+- Start a list item or table cell with the action or the fact. Name interface labels exactly, in `<strong>`, and put configuration names, paths and values in `<code>`.
+- Give every `h2` and `h3` an `id`. When a section moves, keep its `id` and update every link to it, including `context-help.js`, its tests and links from application pages. `help-site.test.mjs` fails on a link to a missing page or heading.
+- Title pages and chapters in sentence case, after the task they cover.
 
 ## Backend architecture
 

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>OTLP interoperability - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<div class="chapter-pages">
+<a href="administrator-agent-access.html">Set up agent access</a>
+<a href="administrator-agent-linux.html">Install on a Linux server</a>
+<a href="administrator-agent-workstations.html">Workstations</a>
+<a href="administrator-agent-parsers.html">Parsers and recognised events</a>
+<a href="administrator-agent-evidence-modes.html">Evidence modes and paths</a>
+<a href="administrator-agent-signed-evidence.html">Signed evidence and its checks</a>
+<a href="administrator-agent-delivery.html">Delivery and queues</a>
+<a href="administrator-agent-mapping.html">Evidence and mapping</a>
+<a href="administrator-agent-encryption.html">End-to-end encryption</a>
+<a href="administrator-agent-post-quantum.html">Post-quantum cryptography</a>
+<a href="administrator-agent-security.html">Security and privacy</a>
+<a aria-current="page" href="administrator-agent-otlp.html">OTLP interoperability</a>
+<a href="administrator-agent-health.html">Health, checks and filtering</a>
+<a href="administrator-agent-profiles.html">Enrollment profiles for fleets</a>
+<a href="administrator-agent-enrol-api.html">Enrolment API for provisioning tools</a>
+</div>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#agent-otlp-interoperability">What arrives</a>
+<a href="#otlp-attributes">Attributes for ordinary records</a>
+<a href="#otlp-limits">Receiver limits</a>
+<a href="#otlp-responses">Responses</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>OTLP interoperability</h1>
+<p class="edition">Chapter 7 of 14 · page 13 of 16</p>
+<!-- content -->
+<p>The receiver implements the <strong>logs signal over OTLP/HTTP JSON</strong>, at <code>/v1/otlp/logs</code>, or <code>/api/v1/otlp/logs</code> through the UI proxy.</p>
+<h2 id="agent-otlp-interoperability">What arrives</h2>
+<ul>
+<li>Keen Agent's records carry the canonical envelope as the log body, with <code>event.name</code>, <code>ueu.spec_version</code> and <code>ueu.evidence_id</code> attributes. The batch manifest, its signature and its key ID travel as resource attributes.</li>
+<li>Other collectors registered with a bearer token can send ordinary log records. Or they can forward UEU envelopes unchanged. Forwarded batches keep their producer's signature, which Keen verifies when it holds the producer's key.</li>
+</ul>
+<div class="callout callout-note"><p>Fluent Bit's OpenTelemetry output currently sends OTLP Protobuf, which this JSON receiver cannot accept directly.</p><p>An OTLP-capable intermediary must export JSON, use the Keen logs endpoint and bearer credential, and keep batches to 64 records and within the receiver's byte limits.</p></div>
+<h2 id="otlp-attributes">Attributes for ordinary records</h2>
+<p>Ordinary log records from token collectors may carry these optional attributes:</p>
+<table><thead><tr><th>Attribute</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>keen.event.id</code></td><td>A stable UUID, assigned once before queueing.</td></tr>
+<tr><td><code>keen.source</code></td><td>The configured log source name.</td></tr>
+<tr><td><code>keen.action</code>, <code>keen.outcome</code>, <code>keen.actor</code></td><td>The parsed activity.</td></tr>
+<tr><td><code>keen.summary</code></td><td>A bounded summary.</td></tr>
+<tr><td><code>keen.field.*</code></td><td>More parsed context.</td></tr>
+</tbody></table>
+<details class="more"><summary>Going deeper: generic records and duplicates</summary>
+<p>Generic records use <code>action=log.record</code> and <code>source=otlp</code> within their normalised payload. Their UUID is derived from the authenticated identity and the canonical record content.</p>
+<p>That removes identical retries. Supply a stable <code>keen.event.id</code> when distinct but identical records must both be kept.</p>
+<p>Keen Agent identities send UEU envelopes only.</p>
+</details>
+<h2 id="otlp-limits">Receiver limits</h2>
+<ul>
+<li>256 UEU envelopes, or 64 ordinary records, per request.</li>
+<li>1 MiB of body, compressed and decompressed.</li>
+<li>gzip or identity encoding. A signed request's digest covers the bytes as sent.</li>
+<li>64 KiB per envelope, 60,000 bytes per included line, and 48 typed fields per envelope.</li>
+<li>Envelope times must lie between the year 2000 and five minutes into the future.</li>
+<li>60 log requests a minute for each identity, and 120 rejected credentials a minute for each client address. Heartbeats, enrolment and renewal have their own limits.</li>
+</ul>
+<p>The receiver fails closed if its rate-limit or nonce store is unavailable.</p>
+<h2 id="otlp-responses">Responses</h2>
+<table><thead><tr><th>Response</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>{}</code></td><td>The complete batch committed.</td></tr>
+<tr><td><code>409</code></td><td>An evidence ID conflict.</td></tr>
+<tr><td><code>400</code></td><td>An invalid batch, with a UEU error code such as <code>UEU_SCHEMA_VALIDATION_FAILED</code> or <code>UEU_EVIDENCE_VERIFICATION_FAILED</code>.</td></tr>
+<tr><td><code>413</code></td><td>The request is too large.</td></tr>
+<tr><td><code>415</code></td><td>The encoding is not supported.</td></tr>
+</tbody></table>
+<p>A server error leaves the transaction uncommitted, so it can be retried.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-agent-security.html" rel="prev">← Previous: Security and privacy</a><a href="administrator-agent-health.html" rel="next">Next: Health, checks and filtering →</a></nav>
+</main>
+</div>
+</body>
+</html>

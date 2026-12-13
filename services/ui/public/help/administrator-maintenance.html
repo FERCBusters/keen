@@ -1,44 +1,91 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Upgrades, backups and troubleshooting - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a href="using.html">Using Keen</a><a aria-current="true" href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="administrator-deployment.html">1. Install and configure Keen</a><a href="administrator-identity.html">2. Local accounts, MFA and security email</a><a href="administrator-sso-ldap.html">3. SSO linking and LDAP authentication</a><a href="administrator-frameworks.html">4. Organisation frameworks and risk library</a><a href="administrator-sources.html">5. Sources, connections and API ingesters</a><a href="administrator-rules.html">6. Manage rules, YAML and historical mapping</a><a href="administrator-scheduling.html">7. Schedules, pauses and metric submissions</a><a href="administrator-git.html">8. Choose a Git service</a><a href="administrator-jenkins.html">9. Jenkins</a><a href="administrator-loki.html">10. Loki</a><a href="administrator-elasticsearch.html">11. Elasticsearch</a><a href="administrator-cloudwatch.html">12. Amazon CloudWatch Logs</a><a href="administrator-cloud-posture.html">13. Cloud vendor posture</a><a href="administrator-aws.html">14. AWS</a><a href="administrator-azure.html">15. Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html">16. Google Cloud</a><a href="administrator-linode.html">17. Akamai Cloud (Linode)</a><a href="administrator-digitalocean.html">18. DigitalOcean</a><a href="administrator-scaleway.html">19. Scaleway</a><a href="administrator-github.html">20. GitHub</a><a href="administrator-forgejo.html">21. Forgejo</a><a href="administrator-gitea.html">22. Gitea</a><a href="administrator-gitlab.html">23. GitLab</a><a href="administrator-rss.html">24. RSS / Atom</a><a href="administrator-imap.html">25. IMAP mail</a><a href="administrator-taiga.html">26. Taiga</a><a href="administrator-bookstack.html">27. BookStack</a><a href="administrator-google-workspace.html">28. Google Workspace</a><a href="administrator-webhooks.html">29. Incoming webhooks</a><a href="administrator-diary.html">30. Diary evidence</a><a href="administrator-api-ingesters.html">31. Custom API ingesters</a><a href="administrator-redmine.html">32. Redmine issues and journals</a><a href="administrator-riskledger.html">33. Risk Ledger suppliers, risks and framework</a><a href="administrator-1password.html">34. 1Password audit, item usage and sign-in events</a><a href="administrator-bitwarden.html">35. Bitwarden organisation event log</a><a href="administrator-mosyle.html">36. Mosyle administrator action logs</a><a href="administrator-cloudflare.html">37. Cloudflare account audit logs</a><a href="administrator-agents.html">38. Keen Agent installation and operation</a><a href="administrator-retention.html">39. Evidence storage and retention</a><a href="administrator-audit-trail.html">40. Audit trail and change history</a><a aria-current="page" href="administrator-maintenance.html">41. Upgrades, backups and troubleshooting</a></nav></details><nav aria-label="On this page"><a href="#9-upgrade-safely">Upgrade safely</a><a href="#10-backups-and-restore">Backups and restore</a><a href="#test-a-restore">Test a restore</a><a href="#12-diagnose-problems-in-order">Diagnose problems in order</a><a href="#13-routine-assurance-checks">Routine assurance checks</a><a href="#11-dedicated-hosted-operations">Prepare your workspace</a></nav></aside><main id="content"><p class="eyebrow">Administering Keen</p><h1>Upgrades, backups and troubleshooting</h1><p class="edition">Chapter 41 of 41</p><h2 id="9-upgrade-safely">Upgrade safely</h2>
-<p class="lead">Upgrades, backups and diagnosis follow the same principle: know your rollback point before you change anything, and check one representative record of each kind afterwards.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Upgrades, backups and diagnosis - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a aria-current="page" href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+<div class="chapter-pages">
+<a href="administrator-backups.html">Backups and restore</a>
+<a href="administrator-diagnose.html">Diagnose problems</a>
+</div>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#9-upgrade-safely">Upgrade safely</a>
+<a href="#11-dedicated-hosted-operations">After installing</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Upgrades, backups and diagnosis</h1>
+<p class="edition">Chapter 14 of 14 · page 1 of 3</p>
+<!-- content -->
+<p class="lead">Upgrades, backups and diagnosis follow the same principle. Know your rollback point before you change anything, and check one representative record of each kind afterwards.</p>
+<h2 id="9-upgrade-safely">Upgrade safely</h2>
 <ol class="steps">
-<li>Record the current image versions, database revision and configuration. Take a database backup and protect the corresponding artefacts, encryption material and environment secrets.</li>
-<li>Restore that backup in a test environment and rehearse the upgrade there first.</li>
-<li>Quiesce ingestion and writes for the window where a consistent rollback point is required.</li>
-<li>Build or pull the reviewed release, run <code>alembic upgrade head</code> once, start the API/UI and the workers (<code>keen-worker</code>, <code>keen-mail-worker</code> and <code>keen-http-worker</code>), and start beat after checking the migrations.</li>
-<li>Verify sign-in, a framework node, an existing risk, a document version, a mapped event and an artefact download.</li>
+<li>Record the current image versions, database revision and configuration. Take a database backup, and protect the matching artefacts, encryption material and environment secrets.</li>
+<li>Restore that backup in a test environment, and rehearse the upgrade there first.</li>
+<li>Stop collection and writes for the window where you need a consistent rollback point.</li>
+<li>Build or pull the reviewed release, and run <code>alembic upgrade head</code> once.</li>
+<li>Start the API and UI, and the workers: <code>keen-worker</code>, <code>keen-mail-worker</code> and <code>keen-http-worker</code>. Start beat after checking the migrations.</li>
+<li>Check sign-in, a framework node, an existing risk, a document version, a mapped event and an artefact download.</li>
 </ol>
-<div class="callout callout-caution"><p><strong>Rolling back.</strong> A container rollback is safe only if the earlier application understands the migrated schema. Otherwise restore the pre-upgrade database and compatible object state into an isolated recovery environment. Do not run an Alembic downgrade against production without a reviewed data-loss analysis.</p></div>
+<div class="callout callout-caution"><p><strong>Rolling back.</strong> A container rollback is safe only if the earlier application understands the migrated schema. Otherwise, restore the pre-upgrade database and compatible object state into an isolated recovery environment.</p><p>Do not run an Alembic downgrade against production without a reviewed analysis of the data it would lose.</p></div>
 <details class="more"><summary>Going deeper: routine Compose commands</summary>
-<p>For routine service inspection use <code>docker compose ps</code> and scoped logs. <code>docker compose stop</code> preserves volumes; <code>docker compose down -v</code> removes them and is destructive, so use stop/start for a routine restart. Avoid printing the fully resolved Compose configuration into shared logs because it can contain secrets.</p>
+<p>For routine checks, use <code>docker compose ps</code> and scoped logs.</p>
+<p><code>docker compose stop</code> keeps volumes. <code>docker compose down -v</code> removes them, and is destructive. Use stop and start for a routine restart.</p>
+<p>Avoid printing the fully resolved Compose configuration into shared logs, because it can contain secrets.</p>
 </details>
-<h2 id="10-backups-and-restore">Backups and restore</h2>
-<p>Back up PostgreSQL, all referenced artefact storage, configuration and secrets, and the release identifiers needed to rebuild the runtime. Use an application-consistent database procedure and encrypted destinations with access controls independent of normal application access.</p>
-<p>For the standard self-managed Compose service, a custom-format PostgreSQL dump can be created as follows. Store the output on a protected backup destination and monitor the command's exit status.</p>
-<pre><code>umask 077
-docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' &gt; keen-postgres.dump</code></pre>
-<h3 id="test-a-restore">Test a restore</h3>
-<p>Restore into a separate, empty recovery database with the matching artefacts and keys and the compatible application release. Disable outbound notifications and ingestion until validated, check representative records and artefact checksums, and keep production intact until the recovery copy is verified and a cutover is agreed. Record the last successful backup and the last successful restore test separately.</p>
-<details class="more"><summary>Going deeper: artefacts, keys and lifecycle policies</summary>
-<p>For S3, inventory object versions and retention dates; for local artefacts, include the shared artefact volume in the backup procedure. Preserve the metadata needed to resolve each stored artefact reference. Encryption is only recoverable if the corresponding keys and permissions remain available.</p>
-<p>A retention period and a deletion policy are different. Object Lock prevents premature removal; expiry does not itself erase every retained version. Define and test lifecycle and deletion procedures, including noncurrent versions, legal holds and backup copies.</p>
-</details>
-<h2 id="12-diagnose-problems-in-order">Diagnose problems in order</h2>
-<table><thead><tr><th>Symptom</th><th>Check</th></tr></thead><tbody>
-<tr><td>API fails at startup</td><td>Its logs for invalid settings, database connectivity and migration errors; that the configured database exists and the credentials match.</td></tr>
-<tr><td>Worker or beat cannot connect</td><td><code>KEEN_REDIS_URL</code> and the private service network.</td></tr>
-<tr><td>UI loads but requests fail</td><td>The browser-visible error and the nginx and API logs. Browser API URLs begin <code>/api/v1/</code>; the API receives <code>/v1/</code>. Check proxy rewrites, TLS forwarding and cookie settings. A 401 concerns authentication; a 403 can concern permission or CSRF. Never resolve either by disabling the control.</td></tr>
-<tr><td>OIDC fails</td><td>The exact issuer, client, callback URL, JWKS and host origin; clock accuracy; whether a prior login state was already consumed. In hosted mode, confirm the correct owner subject without exposing ID tokens or client secrets in logs.</td></tr>
-<tr><td>Ingestion is disabled</td><td>The adapter flag.</td></tr>
-<tr><td>Ingestion runs without evidence</td><td>Its collection items, credentials, upstream permissions, filters and cursor.</td></tr>
-<tr><td>Evidence arrives but does not map</td><td>Preview the definition against that exact event; check collector identity, field values and existing framework targets.</td></tr>
-<tr><td>S3 AccessDenied</td><td>The runtime principal, bucket, prefix, encryption key and any required conditional-write headers. In hosted mode a denial against another customer's resource is expected. Never add wildcard permissions.</td></tr>
-<tr><td>Stale UI behaviour or counts</td><td>The deployed UI image and asset cache before changing data; the aggregation and cache refresh path for counts.</td></tr>
-<tr><td>Failed mail or outgoing webhooks</td><td>The task result and destination configuration; avoid repeated notifications while diagnosing.</td></tr>
-</tbody></table>
-<h2 id="13-routine-assurance-checks">Routine assurance checks</h2>
-<p>Review backup success and capacity daily according to the service process. Investigate failed collections, missing metrics and expired credentials. Periodically test restoration, customer isolation, owner account recovery and alert delivery, and review unused accounts, group permissions and upstream integration privileges.</p>
-<p>Use the entity changelog for content changes and the request log for API activity; protect those logs and minimise sensitive request data. Retain operational evidence of maintenance, incident response and restore testing, so your own hosting service can be assessed with the same discipline as its customers' systems.</p>
-<h2 id="11-dedicated-hosted-operations">Prepare your workspace</h2>
-<p>Choose the frameworks relevant to your organisation in <strong>Admin → Frameworks</strong>. Configure source connections and inputs in <strong>Sources &amp; evidence mapping</strong>, collect evidence, and add mapping rules for the controls it supports. Then review access permissions, evidence retention and backup procedures for your installation.</p>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-audit-trail.html" rel="prev">← Previous: Audit trail and change history</a></nav></main></div></body></html>
+<h2 id="11-dedicated-hosted-operations">After installing</h2>
+<ol class="steps">
+<li>Choose the frameworks relevant to your organisation in <strong>Admin → Frameworks</strong>.</li>
+<li>Configure source connections and inputs in <strong>Sources &amp; evidence mapping</strong>, and collect evidence.</li>
+<li>Add mapping rules for the controls the evidence supports.</li>
+<li>Review access permissions, evidence retention and backup procedures for your installation.</li>
+</ol>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="administrator-backups.html"><small>Page 2</small><h2>Backups and restore</h2></a>
+<a href="administrator-diagnose.html"><small>Page 3</small><h2>Diagnose problems</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-audit-requests.html" rel="prev">← Previous: Request records</a><a href="administrator-backups.html" rel="next">Next: Backups and restore →</a></nav>
+</main>
+</div>
+</body>
+</html>

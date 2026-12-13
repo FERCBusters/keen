@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Define a source - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<div class="chapter-pages">
+<a aria-current="page" href="administrator-define-source.html">Define a source</a>
+<a href="administrator-connect-source.html">Connect and check a source</a>
+<a href="administrator-connections.html">Named connections</a>
+<a href="administrator-scheduling.html">Schedules and manual runs</a>
+<a href="administrator-cursors.html">Cursors</a>
+<a href="administrator-pause.html">Pause and resume collection</a>
+<a href="administrator-webhooks.html">Incoming webhooks</a>
+<a href="administrator-measurement-submissions.html">Measurement submissions</a>
+<a href="administrator-api-ingesters.html">Custom API ingesters</a>
+<a href="administrator-diary.html">Diary evidence</a>
+</div>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#define-a-source-connection">Define a source</a>
+<a href="#other-source-kinds">Sources configured elsewhere</a>
+<a href="#delete-or-clear">Delete or clear a connection</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Define a source</h1>
+<p class="edition">Chapter 5 of 14 · page 2 of 11</p>
+<!-- content -->
+<p>The Workspace menu separates the jobs:</p>
+<ul>
+<li><strong>Sources &amp; evidence mapping</strong> configures connections and collections, and maps their events to controls and clauses.</li>
+<li><strong>API ingester builder</strong> defines custom API requests.</li>
+<li><strong>Ingest runners</strong> starts a built-in adapter immediately.</li>
+<li><strong>Diary evidence</strong> records evidence people enter.</li>
+</ul>
+<figure><a href="images/admin-sources.jpg"><img alt="Sources &amp; evidence mapping: each source with its inputs, and the Add input, Add mapping rule and View mapping rules actions." loading="lazy" src="images/admin-sources.jpg"/></a><figcaption>Sources &amp; evidence mapping: each source with its inputs, and the Add input, Add mapping rule and View mapping rules actions.</figcaption></figure>
+<h2 id="define-a-source-connection">Define a source</h2>
+<ol class="steps">
+<li>In the <strong>Sources</strong> view, choose <strong>Define a source</strong>. Enter its name, endpoint and credentials, and save. Keen encrypts the credentials with <code>KEEN_INTEGRATION_SECRET_KEY</code>.</li>
+<li>Choose <strong>Add collection</strong>, and pick the repositories, organisations, users, feeds, queries or other inputs to fetch. A collection saves without a mapping rule.</li>
+<li>Use <strong>Collect now</strong> to fetch a first batch.</li>
+<li>Choose <strong>Add mapping rule</strong> to decide what the events prove. <strong>View definitions</strong> filters the mapping library to this source.</li>
+</ol>
+<figure><a href="images/define-source.jpg"><img alt="Define a source: choose a source type and provide its connection details. The hosted demo limits the available adapters." loading="lazy" src="images/define-source.jpg"/></a><figcaption>Define a source: choose a source type and give its connection details. The hosted demo limits the adapters on offer.</figcaption></figure>
+<h2 id="other-source-kinds">Sources configured elsewhere</h2>
+<ul>
+<li>Sources backed by environment settings appear once they have configured inputs.</li>
+<li>File-managed sources use their deployment configuration.</li>
+<li>Webhook sources show a receiving URL, and can be mapped directly.</li>
+<li>Custom API ingesters keep their own builder.</li>
+</ul>
+<h2 id="delete-or-clear">Delete or clear a connection</h2>
+<p>The confirmation shows the definitions and counts affected. It asks you to type the connection's name.</p>
+<ul>
+<li><strong>Deleting an API connection</strong> removes its collectors, revisions, run history, source-specific definitions and automatic evidence-to-control links.</li>
+<li><strong>Clearing a built-in connection</strong> empties its saved collection lists, and removes its source-specific definitions and automatic links.</li>
+</ul>
+<p>Either way, events, artifacts, manual and imported mappings and shared cross-source rules stay. Environment credentials are unchanged.</p>
+<p>A running API job blocks deletion. Wait for it to finish, then preview again. If the preview changed, review it before removing.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-sources.html" rel="prev">← Previous: Sources and collection</a><a href="administrator-connect-source.html" rel="next">Next: Connect and check a source →</a></nav>
+</main>
+</div>
+</body>
+</html>

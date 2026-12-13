@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Permission reference - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<div class="chapter-pages">
+<a href="administrator-permissions.html">How permissions work</a>
+<a aria-current="page" href="administrator-permission-reference.html">Permission reference</a>
+<a href="administrator-starting-groups.html">Starting groups</a>
+<a href="administrator-mfa.html">Two-factor authentication</a>
+<a href="administrator-mfa-recovery.html">Recover a locked-out account</a>
+<a href="administrator-sso-ldap.html">SSO email addresses and linking</a>
+<a href="administrator-ldap.html">LDAP directory sign-in</a>
+<a href="administrator-security-email.html">Security email</a>
+<a href="administrator-security-email-delivery.html">Security email delivery</a>
+<a href="administrator-client-ip.html">Client addresses behind proxies</a>
+</div>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#permission-reference">Evidence and the ISMS</a>
+<a href="#risk-permissions">Risks and PESTLE(E)</a>
+<a href="#audit-permissions">Audits</a>
+<a href="#incident-permissions">Incidents and anomalies</a>
+<a href="#comment-and-story-permissions">Comments and stories</a>
+<a href="#quiz-and-chat-permissions">Quizzes and Keen chat</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Permission reference</h1>
+<p class="edition">Chapter 2 of 14 · page 3 of 11</p>
+<!-- content -->
+<p>This page lists every permission Keen checks and what it opens. <a href="administrator-permissions.html">How permissions work</a> explains the rules that apply to all of them.</p>
+<h2 id="permission-reference">Evidence and the ISMS</h2>
+<table><thead><tr><th>Permission</th><th>What it reads</th><th>What it changes</th></tr></thead><tbody>
+<tr><td><code>events.read</code></td><td><p>Events and evidence lists, with their artifacts and exports.</p><p>Statistics, volume charts, source graphs and the list of collected sources.</p><p>Evidence counts on controls.</p><p>With ISMS read access, the cloud and workstation posture on Vendors and People.</p></td><td><p>Nothing by itself.</p><p>Each event action needs it, as well as that action's own permission. That covers adding an event to an incident or a story, and starting or deleting a comment thread on an event.</p></td></tr>
+<tr><td><code>isms.read</code></td><td><p>Every ISMS register: policies and documents, objectives, SWOT, the legal register, assets and licences, the access control matrix, the organisation chart, People, Vendors / 3rd parties, effectiveness measures and their results, and meetings.</p><p>Diary entries about ISMS records.</p></td><td>Nothing.</td></tr>
+<tr><td><code>isms.manage</code></td><td>Everything <code>isms.read</code> reads.</td><td><p>Adds, edits, deletes and imports the records in every ISMS register.</p><p>Records measure results and issues a measure's submission secret.</p><p>Three changes also need a second permission, because they move access that follows a record:</p><ul><li>changing a role that owns risks needs <code>risk.manage</code></li><li>changing a role or person a quiz is assigned to needs <code>quiz.manage</code></li><li>changing the account of a person named as an audit attendee needs <code>audits.admin</code></li></ul></td></tr>
+</tbody></table>
+<h2 id="risk-permissions">Risks and PESTLE(E)</h2>
+<table><thead><tr><th>Permission</th><th>What it reads</th><th>What it changes</th></tr></thead><tbody>
+<tr><td><code>risk.read</code></td><td><p>Risks, the risk register, the risk library and its categories, and comments on risks.</p><p>The ISMS registers and PESTLE(E), as <code>isms.read</code> and <code>pestle.read</code> do.</p><p>Diary entries about risks and about ISMS records.</p></td><td><p>Nothing by itself.</p><p>With <code>comment.create</code>, comments on risks.</p></td></tr>
+<tr><td><code>risk.manage</code></td><td>Everything <code>risk.read</code> reads.</td><td><p>Adds, edits, deletes and imports risks, their assets, categories and library entries. Changes the register's settings.</p><p>Also manages the ISMS registers and PESTLE(E), as <code>isms.manage</code> and <code>pestle.manage</code> do. Grant it only to people who should change all three.</p><p>With <code>events.read</code>, raises a risk from a posture finding.</p></td></tr>
+<tr><td><code>pestle.read</code></td><td>PESTLE(E) items and their relevance to controls and clauses.</td><td>Nothing.</td></tr>
+<tr><td><code>pestle.manage</code></td><td>Everything <code>pestle.read</code> reads.</td><td>Adds, edits and deletes PESTLE(E) items, and rates their relevance to controls and clauses.</td></tr>
+</tbody></table>
+<h2 id="audit-permissions">Audits</h2>
+<table><thead><tr><th>Permission</th><th>What it reads</th><th>What it changes</th></tr></thead><tbody>
+<tr><td><code>audits.read</code></td><td><p>Every audit and scheduled audit template, with its scope, samples, findings, attendees and report.</p><p>Readers see each sample without read access to the record sampled: a sampled event's summary, and each sampled record's title and subtitle (such as a risk's threat or a story's summary).</p></td><td>Nothing.</td></tr>
+<tr><td><code>audits.manage</code></td><td><p>Everything <code>audits.read</code> reads.</p><p>Includes <code>events.read</code> and <code>isms.read</code>, because whoever samples evidence into an audit reads what audits examine.</p></td><td><p>Creates audits and scheduled templates.</p><p>Edits the ones its holder created: scope, controls, samples, attendees, findings and the report.</p><p>Sampling a risk, a PESTLE(E) item or a story still needs read access to it.</p></td></tr>
+<tr><td><code>audits.admin</code></td><td>As <code>audits.manage</code>, including <code>events.read</code> and <code>isms.read</code>.</td><td>Edits and deletes any audit or scheduled template, whoever created it.</td></tr>
+</tbody></table>
+<h2 id="incident-permissions">Incidents and anomalies</h2>
+<table><thead><tr><th>Permission</th><th>What it reads</th><th>What it changes</th></tr></thead><tbody>
+<tr><td><code>incident.read</code></td><td><p>Every incident: its notes, status, people, controls, clauses and links.</p><p>A linked event, story or record appears only to readers who can open it. Others see a placeholder, or nothing for a related record.</p></td><td>Nothing.</td></tr>
+<tr><td><code>incident.manage</code></td><td>Everything <code>incident.read</code> reads.</td><td><p>Creates incidents and edits any of them, including who works on each.</p><p>Linking an event, story, document, asset or risk needs read access to it.</p></td></tr>
+<tr><td><code>incident.delete</code></td><td>Nothing by itself.</td><td>With <code>incident.read</code> or <code>incident.manage</code>, deletes incidents.</td></tr>
+<tr><td><code>anomaly.read</code></td><td><p>Every anomaly: the sources whose rhythm changed, when, the events seen and usually seen, and how it was settled. Its comments and changelog, and each source's watch.</p><p>Opening a source's events still needs <code>events.read</code>. A story or incident made from an anomaly needs its own read permission.</p></td><td>Nothing.</td></tr>
+<tr><td><code>anomaly.manage</code></td><td><p>Everything <code>anomaly.read</code> reads.</p><p>Its holders, and administrators, are told when an anomaly opens.</p></td><td><p>Dismisses anomalies, one at a time or the ended ones listed together, and reopens them.</p><p>Makes anomalies into stories or incidents. That also needs <code>stories.manage</code> or <code>incident.manage</code>.</p><p>Answers comments on anomalies, and sets each source's sensitivity and mute.</p></td></tr>
+</tbody></table>
+<h2 id="comment-and-story-permissions">Comments and stories</h2>
+<table><thead><tr><th>Permission</th><th>What it reads</th><th>What it changes</th></tr></thead><tbody>
+<tr><td><code>comment.create</code></td><td>Nothing.</td><td><p>Starts a comment thread on any record its holder can read: evidence, a risk, a PESTLE(E) item, a story or an ISMS record.</p><p>Replies need no permission. A thread's author, administrators, the managers of the record's area and the people tied to the record (such as a risk's owners or a story's author) can reply.</p></td></tr>
+<tr><td><code>comment.delete</code></td><td>Nothing.</td><td>Deletes a comment thread, with its replies and attachments, on a record its holder can read.</td></tr>
+<tr><td><code>stories.read</code></td><td><p>Every story: its title, summary, notes and layout.</p><p>An item appears only to readers who can open the event or record it refers to. Others see a placeholder.</p></td><td><p>Nothing by itself.</p><p>With <code>comment.create</code>, comments on stories.</p></td></tr>
+<tr><td><code>stories.manage</code></td><td>Everything <code>stories.read</code> reads.</td><td><p>Creates stories, and edits or deletes the ones its holder created.</p><p>Adding an item needs read access to the event or record it refers to.</p></td></tr>
+<tr><td><code>stories.admin</code></td><td>Everything <code>stories.read</code> reads.</td><td>Edits and deletes any story.</td></tr>
+</tbody></table>
+<h2 id="quiz-and-chat-permissions">Quizzes and Keen chat</h2>
+<table><thead><tr><th>Permission</th><th>What it reads</th><th>What it changes</th></tr></thead><tbody>
+<tr><td><code>quiz.read</code></td><td>Quizzes and their anonymised results.</td><td>Nothing.</td></tr>
+<tr><td><code>quiz.manage</code></td><td>Everything <code>quiz.read</code> reads, and each person's answers and scores.</td><td>Creates, schedules, assigns and grades quizzes.</td></tr>
+<tr><td><code>chat.use</code></td><td><p>Keen chat, while <code>KEEN_CHAT_ENABLED</code> is set.</p><p>The person sees only their own conversations, and the assistant reads only what the account can read.</p></td><td><p>Nothing by itself.</p><p>A change the assistant proposes is made only when the person approves it, and only within the account's other permissions.</p></td></tr>
+</tbody></table>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-permissions.html" rel="prev">← Previous: How permissions work</a><a href="administrator-starting-groups.html" rel="next">Next: Starting groups →</a></nav>
+</main>
+</div>
+</body>
+</html>

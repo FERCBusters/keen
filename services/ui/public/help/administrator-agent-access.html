@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Set up agent access - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<div class="chapter-pages">
+<a aria-current="page" href="administrator-agent-access.html">Set up agent access</a>
+<a href="administrator-agent-linux.html">Install on a Linux server</a>
+<a href="administrator-agent-workstations.html">Workstations</a>
+<a href="administrator-agent-parsers.html">Parsers and recognised events</a>
+<a href="administrator-agent-evidence-modes.html">Evidence modes and paths</a>
+<a href="administrator-agent-signed-evidence.html">Signed evidence and its checks</a>
+<a href="administrator-agent-delivery.html">Delivery and queues</a>
+<a href="administrator-agent-mapping.html">Evidence and mapping</a>
+<a href="administrator-agent-encryption.html">End-to-end encryption</a>
+<a href="administrator-agent-post-quantum.html">Post-quantum cryptography</a>
+<a href="administrator-agent-security.html">Security and privacy</a>
+<a href="administrator-agent-otlp.html">OTLP interoperability</a>
+<a href="administrator-agent-health.html">Health, checks and filtering</a>
+<a href="administrator-agent-profiles.html">Enrollment profiles for fleets</a>
+<a href="administrator-agent-enrol-api.html">Enrolment API for provisioning tools</a>
+</div>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#agent-install-the-keen-receiver">Register a collector</a>
+<a href="#agent-fingerprint">Keen's identity fingerprint</a>
+<a href="#agent-move-to-key">Agents from before 0.2</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Set up agent access</h1>
+<p class="edition">Chapter 7 of 14 · page 2 of 16</p>
+<!-- content -->
+<h2 id="agent-install-the-keen-receiver">Register a collector</h2>
+<ol class="steps">
+<li>Open <strong>Admin → Keen Agents</strong> and select <strong>Register a collector</strong>.</li>
+<li>Choose <strong>Keen Agent (signed evidence)</strong>, then the device type, the key lifetime (1-365 days, default 90), the evidence mode limit and the account pseudonym type.</li>
+<li>Keen shows a single-use enrolment code once. Copy it to the machine. It expires after 24 hours or at its first use, whichever comes first.</li>
+<li>Note the endpoint. Through the standard reverse proxy it is <code>https://keen.example.org/api/v1/otlp/logs</code>. Direct API deployments use <code>/v1/otlp/logs</code>. TLS must end at a trusted reverse proxy.</li>
+</ol>
+<figure><a href="images/keen-agents.jpg"><img alt="Keen Agent administration, including server and workstation types; registration is disabled in this hosted demo." loading="lazy" src="images/keen-agents.jpg"/></a><figcaption>Keen Agent administration, including server and workstation types. Registration is disabled in this hosted demo.</figcaption></figure>
+<ul>
+<li>For an autoscaling fleet, create an <a href="administrator-agent-profiles.html">enrollment profile</a> instead.</li>
+<li>Choose <strong>Other OTLP collector (bearer token)</strong> only for a standard OpenTelemetry collector, which cannot sign requests.</li>
+</ul>
+<p>Keen Agent identities need <code>KEEN_INTEGRATION_SECRET_KEY</code> on the API and worker. Keen stores its own agent keys, and the shared key for public account pseudonyms, encrypted with it.</p>
+<h2 id="agent-fingerprint">Keen's identity fingerprint</h2>
+<p>Every enrolment code and bootstrap key ends with the fingerprint of Keen's identity key. The Keen Agents page shows it too.</p>
+<p>Keen Agent 0.3 and later encrypt everything they send to the Keen that holds that key. See <a href="administrator-agent-encryption.html">End-to-end encryption</a>.</p>
+<p>Earlier agents must be replaced. So must codes or bootstrap keys issued before Keen supported this.</p>
+<h2 id="agent-move-to-key">Agents from before 0.2</h2>
+<p>Agents registered before Keen Agent 0.2 hold bearer tokens. They keep sending ordinary records until their tokens expire. They cannot renew, or report workstation posture.</p>
+<p>To move one onto a key after upgrading it:</p>
+<ol class="steps">
+<li>Select <strong>Move to key</strong> on its card. Its token stops working at once, and Keen shows an enrolment code.</li>
+<li>In the agent's configuration, replace <code>token_file</code> with <code>enrollment.code_file</code>.</li>
+<li>Install and use the code as for a new agent, and restart the service.</li>
+</ol>
+<p>Keen Agent 0.1 sent every parsed line. To keep doing so, set <code>evidence_mode: all_lines</code> on the agent, and raise its evidence mode limit here.</p>
+<p>The upgraded agent resumes from its saved log positions. It sends the records 0.1 had queued as signed evidence.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-agents.html" rel="prev">← Previous: Keen Agent</a><a href="administrator-agent-linux.html" rel="next">Next: Install on a Linux server →</a></nav>
+</main>
+</div>
+</body>
+</html>

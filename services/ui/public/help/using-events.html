@@ -1,162 +1,102 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Review evidence, comments and incidents - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a aria-current="true" href="using.html">Using Keen</a><a href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="using-start.html">1. Getting started</a><a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a><a href="using-collection.html">3. Collect evidence</a><a href="using-mapping.html">4. Build and preview evidence mappings</a><a href="using-structured-fields.html">5. Map structured log fields</a><a aria-current="page" href="using-events.html">6. Review evidence, comments and incidents</a><a href="using-risks.html">7. Risks, treatments and ownership</a><a href="using-isms.html">8. Context, objectives and ISMS records</a><a href="using-swot.html">9. SWOT analysis and objective planning</a><a href="using-documents.html">10. Policies, processes and documents</a><a href="using-people-assets.html">11. People, assets and access</a><a href="using-measures.html">12. Effectiveness measures and metric submissions</a><a href="using-quizzes.html">13. Quizzes and training checks</a><a href="using-audits.html">14. Plan audits and sample evidence</a><a href="using-operations.html">15. Review progress and collection health</a><a href="using-security-monitoring.html">16. Keen alongside SIEM and security monitoring</a><a href="using-account.html">17. Account security and preferences</a></nav></details><nav aria-label="On this page"><a href="#review-evidence">Review events and their evidence</a><a href="#7-collect-and-inspect-evidence">Collect and inspect evidence</a><a href="#event-actions">Choose an action on an individual event</a><a href="#evidence-review">Review events, comments and incidents</a><a href="#comments-and-incidents">Comments and incidents</a><a href="#8-sources-comments-and-incidents">Sources, comments and incidents</a><a href="#source-insights">Read a source's activity insights</a><a href="#anomalies">Anomalies</a><a href="#comments-workflow">Comment on evidence and other records</a><a href="#incidents-workflow">Declare an incident from evidence</a><a href="#stories">Stories</a><a href="#start-a-story">Start a story</a><a href="#build-the-story">Build the story</a><a href="#share-the-story">Use the story</a><a href="#evidence-lifecycle">Evidence retention and audit samples</a></nav></aside><main id="content"><p class="eyebrow">Using Keen</p><h1>Review evidence, comments and incidents</h1><p class="edition">Chapter 6 of 17</p><h2 id="review-evidence">Review events and their evidence</h2>
-<p class="lead">The Events screen is where you read what Keen has collected. This chapter shows how to find the events you want, what one event tells you, and what you can do with it: map it, sample it into an audit, comment on it or add it to an incident. You need <code>events.read</code> to see evidence.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Review evidence - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a aria-current="page" href="using-events.html">6. Review evidence</a>
+<div class="chapter-pages">
+<a href="using-events-find.html">Find events</a>
+<a href="using-events-read.html">Read and chart events</a>
+<a href="using-events-actions.html">Actions on an event</a>
+<a href="using-events-page.html">The event page</a>
+<a href="using-events-sources.html">Source activity insights</a>
+<a href="using-events-anomalies.html">Anomalies</a>
+<a href="using-events-anomalies-settle.html">Settle and tune anomalies</a>
+<a href="using-events-retention.html">Retention and audit samples</a>
+</div>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#review-evidence">Review events and their evidence</a>
+<a href="#7-collect-and-inspect-evidence">How evidence arrives</a>
+<a href="#diary-evidence">Diary evidence</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Review evidence</h1>
+<p class="edition">Chapter 6 of 18 · page 1 of 9</p>
+<!-- content -->
+<p class="lead">The Events screen is where you read what Keen has collected.</p>
+<p>This chapter shows how to find the events you want, what one event tells you, and what you can do with it. It also covers how to judge a source's activity, and the anomalies Keen opens when a source changes.</p>
+<p>You need <code>events.read</code> to see evidence.</p>
+<h2 id="review-evidence">Review events and their evidence</h2>
 <dl class="terms">
 <dt>Event</dt><dd>One record of something that happened: a build, a sign-in, a page edit, a diary note. It has a source, a time, a summary and, usually, an actor, action and outcome.</dd>
 <dt>Artefact</dt><dd>The stored supporting material behind an event, such as a log excerpt or an attached file.</dd>
 <dt>Mapped control</dt><dd>A control the event counts as evidence for, with the rationale that linked them.</dd>
 </dl>
-<h3 id="7-collect-and-inspect-evidence">Collect and inspect evidence</h3>
-<p>Evidence arrives on its own through scheduled collection. Administrators can also run an enabled adapter from <strong>Admin → Import &amp; ingest</strong> and then check the Events view. A source can be enabled and still return nothing new when its query, time window or upstream permissions yield no results.</p>
-<p>For something a person did, an administrator records <strong>Diary evidence</strong> from Admin: the event and its time, attached files or permitted links, and the controls it applies to. A diary record is evidence like any other and can be sampled into an audit. Write enough for someone else to understand who did what and why.</p>
-<h4 id="find-events">Find the events you want</h4>
-<p>Start with the pickers, then add text filters. The Home search, and the last result of the navigation bar's <strong>Search</strong>, open the Events page with your words as a text filter over <em>any field</em>: the summary, system, actor, action, outcome, identifier, connection and source.</p>
-<figure><a href="images/events-filters.jpg"><img alt="Filters on the Events page: source pills, control and mapping-rule pickers, a text filter with its operator, and a date range." loading="lazy" src="images/events-filters.jpg"/></a><figcaption>Filters on the Events page: source pills, control and mapping-rule pickers, a text filter with its operator, and a date range.</figcaption></figure>
-<p><strong>Sources</strong>, <strong>Controls</strong> and <strong>Mapping rules</strong> each accept one or more values, and each value shows how many matching events it has. An event matches a picker when it has <em>any</em> of the chosen values.</p>
-<p>For anything more precise, add a <strong>text filter</strong>: one field (or any field), one operator, one value. Every text filter you add must hold, and matching ignores case. <strong>Apply</strong>, <strong>Reset</strong> and <strong>Save</strong>, with the <strong>Unmapped only</strong> switch, sit at the end of the filter card.</p>
-<table><thead><tr><th>Operator</th><th>Matching events</th></tr></thead><tbody>
-<tr><td>contains / does not contain</td><td>the field includes, or lacks, the text</td></tr>
-<tr><td>begins with / ends with</td><td>the field starts, or finishes, with the text</td></tr>
-<tr><td>equals / does not equal</td><td>the field is, or is not, exactly the text</td></tr>
-<tr><td>matches regex / does not match regex</td><td>the field matches, or escapes, a regular expression</td></tr>
-</tbody></table>
-<p>The address bar, saved searches and exports carry every filter, so a filtered view can be shared or saved as it stands.</p>
-<p>An export holds up to 50,000 events, newest first, and runs for at most 60 seconds. An export that reaches its time limit ends with a line beginning <em>Export incomplete</em> that gives the number of events it holds (in JSON, the closing <code>incomplete</code>, <code>exported</code> and <code>detail</code> members); narrow the date range or filters and export again.</p>
-<details class="more"><summary>Going deeper: regular expressions in text filters</summary>
-<p>A regular expression uses the database's syntax and runs with a time budget, in the list, exports and charts alike. Back-references (a backslash followed by a digit) and lookahead or lookbehind are refused, because they take the database longest to match; write a character code as a hexadecimal escape such as <code>\x41</code>. Expanded mode, the <code>x</code> flag as in <code>(?x)</code>, is refused too. If a pattern is refused or takes too long, simplify it or narrow the date range first.</p>
-</details>
-<h4 id="read-one-event">Read one event</h4>
-<p>Click an event in the list to open a panel beside it with the summary, the mapped controls (reference and title) and the structured fields that identify the event. <strong>View full event</strong> opens the event page, which adds the timestamp, source, system, actor, action, outcome, severity and the normalised payload.</p>
-<figure><a href="images/workflow-event.jpg"><img alt="Clicking a summary opens the event beside the list: source, actor, action, outcome, mapped controls and structured fields, with a link to the full event." loading="lazy" src="images/workflow-event.jpg"/></a><figcaption>Clicking a summary opens the event beside the list: source, actor, action, outcome, mapped controls and structured fields, with a link to the full event.</figcaption></figure>
-<p>Open artefacts separately: the summary can leave out detail, and an external link may change or need another system's credentials.</p>
-<h4 id="chart-events">Chart what you have filtered</h4>
-<p>The <strong>Visualisations</strong> tab follows the same filters as the list, and says which filters apply. A view of Diary events charts only Diary events. Choose the histogram over time, a sunburst of sources and their controls, or a heatmap. <strong>Break sources down by</strong> splits each source into the sub-elements one event field names, so a single source such as RSS shows one node per feed (system) or per connection, each with the controls its own events map to; a sub-element opens the events behind it.</p>
-<figure><a href="images/events-visualisations.jpg"><img alt="The Visualisations tab charts the events you have filtered; here the daily histogram stacked by source." loading="lazy" src="images/events-visualisations.jpg"/></a><figcaption>The Visualisations tab charts the events you have filtered; here the daily histogram stacked by source.</figcaption></figure>
-<div class="callout callout-tip"><p><strong>The Sources register</strong> gives the same filtering by origin: narrow by one or more source types, by name and by coverage (sources with unmapped events, with mapped events, or fully mapped). Its address bar carries the filters too.</p></div>
-<details class="more"><summary>Going deeper: redaction, masking and rationale links</summary>
-<p>Redaction removes recognised secret-like values as evidence arrives. Optional masking can hide personal data such as e-mail and IP addresses in evidence or exports. Neither detects every sensitive value, so review what you collect and export.</p>
-<p>On the event page, administrators who manage mapping rules see a recorded automatic rule in the <strong>Rationale</strong> as a link to that rule's settings; other users see the rationale as text. If the rule has since been deleted, the editor says so and the recorded rationale stays on the evidence.</p>
-<p>A control that lists the event through a crosswalk reads <em>Another framework's control cross-referenced this control when the event was mapped.</em> The opening words link to that other control, and for administrators <strong>mapped</strong> links to the rule that mapped the event to it. Any rationale written on the crosswalk link itself follows underneath.</p>
-</details>
-<h3 id="event-actions">Choose an action on an individual event</h3>
-<p>The buttons on an event each support a different review task. Which ones you see depends on your permissions, the event's supporting files and the audits open in the selected framework.</p>
-<table><thead><tr><th>Action</th><th>What it does</th><th>What to review</th></tr></thead><tbody>
-<tr><td><strong>Create mapping from this event</strong></td><td>Opens the mapping editor with this event as the starting point for a reusable rule.</td><td>Check the source connection, input and suggested conditions. Remove incidental values, select the intended controls and preview before saving. Use <strong>Apply saved rule to past evidence</strong> when existing evidence should follow.</td></tr>
-<tr><td><strong>Suggested controls</strong></td><td>Lists in-scope controls whose catalogue text resembles the event's wording, reading code-style activity names such as <code>PullRequestEvent</code> as words. They load automatically for an unmapped event; a mapped event offers them on request.</td><td>Each suggestion links to its control and says which words or concepts matched. Administrators can tick the ones that fit and choose <strong>Propose a rule with the ticked controls</strong>, which opens the mapping editor with the event as the draft and the ticked controls as targets. Nothing is mapped until the rule is saved.</td></tr>
-<tr><td><strong>Sample into audit</strong></td><td>Adds the event as an evidence sample to an open or in-progress audit in the current framework.</td><td>Choose the audit, say in the notes why you selected the event, and choose whether to include its page link. Create an audit first if the list is empty.</td></tr>
-<tr><td><strong>Sample as PDF evidence</strong></td><td>Prepares a downloadable PDF evidence report, portrait or landscape, with a preview.</td><td>Check legibility, context and sensitive content before sharing. This makes a file for your own evidence pack; adding the event to a Keen audit is a separate action.</td></tr>
-<tr><td><strong>Download all artifacts as evidence</strong></td><td>Downloads a ZIP with an evidence PDF and the event's supporting artefacts.</td><td>Use it when reviewers need the files alongside the report. Let larger downloads finish, and review each file for sensitive information; masking depends on your preferences and the file format.</td></tr>
-<tr><td><strong>Comment</strong> (Comments tab)</td><td>Starts a discussion thread attached to the event, with optional attachments.</td><td>Ask something specific about missing context, relevance or the result. The thread stays with the evidence; follow replies there or on the Comments page.</td></tr>
-</tbody></table>
-<p>A typical sequence: sample a deployment event into a change-management audit, comment to ask why its approval is missing, and create a mapping rule once you know which deployment records support the control. Download the PDF or ZIP when you need to share a reviewed evidence pack.</p>
-<h3 id="evidence-review">Review events, comments and incidents</h3>
-<figure><a href="images/event-detail.jpg"><img alt="The event page: tabs for the evidence snapshot, stories, audits and discussion, with the snapshot showing mapped controls and their rationale, artifacts and the normalised payload." loading="lazy" src="images/event-detail.jpg"/></a><figcaption>The event page: tabs for the evidence snapshot, stories, audits and discussion, with the snapshot showing mapped controls and their rationale, artifacts and the normalised payload.</figcaption></figure>
-<p>The event page opens on <strong>Evidence snapshot</strong>: the event's details, mapped controls and rationale, artifacts and the normalised payload, with the raw pointer collapsed beneath it. <strong>Stories</strong>, <strong>Audits</strong>, <strong>Incidents</strong> and <strong>Comments</strong> have their own tabs. Audits appears once the event has been sampled into an audit, and Incidents once it is in an incident or for anyone who can add it to one; a number beside a tab counts its records. <strong>Comments</strong> holds the threads about the event and the form to start a new one. A PDF of the event includes the snapshot, the comments and the raw pointer.</p>
-<p>A review pass looks like this: search with a sensible date range and source filter, open an event, read its timestamp, actor, system, action, outcome, severity and payload, and open its artefacts. Then act: add a manual control mapping with a clear rationale, comment on the event, or sample it into an audit.</p>
-<p>Mapping something is an assertion of relevance. Write the rationale clearly enough for an auditor to challenge it.</p>
-<details class="more"><summary>Going deeper: a quiet service or a broken collector?</summary>
-<p>The Sources view helps tell them apart. No events can mean no activity, a narrow query, a cursor already at the end, expired credentials or a disabled adapter. Investigate before drawing a control conclusion.</p>
-</details>
-<h2 id="comments-and-incidents">Comments and incidents</h2>
-<p class="lead">When evidence raises a question, keep the discussion with the evidence. When evidence shows something is wrong, run the incident in Keen. This section covers both, and the Sources view that helps you judge whether silence means safety or a stalled collector.</p>
-<h3 id="8-sources-comments-and-incidents">Sources, comments and incidents</h3>
-<p><strong>Sources</strong> groups evidence by origin. Use a source's evidence links and visualisations to see activity over time and spot gaps. Missing evidence can mean a collection problem, a quiet system or an unsuitable query, so investigate before concluding anything about a control.</p>
-<h3 id="source-insights">Read a source's activity insights</h3><figure><a href="images/source-insights.jpg"><img alt="Sources → open a source → Insights: activity, event spacing, trend, quiet periods, spikes and repeated summaries for the chosen window." loading="lazy" src="images/source-insights.jpg"/></a><figcaption>Sources → open a source → Insights: activity, event spacing, trend, quiet periods, spikes and repeated summaries for the chosen window.</figcaption></figure>
-<p>A source page compares its recent activity with its own history, so a nightly report and a busy log stream are each judged against their own rhythm. When a source has gone quiet, or its collection keeps failing, the page shows a notice as soon as it opens, and the <strong>Insights</strong> tab is marked. Anomaly detection judges each source the same way, so a source the page calls quiet is one Keen alerts about (see <a href="#anomalies">Anomalies</a>). With ISMS read access, the page's <strong>Related items</strong> tab has an <strong>Effectiveness measures</strong> card: the measures with metric entries recorded against the source, each with its target, its latest matching value and its controls.</p>
-<ol class="steps">
-<li><strong>Read the status.</strong> <em>Active</em> means the last event arrived within the source's usual gap. A silence is long once it is twice the longest gap the source normally shows over the last 16 weeks, at least an hour, and, for a source Keen polls, at least two collection intervals. A long silence is <em>Quiet</em>, unless the same hours of nearby weeks were mostly silent too: then it is the source's <em>Usual lull</em>, such as a night or a weekend. <em>Collection failing</em> means every connection of the source's last collection run failed during a long silence. <em>Collection paused</em> and <em>Not collected</em> mean an administrator paused the source or its type is switched off, so its silence is not judged. <em>No baseline yet</em> means fewer than three events in the last 16 weeks. When Keen holds less than three weeks of a source's events, such as under short evidence retention, the page says it has too little history to compare with earlier weeks.</li>
-<li><strong>Check the rhythm and trend.</strong> The usual gap between events, the longest gap that is still normal, how many nearby weeks had events at the same hours, the source's anomaly watch if you can read anomalies, and the last seven days compared with the seven before.</li>
-<li><strong>Scan the daily bars.</strong> One bar per day in the window; select a bar to open that day's events.</li>
-<li><strong>Review quiet periods, spikes and repeated summaries.</strong> Quiet periods are long silences inside the window that the same hours of nearby weeks did not share. Spikes are days with at least five events and at least three times the usual count for that weekday in earlier weeks, far outside its usual spread. Repeated summaries group near-identical wording, ignoring numbers and identifiers, and show how many of each group are unmapped.</li>
-</ol>
-<div class="callout callout-note"><p><strong>Investigate a quiet source before relying on it.</strong> A quiet source can mean a stalled collector, an exhausted cursor, expired credentials, a disabled adapter or a system that was idle. Check <strong>Administration → Sources</strong> and the collection log before treating the gap as evidence of anything.</p></div>
-<p>A repeated summary with unmapped events is a good candidate for a mapping rule: open the example event, review its suggested controls and propose a rule from there. Change the window (30 to 365 days) to judge seasonal sources fairly.</p>
-<details class="more"><summary>Going deeper: how the figures are calculated</summary>
-<p>Daily counts cover the whole window. The status, gaps and nearby weeks are read from hourly counts over the last 16 weeks, whatever the window, with events within an hour taken as evenly spaced. The usual gap is the median time between events; the longest normal gap is the 90th percentile. Up to eight nearby weeks are compared, and a silence needs three of them; a younger source is judged by its gaps alone. A spike's weekday is compared with up to eight earlier weeks, or the fortnight before for a younger source. Repeated summaries use the most recent 5,000 events in the window, and the page says so when a source has more. Figures respect your diary visibility and the framework you have selected decides which events count as mapped.</p>
-</details>
-<h3 id="anomalies">Anomalies</h3>
-<p>Every hour Keen judges each source's latest hours and opens an <strong>anomaly</strong> when a source spikes, goes quiet or its collection keeps failing. Sources whose changes start within two hours of each other share one anomaly, so a common cause is reviewed once. Administrators and holders of <code>anomaly.manage</code> are told in Keen, and by email when their notification setting includes it; an administrator can also send anomalies to a chat channel or webhook (<a href="using-operations.html#notification-configuration">Configure comment and anomaly delivery</a>). <code>anomaly.read</code> reads anomalies without being told of them.</p>
-<ol class="steps">
-<li><strong>Open the anomaly.</strong> <strong>Activity → Anomalies</strong> lists open anomalies first, and open anomalies are also listed under <strong>Needs attention</strong> on the home page. <em>Open, still going</em> lists those whose change continues, and <em>Open, ended, awaiting review</em> those whose sources are back to their rhythm; <strong>Lasted</strong> shows how long each ended one lasted. An anomaly stays open when its change ends: a source that recovers, or a burst that passes, still needs someone to look at what happened. Select one, or the notification, to open its page: each source's change, when it started and ended, and the events seen against those usually seen. A source's name opens its Insights tab, and <strong>View events</strong> opens the Events page with that source and the change's time window already set, which needs <code>events.read</code>. <strong>← Anomalies</strong> returns to the list.</li>
-<li><strong>Read the context.</strong> <em>Sources changed together</em> means sources that do not usually rise and fall together changed at about the same time. A note that most watched sources changed at once points at Keen's own collection or network first. A source whose hourly counts usually move with another's, such as two feeds from the same host, is marked as such.</li>
-<li><strong>Settle it.</strong> <strong>Dismiss</strong> it as a false positive or as expected (planned work, a known migration), with a note. Or <strong>Create story</strong> or <strong>Open incident</strong>, with the title you choose: Keen creates the record only then, with a note describing the change and a sample of the events around it that you can read. A story made from an anomaly can still be escalated to an incident, which gathers the story. Each choice records who made it and when. Changed your mind about a dismissal? <strong>Reopen</strong> returns the anomaly to open, to be dismissed or made into a record afresh; an anomaly made into a story or an incident stays settled. Under <em>Open, ended, awaiting review</em>, <strong>Dismiss these</strong> dismisses every anomaly listed at once, with one reason and note, each recorded as if dismissed on its own; if any of them changed after you loaded the list, such as a source rejoining one, none is dismissed and the list reloads.</li>
-<li><strong>Discuss it and follow its history.</strong> The anomaly's <strong>Comments</strong> tab holds a discussion before, or after, anyone settles it, and <strong>Changelog</strong> lists each dismissal, reopening and record made from it, with who made the change and when.</li>
-<li><strong>Tune a noisy source.</strong> <strong>Watched sources</strong> lists every source Keen has judged, each opening its own page. High sensitivity reports smaller changes; low reports only large ones, on the source's own page too. <strong>Mute</strong> stops a source opening anomalies for 24 hours, a week, a month, three months or a year, such as during planned work, or <strong>Forever</strong>, for a source whose changes need no review. <strong>Unmute</strong> ends a mute at any time.</li>
-</ol>
-<details class="more"><summary>Going deeper: when a spike or a drop opens</summary>
-<p>An hour is judged half an hour after it ends, or once a polled source's next collection run has had time to finish. It is a spike when it holds at least five events, at least three times the usual count for the same hour of the week (and the hour either side) in up to eight earlier weeks, is far outside their usual spread, and is busier than all but the busiest few hours of the fortnight before. A spike ends after two ordinary hours. A drop opens when the source's status turns <em>Quiet</em>, once the source has three weeks of history to compare, or <em>Collection failing</em>, and ends when the source is active again, its silence is a usual lull, or collection is paused. A source's history starts at its oldest event that evidence retention may delete, so events kept for an audit or an incident never make deleted weeks look silent, and a source that keeps less than four weeks of evidence raises no spike or quiet anomalies (<a href="administrator-retention.html#evidence-retention">Evidence retention</a>). Open and dismissed anomalies are removed once retention has deleted their events; one made into a story or an incident stays and says when its events are no longer held. An administrator can switch <strong>Anomaly detection</strong> off under Features.</p>
-</details>
-<p><strong>Comments</strong> attach a discussion to the record it concerns. State the issue, the information you need and the context. New posts are counted on the bell and listed on the <strong>Comments</strong> page; the record in Keen is the place to read the discussion.</p>
-<p><strong>Incidents</strong> are Keen's working record of something that went wrong: who coordinates it, notes kept as it unfolds, its status, and the events, stories and records it concerns.</p>
-<h3 id="comments-workflow">Comment on evidence and other records</h3>
-<p>Every evidence event, risk, PESTLE(E) item, story and anomaly, and every ISMS record with a page of its own (policies and processes, objectives, assets, licences, people, vendors, SWOT items, legal register items, effectiveness measures and their metric entries, and meeting minutes), has a <strong>Comments</strong> tab. A metric entry, whose page has no tabs, shows its comments below its details. Comments keep a reviewer's uncertainty next to the material being reviewed.</p>
-<ol class="steps">
-<li>Open the record and its <strong>Comments</strong> tab. Anyone who can read the record reads every thread on it; starting a thread needs the <code>comment.create</code> permission.</li>
-<li>Write something specific, such as “Which restore test does this result refer to, and where is its completion record?”</li>
-<li>On evidence, attach supporting files where useful. Comments on other records are text only.</li>
-<li>Follow the discussion from the bell, the <strong>Comments</strong> page or <strong>Account → Settings → My comments</strong>, and return to the record to read it in context.</li>
-</ol>
-<table><thead><tr><th>Who</th><th>Is told of new posts, and may reply</th></tr></thead><tbody>
-<tr><td>The thread's author</td><td>Yes, on their own thread.</td></tr>
-<tr><td>Administrators</td><td>Yes, on every thread.</td></tr>
-<tr><td>The people who manage the record's area</td><td>Yes: <code>risk.manage</code> for risks; <code>pestle.manage</code> or <code>risk.manage</code> for PESTLE(E) items; <code>isms.manage</code> or <code>risk.manage</code> for ISMS records; <code>stories.admin</code> for stories; <code>anomaly.manage</code> for anomalies. Evidence is answered by administrators.</td></tr>
-<tr><td>The people tied to the one record</td><td>Yes: a risk's owner, or the members of its owning role, and the author of a story who holds <code>stories.manage</code>.</td></tr>
-<tr><td>Anyone who has posted in the thread</td><td>Told of later posts while they can read the record; they reply only if one of the rows above includes them.</td></tr>
-</tbody></table>
-<p>A thread is <em>unread</em> for you while its latest post is newer than your last look at it. Opening the record's Comments tab reads its threads, posting reads the thread you post in, and <strong>Mark all as read</strong> on the Comments page reads everything at once. People who join later are not told of threads older than their account.</p>
-<details class="more"><summary>Going deeper: notifications, limits and deletion</summary>
-<p>Optional administrator-configured comment webhooks can notify Slack, Teams, Google Chat or a generic destination of new threads and replies on any record; the discussion itself stays in Keen, and a reply in an external chat does not post in Keen. A record holds up to 100 threads, a thread up to 100 posts, and a post up to 10,000 characters. Deleting a thread needs the <code>comment.delete</code> permission and removes the discussion history with its attachments; deleting the record removes its threads too.</p>
-</details>
-<h3 id="incidents-workflow">Run an incident</h3>
-<p>Open <strong>Activity → Incidents</strong> in the navigation to list incidents by status, search them by title, or tick <strong>Only mine</strong> for those you are working on. Each incident has a title, a status (<em>New</em>, <em>In progress</em>, <em>Pending review</em>, <em>Waiting</em> or <em>Resolved</em>), notes, its people, the records it gathers and links to outside pages.</p>
-<ol class="steps">
-<li><strong>Start it.</strong> Choose <strong>New incident</strong> on the Incidents page, or <strong>Start an incident</strong> on an event's <strong>Incidents</strong> tab, a story's <strong>Incidents</strong> tab, or the <strong>Incidents</strong> card on the <strong>Related items</strong> tab of a risk, document or asset. Starting from a record links it to the new incident.</li>
-<li><strong>Name the people.</strong> Choose <strong>Edit</strong> and pick the <strong>Incident coordinator</strong>, the <strong>Subject-matter experts</strong> and anyone else working on it from the Keen accounts. Each person holds one role on an incident.</li>
-<li><strong>Keep notes.</strong> Write what happened, when and what was done in the rich-text <strong>Notes</strong>, with headings, lists and links, and add <strong>Links</strong> to outside pages such as a supplier's status page or a ticket.</li>
-<li><strong>Gather the records.</strong> In the <strong>Events</strong> list, or a source's events, tick events (or right-click a row), give the incident a title and choose <strong>Start incident</strong> to start one with them, or choose an open incident and <strong>Add to incident</strong>; the selection survives paging and filtering until you clear it. One event can also be added from its own <strong>Incidents</strong> tab. On the incident's <strong>Linked records</strong> tab, search for stories, documents, assets and risks and choose <strong>Link</strong>, or <strong>Remove</strong> one.</li>
-<li><strong>Attach files.</strong> On the incident's <strong>Attachments</strong> tab, choose files such as screenshots, exported logs or a supplier's report and <strong>Attach</strong>: up to 10 at a time, each up to 40 MiB, as for comments on evidence. PDF, PNG, JPEG and GIF images, Word, Excel and PowerPoint documents, ZIP archives, and text, CSV, JSON, XML, YAML and HTML files are accepted, and a file whose content does not match its type is refused. An incident keeps up to 100 files. Everyone who can open the incident downloads them; <strong>Remove</strong> deletes one.</li>
-<li><strong>Say what it bears on.</strong> On <strong>Controls and clauses</strong>, choose the controls and clauses of the framework selected in the navigation bar, as for a story, then <strong>Save controls and clauses</strong>.</li>
-<li><strong>Move it on.</strong> Change the status as the incident progresses, and set it to <em>Resolved</em> when it is closed. The <strong>Changelog</strong> records who changed what, and when.</li>
-</ol>
-<p>Each record lists the incidents that include it: an event and a story on their <strong>Incidents</strong> tab, a risk, document or asset in the <strong>Incidents</strong> card of its <strong>Related items</strong>, and a control or clause the incidents that bear on it.</p>
-<details class="more"><summary>Going deeper: who can see what in an incident</summary>
-<p>Three permissions govern incidents. <strong>incident.read</strong> reads every incident. <strong>incident.manage</strong> also creates incidents and edits any of them, including who works on each. <strong>incident.delete</strong>, held with either of the others, deletes them. The people named on an incident read that incident from the Incidents page whatever their permissions, and no longer once they are taken off it.</p>
-<p>An incident is a container, so each event, story and related record is shown only to readers who can open it: events need evidence access, stories <code>stories.read</code>, risks their own read rule, and documents and assets ISMS read access. An event or story you cannot open appears as a placeholder without its title, and a related record you cannot open is left out. Linking a record needs the same access, and a save keeps the records its author cannot see. The changelog counts linked records without naming them.</p>
-<p>Attached files belong to the incident and open as downloads; a file that a browser could run, such as HTML, downloads as a plain file. Attaching and removing files needs <code>incident.manage</code>, and the incident's <strong>Changelog</strong> records each file added or removed by name. The Events list and evidence exports leave them out.</p>
-<p>Evidence retention and the evidence purge keep the events an incident gathers, as they keep audit samples; once the incident is deleted, or the event removed from it, retention treats the event like any other. Deleting an incident leaves its events, stories and records where they are, and deletes its attached files.</p>
-</details>
-<h2 id="stories">Stories</h2>
-<p class="lead">A story gathers the pieces of one episode, such as an incident or a change: the events that happened, the risk they realised, the policy or asset they concern, the people and suppliers involved, the measures and minutes that recorded the outcome, and your notes on what was decided. It can be read as a timeline or arranged as a flow chart, and it can be discussed and sampled like any other record.</p>
-<figure><a href="images/stories-list.jpg"><img alt="The Stories page lists every story you can read, with its status, item count and author." loading="lazy" src="images/stories-list.jpg"/></a><figcaption>The Stories page lists every story you can read, with its status, item count and author.</figcaption></figure>
-<h3 id="start-a-story">Start a story</h3>
-<ul>
-<li>In the <strong>Events</strong> list, tick events (or right-click a row) and choose <strong>Create story</strong>. The selection survives paging and filtering until you clear it, and holds up to 200 events. <strong>Add to story</strong> appends the selection to an open story you can edit. Incident managers see <strong>Start incident</strong> and <strong>Add to incident</strong> beside these, for the same selection.</li>
-<li>On the histogram, zoom into a range and choose <strong>Story from window</strong>, or right-click a bar to take that bar alone. Write what happened in the window; it becomes the story's first note, followed by the window's events under the current filters, newest first, up to 200.</li>
-<li>Open <strong>Activity → Stories</strong> in the navigation to read, search or start a story from scratch.</li>
-<li>Open the <strong>Related items</strong> tab on a risk, document, asset, objective, effectiveness measure, set of meeting minutes, SWOT item or legal register item, and find its <strong>Stories</strong> card. People and vendors have the same tab when you view them under <strong>ISMS → People &amp; vendors</strong>, and an event page has a <strong>Stories</strong> tab. Each lists the stories that include the record. With <code>stories.manage</code> it also adds the record to an open story you can edit, or starts a new story with it.</li>
-</ul>
-<figure><a href="images/events-selection.jpg"><img alt="Tick events in the list and the selection bar offers a story title, Create story and Add to story." loading="lazy" src="images/events-selection.jpg"/></a><figcaption>Tick events in the list and the selection bar offers a story title, Create story and Add to story.</figcaption></figure>
-<figure><a href="images/visualisation-window-story.jpg"><img alt="Expand the histogram controls to choose a date range or enable Zoom mode before selecting a story window." loading="lazy" src="images/visualisation-window-story.jpg"/></a><figcaption>Expand the histogram controls to choose a date range or enable Zoom mode before selecting a story window.</figcaption></figure>
-<h3 id="build-the-story">Build the story</h3>
-<p>On the story page, search for further events, or for risks, documents, assets, objectives, SWOT items, people, vendors, effectiveness measures, meeting minutes and legal register items, and add notes as boxes of their own. Each item carries an optional label, a note and a time; an event uses its own time unless you set one.</p>
-<figure><a href="images/story-timeline.jpg"><img alt="A story's Timeline: events, a risk and a decision note in time order, with the controls the story's events map to." loading="lazy" src="images/story-timeline.jpg"/></a><figcaption>A story's Timeline: events, a risk and a decision note in time order, with the controls the story's events map to.</figcaption></figure>
-<figure><a href="images/story-flow.jpg"><img alt="The Flow chart: the same items as boxes, dragged into place and joined with labelled arrows, then saved as the story's layout." loading="lazy" src="images/story-flow.jpg"/></a><figcaption>The Flow chart: the same items as boxes, dragged into place and joined with labelled arrows, then saved as the story's layout.</figcaption></figure>
-<p>The <strong>Timeline</strong> orders items by time. The <strong>Flow chart</strong> shows the same items as boxes you drag into place and join with labelled arrows, for example from the sign-in to the export it led to. A box's title opens its record in a new tab, so you can check the detail and come back to the chart; drag a box by any other part of it.</p>
-<h3 id="story-controls-and-clauses">Assign controls and clauses</h3>
-<p>A story's events bring the controls their mapping rules give them, shown above the timeline. To say yourself which controls and clauses a story is about, open its <strong>Controls and clauses</strong> tab. Type a control number, or part of a title or description, in the search box above each list to narrow it, then press Enter to add the only match or tick what applies; each list scrolls in its own box, and what you chose shows beneath it as chips you can remove. <strong>Save controls and clauses</strong> replaces the story's choice for the framework selected in the navigation bar, and leaves its choices in other frameworks alone. Readers see what is assigned as links to each control and clause.</p>
-<p>A control and a clause each list the stories assigned to them in a <strong>Stories</strong> card on their <strong>Related items</strong> tab, for anyone who can read stories.</p>
-<h3 id="share-the-story">Use the story</h3>
-<p>Sample a story into an audit like any other record; the sample carries the controls assigned to the story and those its events map to in the audit's framework. Discuss it on its <strong>Comments</strong> tab and read its changelog to see how it was assembled. Comments belong to the story; they do not change its version and they do not become diary evidence. The story's author, if they hold <code>stories.manage</code>, and holders of <code>stories.admin</code> are told of new comments and answer them.</p>
-<figure><a href="images/story-comments.jpg"><img alt="Comments stay with the story without changing its version; the Changelog records how it was assembled." loading="lazy" src="images/story-comments.jpg"/></a><figcaption>Comments stay with the story without changing its version; the Changelog records how it was assembled.</figcaption></figure>
-<details class="more"><summary>Going deeper: who can see what in a story</summary>
-<p>Three permissions govern stories. <strong>stories.read</strong> views stories and their comments; starting a comment thread needs <code>comment.create</code> as well. <strong>stories.manage</strong> creates stories and edits or deletes the ones you created. <strong>stories.admin</strong> edits or deletes any story.</p>
-<p>A story is a container, so each item is shown only to readers who can read the record itself: events need evidence access, risks their own read rule, and ISMS records (documents, assets, objectives, SWOT items, people, vendors, effectiveness measures, meeting minutes and legal register items) ISMS read access. An item a reader cannot see appears as a placeholder without its identifier, label or note, so the shape of the story remains while its restricted content does not. Adding an item needs the same read access. A record's <strong>Stories</strong> card needs <code>stories.read</code> as well as access to the record itself.</p>
-<p>The controls and clauses assigned to a story are part of the story, like its title: every reader of the story sees them, and only those who can edit the story change them.</p>
-</details>
-<h2 id="evidence-lifecycle">Evidence retention and audit samples</h2>
-<p class="lead">Evidence does not stay forever unless something protects it. Here is how retention and audit samples interact.</p>
-<p>An administrator can retain evidence by maximum age or by maximum event count, or leave automatic retention off. Evidence sampled into an audit is protected while that audit exists. Removing the sample from the audit does not release the hold; deleting the audit does. Evidence also protected by another audit stays protected.</p>
-<details class="more"><summary>Going deeper: counts, purges and storage cleanup</summary>
-<p>A maximum event count applies to unprotected events, so audit-protected evidence can make the total larger. A purge removes eligible evidence and schedules storage cleanup; object-lock or retention rules in the storage provider may delay physical deletion, and administrators can inspect pending cleanup.</p>
-</details>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-structured-fields.html" rel="prev">← Previous: Map structured log fields</a><a href="using-risks.html" rel="next">Next: Risks, treatments and ownership →</a></nav></main></div></body></html>
+<h2 id="7-collect-and-inspect-evidence">How evidence arrives</h2>
+<p>Evidence arrives on its own, through scheduled collection.</p>
+<p>Administrators can also run an enabled adapter from <strong>Admin → Import &amp; ingest</strong>, and then check the Events view.</p>
+<p>A source can be enabled and still return nothing new. Its query, time window or upstream permissions may yield no results.</p>
+<h2 id="diary-evidence">Diary evidence</h2>
+<p>For something a person did, an administrator records <strong>Diary evidence</strong> from Admin. It holds the event and its time, attached files or permitted links, and the controls it applies to.</p>
+<p>A diary record is evidence like any other, and can be sampled into an audit.</p>
+<p>Write enough for someone else to understand who did what, and why.</p>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="using-events-find.html"><small>Page 2</small><h2>Find events</h2></a>
+<a href="using-events-read.html"><small>Page 3</small><h2>Read and chart events</h2></a>
+<a href="using-events-actions.html"><small>Page 4</small><h2>Actions on an event</h2></a>
+<a href="using-events-page.html"><small>Page 5</small><h2>The event page</h2></a>
+<a href="using-events-sources.html"><small>Page 6</small><h2>Source activity insights</h2></a>
+<a href="using-events-anomalies.html"><small>Page 7</small><h2>Anomalies</h2></a>
+<a href="using-events-anomalies-settle.html"><small>Page 8</small><h2>Settle and tune anomalies</h2></a>
+<a href="using-events-retention.html"><small>Page 9</small><h2>Retention and audit samples</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-structured-fields-nginx.html" rel="prev">← Previous: nginx and client IP examples</a><a href="using-events-find.html" rel="next">Next: Find events →</a></nav>
+</main>
+</div>
+</body>
+</html>

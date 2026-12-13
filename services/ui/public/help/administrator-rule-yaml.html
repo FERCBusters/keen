@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Storage and YAML export - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<div class="chapter-pages">
+<a href="administrator-rule-write.html">Write a definition</a>
+<a href="administrator-rule-builtin.html">Built-in rules</a>
+<a href="administrator-rule-suggestions.html">Suggested rules</a>
+<a href="administrator-rule-insights.html">Rule insights and pausing</a>
+<a aria-current="page" href="administrator-rule-yaml.html">Storage and YAML export</a>
+<a href="administrator-rule-history.html">Historical mapping</a>
+</div>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#configuration-storage-and-concurrency">Where configuration is stored</a>
+<a href="#export-mapping-yaml">Export rules to YAML</a>
+<a href="#yaml-format">Use the file</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Storage and YAML export</h1>
+<p class="edition">Chapter 6 of 14 · page 6 of 7</p>
+<!-- content -->
+<h2 id="configuration-storage-and-concurrency">Where configuration is stored</h2>
+<p>PostgreSQL holds managed configuration documents and their revisions.</p>
+<p>Saving a definition publishes its collection item and rule together, and checks configuration versions. A 409 conflict means someone else changed the data. Reload, inspect the newer version, and reconcile deliberately.</p>
+<details class="more"><summary>Going deeper: bootstrap files and advanced panels</summary>
+<p>The migrations set up managed configuration from the supplied files, or existing database overrides. Once those records exist, the database takes precedence. Use the web editors to update a migrated installation's rules and collection settings.</p>
+<p>Keep the bootstrap files for recovery and provenance. Back up the database to keep the live settings.</p>
+<p><strong>Additional collection settings</strong> is an advanced JSON panel for each item. <strong>Shared adapter settings</strong> applies options common to an adapter. Neither stores credentials. Keep connector-specific fields consistent with the adapter's schema, and keep a configuration revision before a substantial change.</p>
+</details>
+<h2 id="export-mapping-yaml">Export rules to YAML</h2>
+<ol class="steps">
+<li>Under <strong>Sources &amp; evidence mapping</strong>, expand <strong>Browse existing mappings</strong>.</li>
+<li>Choose a source, then <strong>Export YAML for selected source</strong>.</li>
+</ol>
+<p><em>All sources</em> exports the complete rule set, including cross-source regular-expression rules. Text search does not limit the download. The export for one source also holds the rules for several sources that read it.</p>
+<p>The export keeps disabled rules, rule IDs, field conditions, collection selectors, confidence and framework targets.</p>
+<h2 id="yaml-format">Use the file</h2>
+<p>The download uses the <code>rules:</code> format that <code>KEEN_RULES_PATH</code> reads, normally <code>/app/config/rules.yml</code>.</p>
+<p>Merge source exports into one rules list with unique IDs. Configure collections and credentials separately, keeping the collection IDs and framework targets the rules refer to.</p>
+<div class="callout callout-caution"><p><strong>The file is read strictly.</strong> A rule Keen cannot read exactly as written is skipped. Examples are a misspelt key, an unquoted number where text is expected, or an unsafe pattern.</p><p>The API and worker logs record a warning naming the rule and the problem. Check the logs after changing the file.</p></div>
+<details class="more"><summary>Going deeper: moving from web-managed to file-managed rules</summary>
+<p>Rules managed in the database take precedence over YAML.</p>
+<ol class="steps">
+<li>Export All sources, and back up the database.</li>
+<li>Deploy the complete YAML.</li>
+<li>In a controlled database transaction, remove the active <code>rules</code> row from <code>managed_configurations</code>. Revision history stays.</li>
+</ol>
+<p>Saving a rule in the web interface creates a database override again. Evidence mapped earlier stays until it is explicitly reprocessed or pruned.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-rule-insights.html" rel="prev">← Previous: Rule insights and pausing</a><a href="administrator-rule-history.html" rel="next">Next: Historical mapping →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Settle and tune anomalies - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<div class="chapter-pages">
+<a href="using-events-find.html">Find events</a>
+<a href="using-events-read.html">Read and chart events</a>
+<a href="using-events-actions.html">Actions on an event</a>
+<a href="using-events-page.html">The event page</a>
+<a href="using-events-sources.html">Source activity insights</a>
+<a href="using-events-anomalies.html">Anomalies</a>
+<a aria-current="page" href="using-events-anomalies-settle.html">Settle and tune anomalies</a>
+<a href="using-events-retention.html">Retention and audit samples</a>
+</div>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#anomalies-settle">Settle an anomaly</a>
+<a href="#anomalies-reopen">Reopen or dismiss in bulk</a>
+<a href="#anomalies-history">Discuss it and follow its history</a>
+<a href="#anomalies-tune">Tune a noisy source</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Settle and tune anomalies</h1>
+<p class="edition">Chapter 6 of 18 · page 8 of 9</p>
+<!-- content -->
+<h2 id="anomalies-settle">Settle an anomaly</h2>
+<p>There are three ways to settle one:</p>
+<ul>
+<li><strong>Dismiss</strong> it as a false positive, or as expected (planned work, a known migration), with a note.</li>
+<li><strong>Create story</strong>, with the title you choose.</li>
+<li><strong>Open incident</strong>, with the title you choose.</li>
+</ul>
+<p>Keen creates the story or incident only then. It holds a note describing the change, and a sample of the events around it that you can read.</p>
+<p>A story made from an anomaly can still be escalated to an incident, which gathers the story.</p>
+<p>Each choice records who made it, and when.</p>
+<h2 id="anomalies-reopen">Reopen or dismiss in bulk</h2>
+<p>Changed your mind about a dismissal? <strong>Reopen</strong> returns the anomaly to open, to be dismissed or made into a record afresh. An anomaly made into a story or an incident stays settled.</p>
+<p>Under <em>Open, ended, awaiting review</em>, <strong>Dismiss these</strong> dismisses every anomaly listed at once, with one reason and note. Each is recorded as if dismissed on its own.</p>
+<p>If any of them changed after you loaded the list, such as a source rejoining one, none is dismissed and the list reloads.</p>
+<h2 id="anomalies-history">Discuss it and follow its history</h2>
+<p>The anomaly's <strong>Comments</strong> tab holds a discussion, before or after anyone settles it.</p>
+<p><strong>Changelog</strong> lists each dismissal, reopening and record made from it, with who made the change and when.</p>
+<h2 id="anomalies-tune">Tune a noisy source</h2>
+<p><strong>Watched sources</strong> lists every source Keen has judged. Each opens its own page.</p>
+<ul>
+<li>High sensitivity reports smaller changes. Low reports only large ones, on the source's own page too.</li>
+<li><strong>Mute</strong> stops a source opening anomalies for 24 hours, a week, a month, three months or a year, such as during planned work.</li>
+<li><strong>Forever</strong> mutes a source whose changes need no review.</li>
+<li><strong>Unmute</strong> ends a mute at any time.</li>
+</ul>
+<details class="more"><summary>Going deeper: when a spike or a drop opens</summary>
+<p>An hour is judged half an hour after it ends, or once a polled source's next collection run has had time to finish.</p>
+<p>It is a spike when all of these hold:</p>
+<ul>
+<li>it holds at least five events,</li>
+<li>it has at least three times the usual count for the same hour of the week (and the hour either side) in up to eight earlier weeks,</li>
+<li>it is far outside their usual spread,</li>
+<li>and it is busier than all but the busiest few hours of the fortnight before.</li>
+</ul>
+<p>A spike ends after two ordinary hours.</p>
+<p>A drop opens when the source's status turns <em>Quiet</em>, once the source has three weeks of history to compare. It also opens on <em>Collection failing</em>. It ends when the source is active again, its silence is a usual lull, or collection is paused.</p>
+<p>A source's history starts at its oldest event that evidence retention may delete. Events kept for an audit or an incident never make deleted weeks look silent.</p>
+<p>A source that keeps less than four weeks of evidence raises no spike or quiet anomalies (<a href="administrator-retention-policy.html#evidence-retention">Evidence retention</a>).</p>
+<p>Open and dismissed anomalies are removed once retention has deleted their events. One made into a story or an incident stays, and says when its events are no longer held.</p>
+<p>An administrator can switch <strong>Anomaly detection</strong> off under Features.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-events-anomalies.html" rel="prev">← Previous: Anomalies</a><a href="using-events-retention.html" rel="next">Next: Retention and audit samples →</a></nav>
+</main>
+</div>
+</body>
+</html>

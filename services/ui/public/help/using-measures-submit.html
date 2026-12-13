@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Send measurements from another system - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<div class="chapter-pages">
+<a href="using-measures-define.html">Define a measure</a>
+<a href="using-measures-record.html">Record and read observations</a>
+<a aria-current="page" href="using-measures-submit.html">Send measurements from another system</a>
+</div>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#measurement-payloads">Send effectiveness measurements</a>
+<a href="#measurement-accepted">What happens to a submission</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Send measurements from another system</h1>
+<p class="edition">Chapter 13 of 18 · page 4 of 4</p>
+<!-- content -->
+<h2 id="measurement-payloads">Send effectiveness measurements</h2>
+<p class="lead">A reporting job in another system can post observations straight into a measure. Keen writes the example call for you, and each measure has its own secret for signing them.</p>
+<ol class="steps">
+<li>In <strong>ISMS → Effectiveness measures</strong>, define the measure with its metric key, unit and thresholds, and save it.</li>
+<li>On the measure's detail page, expand <strong>Send measurements from another system</strong>, and choose <strong>Generate secret</strong>.</li>
+<li>Copy the secret straight away, because Keen shows it once. Store it as <code>KEEN_METRICS_SECRET</code> in the reporting environment.</li>
+<li>Copy the generated curl or Python example into your reporting job. It already contains this installation's endpoint, the metric key, the framework and the unit. It signs each submission with the secret.</li>
+<li>Replace the example value of zero with the observed result. Optional <code>period_start</code> and <code>period_end</code> describe the reporting period, as <code>YYYY-MM-DD</code>.</li>
+</ol>
+<h2 id="measurement-accepted">What happens to a submission</h2>
+<p>Each accepted submission creates a metric entry. Keen evaluates each result against the measure's threshold.</p>
+<p>When a send gets no answer, the examples resend the same signed request. Keen answers <code>409 Conflict</code> when it already has it, so the measurement is recorded once.</p>
+<p>Review each result. Link it to the relevant requirements, and sample supporting evidence into an audit when appropriate.</p>
+<details class="more"><summary>Going deeper: how submissions are signed</summary>
+<p>Each submission carries <code>X-Keen-Timestamp</code> and <code>X-Keen-Signature</code>. The signature is an HMAC-SHA256 over the timestamp, a full stop and the exact body, keyed with the measure's secret.</p>
+<p>Keen accepts it within five minutes of the timestamp, once. Keep the reporting host's clock synchronised.</p>
+<p><strong>Replace secret</strong> stops the old secret at once. <strong>Revoke secret</strong> refuses submissions until a new one is generated.</p>
+<p>Measurements are evidence of observed performance, such as service availability or patch coverage. The threshold remains the criterion Keen applies.</p>
+<p><a href="administrator-measurement-submissions.html#measurement-webhook-setup">Configure measurement submissions</a> lists every response.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-measures-record.html" rel="prev">← Previous: Record and read observations</a><a href="using-quizzes.html" rel="next">Next: Quizzes and training checks →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Record a risk - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<div class="chapter-pages">
+<a href="administrator-cloud-posture-results.html">Where results appear</a>
+<a href="administrator-cloud-posture-schedule.html">Schedule and activity</a>
+<a href="administrator-cloud-posture-evidence.html">Evidence and mapping</a>
+<a aria-current="page" href="administrator-cloud-posture-risks.html">Record a risk</a>
+<a href="administrator-aws.html">AWS</a>
+<a href="administrator-aws-setup.html">Set up AWS</a>
+<a href="administrator-azure.html">Microsoft Entra ID and Azure</a>
+<a href="administrator-azure-setup.html">Set up Microsoft Entra ID and Azure</a>
+<a href="administrator-google-cloud.html">Google Cloud</a>
+<a href="administrator-linode.html">Akamai Cloud (Linode)</a>
+<a href="administrator-digitalocean.html">DigitalOcean</a>
+<a href="administrator-scaleway.html">Scaleway</a>
+<a href="administrator-scaleway-setup.html">Set up Scaleway</a>
+</div>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#cloud-posture-assets">Scopes as assets</a>
+<a href="#cloud-posture-risks">Create a risk from a check</a>
+<a href="#cloud-risk-accepted">Accepted risks</a>
+<a href="#cloud-risk-closed">Closed risks</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Record a risk</h1>
+<p class="edition">Chapter 8 of 14 · page 5 of 14</p>
+<!-- content -->
+<h2 id="cloud-posture-assets">Scopes as assets</h2>
+<p>Each account, subscription, project or domain a provider reports becomes an asset under <strong>Cloud services</strong>, from its first refresh. Its supplier is the provider's vendor. Risks and the access control matrix can then name it.</p>
+<p>Keen leaves an existing asset as it is, so you can rename it or move it to another category. One you delete comes back at the next refresh while the provider still reports it.</p>
+<h2 id="cloud-posture-risks">Create a risk from a check</h2>
+<p>A check that needs attention offers <strong>Create a risk</strong> to people who manage risks. So does each user or resource it lists.</p>
+<p>Keen adds the risk to the scope's asset. It links the risk to the controls the check's evidence maps to in the selected framework.</p>
+<h2 id="cloud-risk-accepted">Accepted risks</h2>
+<p>Once accepted with an owner and a review date, the risk shows the check, or the listed item, as <strong>Risk accepted</strong> until that date.</p>
+<p>A check reads Risk accepted when every item it lists has an accepted risk.</p>
+<h2 id="cloud-risk-closed">Closed risks</h2>
+<p>Once the risk is closed, the check or listed item reads <strong>Risk treated</strong>, in a neutral colour, while it fails as it did when the risk closed.</p>
+<p>It needs attention again when:</p>
+<ul>
+<li>the check lists a user or resource it did not list before</li>
+<li>an item passes, then later fails again</li>
+<li>the check fails for more items than before</li>
+<li>the check passes, then later fails again</li>
+</ul>
+<p>The closed risk then shows <strong>Risk closed before this failure began</strong>. While the check passes, it shows <strong>Risk closed</strong>.</p>
+<p>A check reads Risk treated when every item it lists has an accepted risk, or a risk that treats it.</p>
+<details class="more"><summary>Going deeper: how failures are dated</summary>
+<p>Keen dates each failure by its own clock, as each refresh reads it.</p>
+<p>A failure stored before Keen dated failures is dated from the refresh that read it. A risk closed since then therefore treats it.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-cloud-posture-evidence.html" rel="prev">← Previous: Evidence and mapping</a><a href="administrator-aws.html" rel="next">Next: AWS →</a></nav>
+</main>
+</div>
+</body>
+</html>

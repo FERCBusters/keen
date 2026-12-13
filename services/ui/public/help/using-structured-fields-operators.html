@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Operators and regex - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<div class="chapter-pages">
+<a aria-current="page" href="using-structured-fields-operators.html">Operators and regex</a>
+<a href="using-structured-fields-editor.html">The focused rule editor</a>
+<a href="using-structured-fields-nginx.html">nginx and client IP examples</a>
+</div>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#structured-condition-operators">Choose the operator each condition needs</a>
+<a href="#structured-condition-regex">Write regex conditions</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Operators and regex</h1>
+<p class="edition">Chapter 5 of 18 · page 2 of 4</p>
+<!-- content -->
+<p>Every condition pairs a field with an operator.</p>
+<p>Conditions join with <em>and</em>, so every filled condition in a rule must match. Text comparisons are case-sensitive.</p>
+<h2 id="structured-condition-operators">Choose the operator each condition needs</h2>
+<table><thead><tr><th>Operator</th><th>Matches when</th></tr></thead><tbody>
+<tr><td><strong>equals</strong></td><td>The field holds exactly this text.</td></tr>
+<tr><td><strong>starts with</strong></td><td>The field's text begins with this text.</td></tr>
+<tr><td><strong>contains</strong></td><td>The field's text includes this text, read literally (no regex).</td></tr>
+<tr><td><strong>does not contain</strong></td><td>The field exists, holds a non-null scalar value and lacks this text. A missing field never matches. An empty exclusion matches nothing.</td></tr>
+<tr><td><strong>matches regex</strong></td><td>The pattern is found within the value. See <a href="#structured-condition-regex">Write regex conditions</a>.</td></tr>
+<tr><td><strong>exists</strong></td><td>The key is present, whatever its value.</td></tr>
+<tr><td><strong>is in IP network (CIDR)</strong></td><td>A client address falls inside a network such as <code>192.0.2.0/24</code>. See <a href="using-structured-fields-nginx.html#client-ip-evidence">Client IP evidence conditions</a>.</td></tr>
+</tbody></table>
+<h2 id="structured-condition-regex">Write regex conditions</h2>
+<p><strong>Matches regex</strong> searches within the selected value. It does not need to match the whole value. It is case-sensitive by default.</p>
+<p>A pattern such as <code>^(?:gills|systemd)$</code> on <code>fields → process.name</code> matches those unit names exactly.</p>
+<ul>
+<li>Enter the pattern without surrounding slashes.</li>
+<li>A missing field, or a non-scalar value, does not match a regex condition.</li>
+<li>Patterns follow Keen's shared rules: a 512-character limit, restricted constructions and bounded execution.</li>
+<li>The editor rejects a pattern that would run the matcher for too long. Simplify it and try again.</li>
+<li>A pattern reads at most the first 4,096 characters of a value. Evidence of any length is still stored and mapped.</li>
+</ul>
+<details class="more"><summary>Going deeper: a pattern that times out on an event</summary>
+<p>A rule whose pattern still runs out of time on an event does not match that event.</p>
+<p>The event is stored, and the other rules still apply. The API log names the rule.</p>
+<p>Simplify its pattern, then apply the rule to earlier evidence to map those events.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-structured-fields.html" rel="prev">← Previous: Map structured log fields</a><a href="using-structured-fields-editor.html" rel="next">Next: The focused rule editor →</a></nav>
+</main>
+</div>
+</body>
+</html>

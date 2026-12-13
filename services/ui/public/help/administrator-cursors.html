@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Cursors - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<div class="chapter-pages">
+<a href="administrator-define-source.html">Define a source</a>
+<a href="administrator-connect-source.html">Connect and check a source</a>
+<a href="administrator-connections.html">Named connections</a>
+<a href="administrator-scheduling.html">Schedules and manual runs</a>
+<a aria-current="page" href="administrator-cursors.html">Cursors</a>
+<a href="administrator-pause.html">Pause and resume collection</a>
+<a href="administrator-webhooks.html">Incoming webhooks</a>
+<a href="administrator-measurement-submissions.html">Measurement submissions</a>
+<a href="administrator-api-ingesters.html">Custom API ingesters</a>
+<a href="administrator-diary.html">Diary evidence</a>
+</div>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#cursors">What moves a cursor</a>
+<a href="#repair-a-cursor">Before you repair a cursor</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Cursors</h1>
+<p class="edition">Chapter 5 of 14 · page 6 of 11</p>
+<!-- content -->
+<p>A cursor records how far a collection has got. What it means varies by adapter. Most of the time you never touch one.</p>
+<h2 id="cursors">What moves a cursor</h2>
+<p>One record never holds a cursor back.</p>
+<ul>
+<li>A record Keen cannot read is left out and counted as <code>invalid_records</code> in the run's result. Examples are a build with no timestamp, or a timestamp that is not a number, and an issue journal that is not an object. The records after it are stored, and the cursor moves past it.</li>
+<li>A value nested more than 64 levels deep in an upstream response is kept as <code>[nested too deeply]</code>. The rest of its page is still read.</li>
+<li>An upstream, network or storage failure stops the input and keeps its cursor. The next run tries again.</li>
+</ul>
+<p>If every run reports <code>invalid_records</code> above zero, the upstream has usually changed the shape of its records. Check its release notes before the gap grows.</p>
+<h2 id="repair-a-cursor">Before you repair a cursor</h2>
+<div class="callout callout-caution"><p>There is no universally safe way to reset a cursor. Rewinding one can process data again. Advancing one can skip upstream history for good.</p></div>
+<ol class="steps">
+<li>Stop concurrent collection.</li>
+<li>Record the current cursor.</li>
+<li>Take a database backup.</li>
+<li>Understand how the adapter looks back and pages through results.</li>
+<li>After the change, resume with a bounded run. Check the counts and timestamps.</li>
+</ol>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-scheduling.html" rel="prev">← Previous: Schedules and manual runs</a><a href="administrator-pause.html" rel="next">Next: Pause and resume collection →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Turn on MCP - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<div class="chapter-pages">
+<a aria-current="page" href="administrator-mcp.html">Turn on MCP</a>
+<a href="administrator-mcp-access.html">How MCP connections are limited</a>
+<a href="administrator-mcp-changes.html">Let connections make changes</a>
+<a href="administrator-chat.html">Turn on Keen chat</a>
+<a href="administrator-chat-limits.html">How Keen chat is limited</a>
+</div>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#mcp-agent-access">Turn on MCP</a>
+<a href="#mcp-connect">How people connect</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Turn on MCP</h1>
+<p class="edition">Chapter 3 of 14 · page 2 of 6</p>
+<!-- content -->
+<p>The MCP endpoint, its OAuth endpoints and the consent page stay off until you set <code>KEEN_MCP_ENABLED=true</code>.</p>
+<p>While MCP is off, they answer 404 and tokens issued earlier stop working. Connections that have not expired resume when you turn MCP on again.</p>
+<h2 id="mcp-agent-access">Turn on MCP</h2>
+<ol class="steps">
+<li>Serve Keen over HTTPS, and set <code>KEEN_PUBLIC_BASE_URL</code> to that origin. Keen refuses to start with MCP on a plain-HTTP origin other than localhost.</li>
+<li>Set <code>KEEN_MCP_ENABLED=true</code> and recreate the API container.</li>
+<li>For a hosted assistant, list its OAuth callback in <code>KEEN_MCP_REDIRECT_URIS</code>. For claude.ai, list both <code>https://claude.ai/api/mcp/auth_callback</code> and <code>https://claude.com/api/mcp/auth_callback</code>.</li>
+<li>Optionally, let connections add and update records, for example while onboarding an organisation. See <a href="administrator-mcp-changes.html">Let connections make changes</a>.</li>
+</ol>
+<p><code>KEEN_MCP_REDIRECT_URIS</code> is empty by default. That admits only local apps, such as Claude Code and Claude Desktop, whose loopback callbacks are always accepted.</p>
+<h2 id="mcp-connect">How people connect</h2>
+<p>People connect from <strong>Account → Settings → Security</strong>. Keen shows the server address there. For an installation at <code>https://keen.example.com</code>, it is <code>https://keen.example.com/api/v1/mcp</code>.</p>
+<ul>
+<li>A local app connects from the person's computer.</li>
+<li>A hosted assistant such as claude.ai connects from its provider's network. Keen must be reachable from the internet for it.</li>
+</ul>
+<p>Keen emails the account whenever a connection is approved.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-ai.html" rel="prev">← Previous: AI apps and Keen chat</a><a href="administrator-mcp-access.html" rel="next">Next: How MCP connections are limited →</a></nav>
+</main>
+</div>
+</body>
+</html>
