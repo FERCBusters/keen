@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Iterable
 from urllib.parse import urlsplit
 
@@ -96,8 +97,8 @@ class OutboundWebhookConfig:
         """Build a config from env.
 
         event: "created" (new thread), "reply" (new post on existing thread)
-        or "anomaly" (an anomaly opened, or sources joined one). Every event
-        shares the generic headers, signing secret and timeout.
+        or "anomaly" (an anomaly opened, sources joined one, or it ended).
+        Every event shares the generic headers, signing secret and timeout.
         """
 
         # Anything other than a reply or an anomaly reads the comment URLs.
@@ -155,7 +156,19 @@ CREATED = "keen.comment.created"
 REPLIED = "keen.comment.replied"
 ANOMALY_OPENED = "keen.anomaly.opened"
 ANOMALY_CORRELATED = "keen.anomaly.correlated"
-ANOMALY_TYPES = (ANOMALY_OPENED, ANOMALY_CORRELATED)
+ANOMALY_ENDED = "keen.anomaly.ended"
+ANOMALY_TYPES = (ANOMALY_OPENED, ANOMALY_CORRELATED, ANOMALY_ENDED)
+# Each announcement detection makes, and the payload type it sends.
+ANOMALY_EVENTS = {
+    "opened": ANOMALY_OPENED,
+    "correlated": ANOMALY_CORRELATED,
+    "ended": ANOMALY_ENDED,
+}
+_ANOMALY_HEADS = {
+    ANOMALY_OPENED: "Anomaly detected",
+    ANOMALY_CORRELATED: "Sources changed together",
+    ANOMALY_ENDED: "Anomaly ended",
+}
 
 
 def build_anomaly_payload(
@@ -275,15 +288,45 @@ def _compact_text(payload: dict[str, Any], table: dict[int, str] | None = None) 
     return f"{head}\n\n{body}".strip() + ctrl_part + link_part
 
 
+def _duration(seconds: float) -> str:
+    """How long a change lasted, to the minute below a day and to the hour
+    above."""
+    minutes = int(seconds // 60)
+    if minutes < 1:
+        return "under a minute"
+    hours, minutes = divmod(minutes, 60)
+    if not hours:
+        return f"{minutes} min"
+    days, hours = divmod(hours, 24)
+    if days:
+        return f"{days} d {hours} h" if hours else f"{days} d"
+    return f"{hours} h {minutes} min" if minutes else f"{hours} h"
+
+
+def _lasted(anomaly: dict[str, Any]) -> str | None:
+    try:
+        started = datetime.fromisoformat(str(anomaly["started_at"]))
+        ended = datetime.fromisoformat(str(anomaly["ended_at"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+    return _duration((ended - started).total_seconds())
+
+
 def _anomaly_text(payload: dict[str, Any], table: dict[int, str] | None = None) -> str:
     """A plain-text summary of an anomaly; source names come from evidence
-    sources and are neutralised like any other untrusted text."""
+    sources and are neutralised like any other untrusted text. One that has
+    ended says when, and how long it lasted."""
     anomaly = payload.get("anomaly") or {}
-    correlated = payload.get("type") == ANOMALY_CORRELATED
-    head = "Sources changed together" if correlated else "Anomaly detected"
+    event = str(payload.get("type"))
+    head = _ANOMALY_HEADS.get(event, _ANOMALY_HEADS[ANOMALY_OPENED])
     lines = [f"{head}: {_plain(anomaly.get('title') or 'a source', table)}"]
     if anomaly.get("started_at"):
         lines.append(f"Started: {_plain(anomaly['started_at'], table)} UTC")
+    if anomaly.get("ended_at"):
+        lines.append(f"Ended: {_plain(anomaly['ended_at'], table)} UTC")
+        lasted = _lasted(anomaly)
+        if lasted:
+            lines.append(f"Lasted: {lasted}")
     for member in (anomaly.get("members") or [])[:12]:
         kind = str(member.get("kind") or "")
         name = _plain(member.get("label") or member.get("source") or "", table)
@@ -296,6 +339,8 @@ def _anomaly_text(payload: dict[str, Any], table: dict[int, str] | None = None) 
             lines.append(f"{name}: {kind.replace('_', ' ')}")
     if anomaly.get("broad"):
         lines.append("Most watched sources changed: check Keen's own collection first.")
+    if event == ANOMALY_ENDED and anomaly.get("status") == "open":
+        lines.append("It is still open for review.")
     link = str((payload.get("links") or {}).get("record") or "")
     if link:
         lines.append(f"Open: {link}")
@@ -312,6 +357,7 @@ _EMOJI = {
     REPLIED: ":speech_balloon:",
     ANOMALY_OPENED: ":warning:",
     ANOMALY_CORRELATED: ":link:",
+    ANOMALY_ENDED: ":checkered_flag:",
 }
 
 

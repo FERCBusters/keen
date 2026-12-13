@@ -154,7 +154,7 @@ const topics = {
     'Anomalies',
     'using-events.html#anomalies',
     "An anomaly is a change in a source's rhythm: a spike, a source gone quiet, or collection that keeps failing, judged against the source's own history. Sources that change together share one.",
-    'Dismiss an anomaly, or make a story or an incident from it; nothing is created until you choose. Watched sources set how readily each source is reported.',
+    'Dismiss an anomaly, or make a story or an incident from it; nothing is created until you choose. An anomaly stays open when its change ends, and the ended ones listed can be dismissed together. Watched sources set how readily each source is reported.',
   ],
   map: [
     'Map',

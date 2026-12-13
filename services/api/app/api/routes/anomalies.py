@@ -23,13 +23,14 @@ router = Router()
 @router.get("/v1/anomalies")
 def list_anomalies(
     status: str = Query("", max_length=16),
+    ended: bool | None = Query(None),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     user=Depends(require_authenticated),
     db: Session = Depends(get_db),
 ):
     return records.list_anomalies(
-        user=user, db=db, status=status, limit=limit, offset=offset
+        user=user, db=db, status=status, ended=ended, limit=limit, offset=offset
     )
 
 
@@ -47,6 +48,18 @@ def update_watch(
 ):
     "Change one source's sensitivity or mute; the source is named in the body."
     return watches.update_watch(payload=payload, user=user, db=db)
+
+
+@router.post("/v1/anomalies/dismiss-ended")
+def dismiss_ended_anomalies(
+    payload: records.DismissEndedPayload,
+    request: Request,
+    user=Depends(require_authenticated),
+    db: Session = Depends(get_db),
+):
+    return records.dismiss_ended(
+        payload=payload, user=user, db=db, context=change_context(request)
+    )
 
 
 @router.get("/v1/anomalies/{anomaly_id}")

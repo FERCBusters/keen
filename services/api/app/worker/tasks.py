@@ -29,7 +29,7 @@ from app.ingest.connections import start_run
 from app.ingest.registry import Source, polled
 from app.ingest.registry import find as find_source
 from app.outbound.comment_webhooks import (
-    ANOMALY_CORRELATED,
+    ANOMALY_EVENTS,
     ANOMALY_OPENED,
     CREATED,
     REPLIED,
@@ -390,17 +390,21 @@ def send_comment_reply_webhooks_task(thread_id: str, post_id: str) -> dict:
 )
 def detect_anomalies_task() -> dict:
     """Judge every watched source for anomalies, and tell the outbound
-    webhooks about each anomaly announced, as soon as its announcement is
-    committed."""
+    webhooks about each anomaly announced, as it opens, becomes correlated or
+    ends, as soon as its announcement is committed."""
 
-    def queue(opened: list[str], correlated: list[str]) -> None:
-        for event, ids in (("opened", opened), ("correlated", correlated)):
+    def queue(opened: list[str], correlated: list[str], ended: list[str]) -> None:
+        for event, ids in (
+            ("opened", opened),
+            ("correlated", correlated),
+            ("ended", ended),
+        ):
             for anomaly_id in ids:
                 send_anomaly_webhooks_task.delay(anomaly_id, event)
 
     with SessionLocal() as db:
         if not feature_state(db).enabled("anomalies"):
-            return {"skipped": True, "opened": [], "correlated": []}
+            return {"skipped": True, "opened": [], "correlated": [], "ended": []}
         return detect_anomalies(db, announced=queue)
 
 
@@ -421,7 +425,7 @@ def send_anomaly_webhooks_task(anomaly_id: str, event: str) -> dict:
         if row is None:
             return {"enabled": False, "error": "anomaly not found"}
         payload = build_anomaly_payload(
-            event_type=ANOMALY_CORRELATED if event == "correlated" else ANOMALY_OPENED,
+            event_type=ANOMALY_EVENTS.get(event, ANOMALY_OPENED),
             anomaly=anomaly_summary(row, members_of(db, [row.id])[row.id]),
             link=record_types.link("anomaly", row.id),
         )

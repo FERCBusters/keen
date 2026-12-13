@@ -7,6 +7,7 @@ import {
   initNavbar,
   apiGet,
   apiPost,
+  fmtLasted,
   fmtTs,
   node,
   toast,
@@ -128,10 +129,11 @@ function render(anomaly) {
   current = anomaly;
   document.title = `Keen - ${anomaly.title}`;
   $('anomalyTitle').textContent = anomaly.title;
+  const progress = anomaly.ended_at
+    ? `ended ${fmtTs(anomaly.ended_at)}, lasted ${fmtLasted(anomaly.started_at, anomaly.ended_at)}`
+    : 'continuing';
   $('anomalyMeta').textContent =
-    `Started ${fmtTs(anomaly.started_at)} · ` +
-    `${anomaly.ended_at ? `ended ${fmtTs(anomaly.ended_at)}` : 'continuing'} · ` +
-    `detected ${fmtTs(anomaly.detected_at)}`;
+    `Started ${fmtTs(anomaly.started_at)} · ${progress} · detected ${fmtTs(anomaly.detected_at)}`;
   $('anomalyBadges').replaceChildren(
     badge(STATUS[anomaly.status]),
     ...(anomaly.correlated ? [badge(['text-bg-info', 'Sources changed together'])] : []),

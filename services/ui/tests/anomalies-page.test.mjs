@@ -1,5 +1,6 @@
 // The anomalies page: the register and its filter, each anomaly opening on its
-// own page, and each source's watch. Hostile titles and labels stay text.
+// own page, the ended ones dismissed together, and each source's watch.
+// Hostile titles and labels stay text.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { page, settle } from './support/page-fixture.mjs';
@@ -58,6 +59,15 @@ const DROP = {
   ended_at: '2026-10-11T09:00:00',
   members: [{ ...MEMBERS[0], kind: 'quiet', source: 'deploys', label: 'Deploys' }],
 };
+const ENDED = {
+  ...OPEN,
+  id: 'a3',
+  title: 'Builds went quiet',
+  direction: 'drop',
+  version: 2,
+  ended_at: '2026-10-10T11:30:00',
+  members: [{ ...MEMBERS[0], kind: 'quiet', source: 'builds', label: 'Builds' }],
+};
 const WATCHES = [
   {
     source: 'ci',
@@ -95,10 +105,13 @@ async function anomalies(
     query = '',
     items = [OPEN, DROP],
     total,
+    endedCount = 0,
     watches = WATCHES,
+    post,
     put,
     failList = false,
     failWatches = false,
+    confirm = true,
   } = {},
 ) {
   const requests = [];
@@ -117,13 +130,16 @@ async function anomalies(
           items,
           total: total ?? items.length,
           open_count: 1,
+          ended_count: endedCount,
           limit: 50,
           offset: Number(url.searchParams.get('offset')),
         };
       }
       throw new Error('Unexpected GET ' + url);
     },
+    post,
     put,
+    confirm,
   });
   await settle(() => ui.el('meta').textContent !== 'Loading' && ui.idle());
   const rows = () =>
@@ -144,10 +160,18 @@ test('open anomalies are listed first, as text, and the filter follows the URL',
       'Spikes in <img src=x> and Web',
       'Spike',
       '2026-10-10T09:00:00',
+      'Continuing',
       '2026-10-10T11:20:00',
       'Open',
     ],
-    ['Deploys went quiet', 'Drop', '2026-10-10T09:00:00', '2026-10-10T11:20:00', 'Dismissed'],
+    [
+      'Deploys went quiet',
+      'Drop',
+      '2026-10-10T09:00:00',
+      '1 d',
+      '2026-10-10T11:20:00',
+      'Dismissed',
+    ],
   ]);
   assert.equal(ui.document.querySelector('#rows img'), null);
   assert.equal(
@@ -182,6 +206,94 @@ test('an unknown filter reads as open, paging moves through the register, and fa
     failed.ui.el('status').textContent,
     'Failed to load anomalies: Register <b>offline</b>',
   );
+});
+
+test('open anomalies are listed as still going or ended, with how long each lasted', async (t) => {
+  const going = await anomalies(t, { query: '&status=open-continuing', items: [OPEN] });
+  assert.equal(going.ui.el('statusFilter').value, 'open-continuing');
+  assert.ok(going.requests.includes('/api/v1/anomalies?status=open&ended=false&limit=50&offset=0'));
+  assert.equal(going.ui.el('dismissEndedForm').hidden, true);
+  const ended = await anomalies(t, {
+    query: '&status=open-ended',
+    items: [ENDED],
+    endedCount: 3,
+  });
+  assert.ok(ended.requests.includes('/api/v1/anomalies?status=open&ended=true&limit=50&offset=0'));
+  assert.equal(ended.ui.el('meta').textContent, '1-1 of 1 · 1 open · 3 ended, awaiting review');
+  assert.deepEqual(ended.rows()[0].slice(3, 4), ['2 h 30 min']);
+});
+
+test('managers dismiss the ended anomalies listed together, or none of them', async (t) => {
+  const posted = [];
+  let fail = false;
+  const { ui, requests } = await anomalies(t, {
+    query: '&status=open-ended&offset=50',
+    items: [ENDED, { ...ENDED, id: 'a4', version: 3 }],
+    total: 52,
+    post: async (url, body) => {
+      posted.push([url.pathname, plain(body)]);
+      if (fail) throw new Error('This anomaly is still going');
+      return { dismissed: 2 };
+    },
+  });
+  assert.equal(ui.el('dismissEndedForm').hidden, false);
+  assert.equal(ui.el('dismissEnded').textContent, 'Dismiss these 2 anomalies');
+  ui.el('endedDismissal').value = 'expected';
+  ui.el('endedNote').value = '  Planned <b>maintenance</b> ';
+  ui.el('dismissEndedForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
+  await settle(() => ui.el('status').textContent === '2 anomalies dismissed.');
+  assert.deepEqual(posted, [
+    [
+      '/api/v1/anomalies/dismiss-ended',
+      {
+        dismissal: 'expected',
+        note: 'Planned <b>maintenance</b>',
+        anomalies: [
+          { id: 'a3', expected_version: 2 },
+          { id: 'a4', expected_version: 3 },
+        ],
+      },
+    ],
+  ]);
+  assert.equal(ui.el('endedNote').value, '');
+  // The list loads again from its first page.
+  await settle(() =>
+    requests.includes('/api/v1/anomalies?status=open&ended=true&limit=50&offset=0'),
+  );
+  // A refusal changes nothing: the list loads again for the reviewer to look.
+  fail = true;
+  ui.el('endedNote').value = 'Again';
+  ui.el('dismissEndedForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
+  await settle(() => ui.el('status').textContent.startsWith('Failed'));
+  assert.equal(
+    ui.el('status').textContent,
+    'Failed to dismiss the anomalies: This anomaly is still going',
+  );
+  assert.equal(ui.el('endedNote').value, 'Again');
+  // Declined, nothing is sent.
+  const declined = await anomalies(t, {
+    query: '&status=open-ended',
+    items: [ENDED],
+    confirm: (options) => {
+      assert.deepEqual(plain(options), {
+        title: 'Dismiss ended anomalies',
+        message: 'Dismiss the 1 anomaly listed as False positive?',
+        confirmLabel: 'Dismiss',
+      });
+      return false;
+    },
+    post: async () => assert.fail('Nothing is dismissed'),
+  });
+  assert.equal(declined.ui.el('dismissEnded').textContent, 'Dismiss these 1 anomaly');
+  declined.ui
+    .el('dismissEndedForm')
+    .dispatchEvent(new declined.ui.window.Event('submit', { cancelable: true }));
+  await new Promise((r) => setTimeout(r, 20));
+  // Readers, an empty list and a failed list offer nothing to dismiss.
+  for (const options of [{ me: { can_view_anomalies: true } }, { items: [] }, { failList: true }]) {
+    const other = await anomalies(t, { query: '&status=open-ended', items: [ENDED], ...options });
+    assert.equal(other.ui.el('dismissEndedForm').hidden, true);
+  }
 });
 
 test('managers tune each source; readers see the watch only', async (t) => {

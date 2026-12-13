@@ -1,11 +1,16 @@
 // Anomalies: the register of sources whose rhythm changed, each opening on its
-// own page (pages/anomaly.js), and each source's watch. The API checks every
-// permission; the page only leaves out what the reader cannot do.
+// own page (pages/anomaly.js), and each source's watch. Open anomalies whose
+// changes have ended are listed apart from those still going, and the ended
+// ones listed can be dismissed together. The API checks every permission; the
+// page only leaves out what the reader cannot do.
 import {
+  confirmAction,
   errorText,
   initNavbar,
   apiGet,
+  apiPost,
   apiPut,
+  fmtLasted,
   fmtTs,
   node,
   toast,
@@ -19,7 +24,16 @@ const $ = (id) => document.getElementById(id);
 const me = await initNavbar();
 const framework = getCurrentFramework();
 const manager = Boolean(me?.is_admin || me?.can_manage_anomalies);
-const FILTERS = ['open', 'dismissed', 'promoted', 'all'];
+// Each filter's query: a status, and whether the anomalies' changes ended.
+const FILTERS = {
+  open: { status: 'open' },
+  'open-continuing': { status: 'open', ended: 'false' },
+  'open-ended': { status: 'open', ended: 'true' },
+  dismissed: { status: 'dismissed' },
+  promoted: { status: 'promoted' },
+  all: {},
+};
+const DISMISSALS = { false_positive: 'False positive', expected: 'Expected' };
 const STATUS = {
   open: ['text-bg-warning', 'Open'],
   dismissed: ['text-bg-secondary', 'Dismissed'],
@@ -36,14 +50,14 @@ const MUTES = [
   [24 * 365, '1 year'],
   ['forever', 'Forever'],
 ];
-const state = { status: 'open', limit: 50, offset: 0, total: 0 };
+const state = { status: 'open', limit: 50, offset: 0, total: 0, items: [] };
 
 const enc = encodeURIComponent;
 
 function readUrl() {
   const params = new URLSearchParams(location.search);
   const status = params.get('status');
-  state.status = FILTERS.includes(status) ? status : 'open';
+  state.status = Object.hasOwn(FILTERS, status) ? status : 'open';
   state.offset = Math.max(0, Number(params.get('offset')) || 0);
   $('statusFilter').value = state.status;
 }
@@ -64,6 +78,10 @@ function badge([className, label]) {
   return node('span', { class: `badge ${className}` }, label);
 }
 
+function anomaliesText(count) {
+  return count === 1 ? '1 anomaly' : `${count} anomalies`;
+}
+
 function row(anomaly) {
   return node(
     'tr',
@@ -75,22 +93,36 @@ function row(anomaly) {
     ),
     node('td', {}, anomaly.direction === 'spike' ? 'Spike' : 'Drop'),
     node('td', { class: 'small-muted' }, fmtTs(anomaly.started_at)),
+    node(
+      'td',
+      { class: 'small-muted' },
+      anomaly.ended_at ? fmtLasted(anomaly.started_at, anomaly.ended_at) : 'Continuing',
+    ),
     node('td', { class: 'small-muted' }, fmtTs(anomaly.detected_at)),
     node('td', {}, badge(STATUS[anomaly.status])),
   );
 }
 
+// The ended anomalies listed, which a manager can dismiss together.
+function showDismissEnded() {
+  const count = state.status === 'open-ended' && manager ? state.items.length : 0;
+  $('dismissEndedForm').hidden = !count;
+  $('dismissEnded').textContent = `Dismiss these ${anomaliesText(count)}`;
+}
+
 async function load() {
-  const params = new URLSearchParams();
-  if (state.status !== 'all') params.set('status', state.status);
+  const params = new URLSearchParams(FILTERS[state.status]);
   params.set('limit', String(state.limit));
   params.set('offset', String(state.offset));
   $('meta').textContent = 'Loading';
   try {
     const data = await apiGet(`/api/v1/anomalies?${params}`);
     state.total = data.total;
+    state.items = data.items;
     const page = offsetPagerState(state);
-    $('meta').textContent = `${page.start}-${page.end} of ${page.total} · ${data.open_count} open`;
+    const ended = data.ended_count ? ` · ${data.ended_count} ended, awaiting review` : '';
+    $('meta').textContent =
+      `${page.start}-${page.end} of ${page.total} · ${data.open_count} open${ended}`;
     $('prev').disabled = state.offset <= 0;
     $('next').disabled = state.offset + state.limit >= state.total;
     $('rows').replaceChildren(
@@ -102,16 +134,44 @@ async function load() {
               {},
               node(
                 'td',
-                { colspan: '5', class: 'small-muted p-4' },
+                { colspan: '6', class: 'small-muted p-4' },
                 'No anomalies match the current filter.',
               ),
             ),
           ]),
     );
   } catch (error) {
+    state.items = [];
     toast($('status'), `Failed to load anomalies: ${errorText(error)}`, 'danger');
     $('meta').textContent = '-';
   }
+  showDismissEnded();
+}
+
+// Every ended anomaly listed is dismissed, at the version the list showed, or
+// none is: the list is loaded again either way.
+async function dismissEnded() {
+  const listed = state.items;
+  const dismissal = $('endedDismissal').value;
+  const confirmed = await confirmAction({
+    title: 'Dismiss ended anomalies',
+    message: `Dismiss the ${anomaliesText(listed.length)} listed as ${DISMISSALS[dismissal]}?`,
+    confirmLabel: 'Dismiss',
+  });
+  if (!confirmed) return;
+  try {
+    const result = await apiPost('/api/v1/anomalies/dismiss-ended', {
+      dismissal,
+      note: $('endedNote').value.trim(),
+      anomalies: listed.map((anomaly) => ({ id: anomaly.id, expected_version: anomaly.version })),
+    });
+    toast($('status'), `${anomaliesText(result.dismissed)} dismissed.`, 'success');
+    $('endedNote').value = '';
+    state.offset = 0;
+  } catch (error) {
+    toast($('status'), `Failed to dismiss the anomalies: ${errorText(error)}`, 'danger');
+  }
+  reload();
 }
 
 // --- Watches ----------------------------------------------------------------------
@@ -222,6 +282,10 @@ $('filters').addEventListener('submit', (ev) => {
   state.status = $('statusFilter').value;
   state.offset = 0;
   reload();
+});
+$('dismissEndedForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  dismissEnded();
 });
 $('prev').addEventListener('click', () => {
   state.offset = Math.max(0, state.offset - state.limit);

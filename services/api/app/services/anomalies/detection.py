@@ -97,9 +97,9 @@ OPENED = inbox.ANOMALY_OPENED
 CORRELATED = inbox.ANOMALY_CORRELATED
 
 
-# Told the ids of the anomalies just announced, opened and correlated, once
-# the transaction that recorded the announcement has committed.
-Announced = Callable[[list[str], list[str]], None]
+# Told the ids of the anomalies just announced, opened, correlated and ended,
+# once the transaction that recorded the announcement has committed.
+Announced = Callable[[list[str], list[str], list[str]], None]
 
 
 @dataclass
@@ -110,9 +110,10 @@ class _Pass:
     touched: set[uuid.UUID] = field(default_factory=set)
     opened: list[str] = field(default_factory=list)
     correlated: list[str] = field(default_factory=list)
+    ended: list[str] = field(default_factory=list)
 
 
-def _ignored(opened: list[str], correlated: list[str]) -> None:
+def _ignored(opened: list[str], correlated: list[str], ended: list[str]) -> None:
     return None
 
 
@@ -133,7 +134,7 @@ def detect(
     clock = now or utc_now_naive()
     with advisory_lock(db, _LOCK) as acquired:
         if not acquired:
-            return {"skipped": True, "opened": [], "correlated": []}
+            return {"skipped": True, "opened": [], "correlated": [], "ended": []}
         return _pass(db, _Pass(clock=clock, announced=announced))
 
 
@@ -175,6 +176,7 @@ def _pass(db: Session, run: _Pass) -> dict:
         "timed_out": timed_out,
         "opened": run.opened,
         "correlated": run.correlated,
+        "ended": run.ended,
         "removed": removed,
     }
 
@@ -185,7 +187,10 @@ def _announce(db: Session, run: _Pass) -> None:
 
     An open anomaly is announced once as it opens, and once more when it
     becomes correlated after that; one opened correlated is announced once.
-    One settled before it was announced is recorded without telling anyone.
+    Its end is announced to ``announced`` only, for the outbound webhooks, and
+    is told with its opening or correlation instead when they are announced
+    together. One settled before it was announced is recorded without telling
+    anyone, as is the end of one settled before it ended.
     """
     rows = (
         db.query(Anomaly)
@@ -193,6 +198,7 @@ def _announce(db: Session, run: _Pass) -> None:
             or_(
                 Anomaly.opened_notified_at.is_(None),
                 Anomaly.correlated & Anomaly.correlated_notified_at.is_(None),
+                Anomaly.ended_at.is_not(None) & Anomaly.ended_notified_at.is_(None),
             )
         )
         .order_by(Anomaly.detected_at, Anomaly.id)
@@ -202,25 +208,31 @@ def _announce(db: Session, run: _Pass) -> None:
     now = utc_now_naive()
     opened: list[Anomaly] = []
     correlated: list[Anomaly] = []
+    ended: list[Anomaly] = []
     for row in rows:
         if row.status != "open":
             pass
         elif row.opened_notified_at is None:
             opened.append(row)
-        else:
+        elif row.correlated and row.correlated_notified_at is None:
             correlated.append(row)
+        else:
+            ended.append(row)
         row.opened_notified_at = row.opened_notified_at or now
         if row.correlated:
             row.correlated_notified_at = row.correlated_notified_at or now
+        if row.ended_at is not None:
+            row.ended_notified_at = row.ended_notified_at or now
     people = recipients(db) if opened or correlated else []
     for kind, group in ((OPENED, opened), (CORRELATED, correlated)):
         for row in group:
             inbox.notify(db, kind=kind, subject_id=row.id, user_ids=people, actor=None)
     db.commit()
-    ids = ([str(row.id) for row in opened], [str(row.id) for row in correlated])
+    ids = tuple([str(row.id) for row in group] for group in (opened, correlated, ended))
     run.opened += ids[0]
     run.correlated += ids[1]
-    if opened or correlated:
+    run.ended += ids[2]
+    if any(ids):
         run.announced(*ids)
 
 
@@ -476,7 +488,8 @@ def _usually_together(
 def _settle_anomalies(db: Session, run: _Pass, watched: int) -> None:
     """Mark the anomalies this pass changed: ended once every member has,
     broad when they hold most watched sources, and correlated once a member
-    does not usually move with another."""
+    does not usually move with another. One that continues again after its end
+    was announced has its next end announced too."""
     for anomaly_id in sorted(run.touched):
         anomaly = db.query(Anomaly).filter(Anomaly.id == anomaly_id).one()
         members = (
@@ -486,6 +499,8 @@ def _settle_anomalies(db: Session, run: _Pass, watched: int) -> None:
         anomaly.ended_at = (
             None if any(end is None for end in ends) else max(e for e in ends if e)
         )
+        if anomaly.ended_at is None:
+            anomaly.ended_notified_at = None
         sources = {member.source for member in members}
         anomaly.broad = (
             len(sources) >= BROAD_MIN_SOURCES and len(sources) >= BROAD_SHARE * watched

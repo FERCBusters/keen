@@ -1,4 +1,5 @@
-"""Migration 0071: anomalies, source watches and their permissions."""
+"""Migrations 0071 to 0078: anomalies, source watches, their permissions and
+when they were announced."""
 
 import uuid
 
@@ -183,3 +184,32 @@ def test_a_source_can_be_muted_forever_and_a_downgrade_unmutes_it():
         assert sorted(
             conn.execute(text("SELECT source, muted_until FROM anomaly_watches")).all()
         ) == [("ci", T0), ("web", None)]
+
+
+def test_anomalies_that_had_ended_count_as_announced_ending():
+    with release("0077_mitigator_copies") as (conn, config):
+        for ended in (None, T0.replace(hour=11)):
+            conn.execute(
+                text(
+                    "INSERT INTO anomalies (id, direction, status, started_at,"
+                    " ended_at, detected_at, updated_at) VALUES"
+                    " (:id, 'drop', 'open', :t, :e, :t, :t)"
+                ),
+                {"id": uuid.uuid4(), "t": T0, "e": ended},
+            )
+        conn.commit()
+        command.upgrade(config, "0078_anomaly_ended_notice")
+        assert sorted(
+            conn.execute(
+                text("SELECT ended_at, ended_notified_at FROM anomalies")
+            ).all(),
+            key=str,
+        ) == sorted([(None, None), (T0.replace(hour=11), T0.replace(hour=11))], key=str)
+        conn.commit()
+        command.downgrade(config, "0077_mitigator_copies")
+        assert "ended_notified_at" not in _scalars(
+            conn,
+            "SELECT column_name FROM information_schema.columns"
+            " WHERE table_name = 'anomalies' AND table_schema = :s",
+            s=conn.info["schema"],
+        )

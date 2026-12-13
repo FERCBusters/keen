@@ -3,7 +3,11 @@
 An open anomaly is settled by dismissing it as a false positive or as
 expected (planned work, a known migration), with an optional note, or by
 making a story or an incident from it, which Keen creates only then, in the
-same transaction. A dismissed anomaly can be reopened and settled again; one
+same transaction. Open anomalies whose changes have all ended can be
+dismissed together, all with one dismissal and note: each is one its author
+read, at the version read, still open and still ended, or none is
+dismissed. An anomaly is never settled because its change ended: a source
+that recovers, or a burst that passes, is still for a person to review. A dismissed anomaly can be reopened and settled again; one
 made into a story can still be escalated to an incident, which gathers the
 story too. Each settlement records who made it and when, each change by a
 person is kept in the anomaly's changelog, and every change takes the
@@ -75,6 +79,19 @@ class DismissPayload(BaseModel):
     dismissal: Literal["false_positive", "expected"]
     note: str = Field("", max_length=NOTE_MAX)
     expected_version: int = Field(ge=1)
+
+
+class ListedAnomaly(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: uuid.UUID
+    expected_version: int = Field(ge=1)
+
+
+class DismissEndedPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dismissal: Literal["false_positive", "expected"]
+    note: str = Field("", max_length=NOTE_MAX)
+    anomalies: list[ListedAnomaly] = Field(min_length=1, max_length=LIST_LIMIT_MAX)
 
 
 class ReopenPayload(BaseModel):
@@ -253,14 +270,27 @@ def output(db: Session, user: User, row: Anomaly) -> dict[str, Any]:
 
 
 def list_anomalies(
-    *, user: User, db: Session, status: str = "", limit: int = 50, offset: int = 0
+    *,
+    user: User,
+    db: Session,
+    status: str = "",
+    ended: bool | None = None,
+    limit: int = 50,
+    offset: int = 0,
 ) -> dict[str, Any]:
+    """Anomalies newest first, of one status, and those whose changes have
+    all ended or those still going; ``ended_count`` counts the open anomalies
+    that have ended and await review."""
     require_read(db, user)
     query = db.query(Anomaly)
     if status:
         if status not in ANOMALY_STATUSES:
             raise DomainError(400, "Unknown status")
         query = query.filter(Anomaly.status == status)
+    if ended is not None:
+        query = query.filter(
+            Anomaly.ended_at.is_not(None) if ended else Anomaly.ended_at.is_(None)
+        )
     total = query.count()
     limit, offset = min(max(limit, 1), LIST_LIMIT_MAX), max(offset, 0)
     rows = (
@@ -276,6 +306,9 @@ def list_anomalies(
         ],
         "total": total,
         "open_count": db.query(Anomaly).filter(Anomaly.status == "open").count(),
+        "ended_count": db.query(Anomaly)
+        .filter(Anomaly.status == "open", Anomaly.ended_at.is_not(None))
+        .count(),
         "limit": limit,
         "offset": offset,
         "can_manage": can_manage(db, user),
@@ -312,11 +345,14 @@ def changelog(
     )
 
 
-def _history(db: Session, row: Anomaly) -> dict[str, Any]:
+def _history(
+    db: Session, row: Anomaly, members: list[AnomalyMember] | None = None
+) -> dict[str, Any]:
     """What the changelog keeps of an anomaly. The story and incident made
     from it are noted, never named: their titles are read with each reader's
     own access."""
-    members = members_of(db, [row.id])[row.id]
+    if members is None:
+        members = members_of(db, [row.id])[row.id]
     return {
         "title": title(row, members),
         "status": STATUS_LABELS[row.status],
@@ -346,16 +382,69 @@ def dismiss(
     row = _editable(db, user, anomaly_id, payload.expected_version)
     if row.status != "open":
         raise DomainError(409, "This anomaly has already been settled")
-    before = _history(db, row)
-    row.status = "dismissed"
-    row.dismissal = payload.dismissal
-    row.note = clean_text(payload.note, max_len=NOTE_MAX, label="note")
-    _decided(row, user)
-    record_change(
-        db, ENTITY, row.id, "updated", before, _history(db, row), user, context
-    )
+    note = clean_text(payload.note, max_len=NOTE_MAX, label="note")
+    _dismissed(db, row, payload.dismissal, note, user, context)
     db.commit()
     return output(db, user, row)
+
+
+def dismiss_ended(
+    *,
+    payload: DismissEndedPayload,
+    user: User,
+    db: Session,
+    context: ChangeContext | None = None,
+) -> dict[str, Any]:
+    """Dismiss the ended anomalies a reviewer listed, all with one dismissal
+    and note. Each must be open, ended and at the version the reviewer read,
+    or none is dismissed: a source that rejoined one, or a person who settled
+    it, changed what the reviewer saw."""
+    require_manage(db, user)
+    versions = {item.id: item.expected_version for item in payload.anomalies}
+    if len(versions) != len(payload.anomalies):
+        raise DomainError(400, "An anomaly is listed more than once")
+    note = clean_text(payload.note, max_len=NOTE_MAX, label="note")
+    rows = (
+        db.query(Anomaly)
+        .filter(Anomaly.id.in_(versions))
+        .order_by(Anomaly.id)
+        .with_for_update()
+        .all()
+    )
+    if len(rows) != len(versions):
+        raise DomainError(404, "Anomaly not found")
+    for row in rows:
+        require_version(row.version, versions[row.id], "anomaly")
+        if row.status != "open":
+            raise DomainError(409, "This anomaly has already been settled")
+        if row.ended_at is None:
+            raise DomainError(409, "This anomaly is still going")
+    members = members_of(db, list(versions))
+    for row in rows:
+        _dismissed(db, row, payload.dismissal, note, user, context, members[row.id])
+    db.commit()
+    return {"dismissed": len(rows)}
+
+
+def _dismissed(
+    db: Session,
+    row: Anomaly,
+    dismissal: str,
+    note: str,
+    user: User,
+    context: ChangeContext | None,
+    members: list[AnomalyMember] | None = None,
+) -> None:
+    """Dismiss an open anomaly as its author decided, and keep the change in
+    its changelog."""
+    before = _history(db, row, members)
+    row.status = "dismissed"
+    row.dismissal = dismissal
+    row.note = note
+    _decided(row, user)
+    record_change(
+        db, ENTITY, row.id, "updated", before, _history(db, row, members), user, context
+    )
 
 
 def reopen(

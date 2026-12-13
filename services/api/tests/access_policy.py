@@ -598,6 +598,7 @@ POLICY = {
     "GET /v1/anomalies": ANOMALY_READ,
     "GET /v1/anomalies/watches": ANOMALY_READ,
     "PUT /v1/anomalies/watches": ANOMALY_MANAGE,
+    "POST /v1/anomalies/dismiss-ended": ANOMALY_MANAGE,
     "GET /v1/anomalies/{anomaly_id}": ANOMALY_READ,
     "GET /v1/anomalies/{anomaly_id}/changelog": ANOMALY_READ,
     "POST /v1/anomalies/{anomaly_id}/dismiss": ANOMALY_MANAGE,
