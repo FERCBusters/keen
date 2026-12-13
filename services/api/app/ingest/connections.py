@@ -310,12 +310,14 @@ def environment_has_inputs(source, db):
     return any(document.get(section) for section in sections)
 
 
-def rotated(source, items):
-    """Start each run of ``source`` one connection further along than the last.
+def rotated(source, items, key=lambda c: c.id):
+    """Start each run of ``source`` one item further along than the last.
 
-    A run that its time limit ends leaves its last connections uncollected;
-    the next run starts after the previous starting point, so no connection
-    is always last. Without Valkey the order is unchanged.
+    A run that its time limit ends, or that is stopped while reading one item
+    (a worker stopped at its memory limit), leaves its last items uncollected;
+    the next run starts after the previous starting point, so no item is
+    always last. ``key`` gives each item's place in a stable order (a
+    connection's id by default). Without Valkey the order is unchanged.
     """
     if len(items) < 2:
         return items
@@ -324,7 +326,7 @@ def rotated(source, items):
     except Exception:
         return items
     # Database rows arrive in no set order, so rotate a stable one.
-    items = sorted(items, key=lambda c: c.id)
+    items = sorted(items, key=key)
     offset = turn % len(items)
     return items[offset:] + items[:offset]
 

@@ -221,7 +221,8 @@ function renderAsset(row) {
     ...[termBadge(asset.license_term)].filter(Boolean),
   );
   $('assetOwner').textContent = asset.owner_org_node?.name || '-';
-  $('assetRiskCount').textContent = Number(asset.risk_count || 0);
+  // An ISMS reader who reads no risks is not told how many name the asset.
+  $('assetRiskCount').textContent = asset.risk_count ?? '-';
   $('assetUpdated').textContent = fmtTs(asset.updated_at);
   $('assetControls').replaceChildren(...controlBadgeNodes(asset.controls, framework));
   $('assetClauses').replaceChildren(...clauseBadgeNodes(asset.clauses, framework));

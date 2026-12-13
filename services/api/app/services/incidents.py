@@ -71,6 +71,7 @@ from app.db.models import (
     User,
 )
 from app.services import outside_links, record_files, record_types
+from app.services.disclosure import Reader
 from app.services.entity_changelog import (
     list_entity_changelogs,
     record_change,
@@ -722,7 +723,12 @@ def get_incident(*, incident_id, framework: str, user: User, db: Session):
 def changelog(*, incident_id, limit: int, offset: int, user: User, db: Session):
     row = _readable(db, user, incident_id)
     return list_entity_changelogs(
-        db, entity_type=ENTITY, entity_id=row.id, limit=limit, offset=offset
+        db,
+        reader=Reader(db, user),
+        entity_type=ENTITY,
+        entity_id=row.id,
+        limit=limit,
+        offset=offset,
     )
 
 
@@ -974,6 +980,10 @@ def delete_incident(
     if not has_permission(db, user, "incident.delete"):
         raise permission_refused("incident.delete")
     row = _incident(db, row.id, lock=True)
+    # Read access is decided again under the lock: a change that took the
+    # deleter off the incident while the request waited for it has committed.
+    if not can_read(db, user, row):
+        raise DomainError(404, "Incident not found")
     require_version(row.version, expected_version, "incident")
     record_change(
         db,

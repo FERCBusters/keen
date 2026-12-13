@@ -615,15 +615,9 @@ def test_related_registers_are_matched_and_drafts_avoid_duplicates(
             "reason": "A regulator may act.",
         }
     ]
-    assert result["draft_risk"]["mitigator_context"]["affected_suggestions"] == [
-        {
-            "kind": item["kind"],
-            "id": item["id"],
-            "label": item["label"],
-            "matched_terms": item["matched_terms"],
-        }
-        for item in affected
-    ]
+    # The suggestions reach the person running the Mitigator; the draft keeps
+    # no copy of them, since every reader of the risk sees its context.
+    assert "affected_suggestions" not in result["draft_risk"]["mitigator_context"]
     assert set(result["existing_matches"]) == {"cia_risks", "pestle_items"}
 
     cia = result["existing_matches"]["cia_risks"]
@@ -633,7 +627,9 @@ def test_related_registers_are_matched_and_drafts_avoid_duplicates(
 
     note = result["draft_risk"]["note"]
     assert "Detected PESTLE(E) types: Legal" in note
-    assert "Possibly affected: Customer database, Information Commissioner" in note
+    # Nor does the note it drafts: the chosen records become affected links.
+    assert "Customer database" not in note
+    assert "Information Commissioner" not in note
 
 
 def test_related_registers_are_read_with_a_bounded_number_of_statements(

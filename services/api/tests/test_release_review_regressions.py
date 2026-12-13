@@ -88,7 +88,7 @@ def test_non_ascii_webhook_secret_is_rejected_without_server_error(monkeypatch):
     monkeypatch.setattr(
         webhooks,
         "load_webhook_policies",
-        lambda _path: {
+        lambda _path, db=None: {
             "providers": {
                 "demo": {
                     "secret_header": "X-Webhook-Secret",

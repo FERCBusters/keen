@@ -50,7 +50,11 @@ def _skipped_activity(key):
 
 
 def test_the_scheduled_activity_read_covers_every_provider(worker_db):
-    assert tasks.cloud_activity_task() == [_skipped_activity(key) for key in KEYS]
+    # Each run starts one provider further along, so only the set is fixed.
+    read = tasks.cloud_activity_task()
+    assert sorted(read, key=lambda result: KEYS.index(result["provider"])) == [
+        _skipped_activity(key) for key in KEYS
+    ]
 
 
 def test_a_requested_activity_read_reads_only_the_named_provider(worker_db):

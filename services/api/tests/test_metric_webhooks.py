@@ -737,6 +737,7 @@ def test_a_measures_history_records_the_measure_not_what_was_submitted(
     assert target.after_state["latest_entry"]["threshold_status"] == "outside"
     # What a history read leaves unloaded, row by row.
     from app.services import entity_changelog
+    from app.services.disclosure import EVERYTHING
 
     unloaded = []
     shown = entity_changelog.changelog_item_out
@@ -748,7 +749,10 @@ def test_a_measures_history_records_the_measure_not_what_was_submitted(
     monkeypatch.setattr(entity_changelog, "changelog_item_out", item)
     metrics.db.expunge_all()
     page = entity_changelog.list_entity_changelogs(
-        metrics.db, entity_type="isms_effectiveness_measure", entity_id=measure.id
+        metrics.db,
+        reader=EVERYTHING,
+        entity_type="isms_effectiveness_measure",
+        entity_id=measure.id,
     )
     assert page["total"] == 3 and len(unloaded) == 3
     assert all({"before_state", "after_state"} <= names for names in unloaded)

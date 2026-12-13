@@ -19,6 +19,7 @@ from app.db.models import (
     ControlItem,
     Event,
     FrameworkClause,
+    User,
 )
 from app.security.diary_visibility import (
     DIARY_SOURCE,
@@ -28,6 +29,7 @@ from app.security.diary_visibility import (
 )
 from app.services.control_owners import owners_of
 from app.services.control_refs import control_summary
+from app.services.disclosure import Reader
 from app.services.entity_changelog import list_entity_changelogs
 from app.services.event_filters import event_predicates, parse_event_filters
 
@@ -101,7 +103,7 @@ def get_control(*, control_id: str, db: Session):
 
 
 def control_changelog(
-    *, control_id: str, limit: int = 50, offset: int = 0, db: Session
+    *, control_id: str, limit: int = 50, offset: int = 0, user: User, db: Session
 ):
     cid = _try_uuid(control_id)
     if not cid:
@@ -110,7 +112,12 @@ def control_changelog(
     if not exists:
         raise DomainError(status_code=404, detail="Control not found")
     return list_entity_changelogs(
-        db, entity_type="control", entity_id=cid, limit=limit, offset=offset
+        db,
+        reader=Reader(db, user),
+        entity_type="control",
+        entity_id=cid,
+        limit=limit,
+        offset=offset,
     )
 
 

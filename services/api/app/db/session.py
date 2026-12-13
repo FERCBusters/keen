@@ -7,7 +7,8 @@ from mosp.core import task_deadline
 from mosp.core.datetime_utils import utc_now_naive
 from mosp.db.engine import application_engine
 from sqlalchemy import DateTime, Engine, bindparam, event, text
-from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, ORMExecuteState, Session, sessionmaker
+from sqlalchemy.sql.selectable import GenerativeSelect
 
 from app.core.config import settings
 
@@ -40,6 +41,31 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _locked_rows_are_read_afresh(state: ORMExecuteState) -> None:
+    """A row read under a lock holds the values the lock protects.
+
+    A session keeps each row it has read and, by default, answers a later
+    read of that row with the values it already holds. A request that reads a
+    record to check access and then locks it to change it would otherwise
+    check its version under the lock against the value read before it, which
+    another transaction may have changed and committed meanwhile. A locking
+    read therefore refreshes the rows it returns. The session's own changes to
+    rows of the classes it locks are flushed first, so the refresh keeps them.
+    """
+    statement = state.statement
+    if (
+        not isinstance(statement, GenerativeSelect)
+        # Set by with_for_update() and Session.get(with_for_update=...).
+        or statement._for_update_arg is None
+    ):
+        return
+    classes = tuple(mapper.class_ for mapper in state.all_mappers)
+    if any(isinstance(row, classes) for row in state.session.dirty):
+        state.session.flush()
+    state.update_execution_options(populate_existing=True)
 
 
 @event.listens_for(Session, "after_begin")

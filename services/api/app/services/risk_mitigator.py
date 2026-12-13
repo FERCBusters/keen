@@ -36,6 +36,44 @@ from app.services.pestle import PESTLE_TYPES
 _TOKEN_RE = scan_pattern(r"[a-z0-9][a-z0-9+._/-]*", re.I)
 RISK_TYPES = {"Confidentiality", "Integrity", "Availability"}
 
+# What a risk keeps of the questionnaire that drafted it, or of the Risk Ledger
+# record it was imported from: the answers and the catalogue's suggestions.
+# Every reader of the risk sees it, owners without ISMS read access included,
+# so it holds no copy of another record: the people, vendors and assets the
+# risk affects are its affected links, which only their readers see.
+MITIGATOR_CONTEXT_FIELDS = frozenset(
+    {
+        "source",
+        "issue",
+        "asset_name",
+        "category_id",
+        "category_name",
+        "subcategory_id",
+        "subcategory_name",
+        "risk_types",
+        "risk_weights",
+        "impact_flags",
+        "signals",
+        "suggested_controls",
+        "selected_control_ids",
+        "pestle_hits",
+        "riskledger",
+    }
+)
+
+
+def kept_mitigator_context(context: Any) -> dict[str, Any]:
+    """The fields of a risk's Mitigator context that it keeps and shows.
+
+    A save keeps only these, and a risk saved before the Mitigator stopped
+    storing its suggestions of affected records shows only these.
+    """
+    if not isinstance(context, dict):
+        return {}
+    return {
+        key: value for key, value in context.items() if key in MITIGATOR_CONTEXT_FIELDS
+    }
+
 
 def _default_rules_path() -> str:
     """Return the root-level config path used by Docker Compose deployments."""
@@ -971,11 +1009,6 @@ def analyse_risk_mitigation(
             "Detected PESTLE(E) types: "
             + ", ".join(hit.get("type") or "" for hit in pestle_hits[:4])
         )
-    if affected_suggestions:
-        note_lines.append(
-            "Possibly affected: "
-            + ", ".join(item["label"] for item in affected_suggestions[:6])
-        )
     if active_flags:
         note_lines.append("Selected impacts: " + ", ".join(sorted(active_flags)))
     if recommended_refs:
@@ -1022,15 +1055,6 @@ def analyse_risk_mitigation(
             for s in suggestions
         ],
         "pestle_hits": pestle_hits,
-        "affected_suggestions": [
-            {
-                "kind": x["kind"],
-                "id": x["id"],
-                "label": x["label"],
-                "matched_terms": x["matched_terms"],
-            }
-            for x in affected_suggestions
-        ],
     }
 
     draft_risk = {

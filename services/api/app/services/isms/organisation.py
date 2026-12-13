@@ -11,6 +11,7 @@ from mosp.services.text import clean_text
 from sqlalchemy.orm import Session
 
 from app.db.models import IsmsOrgNode, IsmsOrgNodeUser, QuizAudience, Risk, User
+from app.services.disclosure import EVERYTHING, Reader
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 
@@ -98,11 +99,11 @@ def create_org_node(
     db.flush()
     _replace_org_node_users(db, row, payload.user_ids or [], payload.relationship_type)
     _apply_links(db, "org_node", row.id, fw, payload, user)
-    after = _entity_out(db, "org_node", row, fw)
+    after = _entity_out(db, "org_node", row, fw, reader=EVERYTHING)
     record_change(db, "org_node", row.id, "created", None, after, user, context)
     db.commit()
     db.refresh(row)
-    return _entity_out(db, "org_node", row, fw)
+    return _entity_out(db, "org_node", row, fw, reader=Reader(db, user))
 
 
 def list_org_nodes(*, framework: str, user: User, db: Session):
@@ -112,9 +113,10 @@ def list_org_nodes(*, framework: str, user: User, db: Session):
         .order_by(IsmsOrgNode.sort_order.asc(), IsmsOrgNode.name.asc())
         .all()
     )
+    reader = Reader(db, user)
     return {
         "framework": fw,
-        "items": [_entity_out(db, "org_node", r, fw) for r in rows],
+        "items": [_entity_out(db, "org_node", r, fw, reader=reader) for r in rows],
     }
 
 
@@ -129,7 +131,7 @@ def update_org_node(
 ):
     fw = framework_parameter(framework)
     row = _by_id_or_404(db, IsmsOrgNode, node_id, "Organisation chart node")
-    before = _entity_out(db, "org_node", row, fw)
+    before = _entity_out(db, "org_node", row, fw, reader=EVERYTHING)
     fields = set(payload.model_fields_set or set())
     if "parent_id" in fields:
         validate_parent(db, IsmsOrgNode, payload.parent_id, row.id)
@@ -171,11 +173,11 @@ def update_org_node(
             db, row, payload.user_ids or [], payload.relationship_type
         )
     _apply_links(db, "org_node", row.id, fw, payload, user)
-    after = _entity_out(db, "org_node", row, fw)
+    after = _entity_out(db, "org_node", row, fw, reader=EVERYTHING)
     record_change(db, "org_node", row.id, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
-    return _entity_out(db, "org_node", row, fw)
+    return _entity_out(db, "org_node", row, fw, reader=Reader(db, user))
 
 
 def delete_org_node(
@@ -185,7 +187,7 @@ def delete_org_node(
     row = _by_id_or_404(db, IsmsOrgNode, node_id, "Organisation chart node")
     _require_risk_authority_for_owner_role(db, user, row, "delete")
     require_quiz_authority_for_audience_roles(db, user, [row.id], "delete")
-    before = _entity_out(db, "org_node", row, fw)
+    before = _entity_out(db, "org_node", row, fw, reader=EVERYTHING)
     record_change(db, "org_node", row.id, "deleted", before, None, user, context)
     _delete_entity_links(db, "org_node", row.id, fw)
     db.delete(row)

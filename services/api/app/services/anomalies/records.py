@@ -48,6 +48,7 @@ from app.db.models import (
 )
 from app.services import incidents, stories
 from app.services.anomalies.access import can_manage, require_manage, require_read
+from app.services.disclosure import Reader
 from app.services.entity_changelog import list_entity_changelogs, record_change
 
 NOTE_MAX = 2000
@@ -302,7 +303,12 @@ def changelog(
     require_read(db, user)
     row = _anomaly(db, anomaly_id)
     return list_entity_changelogs(
-        db, entity_type=ENTITY, entity_id=row.id, limit=limit, offset=offset
+        db,
+        reader=Reader(db, user),
+        entity_type=ENTITY,
+        entity_id=row.id,
+        limit=limit,
+        offset=offset,
     )
 
 

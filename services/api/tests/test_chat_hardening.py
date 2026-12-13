@@ -409,10 +409,12 @@ def _seed_risk_and_item(mcp):
 
 def test_affected_lists_need_the_reader_to_say_whether_it_may_read_them():
     from app.services.affected import affected_list
+    from app.services.disclosure import Reader
 
     with pytest.raises(TypeError):
         affected_list([])  # type: ignore[call-arg]
-    assert affected_list([], readable=False) == []
+    # An account that reads none of the ISMS registers is shown no record.
+    assert affected_list([object()], reader=Reader(None, None)) == []
 
 
 # Unused names keep imports used by fixtures and helpers above.

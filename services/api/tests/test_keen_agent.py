@@ -388,7 +388,7 @@ def test_webhook_artifact_metadata_excludes_all_credential_headers(monkeypatch):
     monkeypatch.setattr(
         webhooks,
         "load_webhook_policies",
-        lambda *a: {"providers": {"test": {"secret_header": "User-Agent"}}},
+        lambda *a, **k: {"providers": {"test": {"secret_header": "User-Agent"}}},
     )
     monkeypatch.setattr(webhooks, "_check_replay_protection", lambda *a: False)
     captured = {}

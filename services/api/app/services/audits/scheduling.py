@@ -29,6 +29,7 @@ from app.services.audits.validation import (
     clean_audit_type,
     validate_dates,
 )
+from app.services.disclosure import Reader
 from app.services.frameworks import framework_parameter
 from app.services.schedules import (
     FUZZY_MONTH_DATE_RULES,
@@ -44,11 +45,15 @@ from app.services.schedules import (
 
 
 def schedule_summary(
-    db: Session, a: Audit, authors: dict[uuid.UUID, str] | None = None
+    db: Session,
+    a: Audit,
+    authors: dict[uuid.UUID, str] | None = None,
+    *,
+    reader: Reader,
 ) -> dict[str, Any]:
     item = audit_summary(db, a, authors)
     item["attendees"] = [
-        attendee_dict(x)
+        attendee_dict(x, reader=reader)
         for x in db.query(AuditAttendee)
         .filter(AuditAttendee.audit_id == a.id)
         .order_by(AuditAttendee.name.asc())
@@ -136,7 +141,8 @@ def list_scheduled_audits(
     if window_end < window_start:
         raise DomainError(status_code=400, detail="end cannot be before start")
 
-    items = [schedule_summary(db, x, authors) for x in rows]
+    reader = Reader(db, user)
+    items = [schedule_summary(db, x, authors, reader=reader) for x in rows]
     occurrences: list[dict[str, Any]] = []
     for template in rows:
         occurrences.extend(
@@ -206,7 +212,7 @@ def create_scheduled_audit(*, payload: ScheduledAuditPayload, db: Session, user:
     replace_template_attendees(db, audit=a, attendees=payload.attendees)
     db.commit()
     db.refresh(a)
-    return schedule_summary(db, a, {user.id: user.username})
+    return schedule_summary(db, a, {user.id: user.username}, reader=Reader(db, user))
 
 
 def update_scheduled_audit(
@@ -264,7 +270,10 @@ def update_scheduled_audit(
     db.commit()
     db.refresh(a)
     return schedule_summary(
-        db, a, usernames(db, [a.created_by_user_id] if a.created_by_user_id else [])
+        db,
+        a,
+        usernames(db, [a.created_by_user_id] if a.created_by_user_id else []),
+        reader=Reader(db, user),
     )
 
 

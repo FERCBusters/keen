@@ -257,7 +257,7 @@ def hook(keen, monkeypatch):  # noqa: F811 - fixture imported above
     monkeypatch.setattr(
         webhooks,
         "load_webhook_policies",
-        lambda path: {
+        lambda path, db=None: {
             "providers": {
                 "monitor": {
                     "secret_header": "X-Monitor-Secret",

@@ -48,6 +48,7 @@ from app.services.audits.validation import (
     clean_status,
     date_overlaps,
 )
+from app.services.disclosure import Reader
 from app.services.event_payloads import without_payloads
 from app.services.frameworks import framework_parameter
 from app.services.isms.access import can_read_isms
@@ -98,11 +99,14 @@ def list_my_attendee_audits(*, limit: int, offset: int, db: Session, user: User)
         attendee_by_audit.setdefault(attendee.audit_id, attendee)
 
     items = []
+    reader = Reader(db, user)
     for audit in rows:
         item = audit_summary(db, audit, authors)
         my_attendee = attendee_by_audit.get(audit.id)
         item["my_attendee"] = (
-            attendee_dict(my_attendee) if my_attendee is not None else None
+            attendee_dict(my_attendee, reader=reader)
+            if my_attendee is not None
+            else None
         )
         items.append(item)
 
@@ -549,6 +553,7 @@ def get_audit(*, audit_id: str, db: Session, user: User):
     out["scoped_swot"] = swot_scope_items(db, a.id)
     out["scoped_documents"] = [document_out(d) for d in scoped_documents]
     out["evidence"] = [evidence_dict(db, x, authors) for x in evidence]
-    out["attendees"] = [attendee_dict(x) for x in attendees]
+    reader = Reader(db, user)
+    out["attendees"] = [attendee_dict(x, reader=reader) for x in attendees]
     out["findings"] = [finding_dict(x, authors) for x in findings]
     return out

@@ -76,6 +76,7 @@ from app.services.control_evidence_stats import (
     rebuild_framework_event_stats,
 )
 from app.services.control_refs import control_by_ref
+from app.services.disclosure import Reader
 from app.services.entity_changelog import (
     affected_clause_ids_for_control,
     affected_control_ids_for_clause,
@@ -1195,6 +1196,7 @@ def admin_entity_changelog(
             raise DomainError(status_code=400, detail="entity_id must be a UUID")
     return list_entity_changelogs(
         db,
+        reader=Reader(db, user),
         entity_type=entity_type,
         entity_id=eid,
         username=username,

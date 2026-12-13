@@ -870,6 +870,7 @@ def test_serializers_tolerate_missing_rows_and_refuse_unknown_entity_types():
     # Optional relations serialise to an empty value, and the entity dispatcher
     # refuses a type it does not know.
     from app.services.control_refs import control_summary
+    from app.services.disclosure import EVERYTHING
     from app.services.isms import serializers
     from mosp.services.errors import DomainError
 
@@ -880,7 +881,7 @@ def test_serializers_tolerate_missing_rows_and_refuse_unknown_entity_types():
     assert serializers._metric_entry_value_display(None) == ""
     assert serializers._metric_entry_out(None) is None
     with pytest.raises(DomainError, match="^Unknown ISMS entity type$") as refused:
-        serializers._entity_out(None, "widget", object(), "A")
+        serializers._entity_out(None, "widget", object(), "A", reader=EVERYTHING)
     assert refused.value.status_code == 400
 
 

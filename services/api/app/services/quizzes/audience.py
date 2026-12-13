@@ -17,7 +17,7 @@ from typing import Any
 
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
-from mosp.services.mailer import smtp_configured, user_email
+from mosp.services.mailer import smtp_configured
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -245,6 +245,7 @@ def _account(person: IsmsPerson) -> str:
 
 
 def audience_out(db: Session, quiz: Quiz) -> dict[str, Any]:
+    """Who a quiz is assigned to, named as the assignee picker names them."""
     entries = list(quiz.audience)
     node_ids = [entry.org_node_id for entry in entries if entry.org_node_id]
     holders = _role_holder_counts(db, node_ids)
@@ -262,7 +263,6 @@ def audience_out(db: Session, quiz: Quiz) -> dict[str, Any]:
             {
                 "id": str(person.id),
                 "name": person.name,
-                "email": person.email or "",
                 "can_sit": _sits(person),
                 "username": _account(person),
             }
@@ -284,7 +284,13 @@ def audience_size(db: Session, quiz: Quiz) -> int:
 
 
 def assignees(*, db: Session, user: User) -> dict[str, Any]:
-    """The people, accounts and roles a quiz can be assigned to."""
+    """The people, accounts and roles a quiz can be assigned to.
+
+    A quiz manager picks each by name: a person with their role and account,
+    an account by username, a role by name. Email addresses and positions are
+    left out: the picker needs none of them, and a People record's are ISMS
+    register data, kept for its readers.
+    """
     require_manage(db, user)
     people = db.query(IsmsPerson).order_by(func.lower(IsmsPerson.name)).all()
     linked = {person.user_id for person in people if person.user_id}
@@ -301,8 +307,6 @@ def assignees(*, db: Session, user: User) -> dict[str, Any]:
             {
                 "id": str(person.id),
                 "name": person.name,
-                "email": person.email or "",
-                "position": person.position or "",
                 "role": person.org_node.name if person.org_node else "",
                 "can_sit": _sits(person),
                 "username": _account(person),
@@ -314,7 +318,6 @@ def assignees(*, db: Session, user: User) -> dict[str, Any]:
             {
                 "id": str(account.id),
                 "username": account.username,
-                "email": user_email(account) or "",
             }
             for account in accounts
             if account.id not in linked

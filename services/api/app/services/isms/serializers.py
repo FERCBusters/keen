@@ -39,6 +39,7 @@ from app.db.models import (
 )
 from app.services import record_types
 from app.services.control_refs import control_reference
+from app.services.disclosure import EVERYTHING, Reader, plan, shown
 from app.services.outside_links import links_of
 from app.services.schedules import today_for_schedule
 
@@ -153,6 +154,39 @@ def _attach_links(
         out["control_count"] = len(out["controls"])
         out["clause_count"] = len(out["clauses"])
     return out
+
+
+# Every field of an objective's answer. Its owner and the accounts resourcing
+# it read it on their own account page without ISMS read access; it names
+# accounts and catalogue references, and no other register's records.
+OBJECTIVE_PLAN = plan(
+    "objective",
+    kind="objective",
+    own=(
+        "id",
+        "requirement",
+        "goal",
+        "metric",
+        "completion_method",
+        "resource_requirements_text",
+        "resource_users",
+        "resource_user_ids",
+        "owner",
+        "owner_user_id",
+        "start_date",
+        "completion_target_date",
+        "evaluation_method",
+        "status",
+        "created_at",
+        "updated_at",
+        "display",
+        "controls",
+        "clauses",
+        "control_count",
+        "clause_count",
+    ),
+    carries={},
+)
 
 
 def _objective_out(
@@ -281,11 +315,110 @@ def _location_out(row: IsmsAssetLocation, asset_count: int) -> dict[str, Any]:
     }
 
 
+def _without_licence_reasons(reasons: list[dict[str, str]]) -> list[dict[str, str]]:
+    """An asset's reasons for attention without its licence's term."""
+    return [reason for reason in reasons if reason["kind"] != "license"]
+
+
+_ASSET_OWN = (
+    "id",
+    "asset",
+    "name",
+    "category",
+    "category_id",
+    "category_name",
+    "subcategory",
+    "subcategory_id",
+    "subcategory_name",
+    "owner_org_node",
+    "owner_org_node_id",
+    "description",
+    "status",
+    "status_label",
+    "manufacturer",
+    "model",
+    "era",
+    "location",
+    "location_id",
+    "purchased_from",
+    "purchase_date",
+    "purchase_reference",
+    "purchase_cost",
+    "purchase_currency",
+    "warranty_expires_on",
+    "warranty",
+    "quantity",
+    "low_stock_threshold",
+    "stock",
+    "created_at",
+    "updated_at",
+    "display",
+    "controls",
+    "clauses",
+    "control_count",
+    "clause_count",
+    # An asset's own page: its outside links and its files.
+    "links",
+    "attachments",
+    # My assets: whether the account's role owns it.
+    "is_owner",
+)
+_ASSET_CARRIES = {
+    "vendor": ("vendor",),
+    "vendor_id": ("vendor",),
+    "license": ("license",),
+    "license_id": ("license",),
+    "license_name": ("license",),
+    "license_entity": ("license",),
+    "risk_count": ("risk",),
+    "assignments": ("person",),
+}
+# Every field of an asset's answer. Its owning role reads it on My assets
+# without ISMS read access, so its vendor, licence and the people it is
+# assigned to (ISMS register records) and how many risks name it are kept for
+# their readers; that role is told of its stock all the same.
+ASSET_PLAN = plan(
+    "asset",
+    kind="asset",
+    own=_ASSET_OWN,
+    carries={
+        **_ASSET_CARRIES,
+        "license_term": ("license",),
+        "attention": ("license",),
+    },
+    reduced={"attention": _without_licence_reasons},
+)
+# The entries that record a file added to or removed from an asset, by name.
+ASSET_FILE_CHANGES = ("attachments", "attachment")
+# An asset's history names its licence, vendor and people as they were, and
+# its risk count, which ISMS readers who read no risks are not given.
+ASSET_HISTORY = plan(
+    "asset history",
+    kind="asset",
+    history_of="asset",
+    own=(
+        *(
+            key
+            for key in _ASSET_OWN
+            if key not in ("status_label", "warranty", "stock", "is_owner")
+        ),
+        "attachment",
+    ),
+    carries={
+        **_ASSET_CARRIES,
+        # The role that held an asset's register entry before owning roles.
+        "register_held_by_org_node": ("org_node",),
+        "register_held_by_org_node_id": ("org_node",),
+    },
+)
+
+
 def _asset_out(
     db: Session,
     row: RiskAsset,
     framework: str,
     *,
+    reader: Reader,
     include_links: bool = True,
     assigned: int | None = None,
 ) -> dict[str, Any]:
@@ -353,7 +486,11 @@ def _asset_out(
         "updated_at": iso_or_none(row.updated_at),
         "display": row.name,
     }
-    return _attach_links(db, out, "asset", row.id, framework, include_links)
+    return shown(
+        ASSET_PLAN,
+        _attach_links(db, out, "asset", row.id, framework, include_links),
+        reader,
+    )
 
 
 def asset_assignments(db: Session, asset_id: uuid.UUID) -> list[dict[str, Any]]:
@@ -432,7 +569,7 @@ def _asset_history(db: Session, row: RiskAsset, framework: str) -> dict[str, Any
     """An asset as its changelog records it: its own fields, its licence,
     owner, location and vendor by name, its people with their units, and its
     links' addresses."""
-    out = _asset_out(db, row, framework)
+    out = _asset_out(db, row, framework, reader=EVERYTHING)
     for derived in _ASSET_DERIVED:
         del out[derived]
     out["license_entity"] = _named(out["license_entity"])
@@ -630,8 +767,82 @@ def _effectiveness_measure_out(
     return out
 
 
+def _register_emails_left_out(people: list[dict[str, Any] | None]) -> list[Any]:
+    """A meeting's attendees, or apologies, without the email addresses their
+    People records hold. Every address a People entry shows came from its
+    record, including the copy a meeting keeps of a record since deleted;
+    entries for accounts are not People records and keep theirs."""
+    return [
+        {**person, "email": None} if person and "person_id" in person else person
+        for person in people
+    ]
+
+
+def _documents_by_title(links: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A meeting's links with each linked document by title, without its
+    content."""
+    return [
+        {
+            **link,
+            "document": link["document"]
+            and {
+                "id": link["document"]["id"],
+                "title": link["document"]["title"],
+                "display": link["document"]["display"],
+            },
+        }
+        for link in links
+    ]
+
+
+# Every field of a meeting's answer. Someone recorded on a meeting reads it
+# without ISMS read access: the documents it links by title, and its People
+# records by name, without the addresses ISMS managers keep for them.
+MEETING_PLAN = plan(
+    "meeting",
+    kind="meeting",
+    own=(
+        "id",
+        "title",
+        "date",
+        "start_time",
+        "end_time",
+        "attendee_user_ids",
+        "apology_user_ids",
+        "agenda_minutes_notes",
+        "created_at",
+        "updated_at",
+        "display",
+        "controls",
+        "clauses",
+        "control_count",
+        "clause_count",
+        # My meetings: how the account is recorded on it.
+        "my_attendance_types",
+        "my_attendance_label",
+    ),
+    carries={
+        "attendees": ("person",),
+        "apologies": ("person",),
+        "attendee_person_ids": ("person",),
+        "apology_person_ids": ("person",),
+        "links": ("document",),
+    },
+    reduced={
+        "attendees": _register_emails_left_out,
+        "apologies": _register_emails_left_out,
+        "links": _documents_by_title,
+    },
+)
+
+
 def _meeting_out(
-    db: Session, row: IsmsMeeting, framework: str, *, include_links: bool = True
+    db: Session,
+    row: IsmsMeeting,
+    framework: str,
+    *,
+    reader: Reader,
+    include_links: bool = True,
 ) -> dict[str, Any]:
     attendees: list[dict[str, Any] | None] = []
     apologies: list[dict[str, Any] | None] = []
@@ -693,7 +904,11 @@ def _meeting_out(
         "updated_at": iso_or_none(row.updated_at),
         "display": row.title,
     }
-    return _attach_links(db, out, "meeting", row.id, framework, include_links)
+    return shown(
+        MEETING_PLAN,
+        _attach_links(db, out, "meeting", row.id, framework, include_links),
+        reader,
+    )
 
 
 def _document_summary(row: IsmsDocument) -> dict[str, Any] | None:
@@ -702,26 +917,13 @@ def _document_summary(row: IsmsDocument) -> dict[str, Any] | None:
     return reference(row, "title", "document_type", display="title")
 
 
-def meeting_for_attendee(out: dict[str, Any]) -> dict[str, Any]:
-    """A meeting as someone on it reads it without ISMS access: linked
-    documents by title, without their content."""
-    for link in out.get("links") or []:
-        document = link.get("document")
-        if document:
-            link["document"] = {
-                "id": document["id"],
-                "title": document["title"],
-                "display": document["display"],
-            }
-    return out
-
-
 def _entity_out(
     db: Session,
     entity_type: str,
     row: Any,
     framework: str,
     *,
+    reader: Reader,
     include_links: bool = True,
 ) -> dict[str, Any]:
     if entity_type == "swot":
@@ -743,11 +945,15 @@ def _entity_out(
         out["display"] = row.name
         return _attach_links(db, out, "org_node", row.id, framework, include_links)
     if entity_type == "asset":
-        return _asset_out(db, row, framework, include_links=include_links)
+        return _asset_out(
+            db, row, framework, reader=reader, include_links=include_links
+        )
     if entity_type == "effectiveness_measure":
         return _effectiveness_measure_out(
             db, row, framework, include_links=include_links
         )
     if entity_type == "meeting":
-        return _meeting_out(db, row, framework, include_links=include_links)
+        return _meeting_out(
+            db, row, framework, reader=reader, include_links=include_links
+        )
     raise DomainError(status_code=400, detail="Unknown ISMS entity type")

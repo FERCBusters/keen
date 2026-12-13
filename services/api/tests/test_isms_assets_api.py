@@ -245,7 +245,8 @@ def test_an_asset_records_its_place_licence_and_owner(reg):
         "license": "Enterprise seat",
         "owner_org_node_id": owner,
         "description": "Salaries",
-        "risk_count": 0,
+        # An ISMS manager who reads no risks is not told how many name it.
+        "risk_count": None,
     }
     assert created["owner_org_node"]["name"] == "Database owner"
     assert reg.call(reg.reader, "GET", f"assets/{created['id']}") == created
@@ -553,7 +554,10 @@ def test_an_asset_with_risks_cannot_be_deleted(reg):
     assert refused["detail"] == "Cannot delete an asset referenced by risks"
     assert deleted == {"ok": True}
     assert names(reg.call(reg.reader, "GET", "assets")["items"]) == ["Payroll database"]
-    assert reg.call(reg.reader, "GET", f"assets/{held['id']}")["risk_count"] == 1
+    # How many risks name an asset is shown to risk readers only.
+    assert reg.call(reg.reader, "GET", f"assets/{held['id']}")["risk_count"] is None
+    risks = reg.keen.client(reg.keen.user("isms.read", "risk.read"))
+    assert reg.call(risks, "GET", f"assets/{held['id']}")["risk_count"] == 1
     missing = reg.call(reg.reader, "GET", f"assets/{free['id']}", 404)
     assert missing["detail"] == "Asset not found"
 

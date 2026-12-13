@@ -696,6 +696,7 @@ def test_evidence_spans_sources_and_covers_annex_a(seeded):
 
 def test_stories_show_linked_records_on_a_timeline_and_flow(seeded):
     from app.services import stories
+    from app.services.disclosure import EVERYTHING
     from app.services.entity_changelog import list_entity_changelogs
 
     db, _ = seeded
@@ -728,7 +729,12 @@ def test_stories_show_linked_records_on_a_timeline_and_flow(seeded):
             .count()
         )
         history = list_entity_changelogs(
-            db, entity_type="story", entity_id=row["id"], limit=10, offset=0
+            db,
+            reader=EVERYTHING,
+            entity_type="story",
+            entity_id=row["id"],
+            limit=10,
+            offset=0,
         )
         assert [entry["action"] for entry in history["items"]] == ["created"]
     assert comments >= 1
