@@ -100,9 +100,10 @@ Design notes: [docs/security/authorisation.md](docs/security/authorisation.md).
 
 ### Accepted risks
 
-- An audit's readers see what was sampled into it (a sampled event's summary fields, each sample's title and supported controls) and its scoped documents and SWOT items, without read access to those records. Sampling is a deliberate disclosure by whoever samples, who must be able to read what they sample.
+- An audit's readers see what was sampled into it (a sampled event's summary fields; each sample's title, its subtitle, a short line such as a risk's threat or a story's summary, and its supported controls) and its scoped documents and SWOT items, without read access to those records. Sampling is a deliberate disclosure by whoever samples, who must be able to read what they sample.
 - A risk's own asset, the one it is recorded against, with its category, and the account or role that owns the risk are part of the risk: everyone who reads the risk sees them, its owners and MCP connections included.
 - The people recorded on a meeting read the names of the People records on it and the titles of the documents it links, without ISMS read access. An audit's readers, its attendees included, see who attended it, a People record by name.
+- The members of an organisation role see the names of the roles above it, their place in the organisation chart, without ISMS read access.
 - A quiz keeps its rounds' averages in an effectiveness measure named after it, so ISMS readers see the titles of quizzes. Quiz managers assign People records and roles by name.
 - An incident's change history counts its events, stories and related records, so the people named on it learn how many there are, including those its page leaves out or shows as unavailable to them; it never names or titles them.
 - Evidence statistics (totals, controls with evidence, per-control counts and dates) can count diary entries a reader cannot open. An `events.read` holder can therefore infer that a record was linked to a control, and roughly when.

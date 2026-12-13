@@ -77,6 +77,7 @@ LABELS = {
     "document": "document",
     "swot": "swot",
     "role": "org_node",
+    "parent_role": "org_node",
     "access_control_matrix": "access_control_matrix",
     "effectiveness_measure": "effectiveness_measure",
     "effectiveness_metric": "effectiveness_metric",
@@ -143,6 +144,22 @@ NOT_SEEDED = {
     ),
     "quiz_round": "a quiz's round names no record but its quiz",
 }
+# The records sampled into the audit, by the entity type a sample stores.
+SAMPLED = {
+    "risk": "risk",
+    "pestle_item": "pestle_item",
+    "story": "story",
+    "swot": "isms_swot",
+    "objective": "isms_objective",
+    "document": "isms_document",
+    "role": "isms_org_node",
+    "asset": "isms_asset",
+    "access_control_matrix": "isms_access_control_matrix",
+    "meeting": "isms_meeting",
+    "legal_item": "isms_legal_item",
+    "effectiveness_measure": "isms_effectiveness_measure",
+    "effectiveness_metric": "isms_effectiveness_metric",
+}
 # The read scopes a connection can hold.
 READ_SCOPES = sorted(
     {
@@ -164,7 +181,37 @@ class Disclosure:
 _MEETING_ROUTES = ("GET /v1/isms/meetings/{meeting_id}", "GET /v1/me/isms-meetings")
 _AUDIT_ROUTES = ("GET /v1/audits/{audit_id}", "GET /v1/audits/{audit_id}/scope-map")
 _AUDIT_ATTENDEES = ("GET /v1/audits/{audit_id}",)
+# What a sample shows of the record sampled, by label: its title and its
+# subtitle, a short line such as a risk's threat or a story's summary
+# (app/services/audits/samples.py), with the parts of other records they
+# name: the asset a risk is recorded against, an asset's category, an access
+# control entry's service and the measure a metric belongs to.
+SAMPLE_SHOWS = {
+    "risk": ("B",),
+    "risk_asset": ("T",),
+    "pestle_item": ("T",),
+    "story": ("T", "B"),
+    "swot": ("T", "B"),
+    "objective": ("T", "B"),
+    "document": ("T",),
+    "role": ("T",),
+    "asset": ("T",),
+    "asset_category": ("T", "B"),
+    "access_control_matrix": ("T",),
+    "meeting": ("T",),
+    "legal_item": ("T", "B"),
+    "effectiveness_measure": ("T", "B"),
+}
 DELIBERATE: dict[tuple[str, str, str], Disclosure] = {
+    **{
+        ("GET /v1/audits/{audit_id}", label, part): Disclosure(
+            "audit",
+            "an audit's readers see each sample's title, subtitle and supported "
+            "controls (SECURITY.md, accepted risks)",
+        )
+        for label, parts in SAMPLE_SHOWS.items()
+        for part in parts
+    },
     **{
         (route, label, "T"): Disclosure(
             "meeting",
@@ -196,8 +243,13 @@ DELIBERATE: dict[tuple[str, str, str], Disclosure] = {
             "quiz", "a quiz manager assigns people and roles by name"
         )
         for route in ("GET /v1/quizzes/assignees", "GET /v1/quizzes/{quiz_id}")
-        for label in ("person", "own_person", "role")
+        for label in ("person", "own_person", "role", "parent_role")
     },
+    ("GET /v1/me/isms-role", "parent_role", "T"): Disclosure(
+        "role",
+        "a role's members see the names of the roles above it, their place in "
+        "the organisation chart (SECURITY.md, accepted risks)",
+    ),
     ("*", "quiz", "T"): Disclosure(
         "effectiveness_measure",
         "a quiz keeps its rounds' averages in an effectiveness measure named "
@@ -268,6 +320,24 @@ def test_deliberate_disclosures_reach_only_readers_of_their_record():
     assert findings_in(_MEETING_ROUTES[0], shown, readable_labels(set())) == {
         "document-T"
     }
+    # A sample's subtitle reaches the audit's readers on the audit alone, and
+    # what a sample does not show, such as a PESTLE(E) item's rationale, not
+    # even there.
+    auditor = with_parts({"audit"})
+    assert findings_in(_AUDIT_ROUTES[0], body("story"), auditor) == set()
+    assert findings_in(_AUDIT_ROUTES[1], body("story"), auditor) == {"story-B"}
+    assert findings_in(_AUDIT_ROUTES[0], body("pestle_item"), auditor) == {
+        "pestle_item-B"
+    }
+    assert findings_in(_AUDIT_ROUTES[0], body("story"), readable_labels(set())) == {
+        "story-B"
+    }
+    # A role's members read the names above it, not their descriptions.
+    member = with_parts({"role"})
+    assert findings_in("GET /v1/me/isms-role", title("parent_role"), member) == set()
+    assert findings_in("GET /v1/me/isms-role", body("parent_role"), member) == {
+        "parent_role-B"
+    }
     # A record's parts reach the readers of the record.
     assert (
         findings_in("GET /v1/risks", title("risk_asset"), with_parts({"risk"})) == set()
@@ -320,12 +390,22 @@ class World:
     def seed(self):
         ids, probe = self.ids, str(self.probe.id)
         self.create(
+            "parent_role",
+            "/v1/isms/org-nodes",
+            {
+                "name": title("parent_role"),
+                "node_type": "team",
+                "description": body("parent_role"),
+            },
+        )
+        self.create(
             "role",
             "/v1/isms/org-nodes",
             {
                 "name": title("role"),
                 "node_type": "role",
                 "description": body("role"),
+                "parent_id": ids["parent_role"],
                 "user_ids": [probe],
             },
         )
@@ -616,6 +696,11 @@ class World:
             },
         )
         self.named.add("audit attendee")
+        for label, entity_type in SAMPLED.items():
+            self.send(
+                f"/v1/audits/{ids['audit']}/evidence",
+                {"entity_type": entity_type, "entity_id": ids[label]},
+            )
         self.create(
             "quiz", "/v1/quizzes", {"title": title("quiz"), "description": body("quiz")}
         )
