@@ -1,5 +1,8 @@
 """Source display metadata: config files, env overrides and generated defaults."""
 
+import functools
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -229,3 +232,74 @@ def test_environment_overrides_apply_to_configured_sources_at_load(monkeypatch):
     assert not [key for key in meta if key.startswith("webhook:")]
     with patch.object(sm, "_configured_source_meta", return_value=meta):
         assert sm.get_source_meta("diary").label == "Journal"
+
+
+def test_one_reader_refreshes_while_the_others_keep_the_last_load():
+    loads: list[int] = []
+    loading = threading.Event()
+    release = threading.Event()
+
+    def load():
+        loads.append(len(loads) + 1)
+        if len(loads) == 2:
+            loading.set()
+            assert release.wait(5)
+        if len(loads) == 3:
+            raise RuntimeError("db is down")
+        return {"load": {"label": str(len(loads))}}
+
+    cached = sm._Refreshed(load)
+    first = cached(1)
+    assert first == {"load": {"label": "1"}} and cached(1) is first
+    with ThreadPoolExecutor(8) as pool:
+        refreshing = pool.submit(cached, 2)
+        assert loading.wait(5)
+        # While one reader loads the new bucket, the others take no
+        # connection of their own and read the last load at once.
+        readers = [pool.submit(cached, 2) for _ in range(7)]
+        assert [reader.result(timeout=5) for reader in readers] == [first] * 7
+        release.set()
+        assert refreshing.result(timeout=5) == {"load": {"label": "2"}}
+    assert len(loads) == 2
+    # A failed load gives up the refresh, and the next reader tries again.
+    with pytest.raises(RuntimeError, match="db is down"):
+        cached(3)
+    assert cached(3) == {"load": {"label": "4"}}
+
+
+def test_readers_before_the_first_load_wait_for_it_and_load_once():
+    loads: list[int] = []
+    loading = threading.Event()
+    release = threading.Event()
+
+    def load():
+        loads.append(1)
+        loading.set()
+        assert release.wait(5)
+        return {"keen-agent": {"label": "Keen Agent"}}
+
+    cached = sm._Refreshed(load)
+    with ThreadPoolExecutor(8) as pool:
+        readers = [pool.submit(cached, 1) for _ in range(8)]
+        assert loading.wait(5)
+        release.set()
+        results = [reader.result(timeout=5) for reader in readers]
+    assert loads == [1]
+    assert all(result is results[0] for result in results)
+
+
+def test_a_least_recently_used_cache_lets_every_reader_load_at_once():
+    # What the refresh lock replaces: eight readers arriving as a bucket
+    # started each ran a load, which opened database sessions of its own
+    # while the reader's request session held a pooled connection. The loads
+    # meet at the barrier only if all eight run at once.
+    together = threading.Barrier(8)
+
+    def load(bucket):
+        together.wait(timeout=5)
+        return {}
+
+    cached = functools.lru_cache(maxsize=2)(load)
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(cached, [1] * 8)) == [{}] * 8
+    assert cached.cache_info().misses == 8

@@ -461,6 +461,12 @@ def _join(db: Session, run: _Pass, *, direction: str, member: AnomalyMember):
             bool(others) and not member.usually_together
         )
         anomaly.started_at = min(anomaly.started_at, member.started_at)
+        # The joining change continues, so the anomaly is going again from
+        # this source's commit, as the pass settles it later: a reviewer who
+        # lists ended anomalies meanwhile does not see it as ended, and its
+        # next end is announced.
+        anomaly.ended_at = None
+        anomaly.ended_notified_at = None
         # A reviewer who read the anomaly before this source joined reloads
         # before settling it.
         anomaly.version += 1

@@ -25,7 +25,8 @@ from app.db.models import (
 )
 from app.services import activity_baseline as baseline
 from app.services import inbox
-from app.services.anomalies import detection
+from app.services.anomalies import detection, records
+from mosp.services.errors import DomainError
 from sqlalchemy import insert, text
 from sqlalchemy.exc import OperationalError
 
@@ -589,6 +590,44 @@ def test_the_end_of_an_open_anomaly_is_announced_to_the_webhooks_once(world):
     again = detection._Pass(clock=NOW, announced=told.append, touched={anomaly.id})
     detection._settle_anomalies(db, again, 1)
     assert (anomaly.ended_at, anomaly.ended_notified_at) == (None, None)
+
+
+def test_a_change_joining_an_ended_anomaly_makes_it_going_again_as_it_commits(world):
+    db = world.db
+    add(db, "ci", hourly(skip=lambda moment: moment >= NOW - timedelta(days=3)))
+    run(db)
+    add(db, "ci", [NOW + timedelta(hours=1, minutes=30)])
+    run(db, NOW + 2 * HOUR)
+    [anomaly] = anomalies(db)
+    assert anomaly.ended_at and anomaly.ended_notified_at
+    # Each source's judgement commits before the pass settles its anomalies.
+    # A reviewer listing ended anomalies between the two reads the version
+    # the join gave the anomaly, and must not dismiss it as ended.
+    rejoin = detection._Pass(clock=NOW + 3 * HOUR, announced=detection._ignored)
+    detection._join(
+        db,
+        rejoin,
+        direction="drop",
+        member=AnomalyMember(
+            source="deploys",
+            kind="quiet",
+            started_at=anomaly.started_at,
+            observed_events=0,
+            expected_events=1,
+            score=2.0,
+        ),
+    )
+    db.commit()
+    db.refresh(anomaly)
+    assert (anomaly.ended_at, anomaly.ended_notified_at) == (None, None)
+    listed = records.DismissEndedPayload(
+        dismissal="expected",
+        anomalies=[{"id": anomaly.id, "expected_version": anomaly.version}],
+    )
+    with pytest.raises(DomainError, match="^This anomaly is still going$"):
+        records.dismiss_ended(payload=listed, user=world.manager, db=db)
+    db.rollback()
+    assert db.get(Anomaly, anomaly.id).status == "open"
 
 
 def test_an_end_announced_with_its_opening_or_after_settling_tells_no_more(world):

@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import hashlib
 import os
+import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from functools import lru_cache
 
 from mosp.security.regex import scan_pattern
 
@@ -156,8 +157,7 @@ def _merge(
         meta[source] = cur
 
 
-@lru_cache(maxsize=2)
-def _configured_source_meta(refresh_bucket: int) -> dict[str, dict[str, str]]:
+def _load_source_meta() -> dict[str, dict[str, str]]:
     """Load configured source meta from YAML configs + env overrides."""
 
     meta: dict[str, dict[str, str]] = {
@@ -240,6 +240,47 @@ def _configured_source_meta(refresh_bucket: int) -> dict[str, dict[str, str]]:
         pass
 
     return meta
+
+
+class _Refreshed:
+    """The configured source meta, loaded once for each refresh bucket.
+
+    Loading opens database sessions of its own while the caller's request
+    session holds a pooled connection. One thread loads a new bucket while the
+    others keep reading the previous one, so requests arriving together as a
+    bucket starts take no more connections than one load. Before the first
+    load there is nothing to read, and the others wait for it.
+    """
+
+    def __init__(self, load: Callable[[], dict[str, dict[str, str]]]) -> None:
+        self._load = load
+        self._lock = threading.Lock()
+        self._held: tuple[int, dict[str, dict[str, str]]] | None = None
+
+    def __call__(self, refresh_bucket: int) -> dict[str, dict[str, str]]:
+        held = self._held
+        if held is not None:
+            if held[0] == refresh_bucket:
+                return held[1]
+            if not self._lock.acquire(blocking=False):
+                return held[1]
+        else:
+            self._lock.acquire()
+        try:
+            held = self._held
+            if held is None or held[0] != refresh_bucket:
+                held = (refresh_bucket, self._load())
+                self._held = held
+            return held[1]
+        finally:
+            self._lock.release()
+
+    def cache_clear(self) -> None:
+        with self._lock:
+            self._held = None
+
+
+_configured_source_meta = _Refreshed(_load_source_meta)
 
 
 def get_source_meta(source: str) -> SourceMeta:
