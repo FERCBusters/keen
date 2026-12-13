@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Workers, run budgets and upgrades - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<div class="chapter-pages">
+<a href="administrator-install.html">Deploy a self-managed installation</a>
+<a href="administrator-proxy.html">Put Keen behind HTTPS</a>
+<a aria-current="page" href="administrator-workers.html">Workers, run budgets and upgrades</a>
+<a href="administrator-settings.html">Core settings and cookies</a>
+<a href="administrator-sso.html">Sign-in providers</a>
+<a href="administrator-capacity.html">Capacity</a>
+<a href="administrator-storage.html">Storage, mail and masking</a>
+<a href="administrator-reminders-webhooks.html">Reminders and comment webhooks</a>
+<a href="administrator-midena.html">MIDENA diagrams</a>
+<a href="administrator-features.html">Choose the features available</a>
+</div>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#worker-resources">Resources</a>
+<a href="#run-budgets">Run budgets</a>
+<a href="#queue-order">Queue order</a>
+<a href="#worker-upgrades">Upgrade the workers</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Workers, run budgets and upgrades</h1>
+<p class="edition">Chapter 1 of 14 · page 4 of 11</p>
+<!-- content -->
+<p>Keen's workers run collection and internal jobs in the background. This page covers their resources, time budgets and queues, and how to upgrade them safely.</p>
+<h2 id="worker-resources">Resources</h2>
+<ul>
+<li>The ordinary and HTTP workers each start one child process by default.</li>
+<li>The HTTP worker is limited to 768 MiB of memory, one CPU and 128 processes.</li>
+<li>Python containers drop all Linux capabilities and prevent privilege escalation. Normal network connections need none.</li>
+<li>Keep the artifact and scheduler volumes writable by the image user, UID 10001.</li>
+</ul>
+<p>Watch host capacity and queue age when you tune concurrency.</p>
+<h2 id="run-budgets">Run budgets</h2>
+<p>Each collection request ends within its time budget, even while response headers are arriving. For built-in collectors that is two minutes.</p>
+<p>Each source type's scheduled run also ends within a budget, set below the interval between its runs. For example, RSS has ten minutes, Git services and Jenkins twenty, and log searches twenty-five. No budget exceeds 55 minutes.</p>
+<p>A run stopped at its budget keeps what it collected. The next run continues from its cursor.</p>
+<p>When a source's normal runs need more time, raise its <code>KEEN_&lt;SOURCE&gt;_RUN_SECONDS</code> setting. Loki during a large log spike is one example.</p>
+<h2 id="queue-order">Queue order</h2>
+<p>Scheduled runs take turns on the worker in the order they were queued. A slow source delays the others, but never takes their place.</p>
+<ul>
+<li>A queued run of a source that has run since it was queued ends at once.</li>
+<li>A run still waiting after a day, such as while the worker is stopped, is dropped. The source's next run collects from its cursor.</li>
+</ul>
+<p>Admin's ingest runners queue a collection and return a task ID. A queued confirmation means only that the job was accepted. Check the worker results and logs to see it finish.</p>
+<h2 id="worker-upgrades">Upgrade the workers</h2>
+<ol class="steps">
+<li>Stop scheduling and manual submissions.</li>
+<li>Let collection jobs on the old default queue finish. Routing changes apply to new jobs only, so do not purge existing jobs.</li>
+<li>Deploy matching API, worker and scheduler images.</li>
+<li>Start <code>keen-mail-worker</code> and <code>keen-http-worker</code> with them. Without the mail worker, security and notification mail waits unsent.</li>
+</ol>
+<p>Hosted demo provisioning includes these workers too. The standard Compose configuration includes the pgdata, beatdata and artifacts volumes.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-proxy.html" rel="prev">← Previous: Put Keen behind HTTPS</a><a href="administrator-settings.html" rel="next">Next: Core settings and cookies →</a></nav>
+</main>
+</div>
+</body>
+</html>

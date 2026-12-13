@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Named connections - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<div class="chapter-pages">
+<a href="administrator-define-source.html">Define a source</a>
+<a href="administrator-connect-source.html">Connect and check a source</a>
+<a aria-current="page" href="administrator-connections.html">Named connections</a>
+<a href="administrator-scheduling.html">Schedules and manual runs</a>
+<a href="administrator-cursors.html">Cursors</a>
+<a href="administrator-pause.html">Pause and resume collection</a>
+<a href="administrator-webhooks.html">Incoming webhooks</a>
+<a href="administrator-measurement-submissions.html">Measurement submissions</a>
+<a href="administrator-api-ingesters.html">Custom API ingesters</a>
+<a href="administrator-diary.html">Diary evidence</a>
+</div>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#named-source-connections">Turning connections on and off</a>
+<a href="#connection-credentials">Credentials and identities</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Named connections</h1>
+<p class="edition">Chapter 5 of 14 · page 4 of 11</p>
+<!-- content -->
+<p>Each named connection holds an endpoint or account, its authentication and its input definitions. For example:</p>
+<ul>
+<li>A Loki connection holds the URL and optional authentication. LogQL queries are its inputs.</li>
+<li>A Google Workspace connection holds a service-account JSON credential and a delegated administrator.</li>
+<li>A CloudWatch connection holds an AWS region and account credentials.</li>
+</ul>
+<h2 id="named-source-connections">Turning connections on and off</h2>
+<ul>
+<li><code>KEEN_&lt;TYPE&gt;_ENABLED</code> gates every connection of that type.</li>
+<li><code>KEEN_WEBHOOKS_ENABLED</code> gates webhook receipts.</li>
+<li>Each named connection can also be disabled on its own.</li>
+</ul>
+<p>Scheduled polling follows the source type's cadence. <strong>Run connection</strong> starts a manual run through the same gates.</p>
+<h2 id="connection-credentials">Credentials and identities</h2>
+<p>Credentials kept in the database are encrypted with <code>KEEN_INTEGRATION_SECRET_KEY</code>. Set the same key on the API and the workers, and keep it safe for recovery.</p>
+<p>Leaving a credential field blank when you edit keeps its saved value.</p>
+<p>A connection's identity scopes its cursors, event deduplication, artifact keys and webhook replay protection.</p>
+<details class="more"><summary>Going deeper: connections from a file</summary>
+<p><code>KEEN_SOURCE_CONNECTIONS_FILE</code> supplies more connections, as YAML or JSON. They refer to environment variables or secret files for their credentials.</p>
+<p>Mount the file and the secrets it refers to on the API and the workers.</p>
+<p>Existing environment settings supply the Environment default connection.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-connect-source.html" rel="prev">← Previous: Connect and check a source</a><a href="administrator-scheduling.html" rel="next">Next: Schedules and manual runs →</a></nav>
+</main>
+</div>
+</body>
+</html>

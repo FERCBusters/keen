@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>nginx and client IP examples - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<div class="chapter-pages">
+<a href="using-structured-fields-operators.html">Operators and regex</a>
+<a href="using-structured-fields-editor.html">The focused rule editor</a>
+<a aria-current="page" href="using-structured-fields-nginx.html">nginx and client IP examples</a>
+</div>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#nginx-evidence-mapping">Map nginx request evidence</a>
+<a href="#client-ip-evidence">Client IP evidence conditions</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>nginx and client IP examples</h1>
+<p class="edition">Chapter 5 of 18 · page 4 of 4</p>
+<!-- content -->
+<h2 id="nginx-evidence-mapping">Map nginx request evidence</h2>
+<p class="lead">A worked example: evidence of requests for a sensitive path on a web server.</p>
+<p>Select source <em>Keen Agent / OTLP logs</em> and action <code>http.request</code>. Then add:</p>
+<ul>
+<li>HTTP status equals <code>404</code>.</li>
+<li>Request path equals <code>/.aws/config</code> (or starts with <code>/.aws/</code>).</li>
+<li>Log file equals <code>/var/log/nginx/access-example.org.log.1</code>. To include rotated and current files, use Log file starts with <code>/var/log/nginx/access-example.org.log</code>.</li>
+</ul>
+<p>Every filled condition must match. Leave Outcome blank to include all reported outcomes.</p>
+<details class="more"><summary>Going deeper: what a 404 does and does not show</summary>
+<p>A 404 is evidence of the HTTP response to a request. On its own, it does not prove that a security control prevented an attack.</p>
+<p>The agent parses standard nginx access-log timestamps and records the HTTP method. Query strings are removed from the normalised path.</p>
+</details>
+<h2 id="client-ip-evidence">Client IP evidence conditions</h2>
+<p class="lead">Nginx common and combined log records parsed by the agent include a Client IP. You can scope evidence to an address or a network.</p>
+<p>In a mapping definition, select <strong>Client IP</strong> with:</p>
+<ul>
+<li><em>equals</em>, for one address,</li>
+<li>or <em>is in IP network (CIDR)</em>, for a network such as <code>192.0.2.0/24</code> or <code>2001:db8::/32</code>.</li>
+</ul>
+<p>Combine it with HTTP status, Request path and Log file. Every condition must match.</p>
+<details class="more"><summary>Going deeper: where the address comes from</summary>
+<p>A Client IP condition matches events that contain the <code>client.ip</code> field.</p>
+<p>The address is the logged remote address. Your nginx trusted-proxy configuration decides whether that is the original client.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-structured-fields-editor.html" rel="prev">← Previous: The focused rule editor</a><a href="using-events.html" rel="next">Next: Review evidence →</a></nav>
+</main>
+</div>
+</body>
+</html>

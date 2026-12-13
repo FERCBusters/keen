@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Security email - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<div class="chapter-pages">
+<a href="administrator-permissions.html">How permissions work</a>
+<a href="administrator-permission-reference.html">Permission reference</a>
+<a href="administrator-starting-groups.html">Starting groups</a>
+<a href="administrator-mfa.html">Two-factor authentication</a>
+<a href="administrator-mfa-recovery.html">Recover a locked-out account</a>
+<a href="administrator-sso-ldap.html">SSO email addresses and linking</a>
+<a href="administrator-ldap.html">LDAP directory sign-in</a>
+<a aria-current="page" href="administrator-security-email.html">Security email</a>
+<a href="administrator-security-email-delivery.html">Security email delivery</a>
+<a href="administrator-client-ip.html">Client addresses behind proxies</a>
+</div>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#security-notification-delivery">Configure mail</a>
+<a href="#security-email-events">What sends an email</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Security email</h1>
+<p class="edition">Chapter 2 of 14 · page 9 of 11</p>
+<!-- content -->
+<p>With mail configured, Keen emails people about sign-ins from unfamiliar addresses and about changes to their credentials.</p>
+<h2 id="security-notification-delivery">Configure mail</h2>
+<p>Security alerts use the ordinary SMTP settings. Apply them to both the API and the worker:</p>
+<pre><code>KEEN_SMTP_HOST=smtp.example.org
+KEEN_SMTP_PORT=587
+KEEN_SMTP_USERNAME=keen
+KEEN_SMTP_PASSWORD=&lt;SMTP credential&gt;
+KEEN_SMTP_USE_TLS=true
+KEEN_SMTP_USE_SSL=false
+KEEN_SMTP_FROM_EMAIL=keen@example.org
+KEEN_SMTP_FROM_NAME=Keen
+KEEN_PUBLIC_BASE_URL=https://keen.example.org</code></pre>
+<p>For implicit TLS on port 465, set <code>KEEN_SMTP_USE_SSL=true</code> and <code>KEEN_SMTP_USE_TLS=false</code>.</p>
+<p>Keen sends the SMTP username and password only over STARTTLS or implicit TLS.</p>
+<p>The mail worker (<code>keen-mail-worker</code>, on the <code>mail</code> queue) and beat must be running.</p>
+<p>Each person needs an email address on their Keen account. Without SMTP or an address, no alert is queued.</p>
+<p>Unfamiliar-address alerts are only as truthful as the client address Keen sees. Behind a proxy, configure <a href="administrator-client-ip.html">client addresses behind proxies</a> first.</p>
+<h2 id="security-email-events">What sends an email</h2>
+<ul>
+<li>a successful local or native SSO sign-in from an unfamiliar address</li>
+<li>a local password change, or an administrator's password reset</li>
+<li>enrolling or removing a second factor</li>
+<li>generating new recovery codes, and each use of a recovery code</li>
+<li>a verification ended after five wrong codes within an hour</li>
+<li>an operator's two-factor reset</li>
+</ul>
+<p>These send nothing:</p>
+<ul>
+<li>A password check still waiting for a second factor. It is not a successful sign-in.</li>
+<li>Other failed attempts.</li>
+<li>Password and second-factor changes made at an external identity provider.</li>
+<li>Trusted-header sign-in, which has no Keen sign-in step. Arrange sign-in alerts at that provider.</li>
+</ul>
+<p>Keen keeps each account's history of sign-in addresses even while mail is not configured.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-ldap.html" rel="prev">← Previous: LDAP directory sign-in</a><a href="administrator-security-email-delivery.html" rel="next">Next: Security email delivery →</a></nav>
+</main>
+</div>
+</body>
+</html>

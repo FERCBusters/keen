@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Cloudflare evidence - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<div class="chapter-pages">
+<a href="administrator-google-workspace.html">Google Workspace</a>
+<a href="administrator-1password.html">1Password</a>
+<a href="administrator-1password-mapping.html">1Password evidence</a>
+<a href="administrator-bitwarden.html">Bitwarden</a>
+<a href="administrator-bitwarden-mapping.html">Bitwarden evidence</a>
+<a href="administrator-mosyle.html">Mosyle</a>
+<a href="administrator-cloudflare.html">Cloudflare</a>
+<a aria-current="page" href="administrator-cloudflare-mapping.html">Cloudflare evidence</a>
+</div>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#cloudflare-mapping">Map Cloudflare evidence</a>
+<a href="#cloudflare-examples">Examples</a>
+<a href="#cloudflare-entries">What Keen keeps of an entry</a>
+<a href="#cloudflare-windows">Windows and limits</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Cloudflare evidence</h1>
+<p class="edition">Chapter 12 of 14 · page 9 of 9</p>
+<!-- content -->
+<h2 id="cloudflare-mapping">Map Cloudflare evidence</h2>
+<p>Choose <strong>Create mapping</strong> with source <code>cloudflare</code>.</p>
+<ul>
+<li>Each event's action names the Cloudflare product it concerns, followed by the kind of action: <code>create</code>, <code>update</code>, <code>delete</code> or <code>view</code>. An action on a user's own profile names its scope instead of a product.</li>
+<li>The actor is the email address of whoever acted, or Cloudflare's identifier for them.</li>
+<li>The summary is Cloudflare's own description, with the zone it concerns.</li>
+</ul>
+<table><thead><tr><th>Cloudflare action</th><th>Event action</th></tr></thead><tbody>
+<tr><td>Create DNS Record</td><td><code>dns_records.create</code></td></tr>
+<tr><td>LOGIN</td><td><code>user.update</code></td></tr>
+<tr><td>List Tokens</td><td><code>tokens.view</code></td></tr>
+<tr><td>List DNS Records</td><td><code>dns_records.view</code></td></tr>
+</tbody></table>
+<p>The outcome is Cloudflare's own result, <code>success</code> or <code>failure</code>. A failure has severity 6, and every other event 3.</p>
+<p>A product or action that is not a short plain name becomes <code>unknown</code>.</p>
+<h2 id="cloudflare-examples">Examples</h2>
+<ul>
+<li>Source <code>cloudflare</code> with action <code>dns_records.create</code>, mapped to your change management control.</li>
+<li>A mapping on action <code>tokens.create</code> records new API tokens against your access control.</li>
+</ul>
+<details class="more"><summary>Going deeper: useful JSON paths</summary>
+<ul>
+<li><code>event.action.description</code>, <code>event.action.type</code>, <code>event.action.result</code> and <code>event.action.time</code></li>
+<li><code>event.actor.email</code>, <code>event.actor.type</code>, <code>event.actor.context</code> (such as <code>dash</code> or <code>api_token</code>) and <code>event.actor.ip_address</code></li>
+<li><code>event.resource.product</code>, <code>event.resource.type</code>, <code>event.resource.scope</code>, <code>event.resource.request</code> and <code>event.resource.response</code></li>
+<li><code>event.zone.name</code>, <code>event.raw.method</code>, <code>event.raw.uri</code> and <code>event.raw.status_code</code></li>
+</ul>
+</details>
+<h2 id="cloudflare-entries">What Keen keeps of an entry</h2>
+<p>An entry names who acted, by email address, Cloudflare identifier and IP address. It holds the request's method, path, status, user agent and Ray ID. For many changes, it also holds the request Cloudflare received and its answer.</p>
+<p>Keen keeps the whole entry under <code>event</code>, in the payload and in the artifact. It goes through Keen's usual redaction, masking, artifact storage, SHA-256 and framework-rule pipeline.</p>
+<details class="more"><summary>Going deeper: how secrets are withheld</summary>
+<p>Redaction withholds values under names it treats as secrets, such as an API token's <code>token_id</code> and <code>token_name</code>. An action taken with an API token therefore names its actor by Cloudflare's identifier.</p>
+<p>An API token, a tunnel's token or a Worker's secret can appear in a request or answer under ordinary names. Keen therefore withholds the request and the answer altogether, and keeps the rest of the entry, in two cases:</p>
+<ul>
+<li>for any resource whose product or type is named like a secret</li>
+<li>for any entry whose request went to a path named like one, such as a Worker's <code>secrets</code></li>
+</ul>
+</details>
+<p>Version 2 of the log records views as well as changes. The Cloudflare dashboard hides views by default, but Keen collects them. Expect many events, and pick the ones that matter with mapping rules.</p>
+<h2 id="cloudflare-windows">Windows and limits</h2>
+<p>Keen reads the log in windows of time, oldest first, from its cursor to the present. It asks for each window's entries oldest first.</p>
+<ul>
+<li>Each page of a window is stored and committed before the next is asked for.</li>
+<li>The cursor moves to a window's end only when every page of it is stored, so a failure never skips entries.</li>
+<li>A run that reaches <code>max_pages</code> inside a window keeps its place, and the next run carries on.</li>
+<li>If Cloudflare no longer accepts a paging value, Keen reads the window again from its first page.</li>
+</ul>
+<details class="more"><summary>Going deeper: late entries, duplicates and failures</summary>
+<p>Cloudflare does not say how soon an action appears in the log. Each window therefore reaches back <code>overlap_minutes</code> before its start.</p>
+<p>Cloudflare gives each entry an identifier, so an entry read twice is stored once. A page with no entries ends its window.</p>
+<p>An entry with no readable time is dated when it was collected. One that is not an entry object is left out, and counted as <code>invalid_records</code> in the run's result.</p>
+<p>An answer that does not report success, or that Keen cannot read, is reported as an error and keeps the cursor. So do HTTP 429 and passing failures, which the next scheduled run retries.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-cloudflare.html" rel="prev">← Previous: Cloudflare</a><a href="administrator-retention.html" rel="next">Next: Retention and the audit trail →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>OIDC, hosting and CSRF - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<div class="chapter-pages">
+<a aria-current="page" href="developer-security-oidc.html">OIDC, hosting and CSRF</a>
+<a href="developer-security-mfa.html">Local MFA and security email</a>
+</div>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#oidc-and-hosted-mode">OIDC and hosted mode</a>
+<a href="#dedicated-hosting">Dedicated hosting</a>
+<a href="#csrf-and-cookies">CSRF and cookies</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>OIDC, hosting and CSRF</h1>
+<p class="edition">Chapter 2 of 6 · page 2 of 3</p>
+<!-- content -->
+<h2 id="oidc-and-hosted-mode">OIDC and hosted mode</h2>
+<p>OIDC uses:</p>
+<ul>
+<li>state, nonce and PKCE,</li>
+<li>a single-use login-state record,</li>
+<li>token exchange,</li>
+<li>and signature, issuer, audience and expiry validation.</li>
+</ul>
+<p>Identity links use issuer and subject. General deployment settings control auto-link and provisioning.</p>
+<p>An account is never authorised simply because a supplied e-mail looks familiar.</p>
+<h2 id="dedicated-hosting">Dedicated hosting</h2>
+<p>The dedicated-hosting integration adds <code>security/hosted.py</code> and <code>bootstrap_hosted.py</code>.</p>
+<ul>
+<li>Hosted mode requires the configured issuer and owner subject.</li>
+<li>It restricts existing sessions to the owner, and disables alternative local and header sign-in paths.</li>
+<li>Bootstrap creates or binds the owner deliberately.</li>
+<li>Tenant identity checks apply before normal OIDC user resolution, even with an Auth0-side action.</li>
+</ul>
+<h2 id="csrf-and-cookies">CSRF and cookies</h2>
+<p>Cookie-based writes use the CSRF cookie/header check. Hosted mode additionally checks the exact origin, including WebSocket origins.</p>
+<p>Webhooks use their own authentication, and remain separately protected.</p>
+<p>Keep cookies host-only, so a parent domain shared by customers never receives them. Host-only Secure cookies, the CSRF cookie included, carry the <code>__Host-</code> prefix. The shared API helpers read the prefixed CSRF cookie first.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-security.html" rel="prev">← Previous: Identity, MFA and security notifications</a><a href="developer-security-mfa.html" rel="next">Next: Local MFA and security email →</a></nav>
+</main>
+</div>
+</body>
+</html>

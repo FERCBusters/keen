@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Reuse evidence across frameworks - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<div class="chapter-pages">
+<a href="using-frameworks-manage.html">Choose and edit frameworks</a>
+<a href="using-frameworks-controls.html">Controls and clauses</a>
+<a href="using-frameworks-applicability.html">Owners and applicability</a>
+<a href="using-frameworks-requirements.html">Read a control's requirements</a>
+<a href="using-frameworks-design.html">Design a framework</a>
+<a aria-current="page" href="using-frameworks-reuse.html">Reuse evidence across frameworks</a>
+</div>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#reuse-evidence-across-frameworks">Two ways to reuse evidence</a>
+<a href="#browse-related-controls">Browse related controls</a>
+<a href="#framework-catalogue">The catalogue</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Reuse evidence across frameworks</h1>
+<p class="edition">Chapter 2 of 18 · page 7 of 7</p>
+<!-- content -->
+<p>The same event can support requirements in several catalogues.</p>
+<h2 id="reuse-evidence-across-frameworks">Two ways to reuse evidence</h2>
+<ul>
+<li>A <strong>mapping rule</strong> can target controls or clauses in more than one framework.</li>
+<li>An administrator can approve a directed <strong>cross-framework control relationship</strong>, under <strong>Related controls in other frameworks</strong> in the framework editor, and record why the two requirements overlap. The receiving control then shows evidence from the linked source control.</li>
+</ul>
+<p>When you assess a receiving requirement, read both the relationship's rationale and the underlying evidence.</p>
+<h2 id="browse-related-controls">Browse related controls</h2>
+<p>On a control page, <strong>Related controls</strong> has a framework selector. Choose a catalogue to see that framework's related controls, with pages for longer lists. Expand a relationship to read its rationale, coverage and gaps.</p>
+<figure><a href="images/control-page.jpg"><img alt="The control Evidence tab lists mapped events below Requirements, Evidence, Related controls and Governance navigation." loading="lazy" src="images/control-page.jpg"/></a><figcaption>The control's Evidence tab lists mapped events, below the Requirements, Evidence, Related controls and Governance tabs.</figcaption></figure>
+<details class="more"><summary>Going deeper: how overlap is found and counted</summary>
+<p>OSA relationships use shared NIST control references to find overlap. Assess that overlap against your own scope and the receiving requirement.</p>
+<p>Evidence follows one direct cross-framework relationship. Keen counts each event once in the receiving control's totals.</p>
+</details>
+<h2 id="framework-catalogue">The catalogue</h2>
+<p>Keen includes 102 frameworks: 96 catalogues from <a href="https://www.opensecurityarchitecture.org/">Open Security Architecture (OSA)</a>, plus six of its own. Those are the Keen Assurance Framework, UK Digital Verification Services Trust Framework, Cyber Essentials, Risk Ledger, ISO 9001:2015 (including Amendment 1:2024) and ISO 9001:2026.</p>
+<p>The OSA catalogues include ISO/IEC 27001:2022, SOC 2 and the HIPAA Security Rule.</p>
+<p>Administrators choose the enabled frameworks in Admin → Frameworks. Keen Assurance is enabled by default.</p>
+<details class="more"><summary>Going deeper: licences</summary>
+<p>OSA-derived catalogue data and Keen's adaptations are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)</a>, Copyright Open Security Architecture and contributors. Keen keeps source links and licence details on the controls.</p>
+<p>Adaptations include database identifiers, hierarchy, display titles, and relationships derived from shared NIST references. OSA's mapping notes are shown as a crosswalk, apart from a control's description.</p>
+<p>When you redistribute or adapt this data, keep the attribution, identify changes and follow the ShareAlike terms. See <a href="https://www.opensecurityarchitecture.org/about/license-terms/">OSA's licence terms</a>.</p>
+<p>Keen's software is licensed separately, under Apache 2.0.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-frameworks-design.html" rel="prev">← Previous: Design a framework</a><a href="using-collection.html" rel="next">Next: Collect evidence →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Two-factor authentication - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<div class="chapter-pages">
+<a href="administrator-permissions.html">How permissions work</a>
+<a href="administrator-permission-reference.html">Permission reference</a>
+<a href="administrator-starting-groups.html">Starting groups</a>
+<a aria-current="page" href="administrator-mfa.html">Two-factor authentication</a>
+<a href="administrator-mfa-recovery.html">Recover a locked-out account</a>
+<a href="administrator-sso-ldap.html">SSO email addresses and linking</a>
+<a href="administrator-ldap.html">LDAP directory sign-in</a>
+<a href="administrator-security-email.html">Security email</a>
+<a href="administrator-security-email-delivery.html">Security email delivery</a>
+<a href="administrator-client-ip.html">Client addresses behind proxies</a>
+</div>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#local-mfa-administration">Turn on two-factor authentication</a>
+<a href="#mfa-origin">Serve Keen from a stable HTTPS address</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Two-factor authentication</h1>
+<p class="edition">Chapter 2 of 14 · page 5 of 11</p>
+<!-- content -->
+<p>Local accounts can protect their sign-in with a second factor:</p>
+<ul>
+<li>an authenticator app</li>
+<li>a security key or passkey</li>
+<li>single-use recovery codes</li>
+</ul>
+<p>Accounts that sign in through SSO or a trusted proxy get their second factor from that provider instead.</p>
+<h2 id="local-mfa-administration">Turn on two-factor authentication</h2>
+<ol class="steps">
+<li>Generate an encryption key with the API image's cryptography library:
+<pre><code>docker compose run --rm --no-deps keen-api python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'</code></pre></li>
+<li>Store it as <code>KEEN_MFA_ENCRYPTION_KEY</code> in the deployment's secret configuration, outside the database. Keep a secure backup. Use the same key on every API replica.</li>
+<li>Choose a policy, then recreate the API containers:
+<pre><code>KEEN_MFA_POLICY=optional
+KEEN_MFA_ENCRYPTION_KEY=&lt;generated Fernet key&gt;</code></pre></li>
+</ol>
+<table><thead><tr><th>Policy</th><th>Who must enrol</th></tr></thead><tbody>
+<tr><td><code>optional</code></td><td>Nobody. People choose for themselves.</td></tr>
+<tr><td><code>admins</code></td><td>Accounts with the effective administrator role.</td></tr>
+<tr><td><code>all</code></td><td>Every local account.</td></tr>
+</tbody></table>
+<div class="callout callout-caution"><p><strong>Never lose the key.</strong> It protects the secrets behind authenticator apps. If you lose or replace it without migrating them, those authenticators stop working. Restore the original key, or recover the accounts as <a href="administrator-mfa-recovery.html">Recover a locked-out account</a> describes.</p><p>Security keys and recovery codes keep working without it. Keen stores only a security key's public key, and a SHA-256 hash of each recovery code.</p></div>
+<h2 id="mfa-origin">Serve Keen from a stable HTTPS address</h2>
+<p>Two-factor ceremonies use <code>KEEN_PUBLIC_BASE_URL</code> as their origin. Its hostname is the WebAuthn relying party.</p>
+<ul>
+<li>The origin must be HTTPS. HTTP on localhost is accepted for development.</li>
+<li>The reverse proxy must pass on the browser's <code>Origin</code> header unchanged.</li>
+<li>If you change the hostname later, people must enrol their security keys again. Plan for it.</li>
+</ul>
+<details class="more"><summary>Going deeper: how the policy is enforced</summary>
+<p>An account the policy covers enrols after its password is checked, and before it gets a session. An existing local session without the required factor is refused at its next authentication check. Keep at least one recovery route before you enforce a policy.</p>
+<p>A password change, or an administrator's password reset, ends every session of the account, SSO sessions included. Changing factors or recovery codes ends local sessions at their next check. A WebSocket that is already open is not disconnected.</p>
+<p>Five wrong authenticator or recovery codes within an hour, counted across sign-ins, end a verification. For the next hour the account accepts no code, though a security key still completes sign-in. The account's owner receives an email.</p>
+<p>Every session ends <code>KEEN_SESSION_MAX_AGE_SECONDS</code> after sign-in, however recently it was used. The default is 30 days, and it applies whatever the sign-in method. <code>KEEN_SESSION_TTL_SECONDS</code> sets how long an unused session lasts.</p>
+<p>On the Account Security page, every change needs the local password. Once an account has enrolled, it also needs an existing second factor. Recovery codes are shown once, and generating new ones cancels the old set. An account the policy covers cannot remove its last authenticator.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-starting-groups.html" rel="prev">← Previous: Starting groups</a><a href="administrator-mfa-recovery.html" rel="next">Next: Recover a locked-out account →</a></nav>
+</main>
+</div>
+</body>
+</html>

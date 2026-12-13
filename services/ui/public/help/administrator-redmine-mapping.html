@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Redmine evidence and scans - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<div class="chapter-pages">
+<a href="administrator-redmine.html">Redmine</a>
+<a aria-current="page" href="administrator-redmine-mapping.html">Redmine evidence and scans</a>
+<a href="administrator-taiga.html">Taiga</a>
+<a href="administrator-bookstack.html">BookStack</a>
+<a href="administrator-riskledger.html">Risk Ledger</a>
+<a href="administrator-riskledger-records.html">Risk Ledger records and mapping</a>
+</div>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#redmine-3">Map Redmine evidence</a>
+<a href="#redmine-example">An example</a>
+<a href="#redmine-scans">Scans and limits</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Redmine evidence and scans</h1>
+<p class="edition">Chapter 11 of 14 · page 3 of 7</p>
+<!-- content -->
+<h2 id="redmine-3">Map Redmine evidence</h2>
+<p>Choose <strong>Create mapping</strong> with source <code>redmine</code>. Leave the collection broad, or pick a configured project collection. Refine it from a real event or with structured conditions.</p>
+<table><thead><tr><th>Event action</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>issue.snapshot</code></td><td>The issue's state when Keen captured it.</td></tr>
+<tr><td><code>issue.comment</code></td><td>A journal with comment text, which may also change fields.</td></tr>
+<tr><td><code>issue.updated</code></td><td>A journal that changes fields, with no comment text.</td></tr>
+</tbody></table>
+<p>All three have outcome <code>info</code>. Closing a ticket does not by itself prove a security control succeeded.</p>
+<p>A snapshot has no actor, because the issue's author may not have made its latest change. A journal's actor is the journal's author. Edits can also show <code>journal.updated_by</code>.</p>
+<h2 id="redmine-example">An example</h2>
+<p>Map source <code>redmine</code>, action <code>issue.comment</code>, where the project identifier equals <code>infrastructure</code> and the journal notes contain <code>patching completed</code>.</p>
+<p>Name the mapping “Documented patch deployment and review”, then choose the right patch-management controls.</p>
+<details class="more"><summary>Going deeper: useful JSON paths</summary>
+<ul>
+<li><code>fields["project.identifier"]</code>, <code>fields["project.id"]</code>, <code>fields["project.name"]</code></li>
+<li><code>fields["issue.id"]</code>, <code>fields["issue.subject"]</code></li>
+<li><code>fields["issue.status.name"]</code>, <code>fields["issue.tracker.name"]</code></li>
+<li><code>fields["issue.priority.name"]</code>, <code>fields["issue.assigned_to.name"]</code></li>
+<li><code>fields["issue.custom_field.12"]</code>, using the real Redmine custom-field ID</li>
+<li><code>fields["journal.notes"]</code>, <code>fields["journal.private_notes"]</code></li>
+<li><code>fields["change.attr.status_id.changed"]</code> equals <code>true</code></li>
+<li><code>fields["change.attr.status_id.new_value"]</code> equals your resolved status ID</li>
+</ul>
+<p>For journals that only change fields, use <code>issue.updated</code>. To include both comments and changes, leave the action empty and require the relevant <code>change.*.changed</code> field.</p>
+<p>Keen's structured fields are combined with AND. Status IDs do not mean the same thing in every installation.</p>
+</details>
+<details class="more"><summary>Going deeper: historical journals and versions</summary>
+<p><code>issue.*</code> is the issue's state when Keen captured it, even on a historical journal event. A journal's <code>details</code> and <code>change.*</code> fields describe its own historical change. Inspect those when you map a past transition.</p>
+<p>Historical comments imported in one scan can share the issue's current status. That is not the status when each comment was written.</p>
+<p>Events keep where they were collected from, and link back to the Redmine issue or journal. They go through Keen's usual redaction, artifact storage, SHA-256 and framework-rule pipeline, including S3 or immutable retention where configured.</p>
+<p>Stable content identities stop unchanged records being stored again. An edited record produces a new evidence version, and earlier artifacts stay.</p>
+<p>Switching collection selectors does not rewrite old provenance. Use the structured project fields to map historical events across such a change.</p>
+</details>
+<h2 id="redmine-scans">Scans and limits</h2>
+<p>An incremental scan asks for issues updated since the last successful scan, with a five-minute overlap by default.</p>
+<p>A full reconciliation runs every 24 hours by default, within the recorded history window. It finds edits to older journals, even when the issue's updated time did not change.</p>
+<p>Records that disappear from Redmine are not deleted from Keen. A polling adapter cannot rebuild deleted comments, or states that came and went between polls.</p>
+<ul>
+<li>Pages hold up to 100 records.</li>
+<li><code>max_pages</code> limits each project-discovery or issue-list traversal. Reaching it fails visibly and keeps the cursor. For very large installations, raise it (up to 10,000) or narrow the selection.</li>
+<li>First imports and reconciliations can be costly. Each issue needs its own detail request, and large journals add artifact and deduplication work.</li>
+<li>A project permission failure is reported without moving that project's cursor. The other projects finish.</li>
+<li>HTTP 429 and passing failures keep the cursor and are retried at the next scheduled run, with no rapid retry loop.</li>
+<li>Only one run at a time is allowed for each Redmine URL.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-redmine.html" rel="prev">← Previous: Redmine</a><a href="administrator-taiga.html" rel="next">Next: Taiga →</a></nav>
+</main>
+</div>
+</body>
+</html>

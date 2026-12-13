@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Parsers and recognised events - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<div class="chapter-pages">
+<a href="administrator-agent-access.html">Set up agent access</a>
+<a href="administrator-agent-linux.html">Install on a Linux server</a>
+<a href="administrator-agent-workstations.html">Workstations</a>
+<a aria-current="page" href="administrator-agent-parsers.html">Parsers and recognised events</a>
+<a href="administrator-agent-evidence-modes.html">Evidence modes and paths</a>
+<a href="administrator-agent-signed-evidence.html">Signed evidence and its checks</a>
+<a href="administrator-agent-delivery.html">Delivery and queues</a>
+<a href="administrator-agent-mapping.html">Evidence and mapping</a>
+<a href="administrator-agent-encryption.html">End-to-end encryption</a>
+<a href="administrator-agent-post-quantum.html">Post-quantum cryptography</a>
+<a href="administrator-agent-security.html">Security and privacy</a>
+<a href="administrator-agent-otlp.html">OTLP interoperability</a>
+<a href="administrator-agent-health.html">Health, checks and filtering</a>
+<a href="administrator-agent-profiles.html">Enrollment profiles for fleets</a>
+<a href="administrator-agent-enrol-api.html">Enrolment API for provisioning tools</a>
+</div>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#agent-configuration-and-log-semantics">Parsers</a>
+<a href="#host-events">Host events from syslog and the journal</a>
+<a href="#root-shell-commands">Commands run in a root shell</a>
+<a href="#event-catalogue">The 2026.11 event catalogue</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Parsers and recognised events</h1>
+<p class="edition">Chapter 7 of 14 · page 5 of 16</p>
+<!-- content -->
+<p><code>examples/config.yaml</code> holds the complete configuration, with commented source examples.</p>
+<p>Each source names a path pattern or journal selection, and a parser. Parsing is deliberately cautious: only records a parser recognises become events.</p>
+<h2 id="agent-configuration-and-log-semantics">Parsers</h2>
+<table><thead><tr><th>Parser</th><th>Recognised events</th></tr></thead><tbody>
+<tr><td><code>dpkg</code>, <code>apt</code>, <code>dnf</code></td><td><code>software.package.changed</code>: package installs, upgrades, removals and transactions, with versions, and the requesting account as a pseudonymous subject.</td></tr>
+<tr><td><code>syslog</code></td><td><ul><li><code>user.authenticated</code> for SSH, su, sudo, console and Drupal sign-ins and failures</li><li><code>privileged.action.completed</code> for sudo commands, su, and commands a root shell logs</li><li><code>access.denied</code> for refused sudo, AppArmor and SELinux access</li><li><code>security.alert.generated</code> for fail2ban bans</li><li>the <a href="#host-events">host events</a> below</li></ul></td></tr>
+<tr><td><code>auditd</code></td><td>Authentication and login records, privileged commands, and denied system calls and SELinux or AppArmor refusals (<code>access.denied</code>).</td></tr>
+<tr><td><code>php</code></td><td><code>application.error.logged</code> for PHP fatal, parse and recoverable errors.</td></tr>
+<tr><td><code>ossec</code></td><td><code>security.alert.generated</code>, with rule, level, groups and description.</td></tr>
+<tr><td><code>tetragon</code></td><td><p><code>security.alert.generated</code> for Tetragon tracing policy matches. Each is named by the policy, with a category from the kernel hook (such as <code>file.read</code> or <code>kernel.module.load</code>), a level from 0 to 10, the policy's tags as groups, and the login account as a pseudonymous subject. Also for starts of programs the export allow-list keeps, such as a shell started by a web server.</p><p><code>privileged.action.completed</code> for gaining root through <code>sudo</code>, <code>su</code>, <code>pkexec</code>, <code>doas</code> or <code>run0</code>, once per escalation.</p></td></tr>
+<tr><td><code>raw</code>, <code>json</code>, <code>nginx</code></td><td>Lines only, in <code>all_lines</code> mode.</td></tr>
+</tbody></table>
+<h2 id="host-events">Host events from syslog and the journal</h2>
+<p>The <code>syslog</code> parser, reading the journal or a syslog file, also recognises these host events:</p>
+<table><thead><tr><th>Event type</th><th>Messages</th></tr></thead><tbody>
+<tr><td><code>system.fault.detected</code></td><td>Out-of-memory kills, I/O, filesystem and hardware errors, segfaults, hung tasks and kernel errors. Failed systemd units, core dumps, PHP-FPM reaching its worker limit, and <code>No space left on device</code> from any program. The <code>fault</code> attribute names which.</td></tr>
+<tr><td><code>clock.sync.changed</code></td><td><p>Outcome <code>success</code>: chrony selecting a time source, and systemd-timesyncd contacting a time server or first synchronising the clock.</p><p>Outcome <code>failure</code>, with any offset in milliseconds: chrony, ntpd, ntpsec's ntpdate and systemd-timesyncd losing their time sources, stepping the clock, or reporting an offset, a spike (jitter), a frequency error or an unsynchronised clock.</p><p>The <code>condition</code> attribute names which. The time server is not sent.</p></td></tr>
+<tr><td><code>dns.lookup.failed</code></td><td>Failed name resolution in any program, and systemd-resolved falling back to a degraded feature set or failing DNSSEC validation. The name looked up is not sent.</td></tr>
+<tr><td><code>application.error.logged</code></td><td>PHP fatal, parse and recoverable errors. Drupal watchdog entries written by its syslog module at error priority or worse, or PHP errors.</td></tr>
+<tr><td><code>user.account.changed</code></td><td>Accounts and groups created, deleted, locked or changed with <code>useradd</code>, <code>userdel</code>, <code>usermod</code>, <code>groupadd</code>, <code>groupdel</code>, <code>gpasswd</code>, <code>passwd</code> or <code>chpasswd</code>. Drupal accounts created, deleted or blocked. The account is a pseudonymous subject.</td></tr>
+<tr><td><code>routine.task.completed</code></td><td><p>systemd finishing <code>apt-daily-upgrade.service</code>, with the <code>task</code> attribute <code>patching</code>. That is the daily apt job that runs unattended-upgrades, where it is installed and enabled. The event shows the job ran to completion. unattended-upgrades records the updates it installs, and its own errors, in its log.</p><p>systemd finishing <code>certbot.service</code>, with the <code>task</code> attribute <code>certificate_renewal</code>. certbot renews quietly, and fails its unit when any renewal fails.</p><p>A job that fails is a failed unit, under <code>system.fault.detected</code>.</p></td></tr>
+<tr><td><code>system.protection.activated</code></td><td>systemd finishing <code>apparmor.service</code>, which loads the AppArmor profiles at boot, with the <code>protection</code> attribute <code>mandatory_access_control</code>.</td></tr>
+</tbody></table>
+<details class="more"><summary>Going deeper: which completed units are trusted</summary>
+<p>The agent recognises completed units only in the journal, from systemd itself. The record must come from process 1, which journald records for each sender. A program writing under the name <code>systemd</code> therefore cannot report another unit's run. A syslog file, where the sender writes its own process ID, is not used for them.</p>
+<p>It matches the forms systemd 257 logs on Debian 13, <code>Finished &lt;unit&gt; - &lt;description&gt;.</code>, and systemd 249 logs on Ubuntu 22.04, <code>Finished &lt;description&gt;.</code>.</p>
+<p>ufw's unit is not used, since it finishes when ufw is disabled as well. In a container where AppArmor is not started, <code>apparmor.service</code> still finishes.</p>
+<p>Other recognised messages are as trustworthy as the log they come from. A local program can write a message under any name.</p>
+</details>
+<h2 id="root-shell-commands">Commands run in a root shell</h2>
+<p>Commands run in a root shell are recognised when the shell logs each one with <code>logger</code>, as <code>shell user [&lt;pid&gt;]: Executing command [CWD=&lt;dir&gt; ; &lt;status&gt;]: &lt;command&gt;</code>. A <code>PROMPT_COMMAND</code> hook can do this.</p>
+<ul>
+<li>Each becomes <code>privileged.action.completed</code>, with the mechanism <code>shell</code> and the account as a pseudonymous subject.</li>
+<li>The executable is named only when the command starts with a program installed in the system directories (<code>/usr/local/sbin</code>, <code>/usr/local/bin</code>, <code>/usr/sbin</code>, <code>/usr/bin</code>, <code>/sbin</code>, <code>/bin</code>) and ran. Builtins such as <code>cd</code>, aliases and functions are recorded without one.</li>
+<li>In <code>events</code> mode, the rest of the command line, its directory and its status stay on the server. <code>events_with_lines</code> and <code>all_lines</code> also send the redacted line.</li>
+</ul>
+<p>Only journal records that journald attributes to user 0, and the syslog socket, count. Another account's shell, an account writing such a line under another name, and a container's output relayed by a root daemon add nothing.</p>
+<h2 id="event-catalogue">The 2026.11 event catalogue</h2>
+<p>These seven host event types belong to Keen's 2026.11 event catalogue.</p>
+<p>Keen grants the catalogue to agents when they enrol or renew, and in its replies to their health reports. An agent sends these types only once granted, so an agent upgraded before Keen never sends evidence Keen would refuse.</p>
+<p>Until then, those messages are sent only as lines in <code>all_lines</code> mode. Their recognised fields, such as <code>fault</code>, are line attributes. Those fields also serve <code>include_when</code> and <code>exclude_when</code> filters.</p>
+<p>A server without OSSEC or Tetragon therefore sends these recognised events in the default <code>events</code> mode, without its log lines. To collect other messages as well, use <code>all_lines</code> on a source narrowed by <code>units</code>, <code>include</code> or <code>include_when</code>, and map the lines with rules on their attributes.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-agent-workstations.html" rel="prev">← Previous: Workstations</a><a href="administrator-agent-evidence-modes.html" rel="next">Next: Evidence modes and paths →</a></nav>
+</main>
+</div>
+</body>
+</html>

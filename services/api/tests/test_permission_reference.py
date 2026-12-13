@@ -10,10 +10,10 @@ import importlib.util
 import re
 from pathlib import Path
 
+from tests.help_pages import help_words
 from tests.test_access_policy_inventory import _policy
 
 ROOT = Path(__file__).resolve().parents[3]
-HELP = ROOT / "services/ui/public/help/administrator-identity.html"
 VERSIONS = ROOT / "services/api/alembic/versions"
 MIGRATION = VERSIONS / "0049_default_groups.py"
 # Later migrations that add permissions to starting groups: one group each
@@ -29,14 +29,14 @@ LATER = (
 RENAMES = (VERSIONS / "0068_comments.py", VERSIONS / "0069_incidents.py")
 
 
-def _section(start, end):
-    page = HELP.read_text(encoding="utf-8")
-    return page[page.index(start) : page.index(end)]
-
-
-def _rows(section):
-    table = section[section.index("<tbody>") : section.index("</tbody>")]
-    return [re.findall(r"<td>(.*?)</td>", row, re.S) for row in table.split("<tr>")[1:]]
+def _rows(words):
+    """The body rows of every table in a page's words. The permission
+    reference keeps one table for each area."""
+    return [
+        re.findall(r"<td>(.*?)</td>", row, re.S)
+        for table in re.findall(r"<tbody>(.*?)</tbody>", words, re.S)
+        for row in table.split("<tr>")[1:]
+    ]
 
 
 def _migration(path):
@@ -66,7 +66,7 @@ def _starting_groups():
 
 
 def test_help_lists_exactly_the_permissions_the_api_checks():
-    rows = _rows(_section('id="permission-reference"', 'id="starting-groups"'))
+    rows = _rows(help_words("administrator-permission-reference.html"))
     listed = [re.fullmatch(r"<code>([a-z.]+)</code>", row[0]).group(1) for row in rows]
     assert sorted(listed) == sorted(_policy().PERMISSIONS)
     assert len(set(listed)) == len(listed)
@@ -81,9 +81,7 @@ def test_help_lists_exactly_the_permissions_the_api_checks():
 
 def test_starting_groups_hold_real_permissions_and_help_describes_them():
     known = set(_policy().PERMISSIONS)
-    rows = _rows(
-        _section('id="starting-groups"', 'id="security-notification-delivery"')
-    )
+    rows = _rows(help_words("administrator-starting-groups.html"))
     described = {row[0]: re.findall(r"<code>([a-z.]+)</code>", row[1]) for row in rows}
     groups = _starting_groups()
     assert {name: sorted(codes) for name, codes in described.items()} == {

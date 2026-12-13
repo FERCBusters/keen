@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>How MCP connections are limited - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<div class="chapter-pages">
+<a href="administrator-mcp.html">Turn on MCP</a>
+<a aria-current="page" href="administrator-mcp-access.html">How MCP connections are limited</a>
+<a href="administrator-mcp-changes.html">Let connections make changes</a>
+<a href="administrator-chat.html">Turn on Keen chat</a>
+<a href="administrator-chat-limits.html">How Keen chat is limited</a>
+</div>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#mcp-sign-in">How an app is approved</a>
+<a href="#mcp-tokens">Tokens</a>
+<a href="#mcp-read-scopes">Read scopes</a>
+<a href="#mcp-limits">What limits each request</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>How MCP connections are limited</h1>
+<p class="edition">Chapter 3 of 14 · page 3 of 6</p>
+<!-- content -->
+<p>Keen is the OAuth authorisation server for its MCP endpoint. A connection acts as the person who approved it, and never with more than that person's permissions.</p>
+<h2 id="mcp-sign-in">How an app is approved</h2>
+<ol class="steps">
+<li>The app registers itself as a public client (RFC 7591).</li>
+<li>It proves possession with PKCE, and sends the person to Keen's consent page.</li>
+<li>The consent page needs a signed-in session, and any second factor your policy requires.</li>
+</ol>
+<h2 id="mcp-tokens">Tokens</h2>
+<ul>
+<li>Access tokens last one hour.</li>
+<li>Refresh tokens change on every use, and lapse after 30 days unused.</li>
+<li>A grant ends 90 days after consent.</li>
+<li>Presenting a used authorisation code or refresh token revokes its grant. The exception is a refresh token presented again within 30 seconds of its use: Keen answers with the same tokens, so an app that refreshes from several requests at once keeps its connection.</li>
+<li>Keen stores only digests of codes and tokens.</li>
+</ul>
+<p>Deactivating an account, or changing or resetting its password or second factors, ends its grants permanently.</p>
+<h2 id="mcp-read-scopes">Read scopes</h2>
+<p>The read scopes are <code>isms.read</code>, <code>risk.read</code>, <code>pestle.read</code>, <code>events.read</code>, <code>incident.read</code> and <code>stories.read</code>.</p>
+<p>Each is offered when the account holds that permission, or its domain's manage permission. For stories, <code>stories.admin</code> counts too.</p>
+<p>A connection reads incidents only with <code>incident.read</code>. Being named on an incident lets a person read it in Keen, but never an app acting for them.</p>
+<p>The events, stories and records an incident or story gathers reach a connection only as far as its other scopes read them.</p>
+<h2 id="mcp-limits">What limits each request</h2>
+<ul>
+<li>Each request has the account's current permissions, narrowed to the grant's scopes, with no administrator role.</li>
+<li>It reaches only the routes the tools use. Those are Keen's own API routes, so feature switches, permissions and record rules apply as in the browser.</li>
+<li>The audit trail records each request under the account, with the user agent <code>Keen MCP (client id)</code>.</li>
+<li>Each connection may make 600 reads and 120 changes a minute.</li>
+</ul>
+<details class="more"><summary>Going deeper: registration allowances</summary>
+<p>Registration, authorisation and token requests each have an allowance for each address. Clients that share an address, such as a hosted assistant's users, share it.</p>
+<p>At most 1,000 registrations wait for approval at once. Past that, a new registration replaces a waiting one rather than being refused. Keen replaces the first registered more than ten minutes ago with no consent request pending, or else the oldest.</p>
+<p>An unapproved registration with no consent request pending is removed after a day.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-mcp.html" rel="prev">← Previous: Turn on MCP</a><a href="administrator-mcp-changes.html" rel="next">Next: Let connections make changes →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Retention overrides - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<div class="chapter-pages">
+<a href="administrator-evidence-storage.html">Evidence storage and integrity</a>
+<a href="administrator-retention-policy.html">Evidence retention</a>
+<a aria-current="page" href="administrator-retention-overrides.html">Retention overrides</a>
+<a href="administrator-purge.html">Purge all collected evidence</a>
+<a href="administrator-audit-trail.html">The audit trail</a>
+<a href="administrator-audit-requests.html">Request records</a>
+</div>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#retention-overrides">Add an override</a>
+<a href="#override-order">Which policy applies</a>
+<a href="#what-retention-never-removes">What retention never removes</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Retention overrides</h1>
+<p class="edition">Chapter 13 of 14 · page 4 of 7</p>
+<!-- content -->
+<h2 id="retention-overrides">Add an override</h2>
+<ol class="steps">
+<li>In Evidence retention, choose <strong>Add override</strong>. Select <strong>Source type</strong> or <strong>Rule ID</strong>. Changing the scope clears the selection.</li>
+<li>Pick an existing value from the dropdown. Labels and rule descriptions appear beside their exact identifiers. Source types use the event's source value, such as <code>github</code> or <code>keen-agent</code>, and cover every connection of that type.</li>
+<li>Choose Keep everything, Maximum age (days) or Newest events to keep.</li>
+<li><strong>Preview</strong> shows the combined effect of the global policy and all proposed overrides. <strong>Save</strong> applies it to existing and future evidence.</li>
+</ol>
+<h2 id="override-order">Which policy applies</h2>
+<p>Rule overrides take priority over source-type overrides. Source-type overrides take priority over the global policy.</p>
+<p>Remove an override row to go back to the inherited policy.</p>
+<p>The source detail page and the mapping rule editor each link to their retention settings. Overrides whose source or rule no longer exists stay labelled <strong>Unavailable - saved override</strong>, for you to review or remove.</p>
+<details class="more"><summary>Going deeper: how rule overrides work</summary>
+<p>A rule override applies to events with recorded automatic mappings from that rule, across frameworks. It does not re-run the rule's current conditions.</p>
+<p>If several overridden rules own an event, every applicable rule policy must allow deletion. Keep everything on any of them keeps the event.</p>
+<p>Disabling or deleting a rule does not remove its retention override, because existing recorded mappings still decide ownership. Removing or remapping those links can change which policy applies. You can remove a deleted rule's override in Evidence retention.</p>
+</details>
+<details class="more"><summary>Going deeper: how counts work</summary>
+<p>Count limits apply separately to each policy group:</p>
+<ul>
+<li>The global count covers events with no applicable override.</li>
+<li>A source count covers events of that type with no applicable rule override.</li>
+<li>A rule count covers its automatically mapped events. Each event counts once, even when it maps to several controls.</li>
+</ul>
+<p>An event shared by several overridden rules counts in each rule's allowance. Events held by audits stay on top of every allowance.</p>
+<p>To stop all automatic deletion, set the global policy and every override to Keep everything, or remove the overrides.</p>
+</details>
+<h2 id="what-retention-never-removes">What retention never removes</h2>
+<ul>
+<li><strong>Audit samples.</strong> Sampled events stay protected until every audit holding them is deleted. Removing a displayed sample keeps the hold. Deleting the audit releases it, with <strong>Delete</strong> on the Audits list or <strong>Delete audit</strong> on its page.</li>
+<li><strong>Sampled effectiveness measurements</strong> also protect their linked events.</li>
+<li><strong>Incidents.</strong> The events an incident gathers are protected while they are in it. Removing an event from the incident, or deleting the incident, releases them.</li>
+<li><strong>Diary entries</strong> are permanent records. No retention mode or purge removes them. Diary source-type overrides have no effect on them, and they take no place among the newest events a <strong>Newest events to keep</strong> policy counts.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-retention-policy.html" rel="prev">← Previous: Evidence retention</a><a href="administrator-purge.html" rel="next">Next: Purge all collected evidence →</a></nav>
+</main>
+</div>
+</body>
+</html>

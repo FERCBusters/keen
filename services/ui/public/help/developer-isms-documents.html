@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Documents, people and assets - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+<div class="chapter-pages">
+<a aria-current="page" href="developer-isms-documents.html">Documents, people and assets</a>
+<a href="developer-isms-swot.html">SWOT</a>
+<a href="developer-isms-quizzes.html">Quizzes</a>
+<a href="developer-isms-schedules.html">Schedules and reminders</a>
+</div>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#8-documents-people-and-assurance-records">Documents, people and assurance records</a>
+<a href="#vendors-and-assets-model">Vendors, assets and ISMS links</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Documents, people and assets</h1>
+<p class="edition">Chapter 6 of 6 · page 2 of 5</p>
+<!-- content -->
+<h2 id="8-documents-people-and-assurance-records">Documents, people and assurance records</h2>
+<p>Native documents support folders, types, tags, rich-text content, immutable content revisions and hashes. Comments are the shared comment threads every record takes.</p>
+<p>The UI's update includes <code>expected_content_version</code>, to detect concurrent content edits. Preserve server-side sanitisation and version checks when extending the editor.</p>
+<div class="callout callout-note"><p><strong>Keep people and accounts separate.</strong> People and personnel-assurance records are separate from login identities. A person can have no Keen account, and still have a role, assets, training or other assurance records.</p><p>Never turn an assurance record into an implicit authentication grant.</p></div>
+<h2 id="vendors-and-assets-model">Vendors, assets and ISMS links</h2>
+<ul>
+<li>A vendor can supply assets. Assigning an asset to a vendor moves its single supplier relationship.</li>
+<li>ISMS objectives, measures, metrics, assets, access records and meetings link assurance activity to the framework.</li>
+<li>The access matrix records intended or assessed access. External systems enforce their own permissions.</li>
+<li>Scheduled audits and metric tasks run through the worker, and need deterministic, idempotent behaviour.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-isms.html" rel="prev">← Previous: Risk and ISMS data models</a><a href="developer-isms-swot.html" rel="next">Next: SWOT →</a></nav>
+</main>
+</div>
+</body>
+</html>

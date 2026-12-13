@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Delivery and queues - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<div class="chapter-pages">
+<a href="administrator-agent-access.html">Set up agent access</a>
+<a href="administrator-agent-linux.html">Install on a Linux server</a>
+<a href="administrator-agent-workstations.html">Workstations</a>
+<a href="administrator-agent-parsers.html">Parsers and recognised events</a>
+<a href="administrator-agent-evidence-modes.html">Evidence modes and paths</a>
+<a href="administrator-agent-signed-evidence.html">Signed evidence and its checks</a>
+<a aria-current="page" href="administrator-agent-delivery.html">Delivery and queues</a>
+<a href="administrator-agent-mapping.html">Evidence and mapping</a>
+<a href="administrator-agent-encryption.html">End-to-end encryption</a>
+<a href="administrator-agent-post-quantum.html">Post-quantum cryptography</a>
+<a href="administrator-agent-security.html">Security and privacy</a>
+<a href="administrator-agent-otlp.html">OTLP interoperability</a>
+<a href="administrator-agent-health.html">Health, checks and filtering</a>
+<a href="administrator-agent-profiles.html">Enrollment profiles for fleets</a>
+<a href="administrator-agent-enrol-api.html">Enrolment API for provisioning tools</a>
+</div>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#agent-delivery-rotation-and-retention">How delivery works</a>
+<a href="#agent-health">Watch an agent's health</a>
+<a href="#agent-retries">Retries and pauses</a>
+<a href="#agent-queue">Queue limits</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Delivery and queues</h1>
+<p class="edition">Chapter 7 of 14 · page 8 of 16</p>
+<!-- content -->
+<h2 id="agent-delivery-rotation-and-retention">How delivery works</h2>
+<p>Every envelope gets a UUIDv7 evidence ID. It is committed to the local queue in one synchronised bbolt transaction, together with its chain position and its file offset or journal cursor.</p>
+<ul>
+<li>After Keen acknowledges a batch, those envelopes are removed.</li>
+<li>A crash before the acknowledgement resends the same envelopes.</li>
+<li>Keen recognises repeats by identity and evidence ID. It refuses different content under the same ID.</li>
+</ul>
+<p>The result is at-least-once delivery for evidence durably collected, with Keen removing duplicates while the events are retained.</p>
+<h2 id="agent-health">Watch an agent's health</h2>
+<p>The status file and the agent's card show queue bytes, record count, dropped records, chain position, source errors, key expiry and last contact.</p>
+<p>“Connected” means recent authenticated contact only. Check source status and queue growth too.</p>
+<p>A quiet generic OTLP collector may show no recent contact, because it sends Keen no heartbeats.</p>
+<div class="callout callout-caution"><p><strong>Continuity depends on the state directory.</strong> Clearing it, or registering a new identity, starts a new chain.</p><p>Never copy one agent's state to another machine. The agent refuses to run with a used chain and a missing identity.</p><p>Deleting a source, log rotation during a long outage, disk failure, explicit queue expiry or deleting Keen evidence can also affect these guarantees.</p></div>
+<h2 id="agent-retries">Retries and pauses</h2>
+<ul>
+<li>Network errors, 408, 429 and server errors are retried with exponential backoff and jitter, honouring <code>Retry-After</code> up to one hour.</li>
+<li>Redirects are refused. TLS certificates and hostnames are verified, and there is no insecure TLS switch.</li>
+<li>Permanent client errors, including 400, 401, 403, 409, 413 and 415, pause delivery. Envelopes stay queued, and collection continues until the queue is full. Health reports show the pause. Fix the problem and restart the service.</li>
+</ul>
+<h2 id="agent-queue">Queue limits</h2>
+<ul>
+<li><code>queue_mb</code> limits the serialised queued envelopes and checkpoint bytes.</li>
+<li>When the queue is full, collection pauses without moving the affected checkpoint.</li>
+<li>bbolt reuses freed pages, and keeps its largest allocated size. Leave disk space above the payload limit.</li>
+</ul>
+<p><code>retention_days: 0</code> keeps unsent envelopes indefinitely. A positive value allows removing envelopes queued more than that many days ago. Each removal is itself recorded as an <code>evidence.records.discarded</code> envelope, with the sequence range it covers.</p>
+<p><code>keen-agent -command purge-queue -confirm-discard</code> does the same for every queued envelope.</p>
+<details class="more"><summary>Going deeper: log rotation, archives and size limits</summary>
+<ul>
+<li>File identity uses the device and inode, plus a fingerprint of the file's start. Configure both the live filename and uncompressed rotated files.</li>
+<li>Rename rotation is supported when the rotated file still matches. Copy-truncate is detected when the file's size or start changes, and adds to the gap counter.</li>
+<li>Compressed archives are not replayed. Keep uncompressed rotated logs for longer than your longest expected outage.</li>
+<li>A missing journal cursor reports an error. Fix journal retention, or start a new source name with a chosen look-back, accepting that some records may be sent again.</li>
+<li>Lines over 60,000 bytes are consumed without unbounded allocation, and counted as dropped.</li>
+<li>Each source matches at most 256 files, and holds at most 32 pending groups. At most 4,096 checkpoints are kept.</li>
+</ul>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-agent-signed-evidence.html" rel="prev">← Previous: Signed evidence and its checks</a><a href="administrator-agent-mapping.html" rel="next">Next: Evidence and mapping →</a></nav>
+</main>
+</div>
+</body>
+</html>

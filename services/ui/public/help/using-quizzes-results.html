@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Grade and read results - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<div class="chapter-pages">
+<a href="using-quizzes-write.html">Write a quiz</a>
+<a href="using-quizzes-assign.html">Assign people and schedule rounds</a>
+<a href="using-quizzes-sit.html">Sit a quiz</a>
+<a aria-current="page" href="using-quizzes-results.html">Grade and read results</a>
+</div>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#grade-written-answers">Grade written answers</a>
+<a href="#read-the-results">Read the results</a>
+<a href="#quiz-measure">The effectiveness measure</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Grade and read results</h1>
+<p class="edition">Chapter 14 of 18 · page 5 of 5</p>
+<!-- content -->
+<h2 id="grade-written-answers">Grade written answers</h2>
+<p>The <strong>Grading</strong> tab lists written answers waiting for a grade, oldest first and without names. Each answer is graded on its merits.</p>
+<ol class="steps">
+<li>Read the question's guidance.</li>
+<li>Choose a grade from 1 to 5, in half points.</li>
+<li>Add feedback.</li>
+</ol>
+<ul>
+<li>A grade is worth its share of one question: a 4 earns 0.8 of a mark.</li>
+<li>An attempt completes with its score when its last written answer is graded.</li>
+<li>A blank answer scores nothing, and takes no grade.</li>
+<li>Your own answers wait for another quiz manager.</li>
+</ul>
+<p>To change a grade, open the person's attempt from the Results tab.</p>
+<h2 id="read-the-results">Read the results</h2>
+<p>The <strong>Results</strong> tab shows all rounds, or one. It shows:</p>
+<ul>
+<li>completed responses, the average score, the pass rate and completion,</li>
+<li>the spread of scores, and the trophies won,</li>
+<li>and how well each question was answered.</li>
+</ul>
+<p>Insights list the hardest and best-known questions. For quiz managers, they also list the wrong answers people choose most, which point to policy wording or training worth revisiting.</p>
+<p>Quiz managers also see everyone in a round, and can open each attempt.</p>
+<figure><a href="images/quiz-results.jpg"><img alt="Quiz results: the average, pass rate and completion, the spread of scores, insights and how each question was answered." loading="lazy" src="images/quiz-results.jpg"/></a><figcaption>Quiz results: the average, pass rate and completion, the spread of scores, insights, and how each question was answered.</figcaption></figure>
+<h2 id="quiz-measure">The effectiveness measure</h2>
+<p>A round's average is recorded on the quiz's effectiveness measure when the round closes with every response graded and at least three people finished. It then appears on the controls the quiz tests.</p>
+<p>A quiz's measure changes only through the quiz.</p>
+<details class="more"><summary>Going deeper: why results wait for three people</summary>
+<p>An average of one or two responses tells anyone who knows who sat the quiz how each person scored.</p>
+<p>So <code>quiz.read</code> and the measure see a round only once it has closed with every response graded and at least three completed. They never see names, answers, or the options people chose.</p>
+<p>While a round is open, its average would change with each response and give scores away. So nothing is recorded until it closes.</p>
+<p>For the same reason, a recorded round stays closed. Reopening it for one latecomer would let anyone compare the averages before and after.</p>
+<p>A grade changed after a round closes updates its recorded average.</p>
+<p>Readers see each question's options in alphabetical order, so the order they were written in says nothing about the right answer.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-quizzes-sit.html" rel="prev">← Previous: Sit a quiz</a><a href="using-audits.html" rel="next">Next: Plan audits and sample evidence →</a></nav>
+</main>
+</div>
+</body>
+</html>

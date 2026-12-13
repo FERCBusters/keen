@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Rate and treat a risk - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<div class="chapter-pages">
+<a href="using-risks-wizard.html">Add a risk with the wizard</a>
+<a aria-current="page" href="using-risks-rating.html">Rate and treat a risk</a>
+<a href="using-risks-dashboard.html">The Risks dashboard</a>
+<a href="using-risks-library.html">The risk library</a>
+<a href="using-risks-mitigator.html">The Mitigator</a>
+<a href="using-risks-ownership.html">Ownership by role</a>
+</div>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#risk-rating">Rate a risk</a>
+<a href="#risk-bands">Score bands</a>
+<a href="#risk-review">Keep assessments current</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Rate and treat a risk</h1>
+<p class="edition">Chapter 8 of 18 · page 3 of 7</p>
+<!-- content -->
+<h2 id="risk-rating">Rate a risk</h2>
+<p>Rate the inherent likelihood and impact first. Then rate the residual likelihood and impact, after the intended treatment.</p>
+<p>The scales name each step in words, for example “rare” to “almost certain”. Two people reading them arrive at the same number.</p>
+<div class="callout callout-tip"><p><strong>Example.</strong> Likelihood 4 and impact 5 give an inherent score of 20. 2 × 3 after treatment gives 6.</p></div>
+<p>Record the treatment strategy, status, plan and due date, so a lower residual score comes with its explanation.</p>
+<figure><a href="images/risk-rate-treat.jpg"><img alt="Rate / treat: inherent and residual likelihood and impact, the treatment decision, its status and due date, and the plan." loading="lazy" src="images/risk-rate-treat.jpg"/></a><figcaption>Rate / treat: inherent and residual likelihood and impact, the treatment decision, its status and due date, and the plan.</figcaption></figure>
+<h2 id="risk-bands">Score bands</h2>
+<table><thead><tr><th>Score</th><th>Default band</th></tr></thead><tbody>
+<tr><td>1-4</td><td>Low</td></tr><tr><td>5-9</td><td>Moderate</td></tr><tr><td>10-16</td><td>High</td></tr><tr><td>17-25</td><td>Critical</td></tr>
+</tbody></table>
+<p>Threshold changes apply across the whole register. Agree the scoring method before changing them.</p>
+<p>An unrated risk is different from a low risk. Complete the ratings before you prioritise.</p>
+<h2 id="risk-review">Keep assessments current</h2>
+<p>Review assessments when assets, threats, vendors, controls or the organisation change.</p>
+<p><strong>Rate / treat</strong> on the Risks tab changes the ratings and treatment of a saved risk, without reopening the wizard.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-risks-wizard.html" rel="prev">← Previous: Add a risk with the wizard</a><a href="using-risks-dashboard.html" rel="next">Next: The Risks dashboard →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -389,12 +389,9 @@ def test_activity_beyond_the_ceiling_keeps_the_newest(use, monkeypatch):
 
 
 def test_help_documents_scopes_checks_and_settings():
-    from pathlib import Path
+    from tests.help_pages import help_words
 
-    page = (
-        Path(__file__).resolve().parents[2] / "ui/public/help/administrator-linode.html"
-    )
-    text = page.read_text()
+    text = help_words("administrator-linode.html")
     for scope in ln.SCOPES:
         assert f"<code>{scope}</code>" in text, scope
     for key, label in ln.CHECKS.items():

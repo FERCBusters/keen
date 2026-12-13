@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>The Mitigator - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<div class="chapter-pages">
+<a href="using-risks-wizard.html">Add a risk with the wizard</a>
+<a href="using-risks-rating.html">Rate and treat a risk</a>
+<a href="using-risks-dashboard.html">The Risks dashboard</a>
+<a href="using-risks-library.html">The risk library</a>
+<a aria-current="page" href="using-risks-mitigator.html">The Mitigator</a>
+<a href="using-risks-ownership.html">Ownership by role</a>
+</div>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#mitigator">Use the Mitigator's suggestions</a>
+<a href="#mitigator-results">Three choices, in order</a>
+<a href="#mitigator-review">Review the suggestions</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>The Mitigator</h1>
+<p class="edition">Chapter 8 of 18 · page 6 of 7</p>
+<!-- content -->
+<h2 id="mitigator">Use the Mitigator's suggestions</h2>
+<p>The <strong>Keen Mitigator</strong> turns a plain-language concern into suggestions you can review. It draws on scenario categories, CIA associations and other assessment inputs.</p>
+<ol class="steps">
+<li>Describe the worry.</li>
+<li>Name the asset, party or process.</li>
+<li>Pick the category, subcategory, CIA associations and impact flags, if you know them.</li>
+<li>Choose <strong>Analyse scenario</strong>.</li>
+</ol>
+<p>The mascot turns while the analysis runs. Results take a few seconds on a large catalogue.</p>
+<figure><a href="images/mitigator-form.jpg"><img alt="Describe the concern in plain language, name the affected asset and weight the CIA dimensions before analysing." loading="lazy" src="images/mitigator-form.jpg"/></a><figcaption>Describe the concern in plain language, name the affected asset and weight the CIA dimensions before analysing.</figcaption></figure>
+<div class="callout callout-tip"><p><strong>Try it with</strong> “Our staff use unapproved AI tools”, “Supplier contracts do not protect personal data”, or “We cannot restore our backups after ransomware”.</p><p>If the matches are too broad, add context.</p></div>
+<h2 id="mitigator-results">Three choices, in order</h2>
+<dl class="terms">
+<dt>1. Is it already covered?</dt><dd>Existing risks and PESTLE(E) items that use similar words, each with a button to open it. Update an existing record, and avoid recording the same thing twice.</dd>
+<dt>2. Start from a template</dt><dd>Matching library scenarios, with their example ratings and control references.</dd>
+<dt>3. Or create something new</dt><dd>The makings of a new risk: the safeguards it could link to, labelled <em>framework controls</em>, and the people, vendors / 3rd parties and assets already in Keen that your description points to.</dd>
+</dl>
+<p>Matching terms and relevance indicators explain why each candidate appears. Nothing is saved until you reach the last step of the wizard.</p>
+<h2 id="mitigator-review">Review the suggestions</h2>
+<ol class="steps">
+<li>Read the detected signals, and check they describe your concern. A keyword match can still be irrelevant, or refer to something already prevented.</li>
+<li>Check the existing matches before creating another assessment. If one is the same thing, open it and update it instead.</li>
+<li>Look at the library candidates and their control references. <strong>Use this template</strong> opens the wizard with the template and your description filled in.</li>
+<li>Review the suggested controls, and untick unsuitable ones. Out-of-scope controls are labelled, and keep their current applicability until you edit it.</li>
+<li>Choose <strong>Create a new risk in the wizard</strong>. It carries your description, the asset, the CIA types, the ticked controls and who it affects into the wizard. Or choose <strong>Record it as a PESTLE(E) item instead</strong>, when the concern is an outside influence.</li>
+<li>Set likelihood and impact yourself, and complete the owner and treatment.</li>
+</ol>
+<p>Use the Mitigator alongside the library and your own analysis. Remove relationships that do not fit.</p>
+<details class="more"><summary>Going deeper: how the matching works</summary>
+<p>Analysis runs inside Keen, with deterministic, explainable rules and no external AI service.</p>
+<p>It normalises words and common variants, recognises configured keywords and synonyms, and ranks relevant catalogue entries. It can match negated statements, so confirm each proposed risk against the actual scenario.</p>
+<p>In <strong>KEEN-AF:1.0</strong> scope, the Mitigator also searches the reusable library and shows the matching terms. It uses matching templates' KEEN-AF control references to strengthen its control recommendations. That includes the extended library's AI risks, such as prompt injection, model extraction, unapproved AI tools and excessive agent permissions.</p>
+<p>Other framework scopes keep framework-specific suggestions, without importing KEEN-AF library links.</p>
+<p>Edits to the library and control catalogue are read on the next analysis.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-risks-library.html" rel="prev">← Previous: The risk library</a><a href="using-risks-ownership.html" rel="next">Next: Ownership by role →</a></nav>
+</main>
+</div>
+</body>
+</html>

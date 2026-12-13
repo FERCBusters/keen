@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Vendors and 3rd parties - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<div class="chapter-pages">
+<a href="using-people.html">The People directory</a>
+<a href="using-people-workstations.html">Workstation posture</a>
+<a aria-current="page" href="using-vendors.html">Vendors and 3rd parties</a>
+<a href="using-assets.html">Add an asset</a>
+<a href="using-assets-matrix.html">The asset matrix</a>
+<a href="using-assets-stock.html">Assignments, stock and files</a>
+<a href="using-assets-licences.html">Licences</a>
+<a href="using-assets-access.html">The access matrix</a>
+<a href="using-assets-register.html">A connected asset register</a>
+</div>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#vendor-assurance">Record vendors and 3rd parties</a>
+<a href="#vendor-page">A vendor's page</a>
+<a href="#vendor-cloud-posture">Cloud posture</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Vendors and 3rd parties</h1>
+<p class="edition">Chapter 12 of 18 · page 4 of 10</p>
+<!-- content -->
+<h2 id="vendor-assurance">Record vendors and 3rd parties</h2>
+<p>A vendor / 3rd party record holds any outside organisation the management system deals with: a supplier, a customer, a regulator, an insurer or a partner.</p>
+<p>In <strong>Vendors / 3rd parties</strong>, record each one once. Give its name, description, website, contact, and the assets it supplies.</p>
+<figure><a href="images/vendors-register.jpg"><img alt="Vendors register: supplier contacts, descriptions and supplied-asset counts." loading="lazy" src="images/vendors-register.jpg"/></a><figcaption>Vendors register: supplier contacts, descriptions and supplied-asset counts.</figcaption></figure>
+<p>An asset has one supplying vendor. Assigning it to another vendor moves that relationship, so check the current supplier before saving.</p>
+<p>Risks and PESTLE(E) items name the vendors / 3rd parties they affect, and the record lists them. Their evidence belongs in the risk and evidence records.</p>
+<h2 id="vendor-page">A vendor's page</h2>
+<p>Open a vendor for its <strong>Details</strong>, <strong>Assets</strong> and <strong>Related items</strong>.</p>
+<figure><a href="images/vendor-detail.jpg"><img alt="A vendor’s own page separates its details, supplied assets and related items." loading="lazy" src="images/vendor-detail.jpg"/></a><figcaption>A vendor’s own page separates its details, supplied assets and related items.</figcaption></figure>
+<h2 id="vendor-cloud-posture">Cloud posture</h2>
+<p>A vendor that supplies a cloud service Keen reads, such as AWS, Microsoft or Google, has a <strong>Cloud posture</strong> tab.</p>
+<p>It shows how each account is set up:</p>
+<ul>
+<li>checks such as MFA for console users, administrators and unused users, each linked to its evidence,</li>
+<li>the identities the provider lists,</li>
+<li>and the provider's recent activity.</li>
+</ul>
+<p>An identity whose email matches a person in the People register links to that person.</p>
+<p>A check that needs attention, or a user or resource it lists, offers <strong>Create a risk</strong>. The risk goes on the account's asset.</p>
+<ul>
+<li>Accepted with an owner and a review date, the risk shows the check as Risk accepted until that date.</li>
+<li>Once closed, the risk shows the check as Risk treated. That lasts until the check fails for a user or resource it did not list then, or fails again after passing.</li>
+</ul>
+<p>Administrators turn providers on, and can refresh them (see <a href="administrator-cloud-posture.html">Cloud vendor posture</a>).</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-people-workstations.html" rel="prev">← Previous: Workstation posture</a><a href="using-assets.html" rel="next">Next: Add an asset →</a></nav>
+</main>
+</div>
+</body>
+</html>

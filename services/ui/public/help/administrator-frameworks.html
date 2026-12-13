@@ -1,27 +1,87 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Organisation frameworks and risk library - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a href="using.html">Using Keen</a><a aria-current="true" href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="administrator-deployment.html">1. Install and configure Keen</a><a href="administrator-identity.html">2. Local accounts, MFA and security email</a><a href="administrator-sso-ldap.html">3. SSO linking and LDAP authentication</a><a aria-current="page" href="administrator-frameworks.html">4. Organisation frameworks and risk library</a><a href="administrator-sources.html">5. Sources, connections and API ingesters</a><a href="administrator-rules.html">6. Manage rules, YAML and historical mapping</a><a href="administrator-scheduling.html">7. Schedules, pauses and metric submissions</a><a href="administrator-git.html">8. Choose a Git service</a><a href="administrator-jenkins.html">9. Jenkins</a><a href="administrator-loki.html">10. Loki</a><a href="administrator-elasticsearch.html">11. Elasticsearch</a><a href="administrator-cloudwatch.html">12. Amazon CloudWatch Logs</a><a href="administrator-cloud-posture.html">13. Cloud vendor posture</a><a href="administrator-aws.html">14. AWS</a><a href="administrator-azure.html">15. Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html">16. Google Cloud</a><a href="administrator-linode.html">17. Akamai Cloud (Linode)</a><a href="administrator-digitalocean.html">18. DigitalOcean</a><a href="administrator-scaleway.html">19. Scaleway</a><a href="administrator-github.html">20. GitHub</a><a href="administrator-forgejo.html">21. Forgejo</a><a href="administrator-gitea.html">22. Gitea</a><a href="administrator-gitlab.html">23. GitLab</a><a href="administrator-rss.html">24. RSS / Atom</a><a href="administrator-imap.html">25. IMAP mail</a><a href="administrator-taiga.html">26. Taiga</a><a href="administrator-bookstack.html">27. BookStack</a><a href="administrator-google-workspace.html">28. Google Workspace</a><a href="administrator-webhooks.html">29. Incoming webhooks</a><a href="administrator-diary.html">30. Diary evidence</a><a href="administrator-api-ingesters.html">31. Custom API ingesters</a><a href="administrator-redmine.html">32. Redmine issues and journals</a><a href="administrator-riskledger.html">33. Risk Ledger suppliers, risks and framework</a><a href="administrator-1password.html">34. 1Password audit, item usage and sign-in events</a><a href="administrator-bitwarden.html">35. Bitwarden organisation event log</a><a href="administrator-mosyle.html">36. Mosyle administrator action logs</a><a href="administrator-cloudflare.html">37. Cloudflare account audit logs</a><a href="administrator-agents.html">38. Keen Agent installation and operation</a><a href="administrator-retention.html">39. Evidence storage and retention</a><a href="administrator-audit-trail.html">40. Audit trail and change history</a><a href="administrator-maintenance.html">41. Upgrades, backups and troubleshooting</a></nav></details><nav aria-label="On this page"><a href="#organisation-frameworks">Choose organisation frameworks</a><a href="#4-manage-frameworks-and-the-risk-library">Manage frameworks and the risk library</a><a href="#framework-catalogue-provenance">Open Security Architecture framework catalogues</a></nav></aside><main id="content"><p class="eyebrow">Administering Keen</p><h1>Organisation frameworks and risk library</h1><p class="edition">Chapter 4 of 41</p><h2 id="organisation-frameworks">Choose organisation frameworks</h2>
-<p class="lead">Keen ships 94 framework catalogues, and most organisations use two or three. This chapter chooses which ones appear, maintains their controls, and explains where the catalogues and the risk library come from.</p>
-<figure><a href="images/organisation-frameworks.jpg"><img alt="Frameworks used by your organisation: tick the catalogues to offer in workspace selectors and save." loading="lazy" src="images/organisation-frameworks.jpg"/></a><figcaption>Frameworks used by your organisation: tick the catalogues to offer in workspace selectors and save.</figcaption></figure>
-<p>In <strong>Administration → Frameworks</strong>, search catalogue names and descriptions, filter by region or <strong>Enabled only</strong>, and page through the cards. Tick the frameworks your organisation uses and choose an organisation default. Expand the bulk-selection controls when needed, then choose <strong>Save organisation selection</strong>. At least one framework must remain selected. The workspace catalogue, navigation and mapping selectors follow the saved selection.</p>
-<p>Hiding a framework keeps its controls, audits, evidence and mapping rules; it changes visibility, nothing else. Rules that should stop mapping evidence must be disabled separately. Reload open pages to refresh navigation; an unavailable previous selection falls back to the organisation default.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Frameworks and the risk library - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a aria-current="page" href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<div class="chapter-pages">
+<a href="administrator-framework-editor.html">Edit frameworks and controls</a>
+<a href="administrator-risk-library.html">The risk library</a>
+<a href="administrator-osa.html">Open Security Architecture catalogues</a>
+</div>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#organisation-frameworks">Choose your organisation's frameworks</a>
+<a href="#hiding-frameworks">Hiding a framework</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Frameworks and the risk library</h1>
+<p class="edition">Chapter 4 of 14 · page 1 of 4</p>
+<!-- content -->
+<p class="lead">Keen ships 102 framework catalogues, and most organisations use two or three. This chapter chooses which ones appear, maintains their controls, and explains where the catalogues and the risk library come from.</p>
+<h2 id="organisation-frameworks">Choose your organisation's frameworks</h2>
+<figure><a href="images/organisation-frameworks.jpg"><img alt="Frameworks used by your organisation: tick the catalogues to offer in workspace selectors and save." loading="lazy" src="images/organisation-frameworks.jpg"/></a><figcaption>Frameworks used by your organisation: tick the catalogues to offer in workspace selectors, then save.</figcaption></figure>
+<ol class="steps">
+<li>Open <strong>Administration → Frameworks</strong>. Search catalogue names and descriptions, filter by region or <strong>Enabled only</strong>, and page through the cards.</li>
+<li>Tick the frameworks your organisation uses, and choose an organisation default. Expand the bulk-selection controls if you need them.</li>
+<li>Choose <strong>Save organisation selection</strong>. At least one framework must stay selected.</li>
+</ol>
+<p>The workspace catalogue, navigation and mapping selectors follow the saved selection. Reload open pages to refresh their navigation. Someone whose previous framework is no longer available falls back to the organisation default.</p>
+<h2 id="hiding-frameworks">Hiding a framework</h2>
+<p>Hiding a framework changes only what people see. Its controls, audits, evidence and mapping rules stay.</p>
+<p>Rules keep mapping evidence to a hidden framework. Disable them separately if they should stop.</p>
 <details class="more"><summary>Going deeper: limiting the choices from the environment</summary>
-<p>Set <code>KEEN_ENABLED_FRAMEWORKS=ISO27001:2022,KEEN-AF:1.0</code> in <code>.env</code> to limit the choices offered in Administration. Use exact slugs separated by commas; an empty value allows every framework and unknown slugs are reported in Administration. If an environment change excludes all saved choices, the available environment frameworks are used until another selection is saved.</p>
+<p>To limit the frameworks offered in Administration, set <code>KEEN_ENABLED_FRAMEWORKS</code> in <code>.env</code>. Use exact slugs separated by commas, for example <code>KEEN_ENABLED_FRAMEWORKS=ISO27001:2022,KEEN-AF:1.0</code>.</p>
+<p>An empty value allows every framework. Administration reports any slug it does not know.</p>
+<p>If an environment change excludes every saved choice, Keen uses the frameworks the environment allows until another selection is saved.</p>
 </details>
-<h2 id="4-manage-frameworks-and-the-risk-library">Manage frameworks and the risk library</h2>
-<p>Frameworks opens on the catalogue. Choose <strong>Edit</strong> on a card to open its metadata and node tree. <strong>Back to catalogue</strong> returns to selection. Choose <strong>Compare</strong> to review two versions without changing either catalogue.</p><figure><a href="images/framework-comparison.jpg"><img alt="Compare framework versions by category and reference, with counts of added, removed and changed entries." loading="lazy" src="images/framework-comparison.jpg"/></a><figcaption>Compare framework versions by category and reference, with counts of added, removed and changed entries.</figcaption></figure><p>Comparison covers saved text, hierarchy, clause links, scope and order. Renumbering appears as removal and addition; review semantic overlap separately from this structural comparison.</p><p><strong>Admin → Frameworks</strong> is the editor. Select a framework or choose <strong>New framework</strong>, enter its slug and descriptive fields, and <strong>Save framework</strong>. Add Clause, Control or Custom nodes with references, titles, hierarchy, scope and related clauses. The node being edited is marked in the tree, stays marked after a save and scrolls into view; <strong>Previous</strong> and <strong>Next</strong> in the node details open the neighbouring nodes in the tree's order. Make a small change and check the result before a broad edit.</p>
-<figure><a href="images/workflow-frameworks.jpg"><img alt="The framework editor with a node selected: the tree on the left, its details on the right, Previous and Next to walk the tree." loading="lazy" src="images/workflow-frameworks.jpg"/></a><figcaption>The framework editor with a node selected: the tree on the left, its details on the right, Previous and Next to walk the tree.</figcaption></figure>
-<p>A control's node also holds its Statement of Applicability <strong>Justification</strong> and, while it is out of scope, the reason it is excluded: clearing <strong>In scope</strong> asks for that reason, and the node saves only with one. Below the node, <strong>Related controls in other frameworks</strong> lists the controls whose evidence this control inherits; link or remove one there, recording why the requirements overlap. Links save as soon as you add or remove them, and each node change is kept in the control's changelog. Editing a control's node keeps how applicable each linked clause is.</p>
-<div class="callout callout-note"><p><strong>Identities are stable.</strong> Slugs and node identities are not renamed in place. Deletion is blocked by children, clause relationships or evidence mappings; review the impact on linked risks, audits and other records before removing content, and never use direct SQL to evade a dependency check.</p></div>
-<p>The risk register settings apply to the shared set of risk scenarios: the editor, register and heatmap use the same 1-5 likelihood and impact fields. Library templates are reusable starting points whose suggested ratings and KEEN-AF control links need local review; when a template changes, review the assessments made from it individually.</p>
-<details class="more"><summary>Going deeper: where the seed data comes from</summary>
-<p>The migration chain seeds the bundled framework catalogues, including Keen Assurance Framework (KEEN-AF:1.0), and the reusable risk library. Seed data ships with the release, and migrations load the version included in that release. Changes you make in the application belong in PostgreSQL backups; ordinary restarts never overwrite them.</p>
-</details>
-<h2 id="framework-catalogue-provenance">Open Security Architecture framework catalogues</h2>
-<p>Of the 102 frameworks, 96 come from an offline snapshot of <a href="https://www.opensecurityarchitecture.org/">Open Security Architecture (OSA)</a> dated 12 November 2026; the other six are Keen Assurance, UK Digital Verification Services Trust Framework, Cyber Essentials, Risk Ledger, ISO 9001:2015 (including Amendment 1:2024) and ISO 9001:2026. OSA machine names and clause references match its API, including <code>iso_27001_2022</code>, <code>soc2_tsc</code> and <code>hipaa_sr</code>; the HIPAA catalogue covers the Security Rule.</p>
-<p>An upgrade that carries a newer OSA snapshot updates these catalogues in place. A control OSA still publishes keeps its scope decision, tags, evidence and links and takes OSA's current NIST mapping; a description you wrote, or a title you changed, stays yours. A control OSA has stopped publishing is removed when nothing depends on it. Otherwise it is kept and its page says OSA no longer publishes it, so you can move what depends on it to a current control and then delete it in the framework editor. ISO/IEC 27001, ISO/IEC 27002, BIO2 and ANSSI controls keep the standards' own titles, where OSA now publishes short descriptions of its own.</p>
-<p>A fresh installation enables only Keen Assurance; the imported frameworks start disabled. Their metadata and nodes stay editable, and you can add local controls or create new frameworks. The control page shows source details and the related-control crosswalk.</p>
-<details class="more"><summary>Going deeper: licences and cross-framework links</summary>
-<p>OSA's data and Keen's catalogue adaptation are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, separately from Keen's software licence. Control details keep source references, coverage estimates, rationale and gaps; the catalogues carry OSA's descriptions and assessments of the requirements, so follow the upstream links for authoritative normative text and usage rights.</p>
-<p>Keen derives cross-framework related-control links through shared NIST SP 800-53 references. Directly mapped evidence appears under related controls without duplicating events, each event counts once per control, and inheritance is one hop: inherited evidence does not propagate onward. Shared references guide an overlap assessment; review the linked requirements and evidence for your own decisions. Keen's own reviewed links between its frameworks are attributed separately.</p>
-</details>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-sso-ldap.html" rel="prev">← Previous: SSO linking and LDAP authentication</a><a href="administrator-sources.html" rel="next">Next: Sources, connections and API ingesters →</a></nav></main></div></body></html>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="administrator-framework-editor.html"><small>Page 2</small><h2>Edit frameworks and controls</h2></a>
+<a href="administrator-risk-library.html"><small>Page 3</small><h2>The risk library</h2></a>
+<a href="administrator-osa.html"><small>Page 4</small><h2>Open Security Architecture catalogues</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-chat-limits.html" rel="prev">← Previous: How Keen chat is limited</a><a href="administrator-framework-editor.html" rel="next">Next: Edit frameworks and controls →</a></nav>
+</main>
+</div>
+</body>
+</html>

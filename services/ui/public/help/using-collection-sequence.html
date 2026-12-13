@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Steps every source follows - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<div class="chapter-pages">
+<a aria-current="page" href="using-collection-sequence.html">Steps every source follows</a>
+<a href="using-collection-connections.html">Connections, inputs and RSS</a>
+<a href="using-collection-rollout.html">Bring a connector into service</a>
+<a href="using-collection-builder.html">Build an API integration</a>
+<a href="using-collection-operate.html">Run and remove integrations</a>
+<a href="using-collection-agent.html">Server evidence from Keen Agent</a>
+</div>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Steps every source follows</h1>
+<p class="edition">Chapter 3 of 18 · page 2 of 7</p>
+<!-- content -->
+<p>Whatever the source, the same four steps bring it into service. Do them with one small input first, and widen later.</p>
+<figure><a href="images/sources-list.jpg"><img alt="The Sources page: events, mapped and unmapped counts and last-seen time for each source, with a shortcut to its unmapped events." loading="lazy" src="images/sources-list.jpg"/></a><figcaption>The Sources page: events, mapped and unmapped counts and last-seen time for each source, with a shortcut to its unmapped events.</figcaption></figure>
+<h2 id="source-setup-sequence">The four steps</h2>
+<ol class="steps">
+<li><strong>Connect.</strong> Give Keen access to the upstream service. Built-in adapters use credentials you save on the source. The API ingester builder uses reusable encrypted connections.</li>
+<li><strong>Collect.</strong> In <strong>Admin → Sources &amp; evidence mapping → Sources</strong>, define the server or account. Then add the users, organisations, repositories, feeds or queries to read. For a custom API, configure and publish an ingester in the builder.</li>
+<li><strong>Inspect.</strong> Run a small collection and open one event. Check that its source, timestamp and payload look the way you expect.</li>
+<li><strong>Map.</strong> On that event, choose <strong>Create mapping from this event</strong>, pick the controls and preview the rule. A rule set to <em>All collected events (any collection)</em> applies across every input of the source.</li>
+</ol>
+<p>Each input in the Sources list offers <strong>Add mapping rule</strong>. It opens the mapping editor with that source and input already selected.</p>
+<div class="callout callout-tip"><p><strong>Forgejo, as a worked example.</strong> Start with a User collection and your account login, an Organisation collection and its login, or a Feed collection and its URL. The token decides which repositories Keen can read. <a href="administrator-forgejo.html#source-forgejo">Forgejo setup</a> lists the settings and look-back.</p></div>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-collection.html" rel="prev">← Previous: Collect evidence</a><a href="using-collection-connections.html" rel="next">Next: Connections, inputs and RSS →</a></nav>
+</main>
+</div>
+</body>
+</html>

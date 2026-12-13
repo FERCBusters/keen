@@ -1,74 +1,85 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Frameworks, scope and shared evidence - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a aria-current="true" href="using.html">Using Keen</a><a href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="using-start.html">1. Getting started</a><a aria-current="page" href="using-frameworks.html">2. Frameworks, scope and shared evidence</a><a href="using-collection.html">3. Collect evidence</a><a href="using-mapping.html">4. Build and preview evidence mappings</a><a href="using-structured-fields.html">5. Map structured log fields</a><a href="using-events.html">6. Review evidence, comments and incidents</a><a href="using-risks.html">7. Risks, treatments and ownership</a><a href="using-isms.html">8. Context, objectives and ISMS records</a><a href="using-swot.html">9. SWOT analysis and objective planning</a><a href="using-documents.html">10. Policies, processes and documents</a><a href="using-people-assets.html">11. People, assets and access</a><a href="using-measures.html">12. Effectiveness measures and metric submissions</a><a href="using-quizzes.html">13. Quizzes and training checks</a><a href="using-audits.html">14. Plan audits and sample evidence</a><a href="using-operations.html">15. Review progress and collection health</a><a href="using-security-monitoring.html">16. Keen alongside SIEM and security monitoring</a><a href="using-account.html">17. Account security and preferences</a></nav></details><nav aria-label="On this page"><a href="#frameworks-and-scope">Frameworks, controls and scope</a><a href="#3-manage-frameworks-in-the-application">Manage frameworks in the application</a><a href="#4-controls-clauses-and-applicability">Controls, clauses and applicability</a><a href="#control-requirements">Read a control's requirements</a><a href="#framework-design">Design a framework and make scope decisions</a><a href="#reuse-evidence-across-frameworks">Reuse evidence across frameworks</a><a href="#browse-related-controls">Browse related controls by framework</a></nav></aside><main id="content"><p class="eyebrow">Using Keen</p><h1>Frameworks, scope and shared evidence</h1><p class="edition">Chapter 2 of 17</p><h2 id="frameworks-and-scope">Frameworks, controls and scope</h2>
-<p class="lead">This chapter explains what a framework is in Keen, how controls and clauses are organised, how to decide what is in scope, and how one piece of evidence can count for more than one framework. Editing frameworks is an administrator's task; reading and scoping them is everyone's.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Frameworks, scope and shared evidence - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a aria-current="page" href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<div class="chapter-pages">
+<a href="using-frameworks-manage.html">Choose and edit frameworks</a>
+<a href="using-frameworks-controls.html">Controls and clauses</a>
+<a href="using-frameworks-applicability.html">Owners and applicability</a>
+<a href="using-frameworks-requirements.html">Read a control's requirements</a>
+<a href="using-frameworks-design.html">Design a framework</a>
+<a href="using-frameworks-reuse.html">Reuse evidence across frameworks</a>
+</div>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Frameworks, scope and shared evidence</h1>
+<p class="edition">Chapter 2 of 18 · page 1 of 7</p>
+<!-- content -->
+<p class="lead">This chapter explains what a framework is in Keen, how controls and clauses are organised, how to decide what is in scope, and how one piece of evidence can count for more than one framework.</p>
+<p>Editing frameworks is an administrator's task. Reading and scoping them is everyone's.</p>
+<h2 id="frameworks-and-scope">Terms</h2>
 <dl class="terms">
-<dt>Framework</dt><dd>A catalogue you assess against, such as KEEN-AF or ISO/IEC 27001:2022. Keen ships 94 of them.</dd>
+<dt>Framework</dt><dd>A catalogue you assess against, such as KEEN-AF or ISO/IEC 27001:2022. Keen ships 102 of them.</dd>
 <dt>Control</dt><dd>A practice you can show evidence for, such as “backups are tested”.</dd>
-<dt>Clause</dt><dd>A management-system requirement. Clauses can form a hierarchy and link to the controls that satisfy them.</dd>
+<dt>Clause</dt><dd>A management-system requirement. Clauses can form a hierarchy, and link to the controls that satisfy them.</dd>
 <dt>Scope</dt><dd>Your decision about which controls and clauses apply to your organisation, and why.</dd>
 </dl>
-<h3 id="3-manage-frameworks-in-the-application">Manage frameworks in the application</h3><p>Open <strong>Admin → Frameworks</strong> to browse the catalogue. Search names and descriptions, narrow by region or <strong>Enabled only</strong>, and page through the cards. Tick the frameworks your organisation uses, choose the organisation default and select <strong>Save organisation selection</strong>. Open a card’s <strong>Edit</strong> action to reach its node editor; <strong>Back to catalogue</strong> returns to the cards.</p><figure><a href="images/organisation-frameworks.jpg"><img alt="The framework catalogue: search, regional filters, enabled frameworks and per-framework Edit and Compare actions." loading="lazy" src="images/organisation-frameworks.jpg"/></a><figcaption>The framework catalogue: search, regional filters, enabled frameworks and per-framework Edit and Compare actions.</figcaption></figure><p><strong>Compare</strong> opens a before-and-after comparison of two catalogues. Review added, removed and changed nodes, filter entries or show unchanged entries. Matching uses category and reference: a renumbered node appears as a removal and addition. The comparison concerns saved catalogue content and structure; it does not assess evidence or certify equivalent requirements.</p><figure><a href="images/framework-comparison.jpg"><img alt="Framework comparison: additions, removals and changed catalogue entries between the selected versions." loading="lazy" src="images/framework-comparison.jpg"/></a><figcaption>Framework comparison: additions, removals and changed catalogue entries between the selected versions.</figcaption></figure>
-<figure><a href="images/workflow-frameworks.jpg"><img alt="The framework editor: the node being edited is highlighted in the tree while its reference, title, parent and scope are changed on the right." loading="lazy" src="images/workflow-frameworks.jpg"/></a><figcaption>The framework editor: the node being edited is highlighted in the tree while its reference, title, parent and scope are changed on the right.</figcaption></figure>
-<p>Administrators maintain frameworks in <strong>Admin → Frameworks</strong>. Everyday work there is small: pick a framework, adjust a node, save.</p>
-<ol class="steps">
-<li>Choose <strong>Select framework</strong> to edit an existing framework, or <strong>New framework</strong> to create one. Enter a slug, name, version, description and optional upstream URL, then <strong>Save framework</strong>.</li>
-<li>Choose <strong>New node</strong> to add a Clause, Control or Custom node. Give it a reference and title, then a description, an optional parent of the same category, an upstream URL, a sort order and its <strong>In scope</strong> setting. A control can also link to related clauses. Choose <strong>Save node</strong>.</li>
-<li>To edit a node, select it in the searchable tree. The node you are editing is marked in the tree and stays marked after you save.</li>
-</ol>
-<div class="callout callout-note"><p><strong>Create a replacement to change an identity.</strong> A slug, a reference and a category identify a framework or node across the whole application, so the editor does not rename them. To change one, create the replacement and move the relationships deliberately.</p></div>
-<details class="more"><summary>Going deeper: deleting nodes and licensed text</summary>
-<p>Deleting a node is blocked while it has child nodes, clause links or evidence mappings. Review those relationships first. When history must survive, mark the node out of scope; deleting it removes that history.</p>
-<p>Use upstream links to point at authorised guidance. Paste licensed standard text only when your organisation has the right to store and share it.</p>
-</details>
-<h3 id="4-controls-clauses-and-applicability">Controls, clauses and applicability</h3>
-<p>Open a control to see its description above six tabs. A control from an OSA catalogue also shows a <strong>Crosswalk to NIST SP 800-53</strong>: the related NIST controls, OSA's note on the mapping, the gaps OSA sees in it and OSA's coverage estimate. The crosswalk is OSA's assessment of how NIST's controls map to this one. It is not the control's own text, so add a description of your own in the node editor where you want one. <strong>Requirements</strong> brings together policies and processes, evidence, and measures and tests. <strong>Evidence</strong> lists mapped events, including inherited evidence. <strong>Related items</strong> shows, as cards, the records that refer to the control: its clauses, cross-referenced risks, ISMS references, assigned stories and PESTLE(E) relevance. <strong>Related controls</strong> shows cross-framework relationships. <strong>Governance</strong> holds the control’s owners and its applicability: whether it is in scope, its justification and, for a control out of scope, why. <strong>Changelog</strong> lists the changes made to it. Administrators change applicability and related controls in the framework editor: <strong>Edit in framework editor</strong> opens it on the control. Open the underlying records to check their dates, sources and relevance. A clause has the same <strong>Related items</strong> tab, between its <strong>Linked controls</strong> and its <strong>Changelog</strong>: its assigned stories, cross-referenced risks, ISMS references and PESTLE(E) relevance, each in a card.</p>
-<figure><a href="images/keen-controls.jpg"><img alt="The controls register: mapped and unmapped event counts, and for each control its justification, evidence count, latest evidence and scope." loading="lazy" src="images/keen-controls.jpg"/></a><figcaption>The controls register: mapped and unmapped event counts, and for each control its justification, evidence count, latest evidence and scope.</figcaption></figure>
-<p>A clause can link to controls and supporting evidence, PESTLE(E) items and ISMS records. When you review a clause, read its direct evidence and the context its linked controls bring.</p>
-<p>Each control and clause can name its <strong>Owners</strong>: the people answerable for it. Owners appear on the control’s <strong>Governance</strong> tab, on the clause page and beside the reference at the top of each, for everyone who can open it. Administrators select <strong>Edit</strong> on the Owners card to choose up to 20 active accounts, and each change is kept on the <strong>Changelog</strong> tab. Every owner finds what they own under <strong>My controls</strong> on their account page, across all frameworks, with a link to each control or clause. My controls shows while the Controls workspace is on, and lists clauses while the Clauses workspace is on too.</p>
-<p>The <strong>Statement of Applicability</strong> brings your scope decisions together for the selected framework. Its <strong>Risks</strong> tab lists every risk in the register, simple or CIA, with its kind, scores and linked controls and clauses, and its <strong>PESTLE(E)</strong> tab lists the framework's PESTLE(E) items. Record why each requirement applies and why any exclusion is justified, and revisit those notes when the business, its risks or its framework changes.</p>
-<details class="more"><summary>Going deeper: how ISMS records and risks join evidence counts</summary>
-<p>An ISMS record or risk that links to framework controls keeps an automatic Diary entry listing its current control and clause references. Each linked control's evidence count includes that entry; removing the link withdraws it. The entry shows the record type and references and keeps the title on the record itself. Entries about risks are visible with risk read or manage permission; entries about other records with ISMS or risk read or manage permission.</p>
-<p>The Statement of Applicability's <strong>SWOT</strong> tab lists up to 500 SWOT items mapped to controls or clauses in the framework, ordered by significance. It needs ISMS read access and the SWOT feature. The ISMS overview also links to SWOT beside <strong>Effectiveness measures</strong> under <strong>Strategy and planning</strong>.</p>
-<p>With ISMS read access and the legal register switched on, the Statement of Applicability's <strong>Legal register</strong> tab lists up to 500 legal register items linked to a control or clause of the framework, by title, each with its scope, compliance status, next assessment date and those controls and clauses. The summary line counts them, and <strong>Legal register</strong> in the header opens the register.</p>
-</details>
-<h3 id="control-requirements">Read a control's requirements</h3>
-<p><strong>Requirements</strong> shows what a control expects and what it has. Three tiles at the top summarise the parts below: a tick marks a part that is in place, and an exclamation mark one that needs attention. Select a tile to move to its part.</p>
-<figure><a href="images/control-requirements.jpg"><img alt="Requirements summarises linked policies, evidence and measures/tests, with direct links to the supporting records." loading="lazy" src="images/control-requirements.jpg"/></a><figcaption>Requirements summarises linked policies, evidence and measures/tests, with direct links to the supporting records.</figcaption></figure>
-<ul>
-<li><strong>Policies and processes</strong> lists the documents from ISMS, Policies and processes, linked to the control, with their type, how each is kept, its version and its last update. Link a document to a control from the document's own page.</li>
-<li><strong>Evidence</strong> counts the events mapped to the control by source, with the latest from each; the Diary is one of the sources. Select a count to open the evidence list filtered to that source. Administrators can add Diary evidence from here: the Diary form opens with this control already chosen.</li>
-<li><strong>Measures and tests</strong> lists the effectiveness measures linked to the control, with the latest result, the target and whether the result meets it. People who manage ISMS records can record a result from here; automated tests and metrics can submit results through the measurement webhook.</li>
-</ul>
-<p>The Controls list sums this up in its <strong>Requirements</strong> column: a ring fills for each part in place, and reads <strong>Met</strong> when every part you can see is. A part counts as in place when the control has evidence, has at least one policy or process linked, and has measures whose latest results all meet their targets with none waiting for a first result. <strong>Controls meeting every requirement</strong> counts the in-scope controls that do, and <strong>Unmet requirements only</strong> lists the rest.</p>
-<details class="more"><summary>Going deeper: what each part counts</summary>
-<p>The evidence counts follow the Evidence tab: they include inherited evidence and only the Diary entries you can see. Linking an ISMS record or a risk to the control adds an automatic Diary entry, counted as an entry recorded when a record was linked. Evidence needs evidence read access; policies and measures need ISMS read access, and each part shows for people who have it. Counts can lag newly collected events by up to a minute.</p>
-</details>
-<h3 id="framework-design">Design a framework and make scope decisions</h3>
-<p>Building your own framework follows the same editor. The order below keeps relationships valid as you go.</p>
-<figure><a href="images/soa.jpg"><img alt="The Statement of Applicability lists every control with its scope and justification, with tabs for the ISMS records that support it." loading="lazy" src="images/soa.jpg"/></a><figcaption>The Statement of Applicability lists every control with its scope and justification, with tabs for the ISMS records that support it.</figcaption></figure>
-<ol class="steps">
-<li>In <strong>Admin → Frameworks</strong>, choose an existing framework or <strong>New framework</strong>. Save the framework's metadata first.</li>
-<li>Add nodes with <strong>New node</strong>: Clause, Control or Custom, with reference, title, description, sort order and upstream link. Choose a parent of the same category when you build a hierarchy.</li>
-<li>For controls, select related clauses, so a clause review can draw on its controls. Evidence mappings connect events to controls separately.</li>
-<li>Set <strong>In scope</strong> deliberately and choose each control's <strong>Justification</strong>. Clearing <strong>In scope</strong> on a control asks why it is out of scope, and the node saves only with a reason. Then open the result to check its reference, title and relationships.</li>
-<li>Review the <strong>Statement of Applicability</strong>. Its Justification column shows each control's justification, or why a control is out of scope. Revisit scope after a material change to services, suppliers, assets or obligations.</li>
-</ol>
-<p>Use the supplied KEEN-AF controls as editable working material, and follow upstream links to authorised source material for other standards. When you assess a control's effectiveness, look at the time period, the event outcomes, the assessment rationale and whether the evidence addresses the requirement.</p>
-<h3 id="reuse-evidence-across-frameworks">Reuse evidence across frameworks</h3>
-<p>The same event can support requirements in several catalogues. Two mechanisms make that happen:</p>
-<ul>
-<li>A <strong>mapping rule</strong> can target controls or clauses in more than one framework.</li>
-<li>An administrator can approve a directed <strong>cross-framework control relationship</strong> under <strong>Related controls in other frameworks</strong> in the framework editor, and record why two requirements overlap. The receiving control then shows evidence from the linked source control.</li>
-</ul>
-<p>When you assess a receiving requirement, read both the relationship's rationale and the underlying evidence.</p>
-<details class="more"><summary>Going deeper: the catalogue and its licences</summary>
-<p>Keen includes 102 frameworks: 96 catalogues from <a href="https://www.opensecurityarchitecture.org/">Open Security Architecture (OSA)</a>, plus the Keen Assurance Framework, UK Digital Verification Services Trust Framework, Cyber Essentials, Risk Ledger, ISO 9001:2015 (including Amendment 1:2024) and ISO 9001:2026. The OSA catalogues include ISO/IEC 27001:2022, SOC 2 and the HIPAA Security Rule. Administrators choose the enabled frameworks in Admin → Frameworks; Keen Assurance is enabled by default.</p>
-<p>OSA-derived catalogue data and Keen's adaptations are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)</a>, Copyright Open Security Architecture and contributors. Keen keeps source links and licence metadata on the controls. Adaptations include database identifiers, hierarchy, display titles and relationships derived from shared NIST references; OSA's mapping notes are shown as a crosswalk, apart from a control's description. When you redistribute or adapt this data, retain attribution, identify changes and follow the ShareAlike terms; see <a href="https://www.opensecurityarchitecture.org/about/license-terms/">OSA's licence terms</a>. Keen's software is licensed separately under Apache 2.0.</p>
-</details>
-<h3 id="browse-related-controls">Browse related controls by framework</h3>
-<p>On a control page, <strong>Related controls</strong> has a framework selector. Choose a catalogue to see that framework's related controls, with pagination for longer lists. Expand a relationship to read its rationale, coverage and gaps.</p>
-<figure><a href="images/control-page.jpg"><img alt="The control Evidence tab lists mapped events below Requirements, Evidence, Related controls and Governance navigation." loading="lazy" src="images/control-page.jpg"/></a><figcaption>The control Evidence tab lists mapped events below Requirements, Evidence, Related controls and Governance navigation.</figcaption></figure>
-<details class="more"><summary>Going deeper: how overlap is identified and counted</summary>
-<p>OSA relationships use shared NIST control references to identify overlap; assess that overlap against your own scope and the receiving requirement. Evidence follows one direct cross-framework relationship, and Keen counts each event once in the receiving control's totals.</p>
-</details>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-start.html" rel="prev">← Previous: Getting started</a><a href="using-collection.html" rel="next">Next: Collect evidence →</a></nav></main></div></body></html>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="using-frameworks-manage.html"><small>Page 2</small><h2>Choose and edit frameworks</h2></a>
+<a href="using-frameworks-controls.html"><small>Page 3</small><h2>Controls and clauses</h2></a>
+<a href="using-frameworks-applicability.html"><small>Page 4</small><h2>Owners and applicability</h2></a>
+<a href="using-frameworks-requirements.html"><small>Page 5</small><h2>Read a control's requirements</h2></a>
+<a href="using-frameworks-design.html"><small>Page 6</small><h2>Design a framework</h2></a>
+<a href="using-frameworks-reuse.html"><small>Page 7</small><h2>Reuse evidence across frameworks</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-start-first-session.html" rel="prev">← Previous: A first session</a><a href="using-frameworks-manage.html" rel="next">Next: Choose and edit frameworks →</a></nav>
+</main>
+</div>
+</body>
+</html>

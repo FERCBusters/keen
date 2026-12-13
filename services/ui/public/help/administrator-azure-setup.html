@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Set up Microsoft Entra ID and Azure - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<div class="chapter-pages">
+<a href="administrator-cloud-posture-results.html">Where results appear</a>
+<a href="administrator-cloud-posture-schedule.html">Schedule and activity</a>
+<a href="administrator-cloud-posture-evidence.html">Evidence and mapping</a>
+<a href="administrator-cloud-posture-risks.html">Record a risk</a>
+<a href="administrator-aws.html">AWS</a>
+<a href="administrator-aws-setup.html">Set up AWS</a>
+<a href="administrator-azure.html">Microsoft Entra ID and Azure</a>
+<a aria-current="page" href="administrator-azure-setup.html">Set up Microsoft Entra ID and Azure</a>
+<a href="administrator-google-cloud.html">Google Cloud</a>
+<a href="administrator-linode.html">Akamai Cloud (Linode)</a>
+<a href="administrator-digitalocean.html">DigitalOcean</a>
+<a href="administrator-scaleway.html">Scaleway</a>
+<a href="administrator-scaleway-setup.html">Set up Scaleway</a>
+</div>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#az-credential">1. Register the app and grant its access</a>
+<a href="#az-env">2. Configure Keen</a>
+<a href="#az-verify">3. Check it works</a>
+<a href="#az-rotate">4. Rotate or revoke</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Set up Microsoft Entra ID and Azure</h1>
+<p class="edition">Chapter 8 of 14 · page 9 of 14</p>
+<!-- content -->
+<h2 id="az-credential">1. Register the app and grant its access</h2>
+<ol class="steps">
+<li>In the Microsoft Entra admin centre, open <strong>Applications → App registrations → New registration</strong>. Name it, for example <em>Keen posture</em>, keep <strong>Accounts in this organisational directory only</strong>, and register it. Note the <strong>Application (client) ID</strong> and <strong>Directory (tenant) ID</strong>.</li>
+<li>Under <strong>Certificates &amp; secrets → Client secrets</strong>, choose <strong>New client secret</strong> and set an expiry. Copy the secret's <strong>Value</strong> at once, because the admin centre shows it only once.</li>
+<li>Under <strong>API permissions</strong>, choose <strong>Add a permission → Microsoft Graph → Application permissions</strong>. Add the permissions below, then choose <strong>Grant admin consent</strong>. That needs a Privileged Role Administrator or Global Administrator.</li>
+<li>For each subscription, or once on a management group above them, open <strong>Access control (IAM) → Add → Add role assignment</strong>. Choose <strong>Reader</strong>, then <strong>User, group, or service principal</strong>, and select the app registration. Repeat with <strong>Security Reader</strong>.</li>
+</ol>
+<table><thead><tr><th>Permission or role</th><th>Needed by</th></tr></thead><tbody>
+<tr><td><code>AuditLog.Read.All</code></td><td>MFA for users and administrators, Unused accounts, sign-ins and directory audits</td></tr>
+<tr><td><code>Policy.Read.All</code></td><td>MFA enforcement</td></tr>
+<tr><td><code>User.Read.All</code></td><td>MFA enforcement, Administrators, Guest accounts, Unused accounts, and naming subscription owners</td></tr>
+<tr><td><code>RoleManagement.Read.Directory</code></td><td>Administrators</td></tr>
+<tr><td><code>Application.Read.All</code></td><td>App registration secrets and certificates</td></tr>
+<tr><td><code>Reader</code> role</td><td>Every subscription check, and the activity log, on each subscription</td></tr>
+<tr><td><code>Security Reader</code> role</td><td>Defender for Cloud recommendations, on each subscription</td></tr>
+</tbody></table>
+<h2 id="az-env">2. Configure Keen</h2>
+<table><thead><tr><th>Setting</th><th>Purpose</th></tr></thead><tbody>
+<tr><td><code>KEEN_AZURE_ENABLED</code></td><td>Turns Microsoft posture on.</td></tr>
+<tr><td><code>AZURE_POSTURE_TENANT_ID</code>, <code>AZURE_POSTURE_CLIENT_ID</code>, <code>AZURE_POSTURE_CLIENT_SECRET</code></td><td>The tenant ID, client ID and secret value from step 1. The <code>_POSTURE_</code> names stop Azure SDKs, which read <code>AZURE_CLIENT_SECRET</code>, from using them.</td></tr>
+<tr><td><code>KEEN_AZURE_SUBSCRIPTIONS</code></td><td>The subscription IDs to read, separated by commas. Up to 100. Leave it blank to read every subscription of the tenant the app registration can see.</td></tr>
+</tbody></table>
+<h2 id="az-verify">3. Check it works</h2>
+<ol class="steps">
+<li>Recreate the API, worker and beat containers.</li>
+<li>Choose <strong>Admin → Ingest runners → Run Microsoft Entra ID and Azure</strong>.</li>
+<li>Open the Microsoft vendor's <strong>Cloud posture</strong> tab.</li>
+</ol>
+<p>A check that reads Not established names its reason:</p>
+<ul>
+<li><em>not allowed</em> means a Graph permission is missing or lacks admin consent, or the app registration lacks Reader or Security Reader on the subscription.</li>
+<li><em>the plan does not include it</em> means the tenant has no Microsoft Entra ID P1 or P2.</li>
+<li><em>not set up, or the credentials were not accepted</em> covers a missing setting, an expired secret, and a listed subscription that belongs to another tenant or cannot be found.</li>
+</ul>
+<h2 id="az-rotate">4. Rotate or revoke</h2>
+<p>To rotate, add a new client secret before the old one expires. Update <code>AZURE_POSTURE_CLIENT_SECRET</code>, recreate the containers, then delete the old secret.</p>
+<p>To disconnect, turn Microsoft posture off. Then delete the app registration's secrets and role assignments, or the app registration itself.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-azure.html" rel="prev">← Previous: Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html" rel="next">Next: Google Cloud →</a></nav>
+</main>
+</div>
+</body>
+</html>

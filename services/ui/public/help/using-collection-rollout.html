@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Bring a connector into service - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<div class="chapter-pages">
+<a href="using-collection-sequence.html">Steps every source follows</a>
+<a href="using-collection-connections.html">Connections, inputs and RSS</a>
+<a aria-current="page" href="using-collection-rollout.html">Bring a connector into service</a>
+<a href="using-collection-builder.html">Build an API integration</a>
+<a href="using-collection-operate.html">Run and remove integrations</a>
+<a href="using-collection-agent.html">Server evidence from Keen Agent</a>
+</div>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#connector-rollout">Bring a connector into service</a>
+<a href="#configuration-ownership">Know which configuration is authoritative</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Bring a connector into service</h1>
+<p class="edition">Chapter 3 of 18 · page 4 of 7</p>
+<!-- content -->
+<p>A careful first rollout saves time later. This is the checklist administrators follow for a new adapter.</p>
+<figure><a href="images/define-source.jpg"><img alt="Define a source: choose a source type and provide its connection details. The hosted demo limits the available adapters." loading="lazy" src="images/define-source.jpg"/></a><figcaption>Define a source: choose a source type and give its connection details. The hosted demo limits the adapters on offer.</figcaption></figure>
+<h2 id="connector-rollout">Bring a connector into service</h2>
+<ol class="steps">
+<li>Choose one adapter, and one small upstream input. Confirm outbound connectivity and TLS validation from the runtime. Give a dedicated upstream identity access to that input only.</li>
+<li>Set the adapter's enable flag and connection credentials in the server environment. Restart the affected services as your deployment process sets out.</li>
+<li>Create the collection input and evidence definition in <strong>Admin → Sources &amp; evidence mapping</strong>. Run the adapter from <strong>Admin → Imports &amp; adapters</strong>.</li>
+<li>Open the resulting event and artefact. Check the timestamp, source, system, actor, action, outcome and collection identity. A run that returns no events may simply have found no new data.</li>
+<li>Preview the definition against one positive and one negative example. Confirm the intended controls exist in the chosen framework, and that other inputs cannot match by accident.</li>
+<li>Turn on routine scheduling, and watch the next run. Note the expected look-back, the upstream quota, and what a failure looks like.</li>
+</ol>
+<p>Settings for each adapter are in <a href="administrator-sources.html">Administering Keen</a>.</p>
+<p>A query or job you can run in a browser does not by itself give the collector access. Grant it explicit permission to read, for example, the intended CloudWatch log groups.</p>
+<details class="more"><summary>Going deeper: repairing a collection cursor</summary>
+<p>A cursor records where collection last stopped.</p>
+<p>Before repairing one, stop concurrent collection, record the current cursor and back up the database.</p>
+<p>Rewinding can process records twice. Advancing can skip history. Resume with a bounded run, and check timestamps and counts.</p>
+<p>Each adapter keeps its own cursor format, so there is no single reset command that works across adapters.</p>
+</details>
+<h2 id="configuration-ownership">Know which configuration is authoritative</h2>
+<p>Most configuration lives in the web interface and in PostgreSQL. Framework details and nodes, evidence definitions and managed collection documents are edited in the web editors, and the database keeps their revisions.</p>
+<p>Keep bootstrap files as recovery material. Back up the database to keep current edits.</p>
+<figure><a href="images/source-catalogue.jpg"><img alt="Source catalogue and collection health: each adapter's enablement, collection items, definitions and last-seen time, with a pause switch per source type." loading="lazy" src="images/source-catalogue.jpg"/></a><figcaption>Source catalogue and collection health: each adapter's status, collection items, definitions and last-seen time, with a pause switch for each source type.</figcaption></figure>
+<p>Some settings stay on the server: specialist adapters' credentials, which adapters are enabled, and deployment settings.</p>
+<p>The API ingester builder stores reusable connection credentials, encrypted, in PostgreSQL. Its destination policy and encryption key are deployment settings.</p>
+<div class="callout callout-caution"><p><strong>Keep secrets out of content.</strong> Use least-privilege accounts and source-specific credentials. Keep secrets out of definition JSON, framework descriptions, uploaded sample records and operator logs.</p><p>A version conflict when saving means someone else saved first. Reload, compare and save again.</p></div>
+<details class="more"><summary>Going deeper: the Mitigator vocabulary file</summary>
+<p>The Mitigator's fixed vocabulary is a separate YAML file, <code>config/risk_mitigator.yml</code>, cached by each API process. Restart the API processes after changing it.</p>
+<p>Library entries and control text are read from the database when an analysis runs, so editing them needs no rebuild.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-collection-connections.html" rel="prev">← Previous: Connections, inputs and RSS</a><a href="using-collection-builder.html" rel="next">Next: Build an API integration →</a></nav>
+</main>
+</div>
+</body>
+</html>

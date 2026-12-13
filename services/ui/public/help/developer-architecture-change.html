@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Develop and test a change - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<div class="chapter-pages">
+<a href="developer-architecture-request.html">Follow a request</a>
+<a aria-current="page" href="developer-architecture-change.html">Develop and test a change</a>
+<a href="developer-architecture-features.html">Feature availability</a>
+</div>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#10-develop-and-verify-a-change">Develop and verify a change</a>
+<a href="#run-the-test-suite">Run the test suite</a>
+<a href="#release-hygiene">Releases</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Develop and test a change</h1>
+<p class="edition">Chapter 1 of 6 · page 3 of 4</p>
+<!-- content -->
+<h2 id="10-develop-and-verify-a-change">Develop and verify a change</h2>
+<ol class="steps">
+<li>Identify the authoritative model, route, permission, UI controller and migration for the feature.</li>
+<li>Add schema changes through Alembic, and update models together. Preserve existing data and relationships.</li>
+<li>Validate payloads, and enforce permissions at the route and middleware boundaries.</li>
+<li>Keep multi-record updates transactional. Use version checks where another editor can race.</li>
+<li>Record semantic changes, invalidate derived data, and bump authorisation versions when relevant.</li>
+<li>Update the corresponding UI and manual from the actual behaviour.</li>
+<li>Test the consequential boundaries: unauthorised access, concurrent edits, invalid relationships, replay, rollback and historical data handling.</li>
+</ol>
+<h2 id="run-the-test-suite">Run the test suite</h2>
+<p>The CI workflow uses PostgreSQL 16 and Valkey 8.</p>
+<ol class="steps">
+<li>Install the locked API development dependencies with <code>poetry install --with dev --no-root</code> in <code>keen/services/api</code>.</li>
+<li>Install the frontend test dependencies with <code>npm ci --prefix services/ui/tests --ignore-scripts</code> from <code>keen</code>.</li>
+<li>Set <code>KEEN_TEST_DATABASE_URL</code> to a disposable PostgreSQL database, and <code>KEEN_REDIS_URL</code> to the test Valkey instance.</li>
+<li>Run <code>bash tests.sh</code> from <code>keen</code>.</li>
+</ol>
+<p>The runner checks backend behaviour, frontend DOM workflows, JavaScript syntax and coverage. It rejects skipped backend tests.</p>
+<div class="callout callout-note"><p><strong>Test database behaviour on PostgreSQL.</strong> Use PostgreSQL integration tests for database-specific behaviour, including JSONB, row locking, uniqueness and transaction semantics. Keen supports PostgreSQL only, and its tests run there.</p><p>For hosted changes, include negative cross-tenant identity and storage checks, using separate test tenants.</p></div>
+<h2 id="release-hygiene">Releases</h2>
+<p>Rehearse migrations and restores in a disposable test installation.</p>
+<p>Pin deployment dependencies. Record the source and image versions used in a release. The UI image build installs its pinned design-system dependency.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-architecture-request.html" rel="prev">← Previous: Follow a request</a><a href="developer-architecture-features.html" rel="next">Next: Feature availability →</a></nav>
+</main>
+</div>
+</body>
+</html>

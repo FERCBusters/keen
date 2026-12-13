@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Connect an AI app - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+<div class="chapter-pages">
+<a href="using-account-signin.html">Sign in and recover</a>
+<a href="using-account-emails.html">Security emails</a>
+<a aria-current="page" href="using-account-ai.html">Connect an AI app</a>
+<a href="using-account-ai-changes.html">Let an AI app make changes</a>
+<a href="using-account-chat.html">Keen chat</a>
+<a href="using-account-notifications.html">Notifications</a>
+</div>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#ai-agent-access">Connect an AI app</a>
+<a href="#ai-connection-lifetime">How long a connection lasts</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Connect an AI app</h1>
+<p class="edition">Chapter 18 of 18 · page 4 of 7</p>
+<!-- content -->
+<h2 id="ai-agent-access">Connect an AI app</h2>
+<p class="lead">When your administrator has turned it on, AI apps such as Claude, Claude Code and Cursor can read Keen for you, through the Model Context Protocol (MCP).</p>
+<p>A connection reads only what you approve, within your own permissions.</p>
+<p>If your administrator also allows changes, you can let it add and update records too. For example, to set up a new Keen from your existing policies and spreadsheets.</p>
+<ol class="steps">
+<li>Open <strong>Account → Settings → Security</strong>, and copy the server address from <strong>AI agent access (MCP)</strong>.</li>
+<li>Add it to your AI app as a remote MCP server, or custom connector. The app opens Keen in your browser.</li>
+<li>Check the app's name, and the address your browser returns to.</li>
+<li>Choose what it may read and, if offered, what it may change. Select <strong>Approve</strong>.</li>
+</ol>
+<div class="callout callout-caution"><p><strong>Approve only connections you started.</strong> The app supplies its own name.</p><p>If a link someone sent you opens this page, select <strong>Refuse</strong>. Approving it could let them read Keen as you.</p></div>
+<h2 id="ai-connection-lifetime">How long a connection lasts</h2>
+<p>The app renews its access every hour without asking you again, for up to 90 days.</p>
+<ul>
+<li>Each connection is listed under <strong>AI agent access (MCP)</strong>, with what it reads and when it was last used.</li>
+<li><strong>Revoke</strong> ends it at once.</li>
+<li>When your account has an e-mail address, Keen e-mails you each time you approve a connection.</li>
+</ul>
+<p>A connection also ends when you change your password or second factors, or your account is deactivated. It loses any permission your account loses.</p>
+<details class="more"><summary>Going deeper: what a connection can read</summary>
+<p>Each read scope covers ISMS records, risks, PESTLE(E) items, evidence events, incidents or stories.</p>
+<p>An incident or story shows a connection only the events and records its other scopes read. A connection reads incidents only with the incidents scope, even those you are named on.</p>
+<p>Keen offers a read scope when your account holds that permission, or the matching manage permission.</p>
+<p>Every connection can read frameworks, controls and the Statement of Applicability.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-account-emails.html" rel="prev">← Previous: Security emails</a><a href="using-account-ai-changes.html" rel="next">Next: Let an AI app make changes →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>AI apps and Keen chat - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a aria-current="page" href="administrator-ai.html">3. AI apps and Keen chat</a>
+<div class="chapter-pages">
+<a href="administrator-mcp.html">Turn on MCP</a>
+<a href="administrator-mcp-access.html">How MCP connections are limited</a>
+<a href="administrator-mcp-changes.html">Let connections make changes</a>
+<a href="administrator-chat.html">Turn on Keen chat</a>
+<a href="administrator-chat-limits.html">How Keen chat is limited</a>
+</div>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>AI apps and Keen chat</h1>
+<p class="edition">Chapter 3 of 14 · page 1 of 6</p>
+<!-- content -->
+<p class="lead">Keen can serve its records to AI apps over the Model Context Protocol (MCP), and offer an assistant of its own, Keen chat.</p>
+<p>Both are off until you turn them on.</p>
+<ul>
+<li><strong>MCP</strong> lets an AI app such as Claude Code, Claude Desktop or claude.ai read Keen's records as the person who connected it. With writes enabled, it can also add and update records.</li>
+<li><strong>Keen chat</strong> is a page inside Keen where people ask a language model about Keen's records. It works through Keen's own MCP tools, so it needs MCP.</li>
+</ul>
+<p>Either way, an app or assistant acts as one person. It sees no more than that person's permissions allow, and only the scopes they approved.</p>
+<div class="callout callout-caution"><p><strong>What an AI reads reaches its provider.</strong> Questions, uploaded files and the records its tools return all go to the model's provider. Choose a provider whose terms suit the records your ISMS holds, or run the model yourself.</p></div>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="administrator-mcp.html"><small>Page 2</small><h2>Turn on MCP</h2></a>
+<a href="administrator-mcp-access.html"><small>Page 3</small><h2>How MCP connections are limited</h2></a>
+<a href="administrator-mcp-changes.html"><small>Page 4</small><h2>Let connections make changes</h2></a>
+<a href="administrator-chat.html"><small>Page 5</small><h2>Turn on Keen chat</h2></a>
+<a href="administrator-chat-limits.html"><small>Page 6</small><h2>How Keen chat is limited</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-client-ip.html" rel="prev">← Previous: Client addresses behind proxies</a><a href="administrator-mcp.html" rel="next">Next: Turn on MCP →</a></nav>
+</main>
+</div>
+</body>
+</html>

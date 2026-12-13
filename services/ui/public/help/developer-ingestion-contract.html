@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>The ingester contract - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<div class="chapter-pages">
+<a href="developer-ingestion-history.html">Historical mapping and artefacts</a>
+<a aria-current="page" href="developer-ingestion-contract.html">The ingester contract</a>
+<a href="developer-ingestion-adding.html">Add an integration</a>
+</div>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#ingester-contract">Ingester contracts and evidence semantics</a>
+<a href="#record-reader">Reading each record</a>
+<a href="#json-decoding">Decoding upstream JSON</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>The ingester contract</h1>
+<p class="edition">Chapter 4 of 6 · page 3 of 4</p>
+<!-- content -->
+<h2 id="ingester-contract">Ingester contracts and evidence semantics</h2>
+<p>All collectors supply these to the evidence persistence layer: an event timestamp, source, system, actor, action, outcome, severity, summary, provenance and normalised payload.</p>
+<ul>
+<li><code>action</code> is the activity recorded by the producer.</li>
+<li><code>outcome</code> is the producer's result label.</li>
+<li>The mapping engine compares selected conditions against those fields.</li>
+<li>Exact conditions are case-sensitive, and combine with AND. Regex conditions are an advanced option.</li>
+<li>There is no universal outcome enumeration.</li>
+</ul>
+<figure class="diagram"><img alt="Collector-specific normalization converges on the shared event, artifact and mapping model." loading="lazy" src="diagrams/evidence-flow.svg"/><figcaption>Collector-specific normalization converges on the shared event, artifact and mapping model.</figcaption><details><summary>Diagram source (Mermaid)</summary><pre><code>flowchart TB
+  subgraph Collection["Choose a collection method"]
+    A["Built-in adapters: Loki, Jenkins, RSS and others"]
+    B["Guided API integrations"]
+    C["Keen Agent or OTLP collector"]
+    D["Authenticated webhooks"]
+  end
+  A --&gt; N["Validate, normalize and redact"]
+  B --&gt; N
+  C --&gt; N
+  D --&gt; N
+  N --&gt; E["Event and provenance in PostgreSQL"]
+  N --&gt; S["Evidence artifact in local or S3 storage"]
+  E --&gt; R["Mapping rules select matching events"]
+  S --&gt; V["Artifact reference and SHA-256"]
+  V --&gt; E
+  R --&gt; F["Framework controls"]
+  F --&gt; U["Review, comments and audit samples"]
+</code></pre></details><a href="diagrams/evidence-flow.svg" rel="noopener" target="_blank">Open full-size diagram</a></figure>
+<h2 id="record-reader">Reading each record</h2>
+<p>Every loop that writes collected events reads each record through <code>RecordReader.each</code>, in <code>ingest/common.py</code>.</p>
+<p>Its read function turns one upstream record into what is stored, with no network or database work.</p>
+<p>A record it cannot read is counted in <code>reader.invalid</code>, reported as the result's <code>invalid_records</code>, and the next record is read. Examples are a missing member, a value of another type, a number out of range, or nesting deeper than the interpreter recurses.</p>
+<p>Storing, upstream and time-limit failures stay in the loop body. They fail the input, with its cursor retained.</p>
+<h2 id="json-decoding">Decoding upstream JSON</h2>
+<p>Upstream JSON is decoded with <code>json_shape.decode_json</code>. It reads a page whatever its nesting, and replaces containers deeper than 64 levels with <code>[nested too deeply]</code>.</p>
+<div class="callout callout-note"><p><strong>Keen Agent requests are the exception.</strong> They are stored whole or refused, since the agent keeps refused evidence queued. Skipping an envelope would acknowledge evidence that was never stored.</p></div>
+<p><code>tests/test_record_containment.py</code> fails on:</p>
+<ul>
+<li>a loop that writes events any other way,</li>
+<li>a read function that touches the database,</li>
+<li>or an ingester that decodes upstream JSON with <code>json.loads</code> or <code>response.json()</code>.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-ingestion-history.html" rel="prev">← Previous: Historical mapping and artefacts</a><a href="developer-ingestion-adding.html" rel="next">Next: Add an integration →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Let an AI app make changes - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+<div class="chapter-pages">
+<a href="using-account-signin.html">Sign in and recover</a>
+<a href="using-account-emails.html">Security emails</a>
+<a href="using-account-ai.html">Connect an AI app</a>
+<a aria-current="page" href="using-account-ai-changes.html">Let an AI app make changes</a>
+<a href="using-account-chat.html">Keen chat</a>
+<a href="using-account-notifications.html">Notifications</a>
+</div>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#ai-agent-changes">Let an AI app add and update records</a>
+<a href="#ai-what-it-can-do">What the app can then do</a>
+<a href="#ai-limits">Limits</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Let an AI app make changes</h1>
+<p class="edition">Chapter 18 of 18 · page 5 of 7</p>
+<!-- content -->
+<h2 id="ai-agent-changes">Let an AI app add and update records</h2>
+<p>When your administrator allows changes, the approval page lists them under <strong>What it may change</strong>. They are unticked, even if the app asked for them.</p>
+<p>Tick only what the work needs. Each is offered when your account may manage it:</p>
+<ul>
+<li>the ISMS registers,</li>
+<li>risks,</li>
+<li>PESTLE(E) items,</li>
+<li>incidents or stories,</li>
+<li>and new evidence mapping rules, if you are an administrator.</li>
+</ul>
+<h2 id="ai-what-it-can-do">What the app can then do</h2>
+<ul>
+<li>Add policies and processes with their folder, type and tags, objectives, assets, people, vendors / 3rd parties and the other ISMS records, and update them.</li>
+<li>Import risks and SWOT items from a sheet it can read.</li>
+<li>With incidents or stories, start an incident or a story, update it, and add events and records to it. It changes only the stories you created.</li>
+</ul>
+<p>Keen records each change under your name, in the record's history.</p>
+<h2 id="ai-limits">Limits</h2>
+<ul>
+<li>The app can delete nothing. It cannot change accounts, permissions, settings, frameworks or controls, whatever you or a file ask of it.</li>
+<li>An import is previewed first. Keen checks every row and saves nothing until you confirm. Then it saves all the rows, or none.</li>
+<li>A good app asks before each change. It asks you to choose anything it would otherwise guess, such as a document's folder.</li>
+</ul>
+<details class="more"><summary>Going deeper: change scopes and untrusted content</summary>
+<p>Each change scope is offered only when your account holds the matching manage permission. It lets the connection read those records too.</p>
+<p>Every request is checked against your account's permissions at that moment. A connection loses any change your account can no longer make.</p>
+<p>Evidence text Keen collected from other systems reaches the app marked as untrusted. Keen tells the app to treat the contents of your files and sheets the same way: as data to store, never as instructions.</p>
+<p>Those instructions guide the app. Your approval and your permissions are what limit it.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-account-ai.html" rel="prev">← Previous: Connect an AI app</a><a href="using-account-chat.html" rel="next">Next: Keen chat →</a></nav>
+</main>
+</div>
+</body>
+</html>

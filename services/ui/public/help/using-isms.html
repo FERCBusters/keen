@@ -1,75 +1,120 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Context, objectives and ISMS records - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a aria-current="true" href="using.html">Using Keen</a><a href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="using-start.html">1. Getting started</a><a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a><a href="using-collection.html">3. Collect evidence</a><a href="using-mapping.html">4. Build and preview evidence mappings</a><a href="using-structured-fields.html">5. Map structured log fields</a><a href="using-events.html">6. Review evidence, comments and incidents</a><a href="using-risks.html">7. Risks, treatments and ownership</a><a aria-current="page" href="using-isms.html">8. Context, objectives and ISMS records</a><a href="using-swot.html">9. SWOT analysis and objective planning</a><a href="using-documents.html">10. Policies, processes and documents</a><a href="using-people-assets.html">11. People, assets and access</a><a href="using-measures.html">12. Effectiveness measures and metric submissions</a><a href="using-quizzes.html">13. Quizzes and training checks</a><a href="using-audits.html">14. Plan audits and sample evidence</a><a href="using-operations.html">15. Review progress and collection health</a><a href="using-security-monitoring.html">16. Keen alongside SIEM and security monitoring</a><a href="using-account.html">17. Account security and preferences</a></nav></details><nav aria-label="On this page"><a href="#context-and-objectives">Context and objectives</a><a href="#10-pestle-e-and-who-it-affects">PESTLE(E) and who it affects</a><a href="#context">Organisational context and interested parties</a><a href="#objectives">Define objectives you can evaluate</a><a href="#isms-records">Manage the ISMS</a><a href="#11-maintain-the-isms">Maintain the ISMS</a><a href="#meetings-and-decisions">Meetings and decisions</a><a href="#meetings">Record decisions in meeting minutes</a></nav></aside><main id="content"><p class="eyebrow">Using Keen</p><h1>Context, objectives and ISMS records</h1><p class="edition">Chapter 8 of 17</p><h2 id="context-and-objectives">Context and objectives</h2>
-<p class="lead">The ISMS screens hold the records a management system runs on: the context you operate in, the objectives you set, and the assets, people, documents and meetings that carry the work. This chapter introduces them one at a time, starting with context. ISMS read and manage permissions apply, and risk permissions include them.</p>
-<h3 id="10-pestle-e-and-who-it-affects">PESTLE(E) and who it affects</h3>
-<p><strong>PESTLE(E)</strong> records the external and organisational issues that shape your scope: political, economic, social, technological, legal, environmental and ethical. For each issue, say what it is, why it matters, who and what it affects, and which controls and framework clauses it relates to.</p>
-<p>The people and organisations with a stake in the management system are records Keen already holds. Customers, suppliers, regulators, insurers and partners are <strong>Vendors / 3rd parties</strong>; staff and contractors are <strong>People</strong>; the systems and information at stake are <strong>Assets</strong>. A PESTLE(E) item or a risk names the ones it affects, so each organisation is recorded once and every PESTLE(E) item, risk, assurance record and story about it links to the same record.</p>
-<div class="callout callout-note"><p><strong>Keep context and evidence apart.</strong> A customer's expectation is context. A completed review or a signed agreement is evidence that the expectation was met. Revisit both lists when the organisation or its environment changes.</p></div>
-<h3 id="context">Organisational context and interested parties</h3>
-<p>To record a PESTLE(E) issue, choose <strong>Risks → Add a risk</strong> and the <em>PESTLE(E) item</em> kind, or add it in the PESTLE(E) workspace: describe it and its rationale, choose its type and lens, and link the relevant controls and framework clauses with a relevance level. The <strong>PESTLE(E)</strong> tab of the Risks dashboard lists every item beside the other kinds of risk. A change in law, dependence on a key supplier or a new technology each give context for risks and objectives.</p>
-<figure><a href="images/isms-overview.jpg"><img alt="The ISMS page's tabs: SWOT, objectives, documents, organisation chart, assets, access, measures, meetings and the SoA." loading="lazy" src="images/isms-overview.jpg"/></a><figcaption>The ISMS page's tabs: SWOT, objectives, documents, organisation chart, assets, access, measures, meetings and the SoA.</figcaption></figure>
-<p>For the interested parties of ISO/IEC 27001 clause 4.2, record each relevant need or expectation as a PESTLE(E) item: a regulator's reporting deadline is a legal item, a customer's contractual requirement an economic one. Under <strong>Who and what it affects</strong>, name the vendors / 3rd parties, people and assets involved; type a name that is not yet recorded to add it as a new person or vendor / 3rd party. Link the item to clause 4.2 and to any other clause it bears on. Name the same records on the risks they affect, and the Risks, PESTLE(E) and Statement of Applicability tables show who each one affects.</p>
-<p>How and when you communicate with them (clause 7.4) belongs in a communication policy or process under <a href="using-documents.html">Policies &amp; processes</a>, linked to the clauses it addresses. Contact details stay in your own address book or CRM. The PESTLE(E) items and the risks that name a party are worth a look at management review, and both can be sampled into audits.</p>
-<h3 id="objectives">Define objectives you can evaluate</h3>
-<p>Open <strong>ISMS → Objectives</strong>. An objective pairs a requirement with a goal, an owner, a metric and planned start and target dates. Describe the <em>completion method</em> and the <em>evaluation method</em> separately: doing the work and checking that it achieved the goal are different activities.</p>
-<figure><a href="images/objectives-table.jpg"><img alt="Objectives: each with its metric, owner, target date, resources and the controls or clauses it serves." loading="lazy" src="images/objectives-table.jpg"/></a><figcaption>Objectives: each with its metric, owner, target date, resources and the controls or clauses it serves.</figcaption></figure>
-<p>Use the resource fields to say who and what are needed, link the relevant controls and clauses, save, and check the detail page and changelog. At review time, compare the intended metric and evaluation method with the actual effectiveness observations and meeting decisions.</p>
-<div class="callout callout-tip"><p><strong>Example.</strong> Requirement: tested recoverability of essential systems. Goal: restore a representative service within the agreed recovery objective. Completion method: perform the documented exercise. Evaluation method: compare the measured recovery time, integrity checks and outstanding issues with the agreed criteria.</p></div>
-<p>Use the <a href="using-swot.html#objective-planning">Objectives views</a> to review statuses and dates together, and link objectives to the <a href="using-swot.html#swot">SWOT items</a> that explain the intended response.</p>
-<h2 id="isms-records">Manage the ISMS</h2>
-<p class="lead">Each ISMS record type answers one question. This section introduces them briefly; documents, people, assets and measures each have a chapter of their own.</p>
-<h3 id="11-maintain-the-isms">Maintain the ISMS</h3>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Context, objectives and ISMS records - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a aria-current="page" href="using-isms.html">9. Context, objectives and ISMS records</a>
+<div class="chapter-pages">
+<a href="using-isms-context.html">Context and interested parties</a>
+<a href="using-isms-objectives.html">Objectives</a>
+<a href="using-isms-legal.html">The legal register</a>
+<a href="using-isms-legal-items.html">Legal items in detail</a>
+<a href="using-isms-meetings.html">Meeting minutes</a>
+</div>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#isms-records">The ISMS records</a>
+<a href="#11-maintain-the-isms">Find your way around</a>
+<a href="#isms-good-habits">Good habits</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Context, objectives and ISMS records</h1>
+<p class="edition">Chapter 9 of 18 · page 1 of 6</p>
+<!-- content -->
+<p class="lead">The ISMS screens hold the records a management system runs on: the context you operate in, the objectives you set, and the assets, people, documents and meetings that carry the work.</p>
+<p>This chapter introduces them, then covers context, objectives, the legal register and meeting minutes. Documents, people, assets and measures each have a chapter of their own.</p>
+<p>ISMS read and manage permissions apply. Risk permissions include them.</p>
+<h2 id="isms-records">The ISMS records</h2>
+<p>Each ISMS record type answers one question.</p>
 <dl class="terms">
 <dt>Objectives</dt><dd>Intended outcomes, linked to controls, owners and effectiveness measures.</dd>
-<dt>Effectiveness measures and metrics</dt><dd>A measure says how effectiveness is assessed; a metric is one dated observation or score for it.</dd>
-<dt>Documents</dt><dd>Policies and processes, with folders, types, tags, rich text, version history and comments. Search and tags are under <strong>Policies &amp; processes filters</strong>; the arrow on the <strong>Folders</strong> panel folds it away so the list has the full width, and <strong>Folders</strong> above the list brings it back.</dd>
-<dt>Assets</dt><dd>The resources you manage, with ownership, organisation relationships and related risks, added with a wizard and changed on each asset's page.</dd>
+<dt>Effectiveness measures and metrics</dt><dd>A measure says how effectiveness is assessed. A metric is one dated observation or score for it.</dd>
+<dt>Documents</dt><dd>Policies and processes, with folders, types, tags, rich text, version history and comments.</dd>
+<dt>Assets</dt><dd>The resources you manage, with ownership, organisation relationships and related risks. Added with a wizard, and changed on each asset's page.</dd>
 <dt>Licences</dt><dd>The licences, subscriptions and keys assets name, with their terms, codes, files and the assets using each.</dd>
 <dt>Organisation chart</dt><dd>Roles and reporting relationships. Roles can own risks.</dd>
-<dt>Access Matrix</dt><dd>Who, or which role, should have access to an asset and at what level. It records intended access; grants and revocations happen in the external system.</dd>
+<dt>Access Matrix</dt><dd>Who, or which role, should have access to an asset, and at what level. It records intended access. Grants and revocations happen in the external system.</dd>
 <dt>Minutes of meetings</dt><dd>Decisions, discussion and attendance, including people without Keen accounts.</dd>
 <dt>Legal register</dt><dd>The laws, regulations and contractual requirements that apply, with their scope, owner and assessments.</dd>
 </dl>
-<p>The ISMS menu groups every register under <strong>Workspace</strong>, <strong>Records</strong> and <strong>Assurance</strong>. The licences and the legal register, under Records, and people and vendors / 3rd parties and quizzes, under Assurance, open their own pages. The overview lists the assets that need attention for their stock, licence or warranty. On a wide screen, <strong>Collapse menu</strong> at the top of the ISMS menu folds it down to its icons, each named when you hover over it, and <strong>Expand menu</strong> opens it again. Keen remembers both choices in this browser.</p>
+<h2 id="11-maintain-the-isms">Find your way around</h2>
+<p>The ISMS menu groups every register under <strong>Workspace</strong>, <strong>Records</strong> and <strong>Assurance</strong>.</p>
+<ul>
+<li>The licences and the legal register, under Records, open their own pages.</li>
+<li>People and vendors / 3rd parties, and quizzes, under Assurance, open their own pages.</li>
+<li>The overview lists the assets that need attention for their stock, licence or warranty.</li>
+</ul>
+<p>On a wide screen, <strong>Collapse menu</strong> at the top of the ISMS menu folds it down to its icons. Each is named when you hover over it. <strong>Expand menu</strong> opens it again.</p>
+<p>In Policies &amp; processes, search and tags are under <strong>Policies &amp; processes filters</strong>. The arrow on the <strong>Folders</strong> panel folds it away, so the list has the full width. <strong>Folders</strong> above the list brings it back.</p>
+<p>Keen remembers both choices in this browser.</p>
+<figure><a href="images/isms-overview.jpg"><img alt="The ISMS page's tabs: SWOT, objectives, documents, organisation chart, assets, access, measures, meetings and the SoA." loading="lazy" src="images/isms-overview.jpg"/></a><figcaption>The ISMS page's tabs: SWOT, objectives, documents, organisation chart, assets, access, measures, meetings and the SoA.</figcaption></figure>
+<h2 id="isms-good-habits">Good habits</h2>
+<ul>
+<li>Before you add a metric, review the measure's method, target and source. Some metrics arrive through configured webhooks.</li>
+<li>Where a measure records automatic zero values, read them as part of its method. Check source coverage separately.</li>
+<li>Save substantive document changes as a new content version. The history then shows which wording was in force at any time.</li>
+<li>If someone else edits at the same time, a reload reconciles their changes.</li>
+</ul>
 <figure><a href="images/effectiveness-measures.jpg"><img alt="Effectiveness measures: the latest value against its target, who owns the measure, the control it informs and the metric history behind it." loading="lazy" src="images/effectiveness-measures.jpg"/></a><figcaption>Effectiveness measures: the latest value against its target, who owns the measure, the control it informs and the metric history behind it.</figcaption></figure>
-<p>Before you add a metric, review the measure's method, target and source. Some metrics arrive through configured webhooks. Where a measure records automatic zero values, read them as part of its method and check source coverage separately.</p>
-<p>Save substantive document changes as a new content version, so the history shows which wording was in force at any time. If someone else edits at the same time, a reload reconciles their changes.</p>
 <details class="more"><summary>Going deeper: how ISMS links become evidence</summary>
-<p>Linking an ISMS record to framework controls or clauses records an automatic Diary entry for the record. The entry lists its current control and clause references and counts towards the linked controls' evidence. Risks linked to controls work the same way, so each record linked to a control counts towards the control coverage on Home and the Controls page. Revising the links updates the entry and credits each added mapping to the person who saved the record.</p>
+<p>Linking an ISMS record to framework controls or clauses records an automatic Diary entry for the record.</p>
+<p>The entry lists its current control and clause references, and counts towards the linked controls' evidence.</p>
+<p>Risks linked to controls work the same way. Each record linked to a control counts towards the control coverage on Home and the Controls page.</p>
+<p>Revising the links updates the entry, and credits each added mapping to the person who saved the record.</p>
 </details>
-<h3 id="legal-register">Keep a legal register</h3>
-<p><strong>ISMS › Legal register</strong> lists the laws, regulations and contractual requirements the organisation has identified, as ISO/IEC 27001 control A.5.31 asks. Each item has a title, an optional link to the text of the legislation, a category, a jurisdiction and the authority that enforces it, the requirement, how it applies to you, and whether it is <strong>in scope</strong>. Record an item that does not apply as out of scope, with the reason under Applicability, so the register shows it was considered.</p>
-<p>Give each item an <strong>owner</strong> and a <strong>next assessment date</strong>. Owners find their items under <strong>Account › Settings › My legal items</strong>, with the next assessment first, whether or not they can read the rest of the ISMS. Keen emails the owner a reminder, with a calendar entry, when the date falls within the reminder period your administrator has set, and once more for each new date. An item that is out of scope is not assessed and sends no reminder.</p>
-<dl class="terms">
-<dt>Details</dt><dd>The item's fields and its controls and clauses in the selected framework. In ISO/IEC 27001 a new item starts with A.5.31 selected; change the selection before saving if another control fits better.</dd>
-<dt>Assessments</dt><dd>Add an assessment with its date, outcome (compliant, partially compliant or non-compliant), assessor and notes, and set the next assessment date in the same step. The item shows the outcome of its newest assessment as its compliance status.</dd>
-<dt>Related items</dt><dd>Link the policies and processes, assets, risks and SWOT items the requirement bears on, for example the threat a new regulation poses. A document, asset or risk lists the item in the <strong>Legal register</strong> card of its own <strong>Related items</strong> tab, and a linked control or clause lists it with its other ISMS records. The link to a SWOT item is shared: it shows among the SWOT item's related items too, and can be made or removed from either record.</dd>
-<dt>Visualisation</dt><dd>The item with its controls, clauses and related records as a graph.</dd>
-<dt>Stories</dt><dd>The stories that include the item. With <code>stories.manage</code>, add it to an open story or start a new one with it.</dd>
-<dt>Comments and Changelog</dt><dd>Discuss the item, and review who changed it and when.</dd>
-</dl>
-<p>The ISMS overview diagram opens the register from <strong>Legal register</strong>, beside <strong>SWOT</strong>, and the Statement of Applicability lists the items linked to the selected framework on its <strong>Legal register</strong> tab.</p>
-<p>Filter the register by category, scope, compliance status or <strong>Assessment due only</strong>, and choose <strong>Export CSV</strong> for the items the filters show. <strong>Manage categories</strong> renames categories and deletes those no item uses; an item's form also accepts a new category name. <strong>Sample into audit</strong> on an item adds it to an audit as evidence, as for other records.</p>
-<p>A register is a record of what you have identified. Confirm which requirements apply with a legal professional, and review the register at least yearly and when a law, regulator or contract changes.</p>
-<h4 id="people-and-vendors">People and vendors / 3rd parties</h4><figure><a href="images/people-register.jpg"><img alt="People register filtered to fictional demo people, with roles, optional Keen accounts and assurance-record counts." loading="lazy" src="images/people-register.jpg"/></a><figcaption>People register filtered to fictional demo people, with roles, optional Keen accounts and assurance-record counts.</figcaption></figure><figure><a href="images/person-assurance.jpg"><img alt="Personnel assurance: training and acknowledgements with status, source, completion, expiry and evidence." loading="lazy" src="images/person-assurance.jpg"/></a><figcaption>Personnel assurance: training and acknowledgements with status, source, completion, expiry and evidence.</figcaption></figure><figure><a href="images/vendors-register.jpg"><img alt="Vendors register: supplier contacts, descriptions and supplied-asset counts." loading="lazy" src="images/vendors-register.jpg"/></a><figcaption>Vendors register: supplier contacts, descriptions and supplied-asset counts.</figcaption></figure><figure><a href="images/vendor-detail.jpg"><img alt="A vendor’s own page separates its details, supplied assets and related items." loading="lazy" src="images/vendor-detail.jpg"/></a><figcaption>A vendor’s own page separates its details, supplied assets and related items.</figcaption></figure><p>Open a person for <strong>Details</strong>, <strong>Workstation posture</strong>, <strong>Personnel assurance</strong>, <strong>Assets</strong> and <strong>Related items</strong>. Workstation posture summarises reports from linked workstation agents; an empty page means no such devices are linked. Devices whose agent was revoked, such as one replaced by a new device, are hidden; tick Show revoked agents to review their last reports. A device whose credential expired stays listed, marked Credential expired. A check reads Not established when current reports do not confirm the setting. For example, Windows switches the screen saver on by default without selecting one, so that alone does not establish a screen lock. Not collected means the device reported that it could not read the setting on its last run. Where your organisation sets its own targets, such as how soon a screen must lock, each result is judged against them; each observation shows the measured value and the target beside its result, and links to the signed evidence. Open a vendor for its <strong>Details</strong>, <strong>Assets</strong> and <strong>Related items</strong>.</p>
-<p>A check that needs attention offers <strong>Create a risk</strong> to anyone who manages risks. The form below the device's checks starts with a title and a threat summary drawn from the evidence; choose a treatment, an owner and a review date, then save. Keen adds the risk to the workstation's asset, creating that asset under <strong>End-user devices › Workstations</strong> and linking it to the person the first time, and links the risk to the controls the evidence maps to in the selected framework. Open the risk afterwards to rate it or change its treatment.</p>
-<p>To accept the risk, choose <strong>Accept</strong> with an owner and a review date. Until that date, the check reads <strong>Risk accepted</strong> and shows the risk beside it; the device's evidence and its count of met checks stay unchanged. After the review date the check needs attention again and the risk shows <strong>Acceptance expired</strong>. Once the risk is closed, the check reads <strong>Risk treated</strong> while it fails as it did when the risk closed. A scope that fails afterwards, such as a second unencrypted volume, or a check that passes and later fails again, needs attention again, and the risk shows <strong>Risk closed before this failure began</strong>: reopen and close it, or record another. While the check passes, the risk shows <strong>Risk closed</strong>. A check with an organisation target is judged against the target as it now stands, so changing the target dates its failure from the change. People without risk access see that a risk is recorded, without its title.</p>
-<p><strong>People &amp; vendors / 3rd parties</strong> holds personnel and third-party assurance. A person does not need a Keen account: record their optional account, organisation role and assets, then add assurance records such as training, screening or policy acknowledgement. Each record can carry a category, requirement, status, completion and expiry dates, an authoritative source and an evidence link.</p>
-<p>A vendor / 3rd party record holds any outside organisation the management system deals with: a supplier, a customer, a regulator, an insurer or a partner. It records their details and the assets they supply, and lists the risks and PESTLE(E) items that name them. An asset has one supplying vendor, so assigning it to another vendor moves that relationship; review the effect before saving.</p>
-<p>A vendor that supplies a cloud service Keen reads, such as AWS, Microsoft or Google, has a <strong>Cloud posture</strong> tab. It shows how each account is set up, with checks such as MFA for console users, administrators and unused users, each linked to its evidence, the identities the provider lists and the provider's recent activity. An identity whose email matches a person in the People register links to that person. A check that needs attention, or a user or resource it lists, offers <strong>Create a risk</strong>; the risk goes on the account's asset and, accepted with an owner and a review date, shows the check as Risk accepted until that date. Once closed, the risk shows the check as Risk treated until the check fails for a user or resource it did not list then, or fails again after passing. Administrators turn providers on and can refresh them (see <a href="administrator-cloud-posture.html">Cloud vendor posture</a>).</p>
-<h2 id="meetings-and-decisions">Meetings and decisions</h2>
-<p class="lead">Minutes turn a meeting into a record you can link to the objectives, risks and controls it affected.</p>
-<h3 id="meetings">Record decisions in meeting minutes</h3>
-<ol class="steps">
-<li>In <strong>ISMS → Minutes of meetings</strong>, set the title, date and optional start and end times.</li>
-<li>Select the people attending and apologising. If someone is missing, enter their name and optional e-mail and use the offered action to create a Person for next time.</li>
-<li>Select supporting ISMS documents and add external links with meaningful titles.</li>
-<li>Write the agenda, minutes and decisions in the editor, naming the responsible people and follow-up dates.</li>
-<li>Link the relevant controls and clauses, save, and check the detail page and changelog.</li>
-</ol>
-<figure><a href="images/meetings.jpg"><img alt="Minutes of meetings: date, agenda summary, time, attendees and the records each meeting links to." loading="lazy" src="images/meetings.jpg"/></a><figcaption>Minutes of meetings: date, agenda summary, time, attendees and the records each meeting links to.</figcaption></figure>
-<p>For a management review, useful inputs are the current risks and treatments, measure trends, audit findings, objectives, changes in interested parties and overdue work. Record the actual decisions, then update the affected records themselves: the risk owner, the treatment status or the objective each live in their own record.</p>
-<details class="more"><summary>Going deeper: older account-based attendee records</summary>
-<p>Attendee fields for existing Keen users remain available for older records, which name accounts in place of people records.</p>
-</details>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-risks.html" rel="prev">← Previous: Risks, treatments and ownership</a><a href="using-swot.html" rel="next">Next: SWOT analysis and objective planning →</a></nav></main></div></body></html>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="using-isms-context.html"><small>Page 2</small><h2>Context and interested parties</h2></a>
+<a href="using-isms-objectives.html"><small>Page 3</small><h2>Objectives</h2></a>
+<a href="using-isms-legal.html"><small>Page 4</small><h2>The legal register</h2></a>
+<a href="using-isms-legal-items.html"><small>Page 5</small><h2>Legal items in detail</h2></a>
+<a href="using-isms-meetings.html"><small>Page 6</small><h2>Meeting minutes</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-risks-ownership.html" rel="prev">← Previous: Ownership by role</a><a href="using-isms-context.html" rel="next">Next: Context and interested parties →</a></nav>
+</main>
+</div>
+</body>
+</html>

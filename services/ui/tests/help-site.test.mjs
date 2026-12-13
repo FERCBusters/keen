@@ -8,6 +8,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { classicPage } from './support/classic-page.mjs';
 import { buildHelpIndex } from './support/help-search-index.mjs';
+import { buildHelpPages } from './support/help-pages.mjs';
 
 const helpRoot = new URL('../public/help/', import.meta.url);
 const read = (name) => readFile(new URL(name, helpRoot), 'utf8');
@@ -95,13 +96,16 @@ test('every Help page loads the theme as it parses and the search scripts deferr
   }
 });
 
-test('the generated search index has one entry for each Help section, linking to its heading', async () => {
+test('the generated search index has one entry for each chapter page and each of its sections', async () => {
   const ui = await classicPage({ scripts: ['help/search-index.js'] });
   try {
     const sections = [];
     for (const name of generatedPages) {
       const document = await helpDocument(name);
-      const book = document.querySelector('main .eyebrow')?.textContent;
+      // A handbook's own page and the front page list chapters; they are not indexed.
+      if (!document.querySelector('main .edition')) continue;
+      const book = document.querySelector('main .eyebrow').textContent;
+      sections.push({ url: name, title: document.querySelector('main h1').textContent, book });
       for (const heading of document.querySelectorAll('main h2[id], main h3[id]'))
         sections.push({ url: name + '#' + heading.id, title: heading.textContent, book });
     }
@@ -125,9 +129,7 @@ test('searching the generated index lists the matching Help sections as links', 
   assert.deepEqual(notes, ['Matching sections:']);
   assert.ok(
     links.some(
-      ([href, text]) =>
-        href === 'administrator-sso-ldap.html#ldap-directory-auth' &&
-        text === 'LDAP directory authentication',
+      ([href, text]) => href === 'administrator-ldap.html' && text === 'LDAP directory sign-in',
     ),
     JSON.stringify(links),
   );
@@ -311,6 +313,57 @@ test('the search index is what the Help pages produce', async () => {
   assert.deepEqual(onDisk, await buildHelpIndex());
   // Page furniture is not a section's text.
   assert.ok(onDisk.every((entry) => !/Handbook contents|Open full-size diagram/.test(entry.text)));
+});
+
+test('every Help page is framed as the contents list it', async () => {
+  // After editing a Help page or contents.json, run: bash build-help-index.sh
+  for (const [name, text] of await buildHelpPages()) assert.equal(await read(name), text, name);
+});
+
+test('the contents give each chapter page its place, sidebar and neighbours', async () => {
+  const document = await helpDocument('administrator-deployment.html');
+  assert.equal(
+    document.querySelector('main .edition').textContent.startsWith('Chapter 1 of '),
+    true,
+  );
+  const pager = [...document.querySelectorAll('.chapter-pagination a')];
+  assert.equal(pager[0].getAttribute('href'), 'administrator.html');
+  assert.equal(pager[0].textContent, '← Handbook contents');
+  assert.equal(pager[1].getAttribute('rel'), 'next');
+  const current = document.querySelectorAll('nav[aria-label="Chapters"] a[aria-current="page"]');
+  assert.deepEqual(
+    [...current].map((a) => a.getAttribute('href')),
+    ['administrator-deployment.html'],
+  );
+  const books = document.querySelectorAll('nav[aria-label="Handbooks"] a[aria-current="true"]');
+  assert.deepEqual(
+    [...books].map((a) => a.textContent),
+    ['Administering Keen'],
+  );
+  const handbook = await helpDocument('administrator.html');
+  assert.equal(handbook.querySelector('main .edition'), null);
+  assert.equal(
+    handbook.querySelector('nav.chapter-cards a').getAttribute('href'),
+    'administrator-deployment.html',
+  );
+});
+
+test('every link between Help pages lands on a page, and on a heading where it names one', async () => {
+  const pages = new Set(generatedPages);
+  const broken = [];
+  for (const name of generatedPages) {
+    const document = await helpDocument(name);
+    for (const link of document.querySelectorAll('a[href]')) {
+      const href = link.getAttribute('href');
+      const target = /^([a-z0-9-]+\.html)(?:#(.+))?$/.exec(href);
+      if (!target) continue;
+      const [, page, id] = target;
+      if (!pages.has(page)) broken.push(`${name} → ${href}`);
+      else if (id && !(await helpDocument(page)).getElementById(decodeURIComponent(id)))
+        broken.push(`${name} → ${href}`);
+    }
+  }
+  assert.deepEqual(broken, []);
 });
 
 test('every link within a Help page lands on something in that page', async () => {

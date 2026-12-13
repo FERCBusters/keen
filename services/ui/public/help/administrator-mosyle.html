@@ -1,11 +1,80 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Mosyle administrator action logs - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a href="using.html">Using Keen</a><a aria-current="true" href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="administrator-deployment.html">1. Install and configure Keen</a><a href="administrator-identity.html">2. Local accounts, MFA and security email</a><a href="administrator-sso-ldap.html">3. SSO linking and LDAP authentication</a><a href="administrator-frameworks.html">4. Organisation frameworks and risk library</a><a href="administrator-sources.html">5. Sources, connections and API ingesters</a><a href="administrator-rules.html">6. Manage rules, YAML and historical mapping</a><a href="administrator-scheduling.html">7. Schedules, pauses and metric submissions</a><a href="administrator-git.html">8. Choose a Git service</a><a href="administrator-jenkins.html">9. Jenkins</a><a href="administrator-loki.html">10. Loki</a><a href="administrator-elasticsearch.html">11. Elasticsearch</a><a href="administrator-cloudwatch.html">12. Amazon CloudWatch Logs</a><a href="administrator-cloud-posture.html">13. Cloud vendor posture</a><a href="administrator-aws.html">14. AWS</a><a href="administrator-azure.html">15. Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html">16. Google Cloud</a><a href="administrator-linode.html">17. Akamai Cloud (Linode)</a><a href="administrator-digitalocean.html">18. DigitalOcean</a><a href="administrator-scaleway.html">19. Scaleway</a><a href="administrator-github.html">20. GitHub</a><a href="administrator-forgejo.html">21. Forgejo</a><a href="administrator-gitea.html">22. Gitea</a><a href="administrator-gitlab.html">23. GitLab</a><a href="administrator-rss.html">24. RSS / Atom</a><a href="administrator-imap.html">25. IMAP mail</a><a href="administrator-taiga.html">26. Taiga</a><a href="administrator-bookstack.html">27. BookStack</a><a href="administrator-google-workspace.html">28. Google Workspace</a><a href="administrator-webhooks.html">29. Incoming webhooks</a><a href="administrator-diary.html">30. Diary evidence</a><a href="administrator-api-ingesters.html">31. Custom API ingesters</a><a href="administrator-redmine.html">32. Redmine issues and journals</a><a href="administrator-riskledger.html">33. Risk Ledger suppliers, risks and framework</a><a href="administrator-1password.html">34. 1Password audit, item usage and sign-in events</a><a href="administrator-bitwarden.html">35. Bitwarden organisation event log</a><a aria-current="page" href="administrator-mosyle.html">36. Mosyle administrator action logs</a><a href="administrator-cloudflare.html">37. Cloudflare account audit logs</a><a href="administrator-agents.html">38. Keen Agent installation and operation</a><a href="administrator-retention.html">39. Evidence storage and retention</a><a href="administrator-audit-trail.html">40. Audit trail and change history</a><a href="administrator-maintenance.html">41. Upgrades, backups and troubleshooting</a></nav></details><nav aria-label="On this page"><a href="#source-mosyle">Mosyle</a><a href="#mosyle-setup">Enable the API and configure Keen</a><a href="#mosyle-streams">Select the stream in Keen</a><a href="#mosyle-mapping">Map Mosyle evidence</a><a href="#mosyle-scope">Scope</a></nav></aside><main id="content"><p class="eyebrow">Administering Keen</p><h1>Mosyle administrator action logs</h1><p class="edition">Chapter 36 of 41</p><h2 id="source-mosyle">Mosyle</h2>
-<p class="lead">Mosyle is a built-in, read-only ingester for Mosyle Business. It collects administrator action logs from the Mosyle API: an audit trail of who signed in to Mosyle and who changed what in the device fleet.</p>
-<h3 id="mosyle-setup">Enable the API and configure Keen</h3>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Mosyle - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<div class="chapter-pages">
+<a href="administrator-google-workspace.html">Google Workspace</a>
+<a href="administrator-1password.html">1Password</a>
+<a href="administrator-1password-mapping.html">1Password evidence</a>
+<a href="administrator-bitwarden.html">Bitwarden</a>
+<a href="administrator-bitwarden-mapping.html">Bitwarden evidence</a>
+<a aria-current="page" href="administrator-mosyle.html">Mosyle</a>
+<a href="administrator-cloudflare.html">Cloudflare</a>
+<a href="administrator-cloudflare-mapping.html">Cloudflare evidence</a>
+</div>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#mosyle-setup">Enable the API and configure Keen</a>
+<a href="#mosyle-streams">Add the stream</a>
+<a href="#mosyle-mapping">Map Mosyle evidence</a>
+<a href="#mosyle-scope">What it covers</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Mosyle</h1>
+<p class="edition">Chapter 12 of 14 · page 7 of 9</p>
+<!-- content -->
+<p>Mosyle is a built-in, read-only ingester for Mosyle Business. It collects administrator action logs from the Mosyle API: an audit trail of who signed in to Mosyle, and who changed what in the device fleet.</p>
+<h2 id="mosyle-setup">Enable the API and configure Keen</h2>
 <ol class="steps">
-<li>In Mosyle, open <strong>Organization → API Integration</strong>, enable the profile and copy its access token. Mosyle signs API users in with a JSON Web Token; a profile that still uses Basic Authentication needs a new API token.</li>
-<li>Choose the Mosyle administrator Keen signs in as. The API asks for an administrator's email address and password as well as the access token, so create an administrator for Keen alone, give it the least access Mosyle allows for reading logs, and give it a long password used nowhere else.</li>
-<li>Set these in Keen's <code>.env</code> and recreate the API, worker and beat containers:
+<li>In Mosyle, open <strong>Organization → API Integration</strong>. Enable the profile and copy its access token. Mosyle signs API users in with a JSON Web Token, so a profile that still uses Basic Authentication needs a new API token.</li>
+<li>Choose the Mosyle administrator Keen signs in as. The API asks for an administrator's email address and password as well as the access token.
+<ul>
+<li>Create an administrator for Keen alone.</li>
+<li>Give it the least access Mosyle allows for reading logs.</li>
+<li>Give it a long password used nowhere else.</li>
+</ul></li>
+<li>Set these in Keen's <code>.env</code>, and recreate the API, worker and beat containers:
 <pre><code>KEEN_MOSYLE_ENABLED=true
 KEEN_MOSYLE_ACCESS_TOKEN=YOUR_API_ACCESS_TOKEN
 KEEN_MOSYLE_EMAIL=keen@example.org
@@ -14,15 +83,26 @@ KEEN_MOSYLE_CONFIG_PATH=/app/config/mosyle.yml
 KEEN_MOSYLE_POLL_SECONDS=7200
 </code></pre></li>
 </ol>
-<p>Mosyle collection is off until <code>KEEN_MOSYLE_ENABLED</code> is <code>true</code>. Create a named Mosyle source for each Mosyle organisation; the Environment default connection uses the deployment settings.</p>
+<p>Mosyle collection is off until <code>KEEN_MOSYLE_ENABLED</code> is <code>true</code>.</p>
+<p>Create a named Mosyle source for each Mosyle organisation. The Environment default connection uses the deployment settings.</p>
 <details class="more"><summary>Going deeper: transport security</summary>
-<p>Keen sends requests to Mosyle's own server alone, <code>https://businessapi.mosyle.com/v1</code>; no setting or connection field names another server. Each run signs in. The password is sent to the sign-in alone, in the body of the request, and the bearer token that returns is sent with the access token to that server alone. The bearer token lasts a day at Mosyle and Keen keeps it only for the run; when Mosyle stops accepting it during a run, Keen signs in once more, so a run sends the password at most twice. Each sign-in appears in the log as a <strong>User Login</strong> by the administrator Keen uses.</p>
-<p>HTTPS and certificate verification are mandatory, redirects are refused, cookies Mosyle sets are discarded, each request ends within two minutes and responses are limited to 8 MiB. No credential appears in a URL. A saved password and a saved access token are write-only.</p>
+<p>Keen sends requests to Mosyle's own server alone, <code>https://businessapi.mosyle.com/v1</code>. No setting or connection field names another server.</p>
+<p>Each run signs in. The password goes to the sign-in alone, in the request body. The bearer token that comes back goes, with the access token, to that server alone.</p>
+<p>The bearer token lasts a day at Mosyle, and Keen keeps it only for the run. If Mosyle stops accepting it during a run, Keen signs in once more. A run therefore sends the password at most twice.</p>
+<p>Each sign-in appears in the log as a <strong>User Login</strong> by Keen's administrator.</p>
+<p>HTTPS and certificate checks are mandatory. Redirects are refused, and cookies Mosyle sets are thrown away. Each request ends within two minutes, and responses are limited to 8 MiB.</p>
+<p>No credential appears in a URL. A saved password or access token cannot be read back.</p>
 </details>
-<h3 id="mosyle-streams">Select the stream in Keen</h3>
-<p>Define a Mosyle source with the access token and the administrator's email address and password, then select <strong>Add input</strong> on that source in <strong>Sources &amp; evidence mapping</strong>. Mosyle offers one stream here, the administrator action log, so there is nothing to choose. An optional label becomes the event's <code>system</code>; otherwise it is <code>Mosyle</code>. The shipped stream list is empty, so enabling the adapter alone collects nothing; add the stream, then use <strong>Ingest runners → Run Mosyle</strong> or wait for the scheduled run.</p>
+<h2 id="mosyle-streams">Add the stream</h2>
+<ol class="steps">
+<li>Define a Mosyle source with the access token and the administrator's email address and password.</li>
+<li>In <strong>Sources &amp; evidence mapping</strong>, choose <strong>Add input</strong> on that source. Mosyle offers one stream here, the administrator action log, so there is nothing to choose.</li>
+<li>Optionally, add a label. It becomes the event's <code>system</code>, which is otherwise <code>Mosyle</code>.</li>
+<li>Use <strong>Ingest runners → Run Mosyle</strong>, or wait for the scheduled run.</li>
+</ol>
+<p>The shipped stream list is empty, so enabling the adapter alone collects nothing.</p>
 <details class="more"><summary>Going deeper: the YAML file and its settings</summary>
-<p>Administrators can also manage <code>config/mosyle.yml</code>; saved web-UI configuration overrides it.</p>
+<p>Administrators can also manage <code>config/mosyle.yml</code>. Saved web configuration overrides it.</p>
 <pre><code>ui_name: Mosyle
 badge_color: '#00A1DE'
 streams:
@@ -33,23 +113,45 @@ window_hours: 24
 overlap_minutes: 60
 max_pages: 100
 </code></pre>
-<p><code>initial_lookback_days</code> is how far back the first run reads (0 to 367). <code>window_hours</code> is the span of the log read at a time (1 to 168), <code>overlap_minutes</code> how far each window reaches back for logs Mosyle lists late (0 to 1,440) and <code>max_pages</code> the pages one run reads (1 to 1,000).</p>
+<ul>
+<li><code>initial_lookback_days</code>: how far back the first run reads, from 0 to 367.</li>
+<li><code>window_hours</code>: the span of the log read at a time, from 1 to 168.</li>
+<li><code>overlap_minutes</code>: how far each window reaches back for logs Mosyle lists late, from 0 to 1,440.</li>
+<li><code>max_pages</code>: pages one run reads, from 1 to 1,000.</li>
+</ul>
 </details>
 <details class="more"><summary>Going deeper: windows, pages and limits</summary>
-<p>Keen reads the log in windows of time, oldest first, from its cursor to the present. Each page of a window is stored and committed before the next is requested, and the cursor moves to a window's end only when every page of it is stored, so a failure never skips logs. A run that reaches <code>max_pages</code> inside a window keeps its page and the next run continues that window.</p>
-<p>Mosyle states a page size and a count of logs with each page. A page shorter than the page size, whose count reaches no further page, ends its window; after a full page Keen asks for the next, and a page without logs ends the window. A window of more than 1,000 pages is refused with an error that asks for a lower <code>window_hours</code>.</p>
-<p>Mosyle gives a log no identifier, so Keen recognises one it has already stored by its content, and a log read twice is stored once. Two logs alike in every field, including the time to the second, are therefore stored as one.</p>
-<p>Mosyle writes a log's date and time without a time zone; Keen reads it as UTC. A log without a readable time is dated when it was collected. An entry that is not a log object is left out and counted as <code>invalid_records</code> in the run's result. An answer in a shape Keen cannot read is reported as an error and keeps the cursor, as do HTTP 429 and transient failures, which the next scheduled run retries.</p>
+<p>Keen reads the log in windows of time, oldest first, from its cursor to the present. Each page of a window is stored and committed before the next is asked for. The cursor moves to a window's end only when every page of it is stored, so a failure never skips logs. A run that reaches <code>max_pages</code> inside a window keeps its page, and the next run carries on with that window.</p>
+<p>Mosyle states a page size and a count of logs with each page. A page shorter than the page size, whose count reaches no further page, ends its window. After a full page Keen asks for the next. A page with no logs ends the window. A window of more than 1,000 pages is refused, with an error asking for a lower <code>window_hours</code>.</p>
+<p>Mosyle gives a log no identifier, so Keen recognises one it has already stored by its content, and stores it once. Two logs alike in every field, the time to the second included, are stored as one.</p>
+<p>Mosyle writes a log's date and time without a time zone. Keen reads it as UTC. A log with no readable time is dated when it was collected.</p>
+<p>An entry that is not a log object is left out, and counted as <code>invalid_records</code> in the run's result.</p>
+<p>An answer in a shape Keen cannot read is reported as an error, and keeps the cursor. So do HTTP 429 and passing failures, which the next scheduled run retries.</p>
 </details>
-<h3 id="mosyle-mapping">Map Mosyle evidence</h3>
-<p>Choose <strong>Create mapping</strong>, source <code>mosyle</code>. Keen names each event's action <code>admin.</code> followed by Mosyle's own name for the action, in lower case with underscores, and its actor is the administrator's name.</p>
-<div style="overflow-x:auto"><table><thead><tr><th>Mosyle action</th><th>Event action</th></tr></thead><tbody><tr><td>User Login</td><td><code>admin.user_login</code></td></tr><tr><td>Create API Integration</td><td><code>admin.create_api_integration</code></td></tr><tr><td>Renew API Integration Access Token</td><td><code>admin.renew_api_integration_access_token</code></td></tr></tbody></table></div>
+<h2 id="mosyle-mapping">Map Mosyle evidence</h2>
+<p>Choose <strong>Create mapping</strong> with source <code>mosyle</code>.</p>
+<p>Each event's action is <code>admin.</code> followed by Mosyle's own name for the action, in lower case with underscores. Its actor is the administrator's name.</p>
+<table><thead><tr><th>Mosyle action</th><th>Event action</th></tr></thead><tbody>
+<tr><td>User Login</td><td><code>admin.user_login</code></td></tr>
+<tr><td>Create API Integration</td><td><code>admin.create_api_integration</code></td></tr>
+<tr><td>Renew API Integration Access Token</td><td><code>admin.renew_api_integration_access_token</code></td></tr>
+</tbody></table>
 <p>Every event has outcome <code>info</code> and severity 3. An action without plain words becomes <code>admin.unknown</code>.</p>
-<p>Example: source <code>mosyle</code>, action <code>admin.user_login</code>, mapped to your privileged-access control. A second mapping on action <code>admin.create_api_integration</code> records new API integrations.</p>
+<p>For example, map source <code>mosyle</code> with action <code>admin.user_login</code> to your privileged-access control. A second mapping on action <code>admin.create_api_integration</code> records new API integrations.</p>
 <details class="more"><summary>Going deeper: useful JSON paths</summary>
-<ul><li><code>event.action</code>, <code>event.username</code>, <code>event.action_date</code> and <code>event.ip</code></li><li><code>event.details</code>, an object whose fields depend on the action, such as <code>event.details.E-mail</code> for a sign-in or <code>event.details.Profile Name</code> for an API integration</li></ul>
-<p>The whole log Mosyle returned is kept under <code>event</code> in the payload and in the artifact, through the standard Keen redaction, artifact storage, SHA-256 and framework-rule pipeline.</p>
+<ul>
+<li><code>event.action</code>, <code>event.username</code>, <code>event.action_date</code> and <code>event.ip</code></li>
+<li><code>event.details</code>, an object whose fields depend on the action, such as <code>event.details.E-mail</code> for a sign-in or <code>event.details.Profile Name</code> for an API integration</li>
+</ul>
+<p>The whole log Mosyle returned is kept under <code>event</code>, in the payload and in the artifact. It goes through Keen's usual redaction, artifact storage, SHA-256 and framework-rule pipeline.</p>
 </details>
-<h3 id="mosyle-scope">Scope</h3>
-<p>This adapter reads administrator action logs. It does not read devices, users or groups, it does not read the Mosyle Logs Stream, and it changes nothing in Mosyle. Start collection soon after enabling it: the first run reads back only as far as <code>initial_lookback_days</code> and as far as Mosyle still holds logs. The source is unavailable in demo environments.</p>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-bitwarden.html" rel="prev">← Previous: Bitwarden organisation event log</a><a href="administrator-cloudflare.html" rel="next">Next: Cloudflare account audit logs →</a></nav></main></div></body></html>
+<h2 id="mosyle-scope">What it covers</h2>
+<p>This adapter reads administrator action logs. It does not read devices, users or groups, or the Mosyle Logs Stream. It changes nothing in Mosyle.</p>
+<p>Start collecting soon after you enable it. The first run reads back only as far as <code>initial_lookback_days</code>, and as far as Mosyle still holds logs.</p>
+<p>The source is not available in demo environments.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-bitwarden-mapping.html" rel="prev">← Previous: Bitwarden evidence</a><a href="administrator-cloudflare.html" rel="next">Next: Cloudflare →</a></nav>
+</main>
+</div>
+</body>
+</html>

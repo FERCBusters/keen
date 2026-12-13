@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>The People directory - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<div class="chapter-pages">
+<a aria-current="page" href="using-people.html">The People directory</a>
+<a href="using-people-workstations.html">Workstation posture</a>
+<a href="using-vendors.html">Vendors and 3rd parties</a>
+<a href="using-assets.html">Add an asset</a>
+<a href="using-assets-matrix.html">The asset matrix</a>
+<a href="using-assets-stock.html">Assignments, stock and files</a>
+<a href="using-assets-licences.html">Licences</a>
+<a href="using-assets-access.html">The access matrix</a>
+<a href="using-assets-register.html">A connected asset register</a>
+</div>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#people-assurance">Maintain the People directory</a>
+<a href="#people-accounts">Accounts, quizzes and audits</a>
+<a href="#people-and-vendors">A person's page</a>
+<a href="#people-assurance-records">Assurance records</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>The People directory</h1>
+<p class="edition">Chapter 12 of 18 · page 2 of 10</p>
+<!-- content -->
+<h2 id="people-assurance">Maintain the People directory</h2>
+<p><strong>People &amp; vendors / 3rd parties</strong> holds personnel and third-party assurance. A person does not need a Keen account.</p>
+<p>In <strong>People &amp; vendors / 3rd parties → People</strong>, record:</p>
+<ul>
+<li>a name, optional e-mail and position,</li>
+<li>an optional Keen account and organisation role,</li>
+<li>the assets or devices used,</li>
+<li>and notes.</li>
+</ul>
+<p>An asset chosen here is assigned one unit. Change the units, date and note on the asset's page.</p>
+<figure><a href="images/people-register.jpg"><img alt="People register filtered to fictional demo people, with roles, optional Keen accounts and assurance-record counts." loading="lazy" src="images/people-register.jpg"/></a><figcaption>People register filtered to fictional demo people, with roles, optional Keen accounts and assurance-record counts.</figcaption></figure>
+<h2 id="people-accounts">Accounts, quizzes and audits</h2>
+<p>A person's account decides whose quiz rounds and results it reaches, and who reads the audits they attend. So:</p>
+<ul>
+<li>changing the account of someone who sits quizzes needs <code>quiz.manage</code>,</li>
+<li>and changing the account of someone named as an audit attendee needs <code>audits.admin</code>.</li>
+</ul>
+<p>The same permissions are needed to delete such a person.</p>
+<p>Quiz and audit mail for someone with a Keen account goes to the account's own address. The e-mail recorded here is used only for someone without one.</p>
+<h2 id="people-and-vendors">A person's page</h2>
+<p>Open a person for <strong>Details</strong>, <strong>Workstation posture</strong>, <strong>Personnel assurance</strong>, <strong>Assets</strong> and <strong>Related items</strong>.</p>
+<h2 id="people-assurance-records">Assurance records</h2>
+<p>Select the person, then add assurance records: screening, training, policy acknowledgement and the like.</p>
+<p>Each record carries a category, requirement, status, completion and expiry dates, an authoritative source, an evidence link and notes.</p>
+<p>Review records as they near expiry. The screening or training itself happens through the responsible team or provider.</p>
+<figure><a href="images/person-assurance.jpg"><img alt="Personnel assurance: training and acknowledgements with status, source, completion, expiry and evidence." loading="lazy" src="images/person-assurance.jpg"/></a><figcaption>Personnel assurance: training and acknowledgements with status, source, completion, expiry and evidence.</figcaption></figure>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-people-assets.html" rel="prev">← Previous: People, vendors, assets and access</a><a href="using-people-workstations.html" rel="next">Next: Workstation posture →</a></nav>
+</main>
+</div>
+</body>
+</html>

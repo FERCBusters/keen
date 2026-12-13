@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>The home page - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<div class="chapter-pages">
+<a href="using-start-framework.html">Choose a framework and scope</a>
+<a aria-current="page" href="using-start-home.html">The home page</a>
+<a href="using-start-find.html">Find your way around</a>
+<a href="using-start-access.html">Sign-in and permissions</a>
+<a href="using-start-first-session.html">A first session</a>
+</div>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#home-workspace">Coverage</a>
+<a href="#needs-attention">Needs attention</a>
+<a href="#evidence-activity">Evidence activity</a>
+<a href="#navigation">The navigation bar</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>The home page</h1>
+<p class="edition">Chapter 1 of 18 · page 3 of 6</p>
+<!-- content -->
+<p>The home page is the screen you come back to.</p>
+<figure><a href="images/workflow-home.jpg"><img alt="The home page: evidence coverage for the chosen framework, what needs attention and the shortcuts people start from." loading="lazy" src="images/workflow-home.jpg"/></a><figcaption>The home page: evidence coverage for the chosen framework, what needs attention, and the shortcuts people start from.</figcaption></figure>
+<h2 id="home-workspace">Coverage</h2>
+<p>The home page follows the framework you selected. For that framework, it shows how many in-scope controls have evidence, and how many events are mapped. A Clauses card appears when the framework has clauses.</p>
+<p>The shortcuts it offers follow your permissions.</p>
+<div class="callout callout-note"><p><strong>Review the evidence behind each count.</strong> A count tells you that linked evidence exists. Whether that evidence is relevant and enough is your judgement during review.</p></div>
+<h2 id="needs-attention">Needs attention</h2>
+<p><strong>Needs attention</strong> gathers what is worth a look:</p>
+<ul>
+<li>open anomalies waiting for a decision</li>
+<li>controls without evidence</li>
+<li>open audits past their end date</li>
+<li>effectiveness measures whose latest numeric entry is outside its threshold</li>
+</ul>
+<p>Choose <strong>Refresh</strong> to update it.</p>
+<details class="more"><summary>Going deeper: what Needs attention checks</summary>
+<p>Open anomalies are listed newest first, five at most. They show for people who read anomalies, while anomaly detection is on.</p>
+<p>Thresholds are compared only when the measure and its entry use the same unit.</p>
+<p>Administrators also see enabled API collectors with consecutive failures. Those checks cover the whole installation, whichever framework is selected.</p>
+</details>
+<h2 id="evidence-activity">Evidence activity</h2>
+<p><strong>Evidence activity</strong> shows recent event volume, and the busiest sources.</p>
+<p>Select the chart to open <strong>Events</strong> for the last 30 days. Or drag across it to open only the days you pick.</p>
+<h2 id="navigation">The navigation bar</h2>
+<ul>
+<li>Open a register from its menu.</li>
+<li><strong>Activity</strong> holds events, sources, stories and incidents.</li>
+<li><strong>ISMS</strong> and <strong>Risks</strong> open their grouped workspaces.</li>
+<li><strong>Audits</strong> starts an audit.</li>
+<li><strong>Account</strong> holds your <strong>Settings</strong> and <strong>Logout</strong>.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-start-framework.html" rel="prev">← Previous: Choose a framework and scope</a><a href="using-start-find.html" rel="next">Next: Find your way around →</a></nav>
+</main>
+</div>
+</body>
+</html>

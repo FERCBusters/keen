@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Follow a request - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<div class="chapter-pages">
+<a aria-current="page" href="developer-architecture-request.html">Follow a request</a>
+<a href="developer-architecture-change.html">Develop and test a change</a>
+<a href="developer-architecture-features.html">Feature availability</a>
+</div>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#2-follow-a-request-through-the-application">Follow a request through the application</a>
+<a href="#9-frontend-conventions-and-documentation">Frontend conventions</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Follow a request</h1>
+<p class="edition">Chapter 1 of 6 · page 2 of 4</p>
+<!-- content -->
+<h2 id="2-follow-a-request-through-the-application">Follow a request through the application</h2>
+<ol class="steps">
+<li>The external HTTPS proxy forwards to keen-ui. nginx serves static files, and forwards <code>/api/</code> to keen-api with that prefix removed. A browser call to <code>/api/v1/events</code> reaches <code>/v1/events</code> in FastAPI. The OpenAPI server prefix reflects the public path.</li>
+<li>Middleware establishes request identity, and applies permission and CSRF checks before the handler. Authentication uses a short-lived database session, and detaches the user before passing the request onward.</li>
+<li>Pydantic payload models validate shape, and restrict writable fields.</li>
+<li>The domain operation validates relationships and permissions before writing, using SQLAlchemy or bound parameters.</li>
+<li>It records semantic changes through the shared entity-changelog service.</li>
+</ol>
+<div class="callout callout-note"><p><strong>Middleware order is reversed.</strong> Starlette runs inbound middleware in reverse registration order, so inspect the registration order when changing it.</p><p>Authentication must populate the request's user before checks that rely on it.</p></div>
+<details class="more"><summary>Going deeper: sessions, body limits and what nginx does not do</summary>
+<ul>
+<li>Handlers use their own <code>get_db</code> dependency. Do not attach a middleware ORM instance to a second session, or leave a transaction open across slow external calls.</li>
+<li>Request audit logs and entity changelogs serve different purposes.</li>
+<li>The request-size middleware checks the declared length. Enforce streaming request-body limits at the proxy alongside it.</li>
+<li>A body parsed as JSON, whatever its declared type, holds at most 2 MiB outside <code>/v1/admin/</code> (40 MiB there). It is decoded in a worker thread.</li>
+<li>An nginx page-hiding rule is not API authorisation.</li>
+</ul>
+</details>
+<h2 id="9-frontend-conventions-and-documentation">Frontend conventions</h2>
+<ul>
+<li>Use the shared API helpers for credentials, errors and CSRF headers.</li>
+<li>Escape plain values with <code>esc</code>.</li>
+<li>Validate external links with <code>safeExternalHref</code>.</li>
+<li>Render rich text through the shared sanitiser.</li>
+<li>Give D3 labels their text through the DOM text API.</li>
+<li>Carry the active framework through relevant queries and links.</li>
+<li>Avoid treating global objects, such as the underlying risk scenario, as though switching framework creates another object.</li>
+<li>Keep accessible labels, status messages and keyboard interaction when adding editors.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-architecture.html" rel="prev">← Previous: Architecture, conventions and feature switches</a><a href="developer-architecture-change.html" rel="next">Next: Develop and test a change →</a></nav>
+</main>
+</div>
+</body>
+</html>

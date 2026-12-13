@@ -1,11 +1,86 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Incoming webhooks - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a href="using.html">Using Keen</a><a aria-current="true" href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="administrator-deployment.html">1. Install and configure Keen</a><a href="administrator-identity.html">2. Local accounts, MFA and security email</a><a href="administrator-sso-ldap.html">3. SSO linking and LDAP authentication</a><a href="administrator-frameworks.html">4. Organisation frameworks and risk library</a><a href="administrator-sources.html">5. Sources, connections and API ingesters</a><a href="administrator-rules.html">6. Manage rules, YAML and historical mapping</a><a href="administrator-scheduling.html">7. Schedules, pauses and metric submissions</a><a href="administrator-git.html">8. Choose a Git service</a><a href="administrator-jenkins.html">9. Jenkins</a><a href="administrator-loki.html">10. Loki</a><a href="administrator-elasticsearch.html">11. Elasticsearch</a><a href="administrator-cloudwatch.html">12. Amazon CloudWatch Logs</a><a href="administrator-cloud-posture.html">13. Cloud vendor posture</a><a href="administrator-aws.html">14. AWS</a><a href="administrator-azure.html">15. Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html">16. Google Cloud</a><a href="administrator-linode.html">17. Akamai Cloud (Linode)</a><a href="administrator-digitalocean.html">18. DigitalOcean</a><a href="administrator-scaleway.html">19. Scaleway</a><a href="administrator-github.html">20. GitHub</a><a href="administrator-forgejo.html">21. Forgejo</a><a href="administrator-gitea.html">22. Gitea</a><a href="administrator-gitlab.html">23. GitLab</a><a href="administrator-rss.html">24. RSS / Atom</a><a href="administrator-imap.html">25. IMAP mail</a><a href="administrator-taiga.html">26. Taiga</a><a href="administrator-bookstack.html">27. BookStack</a><a href="administrator-google-workspace.html">28. Google Workspace</a><a aria-current="page" href="administrator-webhooks.html">29. Incoming webhooks</a><a href="administrator-diary.html">30. Diary evidence</a><a href="administrator-api-ingesters.html">31. Custom API ingesters</a><a href="administrator-redmine.html">32. Redmine issues and journals</a><a href="administrator-riskledger.html">33. Risk Ledger suppliers, risks and framework</a><a href="administrator-1password.html">34. 1Password audit, item usage and sign-in events</a><a href="administrator-bitwarden.html">35. Bitwarden organisation event log</a><a href="administrator-mosyle.html">36. Mosyle administrator action logs</a><a href="administrator-cloudflare.html">37. Cloudflare account audit logs</a><a href="administrator-agents.html">38. Keen Agent installation and operation</a><a href="administrator-retention.html">39. Evidence storage and retention</a><a href="administrator-audit-trail.html">40. Audit trail and change history</a><a href="administrator-maintenance.html">41. Upgrades, backups and troubleshooting</a></nav></details><nav aria-label="On this page"><a href="#source-webhooks">Incoming webhooks</a></nav></aside><main id="content"><p class="eyebrow">Administering Keen</p><h1>Incoming webhooks</h1><p class="edition">Chapter 29 of 41</p><h2 id="source-webhooks">Incoming webhooks</h2>
-<p class="lead">A webhook lets another system push evidence to Keen as JSON. A provider definition says how that JSON becomes an event, and a shared secret header authenticates the sender.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Incoming webhooks - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<div class="chapter-pages">
+<a href="administrator-define-source.html">Define a source</a>
+<a href="administrator-connect-source.html">Connect and check a source</a>
+<a href="administrator-connections.html">Named connections</a>
+<a href="administrator-scheduling.html">Schedules and manual runs</a>
+<a href="administrator-cursors.html">Cursors</a>
+<a href="administrator-pause.html">Pause and resume collection</a>
+<a aria-current="page" href="administrator-webhooks.html">Incoming webhooks</a>
+<a href="administrator-measurement-submissions.html">Measurement submissions</a>
+<a href="administrator-api-ingesters.html">Custom API ingesters</a>
+<a href="administrator-diary.html">Diary evidence</a>
+</div>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#source-webhooks">Set up a webhook provider</a>
+<a href="#webhook-limits">Delivery limits</a>
+<a href="#webhook-measurements">Measurements</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Incoming webhooks</h1>
+<p class="edition">Chapter 5 of 14 · page 8 of 11</p>
+<!-- content -->
+<p>A webhook lets another system push evidence to Keen as JSON. A provider definition says how that JSON becomes an event, and a shared secret header authenticates the sender.</p>
+<h2 id="source-webhooks">Set up a webhook provider</h2>
 <ol class="steps">
 <li>Define the provider in <code>config/webhooks.yml</code>, including its secret header and the server-side secret reference.</li>
-<li>Configure its authentication before supplying the URL to an external sender.</li>
-<li>Confirm the sender's response handling and inspect a test event before enabling routine delivery.</li>
+<li>Configure its authentication before you give the URL to an external sender.</li>
+<li>Confirm how the sender handles responses, and inspect a test event before routine delivery starts.</li>
 </ol>
-<div class="callout callout-caution"><p><strong>The endpoint is public-facing.</strong> The API authenticates it independently of browser sessions, so never expose an unauthenticated endpoint merely because the application's normal pages require login. Preserve timestamp and replay checks and rate limiting, and restrict ingress at the proxy where practical. Each provider on a connection accepts up to 32 MiB of deliveries a minute, whichever addresses send them; past that, deliveries receive 429 with a <code>Retry-After</code> header until the minute ends, so a busy sender should retry.</p></div>
-<p>For SLA and other measurements, follow <a href="administrator-scheduling.html#measurement-webhook-setup">effectiveness-measure webhook setup</a>; the measurement editor provides Python and curl payload examples for the selected measurement.</p>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-google-workspace.html" rel="prev">← Previous: Google Workspace</a><a href="administrator-diary.html" rel="next">Next: Diary evidence →</a></nav></main></div></body></html>
+<div class="callout callout-caution"><p><strong>The endpoint faces the internet.</strong> The API authenticates it separately from browser sessions. Never expose an unauthenticated endpoint just because Keen's normal pages need a sign-in.</p><p>Keep the timestamp and replay checks and the rate limits. Restrict access at the proxy where you can.</p></div>
+<h2 id="webhook-limits">Delivery limits</h2>
+<p>Each provider on a connection accepts up to 32 MiB of deliveries a minute, from whatever addresses send them.</p>
+<p>Past that, deliveries get <code>429</code> with a <code>Retry-After</code> header until the minute ends. A busy sender should retry.</p>
+<h2 id="webhook-measurements">Measurements</h2>
+<p>For SLA and other measurements, follow <a href="administrator-measurement-submissions.html">Measurement submissions</a>. The measurement editor gives Python and curl examples for the selected measurement.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-pause.html" rel="prev">← Previous: Pause and resume collection</a><a href="administrator-measurement-submissions.html" rel="next">Next: Measurement submissions →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>The access matrix - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<div class="chapter-pages">
+<a href="using-people.html">The People directory</a>
+<a href="using-people-workstations.html">Workstation posture</a>
+<a href="using-vendors.html">Vendors and 3rd parties</a>
+<a href="using-assets.html">Add an asset</a>
+<a href="using-assets-matrix.html">The asset matrix</a>
+<a href="using-assets-stock.html">Assignments, stock and files</a>
+<a href="using-assets-licences.html">Licences</a>
+<a aria-current="page" href="using-assets-access.html">The access matrix</a>
+<a href="using-assets-register.html">A connected asset register</a>
+</div>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>The access matrix</h1>
+<p class="edition">Chapter 12 of 18 · page 9 of 10</p>
+<!-- content -->
+<h2 id="access-matrix">Record access responsibilities</h2>
+<p>The <strong>Access control matrix</strong> records a task or action, the service it applies to, the roles that hold it, and notes.</p>
+<p>Each row names one service from the asset register. The cloud accounts, subscriptions and projects Keen collects posture from are listed there under <strong>Cloud services</strong>. Add any other service in the asset matrix first.</p>
+<p>Only accounts that manage ISMS records edit the matrix. So saving a row approves the access it records. The row's change history names who made each change.</p>
+<ol class="steps">
+<li>Link the intended roles.</li>
+<li>Note the approval basis.</li>
+<li>Compare the matrix with real upstream permissions during access reviews.</li>
+</ol>
+<div class="callout callout-caution"><p><strong>Grant and revoke access in the external service itself.</strong> The matrix records the intended access.</p><p>Keep passwords and API keys in your secret store, and out of these records. A licence's code field is the one place for a licence key.</p></div>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-assets-licences.html" rel="prev">← Previous: Licences</a><a href="using-assets-register.html" rel="next">Next: A connected asset register →</a></nav>
+</main>
+</div>
+</body>
+</html>

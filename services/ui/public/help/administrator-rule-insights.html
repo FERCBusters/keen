@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Rule insights and pausing - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<div class="chapter-pages">
+<a href="administrator-rule-write.html">Write a definition</a>
+<a href="administrator-rule-builtin.html">Built-in rules</a>
+<a href="administrator-rule-suggestions.html">Suggested rules</a>
+<a aria-current="page" href="administrator-rule-insights.html">Rule insights and pausing</a>
+<a href="administrator-rule-yaml.html">Storage and YAML export</a>
+<a href="administrator-rule-history.html">Historical mapping</a>
+</div>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#rule-insights">Badges that need review</a>
+<a href="#rule-badges-no-review">Badges that need no review</a>
+<a href="#pause-rules">Pause and resume a rule</a>
+<a href="#consolidation">Consolidation suggestions</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Rule insights and pausing</h1>
+<p class="edition">Chapter 6 of 14 · page 5 of 7</p>
+<!-- content -->
+<p>Expand <strong>Rule insights</strong>, above <strong>Browse existing mappings</strong>, to see how each rule has matched over the last 90 days.</p>
+<p>Each rule in the list carries a badge. The panel lists the rules to review first.</p>
+<h2 id="rule-insights">Badges that need review</h2>
+<table><thead><tr><th>Badge</th><th>What it means</th><th>What to do</th></tr></thead><tbody>
+<tr><td><strong>Stopped matching</strong></td><td>The rule has gone without a match for more than twice its usual longest gap, and more than an hour, while its source kept sending events.</td><td>The events may have changed shape. Preview the rule against recent events.</td></tr>
+<tr><td><strong>No recent matches</strong></td><td>The rule recorded no matches in the window, while its source sent events.</td><td>Preview the rule against those events.</td></tr>
+<tr><td><strong>Source quiet</strong></td><td>The rule and its source fell silent together.</td><td><strong>Source insights</strong> opens the source's own activity.</td></tr>
+</tbody></table>
+<h2 id="rule-badges-no-review">Badges that need no review</h2>
+<ul>
+<li><strong>Usual lull</strong>: the rule was silent that long, but so were the same hours of nearby weeks in the window, such as at a weekend.</li>
+<li><strong>No baseline yet</strong>: the rule has fewer than three matches.</li>
+<li><strong>Waiting for evidence</strong>: the rule's source sent no events in the window. An example is a built-in rule for a source you have not set up. Source insights watches the sources themselves.</li>
+</ul>
+<details class="more"><summary>Going deeper: how gaps are estimated</summary>
+<p>Gaps are estimated from hourly counts of the events each rule matched.</p>
+<p>An event records each control once: under the most confident matching rule or, among equally confident rules, the first. A rule that shares a control with another rule can therefore match events without recording them. The panel names the rule that records them.</p>
+</details>
+<h2 id="pause-rules">Pause and resume a rule</h2>
+<p><strong>Pause</strong> beside a rule, or <strong>Pause rule</strong> in the panel, keeps the rule, its revision history and its existing mappings. Keen stops checking new events against it.</p>
+<p><strong>Resume</strong> asks whether to check the events already collected as well, including those that arrived while the rule was paused. That runs the same background job as <strong>Apply saved rule to past evidence</strong>.</p>
+<p>Keen never pauses, merges or deletes a rule by itself.</p>
+<h2 id="consolidation">Consolidation suggestions</h2>
+<p>The panel compares the active rules with each other:</p>
+<ul>
+<li><strong>Same conditions and controls</strong>: copies of one rule. The rule named already records the same evidence.</li>
+<li><strong>Covered by a broader rule</strong>: every event the narrower rule matches also matches a broader rule. The broader rule maps all of its controls, with at least its confidence.</li>
+<li><strong>Same conditions, different controls</strong>: one rule can map all of their controls. Choose one confidence where theirs differ.</li>
+<li><strong>Same controls, different conditions</strong>: rules on one source that map the same controls.</li>
+</ul>
+<p><strong>Rules that matched the same events</strong> pairs rules whose conditions differ, where the other rule also matched at least 80% of the less active rule's matches, and at least ten events.</p>
+<details class="more"><summary>Going deeper: merging rules that differ in one condition</summary>
+<p>Where rules with the same controls differ in a single condition, such as the activity, the result or a pattern, the panel shows one pattern that matches exactly what those rules match between them. For the activities <code>login</code> and <code>logout</code>, for example, it is <code>\A(?:login|logout)\Z</code>.</p>
+<ol class="steps">
+<li>In one rule, enter the pattern as that condition's pattern under <strong>More filters</strong>.</li>
+<li>Clear the exact value.</li>
+<li>Preview the rule.</li>
+<li>Pause the others.</li>
+</ol>
+<p>Exact values of labels and payload fields stay exact. A pattern reads only the first 4,096 characters of a value, where an exact comparison reads all of it.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-rule-suggestions.html" rel="prev">← Previous: Suggested rules</a><a href="administrator-rule-yaml.html" rel="next">Next: Storage and YAML export →</a></nav>
+</main>
+</div>
+</body>
+</html>

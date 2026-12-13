@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Read and chart events - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<div class="chapter-pages">
+<a href="using-events-find.html">Find events</a>
+<a aria-current="page" href="using-events-read.html">Read and chart events</a>
+<a href="using-events-actions.html">Actions on an event</a>
+<a href="using-events-page.html">The event page</a>
+<a href="using-events-sources.html">Source activity insights</a>
+<a href="using-events-anomalies.html">Anomalies</a>
+<a href="using-events-anomalies-settle.html">Settle and tune anomalies</a>
+<a href="using-events-retention.html">Retention and audit samples</a>
+</div>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#read-one-event">Read one event</a>
+<a href="#chart-events">Chart what you have filtered</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Read and chart events</h1>
+<p class="edition">Chapter 6 of 18 · page 3 of 9</p>
+<!-- content -->
+<h2 id="read-one-event">Read one event</h2>
+<p>Click an event in the list to open a panel beside it. The panel shows the summary, the mapped controls (reference and title) and the structured fields that identify the event.</p>
+<p><strong>View full event</strong> opens the event page. It adds the timestamp, source, system, actor, action, outcome, severity and the normalised payload.</p>
+<figure><a href="images/workflow-event.jpg"><img alt="Clicking a summary opens the event beside the list: source, actor, action, outcome, mapped controls and structured fields, with a link to the full event." loading="lazy" src="images/workflow-event.jpg"/></a><figcaption>Clicking a summary opens the event beside the list: source, actor, action, outcome, mapped controls and structured fields, with a link to the full event.</figcaption></figure>
+<p>Open artefacts separately. The summary can leave out detail, and an external link may change or need another system's credentials.</p>
+<details class="more"><summary>Going deeper: redaction, masking and rationale links</summary>
+<p>Redaction removes recognised secret-like values as evidence arrives. Optional masking can hide personal data, such as e-mail and IP addresses, in evidence or exports.</p>
+<p>Neither detects every sensitive value, so review what you collect and export.</p>
+<p>On the event page, administrators who manage mapping rules see a recorded automatic rule in the <strong>Rationale</strong> as a link to that rule's settings. Other users see the rationale as text. If the rule has since been deleted, the editor says so, and the recorded rationale stays on the evidence.</p>
+<p>A control that lists the event through a crosswalk reads <em>Another framework's control cross-referenced this control when the event was mapped.</em></p>
+<ul>
+<li>The opening words link to that other control.</li>
+<li>For administrators, <strong>mapped</strong> links to the rule that mapped the event to it.</li>
+<li>Any rationale written on the crosswalk link itself follows underneath.</li>
+</ul>
+</details>
+<h2 id="chart-events">Chart what you have filtered</h2>
+<p>The <strong>Visualisations</strong> tab follows the same filters as the list, and says which filters apply. A view of Diary events charts only Diary events.</p>
+<p>Choose the histogram over time, a sunburst of sources and their controls, or a heatmap.</p>
+<figure><a href="images/events-visualisations.jpg"><img alt="The Visualisations tab charts the events you have filtered; here the daily histogram stacked by source." loading="lazy" src="images/events-visualisations.jpg"/></a><figcaption>The Visualisations tab charts the events you have filtered. Here, the daily histogram is stacked by source.</figcaption></figure>
+<p><strong>Break sources down by</strong> splits each source into the sub-elements one event field names.</p>
+<p>A single source such as RSS then shows one node per feed (system) or per connection. Each node carries the controls its own events map to. A sub-element opens the events behind it.</p>
+<div class="callout callout-tip"><p><strong>The Sources register</strong> gives the same filtering by origin. Narrow it by one or more source types, by name, and by coverage: sources with unmapped events, with mapped events, or fully mapped.</p><p>Its address bar carries the filters too.</p></div>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-events-find.html" rel="prev">← Previous: Find events</a><a href="using-events-actions.html" rel="next">Next: Actions on an event →</a></nav>
+</main>
+</div>
+</body>
+</html>

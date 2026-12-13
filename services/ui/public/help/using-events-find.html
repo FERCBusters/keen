@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Find events - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<div class="chapter-pages">
+<a aria-current="page" href="using-events-find.html">Find events</a>
+<a href="using-events-read.html">Read and chart events</a>
+<a href="using-events-actions.html">Actions on an event</a>
+<a href="using-events-page.html">The event page</a>
+<a href="using-events-sources.html">Source activity insights</a>
+<a href="using-events-anomalies.html">Anomalies</a>
+<a href="using-events-anomalies-settle.html">Settle and tune anomalies</a>
+<a href="using-events-retention.html">Retention and audit samples</a>
+</div>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#find-events">Find the events you want</a>
+<a href="#events-pickers">Pickers</a>
+<a href="#events-text-filters">Text filters</a>
+<a href="#events-share-export">Share, save and export a view</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Find events</h1>
+<p class="edition">Chapter 6 of 18 · page 2 of 9</p>
+<!-- content -->
+<h2 id="find-events">Find the events you want</h2>
+<p>Start with the pickers, then add text filters.</p>
+<p>The Home search, and the last result of the navigation bar's <strong>Search</strong>, open the Events page with your words as a text filter over <em>any field</em>. That covers the summary, system, actor, action, outcome, identifier, connection and source.</p>
+<figure><a href="images/events-filters.jpg"><img alt="Filters on the Events page: source pills, control and mapping-rule pickers, a text filter with its operator, and a date range." loading="lazy" src="images/events-filters.jpg"/></a><figcaption>Filters on the Events page: source pills, control and mapping-rule pickers, a text filter with its operator, and a date range.</figcaption></figure>
+<h2 id="events-pickers">Pickers</h2>
+<p><strong>Sources</strong>, <strong>Controls</strong> and <strong>Mapping rules</strong> each accept one or more values. Each value shows how many matching events it has.</p>
+<p>An event matches a picker when it has <em>any</em> of the chosen values.</p>
+<h2 id="events-text-filters">Text filters</h2>
+<p>For anything more precise, add a <strong>text filter</strong>: one field (or any field), one operator, one value.</p>
+<p>Every text filter you add must hold. Matching ignores case.</p>
+<table><thead><tr><th>Operator</th><th>Matching events</th></tr></thead><tbody>
+<tr><td>contains / does not contain</td><td>the field includes, or lacks, the text</td></tr>
+<tr><td>begins with / ends with</td><td>the field starts, or finishes, with the text</td></tr>
+<tr><td>equals / does not equal</td><td>the field is, or is not, exactly the text</td></tr>
+<tr><td>matches regex / does not match regex</td><td>the field matches, or escapes, a regular expression</td></tr>
+</tbody></table>
+<p><strong>Apply</strong>, <strong>Reset</strong> and <strong>Save</strong>, with the <strong>Unmapped only</strong> switch, sit at the end of the filter card.</p>
+<details class="more"><summary>Going deeper: regular expressions in text filters</summary>
+<p>A regular expression uses the database's syntax. It runs with a time budget, in the list, exports and charts alike.</p>
+<p>Back-references (a backslash followed by a digit) and lookahead or lookbehind are refused, because they take the database longest to match. Write a character code as a hexadecimal escape, such as <code>\x41</code>.</p>
+<p>Expanded mode, the <code>x</code> flag as in <code>(?x)</code>, is refused too.</p>
+<p>If a pattern is refused or takes too long, simplify it, or narrow the date range first.</p>
+</details>
+<h2 id="events-share-export">Share, save and export a view</h2>
+<p>The address bar, saved searches and exports carry every filter. A filtered view can be shared or saved as it stands.</p>
+<p>An export holds up to 50,000 events, newest first. It runs for at most 60 seconds.</p>
+<p>An export that reaches its time limit ends with a line beginning <em>Export incomplete</em>, which gives the number of events it holds. In JSON, that is the closing <code>incomplete</code>, <code>exported</code> and <code>detail</code> members. Narrow the date range or filters, and export again.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-events.html" rel="prev">← Previous: Review evidence</a><a href="using-events-read.html" rel="next">Next: Read and chart events →</a></nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Evidence and mapping - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<div class="chapter-pages">
+<a href="administrator-cloud-posture-results.html">Where results appear</a>
+<a href="administrator-cloud-posture-schedule.html">Schedule and activity</a>
+<a aria-current="page" href="administrator-cloud-posture-evidence.html">Evidence and mapping</a>
+<a href="administrator-cloud-posture-risks.html">Record a risk</a>
+<a href="administrator-aws.html">AWS</a>
+<a href="administrator-aws-setup.html">Set up AWS</a>
+<a href="administrator-azure.html">Microsoft Entra ID and Azure</a>
+<a href="administrator-azure-setup.html">Set up Microsoft Entra ID and Azure</a>
+<a href="administrator-google-cloud.html">Google Cloud</a>
+<a href="administrator-linode.html">Akamai Cloud (Linode)</a>
+<a href="administrator-digitalocean.html">DigitalOcean</a>
+<a href="administrator-scaleway.html">Scaleway</a>
+<a href="administrator-scaleway-setup.html">Set up Scaleway</a>
+</div>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#cloud-posture-evidence">Check results as events</a>
+<a href="#cloud-activity-events">Activity events</a>
+<a href="#cloud-mapping">Mapping</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Evidence and mapping</h1>
+<p class="edition">Chapter 8 of 14 · page 4 of 14</p>
+<!-- content -->
+<h2 id="cloud-posture-evidence">Check results as events</h2>
+<p>Each check result is an event:</p>
+<ul>
+<li>Its source is the provider, such as <code>aws</code>.</li>
+<li>Its action is <code>posture.</code> followed by the check, such as <code>posture.identity.mfa</code>.</li>
+<li>Its outcome is the result: <code>met</code>, <code>attention</code> or <code>info</code>.</li>
+<li>Its system names the provider and scope, such as <code>aws:111122223333</code>.</li>
+<li>Its data lists the result's detail, and the users or resources it names.</li>
+</ul>
+<p>Keen records a result when it changes, and once a day while it holds. The evidence therefore shows the state on each day. A check Keen could not read records nothing.</p>
+<h2 id="cloud-activity-events">Activity events</h2>
+<p>Activity events keep the provider's own action name, such as <code>ConsoleLogin</code> or <code>CreateUser</code>. Each has the person or role that acted, an outcome of <code>success</code>, <code>failure</code> or <code>info</code>, and the provider's own record as its artifact.</p>
+<h2 id="cloud-mapping">Mapping</h2>
+<p>Keen's <a href="administrator-rule-builtin.html#built-in-rules">built-in rules</a> map the checks to the Keen Assurance Framework. Map activity, or map checks to other controls, with ordinary mapping rules.</p>
+<p>A check with the same name means the same thing for every provider, so one rule on the action can map them all:</p>
+<table><thead><tr><th>Action</th><th>Check</th></tr></thead><tbody>
+<tr><td><code>posture.identity.mfa</code></td><td>Every person who signs in uses MFA.</td></tr>
+<tr><td><code>posture.identity.admin_mfa</code></td><td>Every administrator uses MFA.</td></tr>
+<tr><td><code>posture.identity.mfa_enforced</code></td><td>MFA is required at sign-in.</td></tr>
+<tr><td><code>posture.identity.admins</code></td><td>Who holds administrator rights. Reported for information.</td></tr>
+<tr><td><code>posture.identity.guests</code></td><td>How many guest accounts there are. Reported for information.</td></tr>
+<tr><td><code>posture.identity.inactive</code></td><td>No user has gone unused for <code>KEEN_CLOUD_INACTIVE_DAYS</code>.</td></tr>
+<tr><td><code>posture.credentials.key_age</code></td><td>No active access key is older than <code>KEEN_CLOUD_KEY_AGE_DAYS</code>.</td></tr>
+<tr><td><code>posture.logging.audit_trail</code></td><td>The provider's audit log is recorded.</td></tr>
+<tr><td><code>posture.storage.public_access</code></td><td>Storage is protected from public access.</td></tr>
+<tr><td><code>posture.network.admin_ports</code></td><td>No firewall rule lets SSH or RDP in from the whole internet.</td></tr>
+<tr><td><code>posture.network.databases</code></td><td>No managed database accepts connections from the whole internet.</td></tr>
+<tr><td><code>posture.network.firewall_coverage</code></td><td>Every server is behind one of the provider's firewalls.</td></tr>
+<tr><td><code>posture.resilience.backups</code></td><td>Every server or managed database has the provider's automatic backups on.</td></tr>
+<tr><td><code>posture.kubernetes.control_plane</code></td><td>Every managed Kubernetes cluster's control plane meets what the provider's page describes, such as high availability, automatic upgrades or an access list.</td></tr>
+<tr><td><code>posture.findings</code></td><td>The provider's own security service reports no open critical or high findings.</td></tr>
+</tbody></table>
+<p>Each provider's page lists the checks it runs, including any of its own.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-cloud-posture-schedule.html" rel="prev">← Previous: Schedule and activity</a><a href="administrator-cloud-posture-risks.html" rel="next">Next: Record a risk →</a></nav>
+</main>
+</div>
+</body>
+</html>

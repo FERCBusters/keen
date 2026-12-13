@@ -1,76 +1,89 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Getting started - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a aria-current="true" href="using.html">Using Keen</a><a href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a aria-current="page" href="using-start.html">1. Getting started</a><a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a><a href="using-collection.html">3. Collect evidence</a><a href="using-mapping.html">4. Build and preview evidence mappings</a><a href="using-structured-fields.html">5. Map structured log fields</a><a href="using-events.html">6. Review evidence, comments and incidents</a><a href="using-risks.html">7. Risks, treatments and ownership</a><a href="using-isms.html">8. Context, objectives and ISMS records</a><a href="using-swot.html">9. SWOT analysis and objective planning</a><a href="using-documents.html">10. Policies, processes and documents</a><a href="using-people-assets.html">11. People, assets and access</a><a href="using-measures.html">12. Effectiveness measures and metric submissions</a><a href="using-quizzes.html">13. Quizzes and training checks</a><a href="using-audits.html">14. Plan audits and sample evidence</a><a href="using-operations.html">15. Review progress and collection health</a><a href="using-security-monitoring.html">16. Keen alongside SIEM and security monitoring</a><a href="using-account.html">17. Account security and preferences</a></nav></details><nav aria-label="On this page"><a href="#evidence-to-assurance">Follow the evidence through Keen</a><a href="#getting-started">Get started</a><a href="#1-start-with-a-framework-and-a-scope">Start with a framework and a scope</a><a href="#home-workspace">The home page</a><a href="#find-a-page">Find a page</a><a href="#2-sign-in-accounts-and-permissions">Sign-in, accounts and permissions</a><a href="#first-session">A useful first session</a></nav></aside><main id="content"><p class="eyebrow">Using Keen</p><h1>Getting started</h1><p class="edition">Chapter 1 of 17</p><h2 id="evidence-to-assurance">Follow the evidence through Keen</h2>
-<p class="lead">This chapter gives you the shape of Keen in a few minutes: the idea behind it, the one screen you return to, and how access works. Everything else in the handbook builds on it.</p>
-<p>Keen rests on one question: <em>what activity would show that a control is operating?</em> A backup job that ran, a pull request that was reviewed, a restore test that someone recorded. Keen collects those records as <strong>events</strong>, relates them to framework <strong>controls</strong>, and lets you review, question and sample them for an audit.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Getting started - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a aria-current="page" href="using-start.html">1. Getting started</a>
+<div class="chapter-pages">
+<a href="using-start-framework.html">Choose a framework and scope</a>
+<a href="using-start-home.html">The home page</a>
+<a href="using-start-find.html">Find your way around</a>
+<a href="using-start-access.html">Sign-in and permissions</a>
+<a href="using-start-first-session.html">A first session</a>
+</div>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Getting started</h1>
+<p class="edition">Chapter 1 of 18 · page 1 of 6</p>
+<!-- content -->
+<p class="lead">This chapter gives you the shape of Keen in a few minutes: the idea behind it, the screen you return to, and how access works. The rest of the handbook builds on it.</p>
+<h2 id="evidence-to-assurance">Follow the evidence through Keen</h2>
+<p>Keen rests on one question: <em>what activity would show that a control is operating?</em> A backup job that ran, a pull request that was reviewed, a restore test that someone recorded.</p>
+<p>Keen collects those records as <strong>events</strong>, and relates them to framework <strong>controls</strong>. You then review, question and sample them for an audit.</p>
 <div class="at-a-glance"><strong>The loop, in order</strong>
 <ul>
 <li><strong>Collect</strong> events from your systems, or record them by hand in the Diary.</li>
 <li><strong>Inspect</strong> an event: who did what, when, with what outcome.</li>
 <li><strong>Map</strong> events to controls with a rule, starting from a real event.</li>
 <li><strong>Preview</strong> what the rule matches before you apply it.</li>
-<li><strong>Measure</strong> effectiveness over time with targets and observations.</li>
+<li><strong>Measure</strong> effectiveness over time, with targets and observations.</li>
 <li><strong>Audit</strong>: sample the evidence, comment on it, record findings.</li>
-<li><strong>Improve</strong>: look for unmapped events, gaps and measures outside their thresholds.</li>
+<li><strong>Improve</strong>: look for unmapped events, gaps, and measures outside their thresholds.</li>
 </ul></div>
-<p>For example, a restore-test record supports backup and continuity controls. A recurring measurement shows whether recovery targets are being met. An auditor samples both and writes down what was verified.</p>
-<h2 id="getting-started">Get started</h2>
-<h3 id="1-start-with-a-framework-and-a-scope">Start with a framework and a scope</h3>
-<p>A <strong>framework</strong> is the catalogue of controls you assess against. Choose one in the framework switcher in the navigation bar before you look at controls, clauses, coverage or the Statement of Applicability. The choice follows you through the application. Switching framework shows the same evidence and risks through a different catalogue.</p>
-<p>Most people begin with the <strong>Keen Assurance Framework (KEEN-AF:1.0)</strong>, a practical set of controls that works with the reusable risk library. Treat it as a starting point for your own programme.</p>
-<p>Scope comes next. Agree which parts of the organisation, which assets, which people and which frameworks are in play. For each relevant control, record why it is in or out of scope and link the policies, risks and evidence that support that decision.</p>
-<details class="more"><summary>Going deeper: where KEEN-AF comes from</summary>
-<p>KEEN-AF is based on <a href="https://github.com/VantaInc/vanta-control-set">Vanta's controls</a>, licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a> (Copyright 2021 Vanta Inc). Keen's adaptations cover control organisation, identifiers and consolidation of duplicates. Keen itself is also licensed under Apache 2.0.</p>
-<p>Certification and audit conclusions need their own assessment process. When you apply an external standard, consult its licensed text.</p>
-</details>
-<h4 id="a-practical-first-session">A practical first session</h4>
-<ol class="steps">
-<li>Sign in and select the framework you intend to assess.</li>
-<li>Open <strong>Controls</strong> and the <strong>Statement of Applicability</strong>, and <strong>Clauses</strong> when the framework has them.</li>
-<li>Add your assets and responsible people under <strong>ISMS</strong>.</li>
-<li>Create one asset-specific risk, directly or from the reusable library.</li>
-<li>Ask an administrator to configure an evidence definition for one operational source.</li>
-<li>Open a collected event, its artefact and its mapped controls.</li>
-<li>Create an audit and sample that event, with a note on what it demonstrates.</li>
-</ol>
-<h3 id="home-workspace">The home page</h3>
-<p>The home page is the screen you come back to. It follows the framework you selected and shows, for that framework, how many in-scope controls have evidence and how many events are mapped. A Clauses card appears when the framework has clauses. The shortcuts offered follow your permissions.</p>
-<figure><a href="images/workflow-home.jpg"><img alt="The home page: evidence coverage for the chosen framework, what needs attention and the shortcuts people start from." loading="lazy" src="images/workflow-home.jpg"/></a><figcaption>The home page: evidence coverage for the chosen framework, what needs attention and the shortcuts people start from.</figcaption></figure>
-<p><strong>Needs attention</strong> gathers the things worth a look: open anomalies waiting for a decision, controls without evidence, open audits past their end date, and effectiveness measures whose latest numeric entry is outside its threshold. Choose <strong>Refresh</strong> to update the overview.</p>
-<p><strong>Evidence activity</strong> shows recent event volume, alongside the busiest sources. Select the chart to open <strong>Events</strong> for the last 30 days, or drag across it to open only the days you pick. Use the navigation bar to open a register, <strong>Activity</strong> for events, sources, stories and incidents, <strong>ISMS</strong> and <strong>Risks</strong> for their grouped workspaces, or <strong>Audits</strong> to start an audit. <strong>Account</strong> holds your <strong>Settings</strong> and <strong>Logout</strong>.</p>
-<div class="callout callout-note"><p><strong>Review the evidence behind each coverage count.</strong> A count tells you that linked evidence exists. Whether that evidence is relevant and sufficient is your judgement during review.</p></div>
-<details class="more"><summary>Going deeper: what Needs attention checks</summary>
-<p>Open anomalies are listed, newest first and five at most, for people who read anomalies while anomaly detection is on. Threshold comparisons happen only when the measure and its entry use the same unit. Administrators also see enabled API collectors with consecutive failures; those collection checks cover the whole installation, whichever framework is selected.</p>
-</details>
-<h3 id="find-a-page">Find a page</h3>
-<p>The magnifying glass in the navigation bar opens <strong>Search</strong>. Start typing a page's name, or a word for it, and the pages the navigation offers you are listed as you type, each with the menu it sits in. <em>PESTLE</em> finds <strong>Risks → PESTLE(E) method</strong>, <em>documents</em> finds <strong>ISMS → Policies &amp; processes</strong>, <em>quiz</em> finds <strong>ISMS → Quizzes</strong> and <em>audits</em> finds <strong>Audits</strong>. Your saved shortcuts are listed too.</p>
-<p>The best match is highlighted: press <strong>Enter</strong> to open it, or choose another with the arrow keys or the mouse. With <code>events.read</code>, the last result searches events for your words, as the search on the home page does; pick it, or move to it and press <strong>Enter</strong>.</p>
-<p>Search lists the pages the navigation shows you, so a page that your permissions or a switched-off feature leave out of the navigation is left out of the results as well. It finds pages by name. To find a particular risk, document or other record, open its register and use the register's own search.</p>
-<h3 id="2-sign-in-accounts-and-permissions">Sign-in, accounts and permissions</h3>
-<p>Open the Keen address your administrator gave you and sign in with the method enabled for your installation: a local account, or your organisation's identity provider. Your administrator manages accounts, groups and permissions.</p>
-<p>An administrator has full access. Everyone else receives explicit permissions, directly or through group membership. Read and manage permissions are separate, so an account can see a register without being able to change it. If a button or page you expect is missing, ask for the specific permission you need.</p>
-<details class="more"><summary>Going deeper: the permission families</summary>
-<ul>
-<li><code>events.read</code> for evidence.</li>
-<li><code>audits.read</code>, <code>audits.manage</code> and <code>audits.admin</code> for audits; <code>audits.manage</code> and <code>audits.admin</code> include <code>events.read</code> and <code>isms.read</code>, since sampling evidence makes their holder an auditor.</li>
-<li><code>risk.read</code> and <code>risk.manage</code> for risks; risk permissions also extend to the ISMS and PESTLE(E) registers.</li>
-<li><code>pestle.read</code> and <code>pestle.manage</code>; <code>isms.read</code> and <code>isms.manage</code>.</li>
-<li><code>stories.read</code>, <code>stories.manage</code> and <code>stories.admin</code> for stories.</li>
-<li><code>quiz.read</code> and <code>quiz.manage</code> for quizzes. Anyone sits the quizzes assigned to them.</li>
-<li>Separate permissions for creating and deleting comments, and <code>incident.read</code>, <code>incident.manage</code> and <code>incident.delete</code> for incidents. The administration audit trail is for administrators.</li>
-</ul>
-<p>An inherited role is resolved from group membership.</p>
-</details>
-<h3 id="choosing-several">Choosing several entries</h3>
-<p>Wherever a form lets you choose several entries, such as the controls and clauses a record is linked to, the people at a meeting or the permissions of a group, it works the same way. Type in the search box to narrow the list and press <strong>Enter</strong> to add the only match, or scroll the short list and tick entries. What you chose shows beneath the list as chips; the × on a chip removes it, and <strong>Deselect all</strong> clears the choice. Where each choice has a value of its own, such as how relevant a PESTLE(E) item is to a control or how far a control applies to a clause, a small list beside the entry sets it once the entry is ticked. Filters that build a query, such as those on the Events page, use their own dialog of coloured pills.</p>
-<h3 id="first-session">A useful first session</h3>
-<p>If you have an hour, this tour touches each part of Keen once.</p>
-<ol class="steps">
-<li>Select a framework, such as <strong>ISO 27001:2022</strong>. Open a control and follow one of its evidence links down to the event, its supporting material and its recorded outcome. If your organisation uses more than one framework, switch to another and see the same evidence support its related controls.</li>
-<li>Open <strong>Risks</strong>. Pick a risk, compare its inherent and residual ratings, and read its treatment plan and control links.</li>
-<li>Open <strong>Keen Mitigator</strong> and describe a concern, such as “Staff use unapproved AI tools to process customer records.” Review the matching library scenarios and control suggestions.</li>
-<li>Visit <strong>ISMS</strong>: an objective, an asset, an effectiveness measure and a set of meeting minutes. Follow their control and clause relationships.</li>
-<li>Open <strong>ISMS → Policies &amp; processes</strong>, create a draft policy and save a second content version. Look at its <strong>Revisions</strong> tab.</li>
-<li>Open <strong>Stories</strong>. Follow one story from its first event to its outcome on the timeline and the flow chart, and see how notes and links tie the events to risks and documents.</li>
-<li>Create a small internal audit with a few controls and one document in scope. Sample an event, record a finding and review the report before completing the audit.</li>
-</ol>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using.html">← Handbook contents</a><a href="using-frameworks.html" rel="next">Next: Frameworks, scope and shared evidence →</a></nav></main></div></body></html>
+<p>For example, a restore-test record supports backup and continuity controls. A recurring measurement shows whether recovery targets are met. An auditor samples both, and writes down what was verified.</p>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="using-start-framework.html"><small>Page 2</small><h2>Choose a framework and scope</h2></a>
+<a href="using-start-home.html"><small>Page 3</small><h2>The home page</h2></a>
+<a href="using-start-find.html"><small>Page 4</small><h2>Find your way around</h2></a>
+<a href="using-start-access.html"><small>Page 5</small><h2>Sign-in and permissions</h2></a>
+<a href="using-start-first-session.html"><small>Page 6</small><h2>A first session</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using.html">← Handbook contents</a><a href="using-start-framework.html" rel="next">Next: Choose a framework and scope →</a></nav>
+</main>
+</div>
+</body>
+</html>

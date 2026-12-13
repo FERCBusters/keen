@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Rule matching and field conditions - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<div class="chapter-pages">
+<a href="developer-frameworks-definitions.html">Evidence definitions</a>
+<a aria-current="page" href="developer-frameworks-matching.html">Rule matching and field conditions</a>
+</div>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#rule-parsing-matching-and-preview">Rule parsing, matching and preview</a>
+<a href="#rule-structure">Rule structure</a>
+<a href="#field-condition-schema">Structured field conditions</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Rule matching and field conditions</h1>
+<p class="edition">Chapter 3 of 6 · page 3 of 3</p>
+<!-- content -->
+<h2 id="rule-parsing-matching-and-preview">Rule parsing, matching and preview</h2>
+<p><code>mapping/rules.py</code> parses the managed rules document, and evaluates events.</p>
+<p>Conditions include:</p>
+<ul>
+<li>exact source, system, actor, action, outcome, severity and label values,</li>
+<li>supported regex fields,</li>
+<li>collection identity,</li>
+<li>and BookStack-specific selectors.</li>
+</ul>
+<p>Filled conditions combine as AND. Label matching also considers values extracted from supported payload structures.</p>
+<h2 id="rule-structure">Rule structure</h2>
+<p>Rules contain IDs, enabled state, conditions, targets and confidence. Targets identify a framework and reference. One rule can map to several frameworks.</p>
+<p>Admin validation checks regex and target validity. The common parser is shared with runtime evaluation, so keep preview and ingestion semantics aligned when adding a field.</p>
+<p>The editor supports sampled preview, and an explicit predefinition path when no events exist. Suggested controls remain proposals, for an administrator to accept.</p>
+<h2 id="field-condition-schema">Structured field conditions</h2>
+<p>The shared evaluator applies <code>when.fields</code> in ingestion, preview and historical mapping.</p>
+<p>All conditions are ANDed. Paths contain literal dictionary keys, with no expression execution or array traversal.</p>
+<pre><code>when:
+  source: keen-agent
+  fields:
+    - path: [fields, _SYSTEMD_UNIT]
+      operator: equals
+      value: keen-agent.service
+</code></pre>
+<table><thead><tr><th>Rule</th><th>Detail</th></tr></thead><tbody>
+<tr><td>Operators</td><td><code>equals</code>, <code>starts_with</code>, <code>contains</code>, <code>not_contains</code>, <code>regex</code>, <code>exists</code> and <code>in_cidr</code>. A regex is compiled under the shared pattern rules. An <code>in_cidr</code> value must be a valid IPv4 or IPv6 network.</td></tr>
+<tr><td>Scope</td><td><code>payload</code> (the default) reads the normalised payload. <code>event</code> reads the event itself, and supports only the path <code>["summary"]</code>.</td></tr>
+<tr><td>Keys</td><td>A key containing a dot stays one key: <code>["fields", "service.name"]</code>. Missing fields, and non-scalar or null values, fail every operator but <code>exists</code>.</td></tr>
+<tr><td>Values</td><td>Scalars compare as text. Booleans and numbers use JSON notation.</td></tr>
+<tr><td>Limits</td><td>20 conditions, eight keys per path, 256 characters per key, and 4,096 per match value. Invalid conditions fail validation.</td></tr>
+</tbody></table>
+<p>Heartbeat counters are optional typed fields. Unknown keys remain rejected.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-frameworks-definitions.html" rel="prev">← Previous: Evidence definitions</a><a href="developer-ingestion.html" rel="next">Next: Ingestion, evidence and artefacts →</a></nav>
+</main>
+</div>
+</body>
+</html>

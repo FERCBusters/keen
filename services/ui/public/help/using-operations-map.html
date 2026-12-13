@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>The Map - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<div class="chapter-pages">
+<a aria-current="page" href="using-operations-map.html">The Map</a>
+<a href="using-operations-settings.html">Search and preferences</a>
+<a href="using-operations-changes.html">Changes and common problems</a>
+<a href="using-operations-health.html">Workers and delivery</a>
+<a href="using-operations-recovery.html">Back up and restore</a>
+<a href="using-operations-diagnose.html">Diagnose a failure</a>
+<a href="using-operations-notifications.html">Notifications and sign-in</a>
+</div>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#map">See how records relate on the Map</a>
+<a href="#map-special-links">How some records link</a>
+<a href="#map-use">Use the Map</a>
+<a href="#map-what-you-see">Why maps differ</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>The Map</h1>
+<p class="edition">Chapter 16 of 18 · page 2 of 8</p>
+<!-- content -->
+<h2 id="map">See how records relate on the Map</h2>
+<p><strong>Map</strong> in the navigation draws the records you can open as one picture. It follows the framework selected in the navigation bar.</p>
+<p>It shows controls and clauses, and the records that refer to them:</p>
+<ul>
+<li>risks and PESTLE(E) items,</li>
+<li>policies and processes, objectives, assets, people and vendors,</li>
+<li>SWOT items, legal register items, effectiveness measures and meetings,</li>
+<li>organisation roles, stories, incidents and audits.</li>
+</ul>
+<p>It also shows the anomalies and quizzes around them, and the links those records keep to each other.</p>
+<p>Each kind of record has its own colour. A record with more links is drawn larger.</p>
+<h2 id="map-special-links">How some records link</h2>
+<dl class="terms">
+<dt>Incident</dt><dd>Linked to the stories, documents, assets and risks it includes, and the controls and clauses it bears on. Its events, like every event, are left out, and so are the people working on it.</dd>
+<dt>Anomaly</dt><dd>Linked to the sources whose rhythm changed, and to the story or incident made from it.</dd>
+<dt>Quiz</dt><dd>Linked to the effectiveness measure its results are recorded on, and through it to the controls it tests. Quiz managers also see the people and organisation roles it is assigned to.</dd>
+</dl>
+<h2 id="map-use">Use the Map</h2>
+<dl class="terms">
+<dt>Choose a record</dt><dd>Click it, or type part of its name or reference in <strong>Find a record</strong>. The panel beside the map says what it is, lists every record linked to it and how, and opens the record's own page. Pointing at a record dims everything it is not linked to.</dd>
+<dt>Follow a thread</dt><dd>The overview leaves out events, and the controls and clauses that nothing refers to. Double-click a record, or choose <strong>Show related records</strong>, to add everything one link away. A link to a source says how many events it stands for, and opens them on the Events page.</dd>
+<dt>Decide what is drawn</dt><dd>The legend under the search box hides or shows a kind of record. <strong>Evidence sources</strong> adds every source, with the controls it supplies evidence to. <strong>Records with no links</strong> adds the records nothing is linked to yet, which are often the ones that need attention. <strong>Start again</strong> returns to the overview.</dd>
+<dt>Move around</dt><dd>Drag the background to pan, scroll to zoom, and drag a record to where it reads best. Names appear as you zoom in. The best linked records keep theirs on show.</dd>
+</dl>
+<p>What one link away brings:</p>
+<ul>
+<li>a control brings its clauses, and the sources that supply its evidence,</li>
+<li>a source brings the controls it supplies, and the anomalies that name it,</li>
+<li>an anomaly brings the sources that changed, with the evidence they supply.</li>
+</ul>
+<p>The sources an anomaly names are drawn with it either way.</p>
+<h2 id="map-what-you-see">Why maps differ</h2>
+<p>The Map shows you only records you could open yourself, and only while the feature that owns them is switched on. Two people can see different maps of the same organisation.</p>
+<p>A missing link usually means the relationship has not been recorded yet. Open either record, and add it there.</p>
+<p>A very large organisation's map is cut to its best connected records, within the most Keen reads at once. It says so beside the count of records shown. Search for a record, or open it from its own page, to see the rest.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-operations.html" rel="prev">← Previous: Review progress and collection health</a><a href="using-operations-settings.html" rel="next">Next: Search and preferences →</a></nav>
+</main>
+</div>
+</body>
+</html>

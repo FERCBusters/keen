@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Let connections make changes - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<div class="chapter-pages">
+<a href="administrator-mcp.html">Turn on MCP</a>
+<a href="administrator-mcp-access.html">How MCP connections are limited</a>
+<a aria-current="page" href="administrator-mcp-changes.html">Let connections make changes</a>
+<a href="administrator-chat.html">Turn on Keen chat</a>
+<a href="administrator-chat-limits.html">How Keen chat is limited</a>
+</div>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#mcp-change-scopes">Change scopes</a>
+<a href="#mcp-change-limits">What a connection can and cannot change</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Let connections make changes</h1>
+<p class="edition">Chapter 3 of 14 · page 4 of 6</p>
+<!-- content -->
+<p>Connections only read until you also set <code>KEEN_MCP_WRITE_ENABLED=true</code>. Removing the setting stops every change at once, and leaves connections reading.</p>
+<h2 id="mcp-change-scopes">Change scopes</h2>
+<p>With writes on, the consent page also lists change scopes. Each starts unticked until the person ticks it.</p>
+<table><thead><tr><th>Scope</th><th>What it changes</th><th>Offered to</th></tr></thead><tbody>
+<tr><td><code>isms.manage</code></td><td>Policies and processes, objectives, SWOT, the legal register, assets, the access matrix, the organisation chart, measures, meetings, people and vendors / 3rd parties.</td><td>Holders of <code>isms.manage</code>.</td></tr>
+<tr><td><code>risk.manage</code></td><td>Risks.</td><td>Holders of <code>risk.manage</code>.</td></tr>
+<tr><td><code>pestle.manage</code></td><td>PESTLE(E) items and their relevance to controls and clauses.</td><td>Holders of <code>pestle.manage</code>.</td></tr>
+<tr><td><code>incident.manage</code></td><td>Starting and updating incidents, naming the people on them, and adding events, stories and records to them.</td><td>Holders of <code>incident.manage</code>.</td></tr>
+<tr><td><code>stories.manage</code></td><td>Starting stories, and updating the person's own stories with events, records and notes.</td><td>Holders of <code>stories.manage</code> or <code>stories.admin</code>.</td></tr>
+<tr><td><code>rules.write</code></td><td>New evidence mapping rules.</td><td>Administrators only.</td></tr>
+</tbody></table>
+<h2 id="mcp-change-limits">What a connection can and cannot change</h2>
+<p>A connection adds and updates records. It imports risks and SWOT items, previewing an import before saving all of it or none of it.</p>
+<p>A connection never:</p>
+<ul>
+<li>deletes a record</li>
+<li>attaches files to incidents</li>
+<li>replaces an existing mapping rule</li>
+<li>changes accounts, permissions, settings, frameworks or controls</li>
+</ul>
+<p>Only the mapping-rule routes act as an administrator, and only while the account is one.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-mcp-access.html" rel="prev">← Previous: How MCP connections are limited</a><a href="administrator-chat.html" rel="next">Next: Turn on Keen chat →</a></nav>
+</main>
+</div>
+</body>
+</html>

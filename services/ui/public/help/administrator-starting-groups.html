@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Starting groups - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<div class="chapter-pages">
+<a href="administrator-permissions.html">How permissions work</a>
+<a href="administrator-permission-reference.html">Permission reference</a>
+<a aria-current="page" href="administrator-starting-groups.html">Starting groups</a>
+<a href="administrator-mfa.html">Two-factor authentication</a>
+<a href="administrator-mfa-recovery.html">Recover a locked-out account</a>
+<a href="administrator-sso-ldap.html">SSO email addresses and linking</a>
+<a href="administrator-ldap.html">LDAP directory sign-in</a>
+<a href="administrator-security-email.html">Security email</a>
+<a href="administrator-security-email-delivery.html">Security email delivery</a>
+<a href="administrator-client-ip.html">Client addresses behind proxies</a>
+</div>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Starting groups</h1>
+<p class="edition">Chapter 2 of 14 · page 4 of 11</p>
+<!-- content -->
+<p>Keen arrives with three groups to start from.</p>
+<p>They are ordinary groups. You can rename them, change what they hold or delete them, and add your own. An upgrade adds a starting group only where no group already has its name.</p>
+<p>None of them sets a role, so a member's own role decides whether they are an administrator. People who run Keen itself, such as a CISO or a platform engineer, are administrators rather than members of a group.</p>
+<h2 id="starting-groups">The three groups</h2>
+<table><thead><tr><th>Group</th><th>Permissions</th><th>What its members do</th></tr></thead><tbody>
+<tr><td>Internal auditors</td><td><code>events.read</code>, <code>isms.manage</code>, <code>risk.manage</code>, <code>pestle.manage</code>, <code>audits.admin</code>, <code>incident.manage</code>, <code>incident.delete</code>, <code>anomaly.manage</code>, <code>comment.create</code>, <code>comment.delete</code>, <code>stories.admin</code>, <code>quiz.manage</code>, <code>chat.use</code></td><td><p>Run the management system. They have the reach of every permission, and nothing that needs the administrator role.</p><p>Keen chat stays off until it is enabled.</p></td></tr>
+<tr><td>External auditors</td><td><code>audits.manage</code>, <code>events.read</code>, <code>isms.read</code>, <code>risk.read</code>, <code>pestle.read</code>, <code>stories.read</code>, <code>incident.read</code>, <code>anomaly.read</code>, <code>quiz.read</code>, <code>comment.create</code></td><td><p>Create and run their own audits, read everything else and comment on what they read.</p><p>They edit and delete no record outside their own audits.</p></td></tr>
+<tr><td>Staff</td><td><code>events.read</code>, <code>isms.read</code></td><td><p>Read evidence and the ISMS registers, and change nothing.</p><p>Sitting an assigned quiz needs no permission.</p></td></tr>
+</tbody></table>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-permission-reference.html" rel="prev">← Previous: Permission reference</a><a href="administrator-mfa.html" rel="next">Next: Two-factor authentication →</a></nav>
+</main>
+</div>
+</body>
+</html>

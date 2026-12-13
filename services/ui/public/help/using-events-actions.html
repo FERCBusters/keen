@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Actions on an event - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<div class="chapter-pages">
+<a href="using-events-find.html">Find events</a>
+<a href="using-events-read.html">Read and chart events</a>
+<a aria-current="page" href="using-events-actions.html">Actions on an event</a>
+<a href="using-events-page.html">The event page</a>
+<a href="using-events-sources.html">Source activity insights</a>
+<a href="using-events-anomalies.html">Anomalies</a>
+<a href="using-events-anomalies-settle.html">Settle and tune anomalies</a>
+<a href="using-events-retention.html">Retention and audit samples</a>
+</div>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#event-actions">Choose an action on an individual event</a>
+<a href="#event-actions-example">A typical sequence</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Actions on an event</h1>
+<p class="edition">Chapter 6 of 18 · page 4 of 9</p>
+<!-- content -->
+<h2 id="event-actions">Choose an action on an individual event</h2>
+<p>The buttons on an event each support a different review task.</p>
+<p>Which ones you see depends on your permissions, the event's supporting files, and the audits open in the selected framework.</p>
+<table><thead><tr><th>Action</th><th>What it does</th><th>What to review</th></tr></thead><tbody>
+<tr><td><strong>Create mapping from this event</strong></td><td>Opens the mapping editor with this event as the starting point for a reusable rule.</td><td>Check the source connection, input and suggested conditions. Remove incidental values, select the intended controls, and preview before saving. Use <strong>Apply saved rule to past evidence</strong> when existing evidence should follow.</td></tr>
+<tr><td><strong>Suggested controls</strong></td><td>Lists in-scope controls whose catalogue text resembles the event's wording. Code-style activity names such as <code>PullRequestEvent</code> are read as words. They load automatically for an unmapped event. A mapped event offers them on request.</td><td>Each suggestion links to its control, and says which words or concepts matched. Administrators can tick the ones that fit and choose <strong>Propose a rule with the ticked controls</strong>. That opens the mapping editor with the event as the draft and the ticked controls as targets. Nothing is mapped until the rule is saved.</td></tr>
+<tr><td><strong>Sample into audit</strong></td><td>Adds the event as an evidence sample to an open or in-progress audit in the current framework.</td><td>Choose the audit. Say in the notes why you selected the event, and choose whether to include its page link. Create an audit first if the list is empty.</td></tr>
+<tr><td><strong>Sample as PDF evidence</strong></td><td>Prepares a downloadable PDF evidence report, portrait or landscape, with a preview.</td><td>Check legibility, context and sensitive content before sharing. This makes a file for your own evidence pack. Adding the event to a Keen audit is a separate action.</td></tr>
+<tr><td><strong>Download all artifacts as evidence</strong></td><td>Downloads a ZIP with an evidence PDF and the event's supporting artefacts.</td><td>Use it when reviewers need the files alongside the report. Let larger downloads finish. Review each file for sensitive information, because masking depends on your preferences and the file format.</td></tr>
+<tr><td><strong>Comment</strong> (Comments tab)</td><td>Starts a discussion thread attached to the event, with optional attachments.</td><td>Ask something specific about missing context, relevance or the result. The thread stays with the evidence. Follow replies there, or on the Comments page.</td></tr>
+</tbody></table>
+<h2 id="event-actions-example">A typical sequence</h2>
+<ol class="steps">
+<li>Sample a deployment event into a change-management audit.</li>
+<li>Comment, to ask why its approval is missing.</li>
+<li>Create a mapping rule, once you know which deployment records support the control.</li>
+<li>Download the PDF or ZIP when you need to share a reviewed evidence pack.</li>
+</ol>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-events-read.html" rel="prev">← Previous: Read and chart events</a><a href="using-events-page.html" rel="next">Next: The event page →</a></nav>
+</main>
+</div>
+</body>
+</html>

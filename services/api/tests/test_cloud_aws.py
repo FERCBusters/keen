@@ -821,10 +821,10 @@ def test_help_documents_every_action_check_and_setting():
     import html
     import json
     import re
-    from pathlib import Path
 
-    page = Path(__file__).resolve().parents[2] / "ui/public/help/administrator-aws.html"
-    text = page.read_text()
+    from tests.help_pages import help_words
+
+    text = help_words("administrator-aws.html", "administrator-aws-setup.html")
     blocks = [
         html.unescape(b)
         for b in re.findall(r"<pre><code>(.*?)</code></pre>", text, re.S)

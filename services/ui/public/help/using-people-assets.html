@@ -1,53 +1,102 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>People, assets and access - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a aria-current="true" href="using.html">Using Keen</a><a href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="using-start.html">1. Getting started</a><a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a><a href="using-collection.html">3. Collect evidence</a><a href="using-mapping.html">4. Build and preview evidence mappings</a><a href="using-structured-fields.html">5. Map structured log fields</a><a href="using-events.html">6. Review evidence, comments and incidents</a><a href="using-risks.html">7. Risks, treatments and ownership</a><a href="using-isms.html">8. Context, objectives and ISMS records</a><a href="using-swot.html">9. SWOT analysis and objective planning</a><a href="using-documents.html">10. Policies, processes and documents</a><a aria-current="page" href="using-people-assets.html">11. People, assets and access</a><a href="using-measures.html">12. Effectiveness measures and metric submissions</a><a href="using-quizzes.html">13. Quizzes and training checks</a><a href="using-audits.html">14. Plan audits and sample evidence</a><a href="using-operations.html">15. Review progress and collection health</a><a href="using-security-monitoring.html">16. Keen alongside SIEM and security monitoring</a><a href="using-account.html">17. Account security and preferences</a></nav></details><nav aria-label="On this page"><a href="#people-and-assets">People, suppliers and assets</a><a href="#people-assets">Organisation chart, people, vendors / 3rd parties and assets</a><a href="#asset-workflows">Maintain a connected asset register</a></nav></aside><main id="content"><p class="eyebrow">Using Keen</p><h1>People, assets and access</h1><p class="edition">Chapter 11 of 17</p><h2 id="people-and-assets">People, suppliers and assets</h2>
-<p class="lead">Four registers describe who and what your management system covers: the organisation chart, people, vendors / 3rd parties and assets, with an access matrix that records who should be able to reach what. This chapter builds them in the order that keeps their links valid.</p>
-<figure><a href="images/access-matrix.jpg"><img alt="The access control matrix: each service, the tasks or actions on it and the roles that hold them." loading="lazy" src="images/access-matrix.jpg"/></a><figcaption>The access control matrix: each service, the tasks or actions on it and the roles that hold them.</figcaption></figure>
-<h3 id="people-assets">Organisation chart, people, vendors / 3rd parties and assets</h3>
-<h4 id="organisation-chart">Build the organisation chart</h4>
-<p>In <strong>ISMS → Organisation chart</strong>, create a node with a name, type, optional parent, users and description, and associate the relevant controls and clauses. Parents represent your hierarchy; zoom and reset help with larger charts. Keep roles and people distinct, so a personnel change does not erase what a role means.</p>
-<figure><a href="images/org-chart.jpg"><img alt="The organisation chart renders the hierarchy of teams and roles; the table beneath links each node to people, controls and clauses." loading="lazy" src="images/org-chart.jpg"/></a><figcaption>The organisation chart renders the hierarchy of teams and roles; the table beneath links each node to people, controls and clauses.</figcaption></figure>
-<h4 id="people-assurance">Maintain the People directory</h4>
-<p>In <strong>People &amp; vendors / 3rd parties → People</strong>, record a name, optional e-mail and position, an optional Keen account and organisation role, the assets or devices used, and notes. An asset chosen here is assigned one unit; change the units, date and note on the asset's page. A person does not need a login. Changing the account of someone who sits quizzes needs <code>quiz.manage</code>, and of someone named as an audit attendee <code>audits.admin</code>, because the account decides whose quiz rounds and results it reaches and who reads those audits. The same permissions are needed to delete such a person. Quiz and audit mail for someone with a Keen account goes to the account's own address; the e-mail recorded here is used only for someone without one.</p>
-<p>Select the person, then add assurance records: screening, training, policy acknowledgement and the like. Each record carries a category, requirement, status, completion and expiry dates, an authoritative source, an evidence link and notes. Review records as they near expiry; the screening or training itself happens through the responsible team or provider.</p>
-<h4 id="vendor-assurance">Record vendors and 3rd parties</h4>
-<p>In <strong>Vendors / 3rd parties</strong>, record each outside organisation once: suppliers, customers, regulators, insurers and partners alike. Give its name, description, website, contact and the assets it supplies. An asset has one supplying vendor, so assigning it to a new vendor moves the relationship; check the current supplier before saving. Risks and PESTLE(E) items name the vendors / 3rd parties they affect, and the record lists them; their evidence belongs in the risk and evidence records.</p>
-<h4 id="asset-matrix">Maintain the asset matrix</h4>
-<p>In <strong>ISMS → Asset matrix</strong>, <strong>Add new asset</strong> opens a wizard that asks one thing at a time: what the asset is (its name, category, subcategory, status and description), its owner, location and vendor, its model, purchase, warranty and licence, its stock and the first people to assign it to, and the controls and clauses it relates to. A category, subcategory or licence typed by a new name is added as the asset is. Nothing is saved until the last step, which shows every answer with a <strong>Change</strong> link beside it. Every detail is changed later on the asset's own page, each card with its own <strong>Edit</strong> button: <strong>Asset details</strong>, <strong>Purchase and warranty</strong>, <strong>Stock</strong>, and <strong>Linked controls and clauses</strong>. The asset's page also deletes it.</p>
-<p>The <strong>Asset settings</strong> menu beside it opens the lists assets are described with: categories and subcategories, locations, and the licence register. Ownership and organisational responsibility are different from who is currently using a device: the owner is an organisation chart role, and the people an asset is assigned to are its users.</p>
-<p>Each asset also records:</p>
-<ul>
-<li><strong>Status</strong>: active, in maintenance, retired or disposed. Only active assets raise notifications.</li>
-<li><strong>Model</strong>: its manufacturer, model or model number, and era, the range or year it belongs to, such as a laptop line of a given year.</li>
-<li><strong>Location</strong>: the office, store room or other place it is held at, chosen from the locations list.</li>
-<li><strong>Vendor</strong>: the supplying vendor / 3rd party, while that register is on; the vendor's own page lists the assets it supplies.</li>
-<li><strong>Purchase and warranty</strong>: where it was purchased from, the purchase date, the order or invoice reference, its cost and currency (a three-letter code such as AUD), and when its warranty ends.</li>
-<li><strong>Stock</strong>: the quantity held, for an asset counted in stock, and a low-stock threshold. Leave the quantity blank for an asset that is not counted, such as a database or a service.</li>
-</ul>
-<p>The matrix shows each asset's model and location under its name, its status, owner, licence and stock, and how many controls and clauses it is linked to. Beneath its name, an asset in use (active or in maintenance) shows what needs attention: stock at or below its threshold, units assigned beyond the quantity held, or a licence or warranty due or past its end. Beside the search, which also finds categories, descriptions and control references, the matrix filters by category, subcategory, status and location, and <strong>Only assets that need attention</strong> keeps those assets alone. The ISMS overview lists the assets needing attention, the most pressing first, with links to the filtered matrix and to the licences due or expired.</p>
-<p>The asset detail page shows its relationships and changelog, and <strong>Sample into audit</strong> where available. What it needs attention for appears at the top: low stock or over-allocation, the licence's end, with a link to the licence, and the warranty from thirty days before it ends. People who can read the risk register also see a <strong>Risks</strong> card on the asset's <strong>Related items</strong> tab, listing the risks recorded against the asset, highest first, with each one's treatment, scores and owner. When equipment moves or a service retires, update the asset's risks, supplier and people together.</p>
-<h4 id="asset-stock">Assign assets to people and track stock</h4>
-<p>On an asset's page, <strong>Assigned to</strong> lists the people who hold it: each person from the People register, the units they hold, since when, and a note such as serial numbers or asset tags. ISMS managers assign units, change them with <strong>Edit</strong> and take them back with <strong>Return</strong>. A person needs no Keen account to hold an asset. Assignments need the People register to be switched on.</p>
-<p>For an asset counted in stock, Keen never assigns more units than the quantity held, from the asset's page or a person's, and refuses a quantity lower than the units already assigned. When the units left fall to the low-stock threshold, the Keen accounts holding the asset's owner role are told once, in their notifications and, by their notification setting, by e-mail; the person who made the change is not told. Once the stock recovers, the notification is withdrawn, so the next fall is told again. A workstation that Keen Agent links to its person is never refused; units beyond the quantity show as over-allocated.</p>
-<h4 id="asset-licences">Licences: codes and terms</h4>
-<p><strong>ISMS → Licences</strong>, listed under Records beside the asset matrix, is the licence register. It holds open-source licences such as Apache-2.0 alongside subscriptions and keyed software, with each one's term, whether a code is recorded and how many assets name it. Search by name or description, and filter to the licences <strong>Due soon</strong>, <strong>Expired</strong>, or either. ISMS managers add licences here.</p>
-<p>Each licence has a page of its own. Beside its name and description, a licence may record its term (start and end dates), whether it renews automatically, how many days before its end its assets' owners are told (30 by default), and a licence code. Its page lists the assets naming it, with their status and owner, and keeps <strong>Files</strong>, such as its contract or certificate, and <strong>Links</strong> to outside pages, such as the supplier's portal, under the same rules as an asset's. Its <strong>Comments</strong> tab holds discussions about it, and its <strong>Changelog</strong> tab its history. A licence that assets name cannot be deleted: choose another licence for them first.</p>
-<p>A licence code is encrypted with <code>KEEN_INTEGRATION_SECRET_KEY</code> before it is stored, and Keen refuses to record one while that key is not set. Readers of the ISMS see only that a code is recorded. ISMS managers choose <strong>Show</strong> on the licence's page to read it, one request at a time, and each read is recorded in the licence's changelog. To change a code, enter the new one; to remove it, tick <strong>Remove the recorded code</strong>. A code recorded under an earlier key cannot be read once the key is replaced: enter it again. Connections from AI assistants never set or read a code.</p>
-<p>From its notice before the end date, the owners of each active asset naming the licence are told once for that end date, by the save that brings it into its notice or by the daily reminder run. A licence that renews automatically is reported as renewing. Recording a new end date withdraws the earlier notifications. The notification opens the licence's page.</p>
-<h4 id="asset-files-links">Keep files and links with an asset</h4>
-<p>An asset's page keeps <strong>Files</strong>, such as purchase orders, receipts and warranty certificates, and <strong>Links</strong> to outside pages, such as an upstream support ticket, each with a title. Files follow the rules incident attachments follow: at most ten in one upload, each up to 40 MiB and of the type its content shows, and up to 100 for each asset. ISMS readers download them; ISMS managers attach and remove them, and edit the links. Removing a file, or the asset, deletes its stored copy once nothing else refers to it.</p>
-<h4 id="access-matrix">Record access responsibilities</h4>
-<p>The <strong>Access control matrix</strong> records a task or action, the service it applies to, the roles that hold it and notes. Each row names one service from the asset register, where the cloud accounts, subscriptions and projects Keen collects posture from are listed under <strong>Cloud services</strong>; add any other service in the asset matrix first. Only accounts that manage ISMS records edit the matrix, so saving a row approves the access it records, and the row's change history names who made each change. Link the intended roles and note the approval basis. Compare the matrix with real upstream permissions during access reviews.</p>
-<div class="callout callout-caution"><p><strong>Grant and revoke access in the external service itself.</strong> The matrix records the intended access. Keep passwords and API keys in your secret store and out of these records; a licence's code field is the one place for a licence key.</p></div>
-<h3 id="asset-workflows">Maintain a connected asset register</h3>
-<p>The asset matrix and the assets used by risk assessments are the same records. Create an asset once and select it in risks, supplier records and personnel relationships. An asset can be a device, an information set, a service or an agreed group; say which in its description.</p>
-<figure><a href="images/workflow-assets.jpg"><img alt="The asset matrix: category, subcategory, licence, owner and linked CIA risks for each asset." loading="lazy" src="images/workflow-assets.jpg"/></a><figcaption>The asset matrix: category, subcategory, licence, owner and linked CIA risks for each asset.</figcaption></figure>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>People, vendors, assets and access - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a aria-current="page" href="using-people-assets.html">12. People, vendors, assets and access</a>
+<div class="chapter-pages">
+<a href="using-people.html">The People directory</a>
+<a href="using-people-workstations.html">Workstation posture</a>
+<a href="using-vendors.html">Vendors and 3rd parties</a>
+<a href="using-assets.html">Add an asset</a>
+<a href="using-assets-matrix.html">The asset matrix</a>
+<a href="using-assets-stock.html">Assignments, stock and files</a>
+<a href="using-assets-licences.html">Licences</a>
+<a href="using-assets-access.html">The access matrix</a>
+<a href="using-assets-register.html">A connected asset register</a>
+</div>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#people-and-assets">People, suppliers and assets</a>
+<a href="#people-assets">Build the organisation chart</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>People, vendors, assets and access</h1>
+<p class="edition">Chapter 12 of 18 · page 1 of 10</p>
+<!-- content -->
+<p class="lead">Four registers describe who and what your management system covers: the organisation chart, people, vendors / 3rd parties and assets. An access matrix records who should be able to reach what.</p>
+<p>This chapter builds them in the order that keeps their links valid.</p>
+<h2 id="people-and-assets">People, suppliers and assets</h2>
 <ol class="steps">
-<li>Keep the organisation chart current first: an asset's owner is a link to its node.</li>
-<li>In <strong>ISMS → Asset matrix</strong>, choose <strong>Add new asset</strong> and name the asset, its category and a subcategory that belongs to it.</li>
-<li>Set <strong>Owner</strong> (who is responsible for the asset), its location and vendor, its model, purchase and warranty details and licence and, for an asset counted in stock, its quantity, low-stock threshold and the people who hold it.</li>
-<li>Link controls and clauses in the selected framework, check the answers and add the asset.</li>
-<li>On the asset's page, attach its purchase order or receipt and change any detail with its card's <strong>Edit</strong>. In Vendors, associate its supplier. In Risks, select the existing asset for the assessments that concern it.</li>
-<li>When the asset changes, review its risks, users, supplier and controls together. A name change never needs a duplicate asset.</li>
+<li><strong>Organisation chart.</strong> Roles come first, because an asset's owner and a risk's owner can be a role.</li>
+<li><strong>People.</strong> The staff and contractors, with or without Keen accounts.</li>
+<li><strong>Vendors / 3rd parties.</strong> Every outside organisation, recorded once.</li>
+<li><strong>Assets.</strong> Devices, information, services and groups, with owners, users and suppliers.</li>
+<li><strong>Access matrix.</strong> Who should hold which access to each service.</li>
 </ol>
-<div class="callout callout-tip"><p><strong>Example.</strong> Create “Staff laptops” with a description of which devices it covers and an IT ownership node. Link the endpoint controls, the supplier and the people, and use the asset in a loss or theft risk. In an audit, sample the asset together with real endpoint evidence; the register entry alone only shows what was recorded.</p></div>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-documents.html" rel="prev">← Previous: Policies, processes and documents</a><a href="using-measures.html" rel="next">Next: Effectiveness measures and metric submissions →</a></nav></main></div></body></html>
+<figure><a href="images/access-matrix.jpg"><img alt="The access control matrix: each service, the tasks or actions on it and the roles that hold them." loading="lazy" src="images/access-matrix.jpg"/></a><figcaption>The access control matrix: each service, the tasks or actions on it and the roles that hold them.</figcaption></figure>
+<h2 id="people-assets">Build the organisation chart</h2>
+<p>In <strong>ISMS → Organisation chart</strong>, create a node with a name, type, optional parent, users and description. Associate the relevant controls and clauses.</p>
+<p>Parents represent your hierarchy. Zoom and reset help with larger charts.</p>
+<p>Keep roles and people distinct, so a personnel change does not erase what a role means.</p>
+<figure><a href="images/org-chart.jpg"><img alt="The organisation chart renders the hierarchy of teams and roles; the table beneath links each node to people, controls and clauses." loading="lazy" src="images/org-chart.jpg"/></a><figcaption>The organisation chart renders the hierarchy of teams and roles. The table beneath links each node to people, controls and clauses.</figcaption></figure>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="using-people.html"><small>Page 2</small><h2>The People directory</h2></a>
+<a href="using-people-workstations.html"><small>Page 3</small><h2>Workstation posture</h2></a>
+<a href="using-vendors.html"><small>Page 4</small><h2>Vendors and 3rd parties</h2></a>
+<a href="using-assets.html"><small>Page 5</small><h2>Add an asset</h2></a>
+<a href="using-assets-matrix.html"><small>Page 6</small><h2>The asset matrix</h2></a>
+<a href="using-assets-stock.html"><small>Page 7</small><h2>Assignments, stock and files</h2></a>
+<a href="using-assets-licences.html"><small>Page 8</small><h2>Licences</h2></a>
+<a href="using-assets-access.html"><small>Page 9</small><h2>The access matrix</h2></a>
+<a href="using-assets-register.html"><small>Page 10</small><h2>A connected asset register</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-documents-midena.html" rel="prev">← Previous: Diagrams from MIDENA</a><a href="using-people.html" rel="next">Next: The People directory →</a></nav>
+</main>
+</div>
+</body>
+</html>

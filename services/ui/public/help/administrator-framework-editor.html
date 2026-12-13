@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Edit frameworks and controls - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<div class="chapter-pages">
+<a aria-current="page" href="administrator-framework-editor.html">Edit frameworks and controls</a>
+<a href="administrator-risk-library.html">The risk library</a>
+<a href="administrator-osa.html">Open Security Architecture catalogues</a>
+</div>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#4-manage-frameworks-and-the-risk-library">Edit a framework</a>
+<a href="#control-nodes">Applicability and related controls</a>
+<a href="#compare-versions">Compare two versions</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Edit frameworks and controls</h1>
+<p class="edition">Chapter 4 of 14 · page 2 of 4</p>
+<!-- content -->
+<p><strong>Administration → Frameworks</strong> opens on the catalogue. Choose <strong>Edit</strong> on a card to open its details and node tree. <strong>Back to catalogue</strong> returns to the selection.</p>
+<h2 id="4-manage-frameworks-and-the-risk-library">Edit a framework</h2>
+<ol class="steps">
+<li>Select a framework, or choose <strong>New framework</strong> and enter its slug and descriptive fields. Choose <strong>Save framework</strong>.</li>
+<li>Add Clause, Control or Custom nodes, with their references, titles, hierarchy, scope and related clauses.</li>
+<li>Make a small change and check the result before a broad edit.</li>
+</ol>
+<p>The node you are editing is marked in the tree, stays marked after a save and scrolls into view. <strong>Previous</strong> and <strong>Next</strong> in the node details open the neighbouring nodes in the tree's order.</p>
+<figure><a href="images/workflow-frameworks.jpg"><img alt="The framework editor with a node selected: the tree on the left, its details on the right, Previous and Next to walk the tree." loading="lazy" src="images/workflow-frameworks.jpg"/></a><figcaption>The framework editor with a node selected: the tree on the left, its details on the right, Previous and Next to walk the tree.</figcaption></figure>
+<h2 id="control-nodes">Applicability and related controls</h2>
+<p>A control's node also holds its Statement of Applicability <strong>Justification</strong>.</p>
+<p>Clearing <strong>In scope</strong> asks why the control is excluded. The node saves only with a reason.</p>
+<p>Below the node, <strong>Related controls in other frameworks</strong> lists the controls whose evidence this control inherits. Link or remove one there, and record why the requirements overlap. Links save as soon as you add or remove them.</p>
+<p>Each change to a node is kept in the control's changelog. Editing a control's node keeps how applicable each linked clause is.</p>
+<div class="callout callout-note"><p><strong>Identities are stable.</strong> Slugs and node identities are never renamed in place.</p><p>Children, clause relationships or evidence mappings block a deletion. Review the effect on linked risks, audits and other records before removing content. Never use direct SQL to get around a dependency check.</p></div>
+<h2 id="compare-versions">Compare two versions</h2>
+<p>Choose <strong>Compare</strong> to review two versions of a framework without changing either.</p>
+<figure><a href="images/framework-comparison.jpg"><img alt="Compare framework versions by category and reference, with counts of added, removed and changed entries." loading="lazy" src="images/framework-comparison.jpg"/></a><figcaption>Compare framework versions by category and reference, with counts of added, removed and changed entries.</figcaption></figure>
+<p>The comparison covers saved text, hierarchy, clause links, scope and order.</p>
+<p>It is structural. Renumbering shows as a removal and an addition. Review overlaps in meaning separately.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-frameworks.html" rel="prev">← Previous: Frameworks and the risk library</a><a href="administrator-risk-library.html" rel="next">Next: The risk library →</a></nav>
+</main>
+</div>
+</body>
+</html>

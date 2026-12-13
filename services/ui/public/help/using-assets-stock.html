@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Assignments, stock and files - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<div class="chapter-pages">
+<a href="using-people.html">The People directory</a>
+<a href="using-people-workstations.html">Workstation posture</a>
+<a href="using-vendors.html">Vendors and 3rd parties</a>
+<a href="using-assets.html">Add an asset</a>
+<a href="using-assets-matrix.html">The asset matrix</a>
+<a aria-current="page" href="using-assets-stock.html">Assignments, stock and files</a>
+<a href="using-assets-licences.html">Licences</a>
+<a href="using-assets-access.html">The access matrix</a>
+<a href="using-assets-register.html">A connected asset register</a>
+</div>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#asset-stock">Assign assets to people</a>
+<a href="#asset-stock-limits">Track stock</a>
+<a href="#asset-low-stock">Low-stock notifications</a>
+<a href="#asset-files-links">Keep files and links with an asset</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Assignments, stock and files</h1>
+<p class="edition">Chapter 12 of 18 · page 7 of 10</p>
+<!-- content -->
+<h2 id="asset-stock">Assign assets to people</h2>
+<p>On an asset's page, <strong>Assigned to</strong> lists the people who hold it. Each entry shows the person from the People register, the units they hold, since when, and a note such as serial numbers or asset tags.</p>
+<ul>
+<li>ISMS managers assign units, change them with <strong>Edit</strong>, and take them back with <strong>Return</strong>.</li>
+<li>A person needs no Keen account to hold an asset.</li>
+<li>Assignments need the People register to be switched on.</li>
+</ul>
+<h2 id="asset-stock-limits">Track stock</h2>
+<p>For an asset counted in stock, Keen never assigns more units than the quantity held, from the asset's page or a person's. It refuses a quantity lower than the units already assigned.</p>
+<p>A workstation that Keen Agent links to its person is never refused. Units beyond the quantity show as over-allocated.</p>
+<h2 id="asset-low-stock">Low-stock notifications</h2>
+<p>When the units left fall to the low-stock threshold, the Keen accounts holding the asset's owner role are told once. They are told in their notifications and, by their notification setting, by e-mail. The person who made the change is not told.</p>
+<p>Once the stock recovers, the notification is withdrawn, so the next fall is told again.</p>
+<h2 id="asset-files-links">Keep files and links with an asset</h2>
+<p>An asset's page keeps <strong>Files</strong>, such as purchase orders, receipts and warranty certificates. It also keeps <strong>Links</strong> to outside pages, such as an upstream support ticket, each with a title.</p>
+<p>Files follow the rules incident attachments follow:</p>
+<ul>
+<li>at most ten in one upload,</li>
+<li>each up to 40 MiB, and of the type its content shows,</li>
+<li>up to 100 for each asset.</li>
+</ul>
+<p>ISMS readers download them. ISMS managers attach and remove them, and edit the links.</p>
+<p>Removing a file, or the asset, deletes its stored copy once nothing else refers to it.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-assets-matrix.html" rel="prev">← Previous: The asset matrix</a><a href="using-assets-licences.html" rel="next">Next: Licences →</a></nav>
+</main>
+</div>
+</body>
+</html>

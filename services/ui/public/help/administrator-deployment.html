@@ -1,136 +1,101 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Install and configure Keen - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a href="using.html">Using Keen</a><a aria-current="true" href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a aria-current="page" href="administrator-deployment.html">1. Install and configure Keen</a><a href="administrator-identity.html">2. Local accounts, MFA and security email</a><a href="administrator-sso-ldap.html">3. SSO linking and LDAP authentication</a><a href="administrator-frameworks.html">4. Organisation frameworks and risk library</a><a href="administrator-sources.html">5. Sources, connections and API ingesters</a><a href="administrator-rules.html">6. Manage rules, YAML and historical mapping</a><a href="administrator-scheduling.html">7. Schedules, pauses and metric submissions</a><a href="administrator-git.html">8. Choose a Git service</a><a href="administrator-jenkins.html">9. Jenkins</a><a href="administrator-loki.html">10. Loki</a><a href="administrator-elasticsearch.html">11. Elasticsearch</a><a href="administrator-cloudwatch.html">12. Amazon CloudWatch Logs</a><a href="administrator-cloud-posture.html">13. Cloud vendor posture</a><a href="administrator-aws.html">14. AWS</a><a href="administrator-azure.html">15. Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html">16. Google Cloud</a><a href="administrator-linode.html">17. Akamai Cloud (Linode)</a><a href="administrator-digitalocean.html">18. DigitalOcean</a><a href="administrator-scaleway.html">19. Scaleway</a><a href="administrator-github.html">20. GitHub</a><a href="administrator-forgejo.html">21. Forgejo</a><a href="administrator-gitea.html">22. Gitea</a><a href="administrator-gitlab.html">23. GitLab</a><a href="administrator-rss.html">24. RSS / Atom</a><a href="administrator-imap.html">25. IMAP mail</a><a href="administrator-taiga.html">26. Taiga</a><a href="administrator-bookstack.html">27. BookStack</a><a href="administrator-google-workspace.html">28. Google Workspace</a><a href="administrator-webhooks.html">29. Incoming webhooks</a><a href="administrator-diary.html">30. Diary evidence</a><a href="administrator-api-ingesters.html">31. Custom API ingesters</a><a href="administrator-redmine.html">32. Redmine issues and journals</a><a href="administrator-riskledger.html">33. Risk Ledger suppliers, risks and framework</a><a href="administrator-1password.html">34. 1Password audit, item usage and sign-in events</a><a href="administrator-bitwarden.html">35. Bitwarden organisation event log</a><a href="administrator-mosyle.html">36. Mosyle administrator action logs</a><a href="administrator-cloudflare.html">37. Cloudflare account audit logs</a><a href="administrator-agents.html">38. Keen Agent installation and operation</a><a href="administrator-retention.html">39. Evidence storage and retention</a><a href="administrator-audit-trail.html">40. Audit trail and change history</a><a href="administrator-maintenance.html">41. Upgrades, backups and troubleshooting</a></nav></details><nav aria-label="On this page"><a href="#1-runtime-and-responsibilities">Runtime and responsibilities</a><a href="#2-deploy-a-self-managed-installation">Deploy a self-managed installation</a><a href="#first-administrator">Create the first administrator</a><a href="#3-configure-the-runtime">Configure the runtime</a><a href="#core-and-authentication-settings">Core and authentication settings</a><a href="#capacity-settings">Capacity settings</a><a href="#storage-mail-and-privacy-settings">Storage, mail and privacy settings</a><a href="#midena-diagrams">Show MIDENA diagrams with policies and processes</a><a href="#installation-features">Choose the features available in Keen</a></nav></aside><main id="content"><p class="eyebrow">Administering Keen</p><h1>Install and configure Keen</h1><p class="edition">Chapter 1 of 41</p><h2 id="1-runtime-and-responsibilities">Runtime and responsibilities</h2>
-<p class="lead">This chapter gets a self-managed Keen running: what the containers do, how to deploy and upgrade, the settings that matter on day one, and the Features switches that decide which parts of Keen your organisation sees.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Install and configure Keen - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a aria-current="page" href="administrator-deployment.html">1. Install and configure Keen</a>
+<div class="chapter-pages">
+<a href="administrator-install.html">Deploy a self-managed installation</a>
+<a href="administrator-proxy.html">Put Keen behind HTTPS</a>
+<a href="administrator-workers.html">Workers, run budgets and upgrades</a>
+<a href="administrator-settings.html">Core settings and cookies</a>
+<a href="administrator-sso.html">Sign-in providers</a>
+<a href="administrator-capacity.html">Capacity</a>
+<a href="administrator-storage.html">Storage, mail and masking</a>
+<a href="administrator-reminders-webhooks.html">Reminders and comment webhooks</a>
+<a href="administrator-midena.html">MIDENA diagrams</a>
+<a href="administrator-features.html">Choose the features available</a>
+</div>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#1-runtime-and-responsibilities">The services</a>
+<a href="#artefacts-and-backups">Artefacts and backups</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Install and configure Keen</h1>
+<p class="edition">Chapter 1 of 14 · page 1 of 11</p>
+<!-- content -->
+<p class="lead">This chapter gets a self-managed Keen running. It covers what the containers do, how to deploy and upgrade, the settings that matter on day one, and the switches that decide which parts of Keen your organisation sees.</p>
+<h2 id="1-runtime-and-responsibilities">The services</h2>
 <p>Keen runs as a small set of services:</p>
 <table><thead><tr><th>Service</th><th>Role</th></tr></thead><tbody>
-<tr><td><code>keen-ui</code></td><td>Serves the interface and proxies API requests.</td></tr>
+<tr><td><code>keen-ui</code></td><td>Serves the interface and passes API requests on.</td></tr>
 <tr><td><code>keen-api</code></td><td>The FastAPI application. Inbound webhooks, agent events and interactive catalogue lookups run here.</td></tr>
-<tr><td><code>keen-worker</code></td><td>Consumes the <code>celery</code> queue for internal jobs: reminders, cache refreshes, mapping backfills.</td></tr>
-<tr><td><code>keen-mail-worker</code></td><td>Consumes the <code>mail</code> queue: account security mail and notification mail only, so no internal job delays a verification link or a security alert.</td></tr>
-<tr><td><code>keen-http-worker</code></td><td>Consumes <code>ingest-http</code> for built-in HTTP collectors, named connections and custom API ingester runs.</td></tr>
+<tr><td><code>keen-worker</code></td><td>Runs internal jobs from the <code>celery</code> queue, such as reminders, cache refreshes and mapping backfills.</td></tr>
+<tr><td><code>keen-mail-worker</code></td><td>Sends account security mail and notification mail from the <code>mail</code> queue. No internal job can delay a verification link or a security alert.</td></tr>
+<tr><td><code>keen-http-worker</code></td><td>Runs built-in HTTP collectors, named connections and custom API ingesters from the <code>ingest-http</code> queue.</td></tr>
 <tr><td><code>keen-beat</code></td><td>Schedules the recurring work.</td></tr>
-<tr><td>PostgreSQL, Valkey</td><td>Records; sessions, caches, job messaging and notifications. The optional IMAP profile adds its own worker and queue.</td></tr>
+<tr><td>PostgreSQL</td><td>Holds Keen's records.</td></tr>
+<tr><td>Valkey</td><td>Holds sessions and caches, and carries job messages and notifications.</td></tr>
 </tbody></table>
-<p>Admin ingest runners queue collection and return a task ID. A queued confirmation means the job was accepted, so check the worker results and logs to see it finish.</p>
-<p>Artefacts live in the configured local storage or S3-compatible storage, and the API and worker must see the same artefacts. PostgreSQL holds the references, mappings and configuration that give those objects meaning, so a complete backup includes both.</p>
-<div class="callout callout-caution"><p><strong>Expose only the UI listener.</strong> The external HTTPS proxy forwards to the UI listener (127.0.0.1:8081 in the supplied Compose file). It passes each request URI on as the browser sent it, which with nginx means a <code>proxy_pass</code> address without a URI part, such as <code>http://127.0.0.1:8081</code> with no trailing slash. PostgreSQL, Valkey and the API are never exposed directly, and the proxy scrubs client-supplied identity headers.</p></div>
-<p>The UI listener compresses its pages, scripts and stylesheets itself, and its scripts and stylesheet are named by their content so browsers keep them. The external proxy needs no compression settings of its own; it should pass the browser's <code>Accept-Encoding</code> header on unchanged. API responses are deliberately left uncompressed.</p>
-<details class="more"><summary>Going deeper: resources, capabilities and upgrades</summary>
-<p>The ordinary and HTTP workers each default to one child process; the HTTP worker is limited to 768 MiB, one CPU and 128 PIDs. Each collection request ends within its time budget, including while response headers arrive (two minutes for built-in collectors), and each source type's scheduled run ends within its own budget, set below the interval between its runs (for example ten minutes for RSS, twenty for Git services and Jenkins, and twenty-five for log searches), and every budget is capped at 55 minutes. A run stopped at its budget keeps what it collected, and the next run continues from its cursor; give a source more time with its <code>KEEN_&lt;SOURCE&gt;_RUN_SECONDS</code> setting when its legitimate runs need it, such as Loki during a large log spike. Scheduled runs take their turns on the worker in the order they were queued, so a slow source delays the others without displacing them; a queued run of a source that has run since it was queued ends at once, and one still waiting after a day, as while the worker is stopped, is dropped, and the source's next run collects from its cursor. Monitor host capacity and queue age when tuning concurrency. Python containers drop all Linux capabilities and prevent privilege escalation; normal network connections need none. Keep the artifact and scheduler volumes writable by the image user, UID 10001.</p>
-<p>During an upgrade, stop scheduling and manual submissions and let collection jobs on the old default queue finish. Routing changes apply to new jobs only; do not purge existing jobs. Deploy matching API, worker and scheduler images and start <code>keen-mail-worker</code> and <code>keen-http-worker</code> with them; without the mail worker, security and notification mail waits unsent. Hosted demo provisioning also includes these workers. The standard Compose configuration includes pgdata, beatdata and artifacts volumes.</p>
-</details>
-<h2 id="2-deploy-a-self-managed-installation">Deploy a self-managed installation</h2>
-<p>You need a supported Docker Engine and Compose plugin, DNS for the application, a trusted TLS certificate, and storage for the database and artefacts. The supplied Compose file uses the published Keen images and pins the PostgreSQL and Valkey images by digest, so <code>docker compose pull</code> fetches the builds reviewed for that release.</p>
-<ol class="steps">
-<li>Place the release files in the deployment directory and record the release or commit you used.</li>
-<li>Create a protected <code>.env</code> from the release's settings: database, Valkey, public URL, authentication and artefact backend, with unique secrets. Compose refuses to start until <code>POSTGRES_PASSWORD</code> and <code>KEEN_REDIS_PASSWORD</code> are set; give each a separate random value, for example from <code>openssl rand -hex 24</code>.</li>
-<li>Configure the HTTPS proxy and firewall, keeping internal services on the private Compose network.</li>
-<li>Pull the images, start the backing services, apply the migrations, then start the application services.</li>
-<li>Verify HTTPS, sign-in, the framework catalogues, an artefact round trip, one ingestion, and a restore into a separate test environment.</li>
-</ol>
-<p>From the <code>keen</code> directory, with the supplied self-managed layout:</p>
-<pre>docker compose pull
-docker compose up -d postgres valkey
-docker compose run --rm keen-api alembic upgrade head
-docker compose up -d
-docker compose ps
-docker compose logs --tail=100 keen-api keen-worker keen-beat</pre>
-<p>The API startup script applies migrations as well; the explicit step makes a failure visible before the rest of an upgrade proceeds. Never run two migration processes against the same database.</p>
-<h3 id="first-administrator">Create the first administrator</h3>
-<p>Set <code>KEEN_BOOTSTRAP_ADMIN_USERNAME</code> and <code>KEEN_BOOTSTRAP_ADMIN_PASSWORD</code> before the first start. The password needs at least 15 characters (<code>KEEN_PASSWORD_MIN_LENGTH</code>), as every new local password does, and Keen refuses a placeholder or a commonly used password, so an empty installation starts only once a real one is set. Once that administrator can sign in, remove both variables and recreate the containers; the database keeps the account and its current password. Migrations, workers and later API starts do not need them.</p>
-<details class="more"><summary>Going deeper: building locally and hosted mode</summary>
-<p>To build from source, run <code>docker compose -f docker-compose.yml -f docker-compose.build.yml build</code> before starting the backing services and applying migrations, and start the application with the same two files: <code>docker compose -f docker-compose.yml -f docker-compose.build.yml up -d</code>. The UI installs its pinned design-system dependency during the image build, and both Dockerfiles pin their base images by digest.</p>
-<p>In hosted mode, owner provisioning uses the separate hosted bootstrap and never creates a generic shared administrator.</p>
-</details>
-<h2 id="3-configure-the-runtime">Configure the runtime</h2>
-<p>The definitive list of settings is <code>services/api/app/core/config.py</code>. Most fields use the <code>KEEN_</code> prefix; some connector secrets have explicit aliases. Apply the same relevant settings to API, worker and beat, and recreate a container after changing its environment: editing <code>.env</code> on the host changes nothing in a running container.</p>
-<figure><a href="images/admin-overview.jpg"><img alt="The Administration overview: workspace, access and system panes in the sidebar, and quick links to the common jobs." loading="lazy" src="images/admin-overview.jpg"/></a><figcaption>The Administration overview: workspace, access and system panes in the sidebar, and quick links to the common jobs.</figcaption></figure>
-<h3 id="core-and-authentication-settings">Core and authentication settings</h3>
-<table><thead><tr><th>Setting</th><th>Purpose</th></tr></thead><tbody>
-<tr><td><code>KEEN_DATABASE_URL</code>, <code>KEEN_REDIS_URL</code></td><td>PostgreSQL and Valkey connections.</td></tr>
-<tr><td><code>KEEN_PUBLIC_BASE_URL</code></td><td>Required. The externally reachable origin, without a path, used for links in e-mails and messages and for browser origin checks. Keen does not start without it.</td></tr>
-<tr><td><code>KEEN_TIMEZONE</code>, <code>KEEN_UI_DATE_FORMAT</code></td><td>Installation defaults; users can set their own presentation preferences.</td></tr>
-<tr><td><code>KEEN_LOCAL_AUTH_ENABLED</code></td><td>Whether local sign-in is offered.</td></tr>
-<tr><td><code>KEEN_COOKIE_SECURE</code>, <code>KEEN_COOKIE_SAMESITE</code>, <code>KEEN_CSRF_COOKIE_SAMESITE</code>, <code>KEEN_COOKIE_DOMAIN</code></td><td>Cookie policy. Secure is on in the supplied settings; turn it off only for a local test over plain HTTP. Pick SameSite values that suit your sign-in flow (the session cookie's <code>lax</code> setting lets it accompany the return from SSO sign-in) and test the full cross-site OIDC flow, and leave the domain empty for host-only cookies unless a reviewed deployment needs otherwise. With Secure on and no domain, Keen names its session, sign-in and CSRF cookies with the <code>__Host-</code> prefix (<code>__Host-keen_csrf</code>, for example), which a browser accepts only from Keen's own host, so a site on a sibling subdomain cannot set them; a script that reads a cookie by name needs the prefixed name.</td></tr>
-<tr><td><code>KEEN_SESSION_TTL_SECONDS</code>, <code>KEEN_SESSION_MAX_AGE_SECONDS</code> and the session-cookie name</td><td>How long an unused session lasts, and the absolute lifetime from sign-in (30 days by default) after which every session ends however recently it was used.</td></tr>
-<tr><td><code>KEEN_SECURITY_TRUSTED_PROXY_CIDRS</code></td><td>The proxies in front of the API, including the supplied UI proxy. Without it every client shares the proxy address and per-address login limits apply to the whole installation; the API then logs a warning the first time a proxy on a private address forwards a request.</td></tr>
-</tbody></table>
-<h4 id="oidc-settings">Native OIDC, Google and GitHub</h4>
-<p>Native OIDC uses <code>KEEN_OIDC_ENABLED</code>, the issuer, authorisation and token endpoints, the JWKS URI, client ID, client secret, scopes and an exact redirect URI. The redirect URI sits on <code>KEEN_PUBLIC_BASE_URL</code> and ends in <code>/api/v1/auth/sso/oidc/callback</code>, <code>/api/v1/auth/sso/google/callback</code> or <code>/api/v1/auth/sso/github/callback</code> for the provider concerned. Register the same address with the provider; Keen refuses provider sign-in until each enabled provider has its redirect URI set.</p>
-<p>Google and GitHub have their own enablement, client and claim settings. Provision authorised local identities according to the selected mode, and keep automatic provisioning restricted to the identities you intend to admit.</p>
-<details class="more"><summary>Going deeper: token endpoint method, trusted proxies and hosted mode</summary>
-<p><code>KEEN_OIDC_TOKEN_ENDPOINT_AUTH_METHOD</code> selects how Keen presents its client secret to the token endpoint: <code>client_secret_basic</code> (the default) or <code>client_secret_post</code>. Configure the matching logout URLs where supported, and keep TLS verification and the asymmetric algorithm allowlist.</p>
-<p>Trusted remote-user mode requires a direct peer in <code>KEEN_REMOTE_USER_TRUSTED_CIDRS</code> and a proxy that strips incoming identity headers and supplies exactly one verified identity. That list has no default, and Keen does not start in this mode without it; proxies in <code>KEEN_SECURITY_TRUSTED_PROXY_CIDRS</code> forward client addresses only and name no account. Keep Uvicorn proxy-header rewriting disabled, as in the supplied startup script, and never trust a header from an internet client. Hosted mode disables local and trusted-header authentication and requires its configured owner subject and OIDC issuer.</p>
-<p>Sign-in throttling keeps the per-address allowance, each account's growing waits for browsers it has not seen, and each recognised browser's own allowance in Valkey, which makes Valkey availability security-critical as well as operationally important.</p>
-</details>
-<h3 id="capacity-settings">Capacity settings</h3>
-<p><code>KEEN_API_WORKERS</code> sets how many API processes serve requests, from 1 (the default) to 32. Each process works through its own requests, so a slow dashboard or an agent's evidence upload leaves the others free. Allow about one per CPU core left after PostgreSQL and the workers, for example three on a four-core host. Each process needs about 200 MB of memory and keeps up to 15 database connections; PostgreSQL allows 100 in all by default. Notification connection limits apply to each process.</p>
-<p>The supplied PostgreSQL service takes its sizing from <code>KEEN_POSTGRES_SHARED_BUFFERS</code> (about a quarter of the memory available to PostgreSQL), <code>KEEN_POSTGRES_EFFECTIVE_CACHE_SIZE</code> (about three quarters), <code>KEEN_POSTGRES_WORK_MEM</code> (the memory each sort or hash may use before writing temporary files) and <code>KEEN_POSTGRES_RANDOM_PAGE_COST</code> (1.1 on SSD storage). <code>KEEN_POSTGRES_SHM_SIZE</code> bounds the shared memory of parallel queries; keep it at least twelve times the work memory. Recreate the postgres container after a change. <code>tools/keen-perf-trace.sh</code> records which pages wait on the database and which queries write temporary files.</p>
-<h3 id="storage-mail-and-privacy-settings">Storage, mail and privacy settings</h3>
-<p><code>KEEN_ARTIFACT_STORAGE_BACKEND</code> selects the artefact backend and <code>KEEN_ARTIFACT_LOCAL_DIR</code> sets local storage. For S3, configure the bucket, region, endpoint and credentials; <code>KEEN_S3_USE_INSTANCE_ROLE</code> enables the AWS credential chain in the hosted integration, and its tenant role is never combined with broad static AWS credentials.</p>
-<p>SMTP settings are <code>KEEN_SMTP_HOST</code>, port, username, password, TLS or SSL mode, sender address and name, and timeout. Match the TLS mode to the mail service.</p>
-<h4 id="masking-settings">Masking personal data</h4>
-<p><code>KEEN_EVENT_DATA_MASKING</code> controls optional masking of e-mail and IP addresses, which are recognised by their shape:</p>
-<ul>
-<li><code>true</code> masks every stored text field, structured payload and text artefact as evidence arrives, including mail headers such as From and To, where a display name written with its address is masked with it.</li>
-<li><code>samples</code> masks the same text in evidence PDF and ZIP exports only.</li>
-<li><code>false</code> keeps the data.</li>
-</ul>
-<p><code>KEEN_SENSITIVE_KEYS</code> removes the whole value of named fields instead. Sample PDF header and footer and the evidence filename prefix control export presentation; review an exported sample to confirm the wording and data treatment. Collect only what assurance needs, and treat automatic secret redaction as a safeguard that can miss an unusual secret.</p>
-<details class="more"><summary>Going deeper: scheduling and outbound webhooks</summary>
-<p><code>KEEN_SCHEDULED_AUDIT_CREATE_DAYS_AHEAD</code> controls how far ahead scheduled audits are materialised. <code>KEEN_REMINDER_DAYS_BEFORE</code> (2 by default; 0 turns reminders off) sets how many days before an audit starts, or a quiz round falls due, its attendees and participants are reminded by email. The worker sends reminders once a day at 06:45 UTC, each recipient at most once and only to people whose account is active. It sends quiz invitations as rounds start, opens and closes quiz rounds daily at 00:20 UTC, and then invites anyone an open round has missed. Outbound comment and reply webhooks require HTTPS, validate and pin destination addresses, and follow <code>KEEN_INGESTION_ALLOWED_CIDRS</code> for private destinations; loopback and link-local destinations are rejected. Signing secrets and timeouts are configurable. Store them as secrets and test delivery without putting credentials in audit notes.</p>
-<p>With a signing secret set, each generic comment or reply delivery carries <code>X-Keen-Timestamp</code>, the Unix time in seconds when Keen sent it, and <code>X-Keen-Signature</code>, which is <code>v1=</code> followed by the hexadecimal HMAC-SHA256 of the timestamp, a full stop and the exact request body, keyed with the secret. A receiver checks the signature over the raw body before parsing it, refuses a timestamp more than five minutes from its own clock, and refuses a signature it has already accepted, so a captured delivery cannot be replayed. Keep the record of accepted signatures for at least ten minutes, in storage every receiving process shares. In Python:</p>
-<pre>import hashlib
-import hmac
-import re
-import time
-
-SECRET = b"the signing secret configured in Keen"
-WINDOW = 300  # five minutes either side of the receiver's clock
-accepted = {}  # signature: when it may be forgotten; share between processes
-
-
-def accept(headers, body):
-    """True for an authentic, current delivery seen for the first time."""
-    timestamp = headers.get("X-Keen-Timestamp", "")
-    signature = headers.get("X-Keen-Signature", "")
-    if not re.fullmatch(r"[0-9]{1,12}", timestamp):
-        return False
-    now = time.time()
-    if abs(now - int(timestamp)) &gt; WINDOW:
-        return False
-    message = timestamp.encode() + b"." + body
-    expected = "v1=" + hmac.new(SECRET, message, hashlib.sha256).hexdigest()
-    # Compare bytes: compare_digest refuses text with non-ASCII characters.
-    if not hmac.compare_digest(
-        expected.encode(), signature.encode("utf-8", "surrogatepass")
-    ):
-        return False
-    for old in [s for s, until in accepted.items() if until &lt; now]:
-        del accepted[old]
-    if signature in accepted:
-        return False  # a replay
-    accepted[signature] = now + 2 * WINDOW
-    return True</pre>
-</details>
-<h3 id="midena-diagrams">Show MIDENA diagrams with policies and processes</h3>
-<p>Keen can show diagrams kept in a MIDENA installation with policy and process documents. In MIDENA, whose deployment turns API tokens on (<code>MIDENA_API_TOKENS_ENABLED=true</code>, off by default), an administrator issues an API token under <strong>Administration → API tokens</strong> for the account whose diagrams Keen may read: Keen then finds and shows exactly the diagrams that account can read, and MIDENA refuses the token everything except listing and opening diagrams. Use an account that holds only the access Keen needs, and keep the token as a secret.</p>
-<p>Set <code>KEEN_MIDENA_BASE_URL</code> to MIDENA's own <code>https://</code> address, the one its users open, and <code>KEEN_MIDENA_API_TOKEN</code> to the token as MIDENA showed it, then restart Keen. Set both or neither. Keen reaches MIDENA as it reaches collection sources: over HTTPS with the certificate verified, without following redirects, within one time limit and a bounded answer, and only at addresses <code>KEEN_INGESTION_ALLOWED_CIDRS</code> admits when MIDENA has a private address.</p>
-<p>When MIDENA's token is revoked or expires (deactivating its account revokes it), or MIDENA turns API tokens off, adding and refreshing diagrams report that MIDENA refused it; documents keep showing the versions already captured. Ask a MIDENA administrator for a new token and update <code>KEEN_MIDENA_API_TOKEN</code>.</p>
-<h2 id="installation-features">Choose the features available in Keen</h2>
-<p>Open <strong>Administration → Features</strong> to switch workspaces and tools on or off for the whole installation. Everything starts enabled, each switch saves immediately, and the status message confirms the change. Only administrators can change these settings.</p>
-<figure><a href="images/features.jpg"><img alt="Features: switch workspaces and subsections on or off for the whole installation; records and evidence are retained." loading="lazy" src="images/features.jpg"/></a><figcaption>Features: switch workspaces and subsections on or off for the whole installation; records and evidence are retained.</figcaption></figure>
-<p>A parent switch controls its children. Turning off ISMS makes SWOT, the legal register, Objectives, documents, assets and its other subsections unavailable; turning off Risk management also turns off the Mitigator, CIA assessments, the risk register and PESTLE(E). Child preferences are kept and return when the parent is enabled again.</p>
-<div class="callout callout-note"><p><strong>Use these switches to control availability.</strong> They apply to everyone, administrators included, and the API rejects operations that belong to a disabled feature. Nothing is deleted: data, relationships and audit retention protections stay, and existing references can still appear in other enabled tools. A switch does not create a confidentiality boundary between users or erase information already downloaded.</p></div>
-<details class="more"><summary>Going deeper: individual switches and their side effects</summary>
-<ul>
-<li>Audits, scheduled audits and sampling into audits have separate switches. Event sampling controls the PDF sampling action and adding event evidence to an audit.</li>
-<li>Comments controls every record's Comments tab, the Comments page, My comments and the bell's comment count. A thread also follows the switch for the record it concerns: while evidence browsing is off, comments on events cannot be opened, started or answered, and they leave the Comments page and My comments until it is on again. Incidents can be switched off independently: the Incidents page, each record's Incidents tab or card, and the incident permissions' effect go with them.</li>
-<li>Controls, Clauses, Sources, evidence browsing, framework visualisations and the connections explorer can be hidden. Shared framework and reference data stays available where other enabled tools need it, and evidence collection continues while evidence browsing is off. The Visualisations switch hides visualisation tabs and keeps existing evidence and relationships. The Map switch hides the Map; while it is on, the Map leaves out the records of any feature that is off.</li>
-<li>Quizzes sit under ISMS. While Quizzes is off, quiz pages and My quizzes are unavailable, rounds neither open nor close and quiz emails pause; results already recorded on effectiveness measures stay. Audit attendee reminders follow the Audits switch.</li>
-<li>Account security, sign-in, administration and the administrative audit trail always remain available. Scheduled audit creation and automatic effectiveness measurements pause while their features are disabled, and comment notifications queued before Comments was disabled are skipped. A request or job already admitted can finish.</li>
-<li>The deployment can keep a feature off whatever the switches say. Set <code>KEEN_FEATURE_&lt;KEY&gt;=false</code> (for example <code>KEEN_FEATURE_PESTLE=false</code>; <code>.env.example</code> lists every key) and restart Keen: the feature and those under it are then off for everyone, its switch shows <strong>Turned off for this deployment</strong> with the setting's name, and it cannot be switched on here. Remove the setting, or set it to <code>true</code>, and restart to hand the feature back to this page, where its last saved switch applies.</li>
-<li>Changes take effect on subsequent API requests; reload an open page to refresh its navigation. If another administrator changes the settings while you are editing, Keen rejects the stale save. The configuration keeps a revision and the administrator responsible for each change.</li>
-</ul>
-</details>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-identity.html" rel="next">Next: Local accounts, MFA and security email →</a></nav></main></div></body></html>
+<p>The optional IMAP profile adds its own worker and queue.</p>
+<h2 id="artefacts-and-backups">Artefacts and backups</h2>
+<p>Artefacts live in local storage or S3-compatible storage. The API and the workers must see the same artefacts.</p>
+<p>PostgreSQL holds the references, mappings and configuration that give those objects meaning. A complete backup therefore includes both the database and the artefacts.</p>
+<!-- /content -->
+<nav aria-label="In this chapter" class="cards chapter-cards">
+<a href="administrator-install.html"><small>Page 2</small><h2>Deploy a self-managed installation</h2></a>
+<a href="administrator-proxy.html"><small>Page 3</small><h2>Put Keen behind HTTPS</h2></a>
+<a href="administrator-workers.html"><small>Page 4</small><h2>Workers, run budgets and upgrades</h2></a>
+<a href="administrator-settings.html"><small>Page 5</small><h2>Core settings and cookies</h2></a>
+<a href="administrator-sso.html"><small>Page 6</small><h2>Sign-in providers</h2></a>
+<a href="administrator-capacity.html"><small>Page 7</small><h2>Capacity</h2></a>
+<a href="administrator-storage.html"><small>Page 8</small><h2>Storage, mail and masking</h2></a>
+<a href="administrator-reminders-webhooks.html"><small>Page 9</small><h2>Reminders and comment webhooks</h2></a>
+<a href="administrator-midena.html"><small>Page 10</small><h2>MIDENA diagrams</h2></a>
+<a href="administrator-features.html"><small>Page 11</small><h2>Choose the features available</h2></a>
+</nav>
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator.html">← Handbook contents</a><a href="administrator-install.html" rel="next">Next: Deploy a self-managed installation →</a></nav>
+</main>
+</div>
+</body>
+</html>

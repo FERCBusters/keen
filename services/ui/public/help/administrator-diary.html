@@ -1,16 +1,104 @@
 <!DOCTYPE html>
-<html lang="en-GB"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Diary evidence - Keen documentation</title><link href="design-tokens.css" rel="stylesheet"/><link href="docs.css" rel="stylesheet"/><script src="docs-theme.js"></script><script defer="" src="search-index.js"></script><script defer="" src="docs.js"></script></head><body><a class="skip" href="#content">Skip to content</a><header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header><div class="layout"><aside><label for="search">Search all handbooks</label><input id="search" placeholder="Mapping, audit, LDAP" type="search"/><div aria-live="polite" id="results" role="status"></div><nav aria-label="Handbooks"><a href="using.html">Using Keen</a><a aria-current="true" href="administrator.html">Administering Keen</a><a href="developer.html">Developing Keen</a></nav><details class="chapter-menu" open=""><summary>Chapters</summary><nav aria-label="Chapters"><a href="administrator-deployment.html">1. Install and configure Keen</a><a href="administrator-identity.html">2. Local accounts, MFA and security email</a><a href="administrator-sso-ldap.html">3. SSO linking and LDAP authentication</a><a href="administrator-frameworks.html">4. Organisation frameworks and risk library</a><a href="administrator-sources.html">5. Sources, connections and API ingesters</a><a href="administrator-rules.html">6. Manage rules, YAML and historical mapping</a><a href="administrator-scheduling.html">7. Schedules, pauses and metric submissions</a><a href="administrator-git.html">8. Choose a Git service</a><a href="administrator-jenkins.html">9. Jenkins</a><a href="administrator-loki.html">10. Loki</a><a href="administrator-elasticsearch.html">11. Elasticsearch</a><a href="administrator-cloudwatch.html">12. Amazon CloudWatch Logs</a><a href="administrator-cloud-posture.html">13. Cloud vendor posture</a><a href="administrator-aws.html">14. AWS</a><a href="administrator-azure.html">15. Microsoft Entra ID and Azure</a><a href="administrator-google-cloud.html">16. Google Cloud</a><a href="administrator-linode.html">17. Akamai Cloud (Linode)</a><a href="administrator-digitalocean.html">18. DigitalOcean</a><a href="administrator-scaleway.html">19. Scaleway</a><a href="administrator-github.html">20. GitHub</a><a href="administrator-forgejo.html">21. Forgejo</a><a href="administrator-gitea.html">22. Gitea</a><a href="administrator-gitlab.html">23. GitLab</a><a href="administrator-rss.html">24. RSS / Atom</a><a href="administrator-imap.html">25. IMAP mail</a><a href="administrator-taiga.html">26. Taiga</a><a href="administrator-bookstack.html">27. BookStack</a><a href="administrator-google-workspace.html">28. Google Workspace</a><a href="administrator-webhooks.html">29. Incoming webhooks</a><a aria-current="page" href="administrator-diary.html">30. Diary evidence</a><a href="administrator-api-ingesters.html">31. Custom API ingesters</a><a href="administrator-redmine.html">32. Redmine issues and journals</a><a href="administrator-riskledger.html">33. Risk Ledger suppliers, risks and framework</a><a href="administrator-1password.html">34. 1Password audit, item usage and sign-in events</a><a href="administrator-bitwarden.html">35. Bitwarden organisation event log</a><a href="administrator-mosyle.html">36. Mosyle administrator action logs</a><a href="administrator-cloudflare.html">37. Cloudflare account audit logs</a><a href="administrator-agents.html">38. Keen Agent installation and operation</a><a href="administrator-retention.html">39. Evidence storage and retention</a><a href="administrator-audit-trail.html">40. Audit trail and change history</a><a href="administrator-maintenance.html">41. Upgrades, backups and troubleshooting</a></nav></details><nav aria-label="On this page"><a href="#source-diary">Diary evidence</a><a href="#automatic-diary-entries">Automatic entries from ISMS records</a></nav></aside><main id="content"><p class="eyebrow">Administering Keen</p><h1>Diary evidence</h1><p class="edition">Chapter 30 of 41</p><h2 id="source-diary">Diary evidence</h2>
-<p class="lead">Diary evidence is the source for things people observe, such as a walkthrough, a review or a conversation. It uses Keen's ordinary signed-in interface and has no remote endpoint or polling credentials to configure.</p>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Diary evidence - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<div class="chapter-pages">
+<a href="administrator-define-source.html">Define a source</a>
+<a href="administrator-connect-source.html">Connect and check a source</a>
+<a href="administrator-connections.html">Named connections</a>
+<a href="administrator-scheduling.html">Schedules and manual runs</a>
+<a href="administrator-cursors.html">Cursors</a>
+<a href="administrator-pause.html">Pause and resume collection</a>
+<a href="administrator-webhooks.html">Incoming webhooks</a>
+<a href="administrator-measurement-submissions.html">Measurement submissions</a>
+<a href="administrator-api-ingesters.html">Custom API ingesters</a>
+<a aria-current="page" href="administrator-diary.html">Diary evidence</a>
+</div>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#source-diary">Add diary evidence</a>
+<a href="#automatic-diary-entries">Automatic entries from ISMS records</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Diary evidence</h1>
+<p class="edition">Chapter 5 of 14 · page 11 of 11</p>
+<!-- content -->
+<p>Diary evidence is the source for what people observe, such as a walkthrough, a review or a conversation.</p>
+<p>It uses Keen's ordinary signed-in pages. There is no remote endpoint or polling credential to configure.</p>
 <figure><a href="images/diary-entry.jpg"><img alt="Add diary evidence: summary, time, attachments, details, links and the controls the observation supports." loading="lazy" src="images/diary-entry.jpg"/></a><figcaption>Add diary evidence: summary, time, attachments, details, links and the controls the observation supports.</figcaption></figure>
+<h2 id="source-diary">Add diary evidence</h2>
 <ol class="steps">
-<li>Choose <strong>Add diary evidence</strong> in the Workspace navigation and describe the activity, when it happened and the evidence it provides. Under <strong>Map to controls</strong>, search for the controls and clauses the entry supports, or tick them in the list. Use accurate dates and enough context for another reviewer.</li>
-<li>Review the resulting event and create a mapping to the relevant controls or clauses.</li>
+<li>Choose <strong>Add diary evidence</strong> in the Workspace menu. Describe the activity, when it happened and the evidence it gives. Use accurate dates and enough context for another reviewer.</li>
+<li>Under <strong>Map to controls</strong>, search for the controls and clauses the entry supports, or tick them in the list.</li>
+<li>Review the resulting event, and create a mapping to the relevant controls or clauses.</li>
 </ol>
 <p>Diary evidence takes part in evidence review, sampling, audits and retention like any other source.</p>
-<h3 id="automatic-diary-entries">Automatic entries from ISMS records</h3>
-<p>Saving a policy, process, asset, objective, SWOT, legal register item, meeting, organisation chart node, effectiveness measure or risk with framework links records one automatic diary entry per record under the system name <code>isms</code>. The entry shows the record type, its current control and clause references and a link to the record, and contributes to each linked control's evidence counts, so the record counts towards control coverage on Home and the Controls page; record titles stay on the record. Risks imported from Risk Ledger get the same entry for the controls the import links them to.</p>
-<details class="more"><summary>Going deeper: visibility, updates, deletion and retention</summary>
-<p>Entries about risks are visible to users with risk read or manage permission, and entries about other records to users with ISMS or risk read or manage permission. Changing a record's links updates the same entry, stores a revision of it and credits each added mapping to the person who saved the record. Link changes wait while a manual evidence purge runs and for five minutes afterwards.</p>
-<p>Deleting a record withdraws its entry. The entry stays, with its automatic mappings removed, when an administrator has edited it, a comment thread or an incident refers to it, or an audit sample or another record references it. After an administrator edits an entry, its text stays as edited and its mappings continue to follow the record's links. Diary mapping rules also apply to automatic entries; an exact system condition of <code>manual</code> limits a rule to manual entries. Automatic entries are excluded from evidence retention and its purges.</p>
+<h2 id="automatic-diary-entries">Automatic entries from ISMS records</h2>
+<p>Saving one of these records with framework links records one automatic diary entry for it, under the system name <code>isms</code>:</p>
+<ul>
+<li>a policy, process, asset, objective, SWOT item, legal register item or meeting</li>
+<li>an organisation chart node or effectiveness measure</li>
+<li>a risk, including one imported from Risk Ledger, for the controls the import links it to</li>
+</ul>
+<p>The entry shows the record type, its current control and clause references, and a link to the record. Record titles stay on the record.</p>
+<p>The entry counts towards each linked control's evidence. The record therefore counts towards control coverage on Home and the Controls page.</p>
+<details class="more"><summary>Going deeper: who sees entries, and how they change</summary>
+<p>Entries about risks are visible to people who can read or manage risks. Entries about other records are visible to people who can read or manage the ISMS or risks.</p>
+<p>Changing a record's links updates the same entry and stores a revision of it. Each added mapping is credited to the person who saved the record. Link changes wait while a manual evidence purge runs, and for five minutes afterwards.</p>
+<p>Deleting a record withdraws its entry. The entry stays, with its automatic mappings removed, when any of these hold:</p>
+<ul>
+<li>an administrator has edited it</li>
+<li>a comment thread or an incident refers to it</li>
+<li>an audit sample or another record refers to it</li>
+</ul>
+<p>After an administrator edits an entry, its text stays as edited. Its mappings keep following the record's links.</p>
+<p>Diary mapping rules apply to automatic entries too. An exact system condition of <code>manual</code> limits a rule to manual entries.</p>
+<p>Automatic entries are left out of evidence retention and its purges.</p>
 </details>
-<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-webhooks.html" rel="prev">← Previous: Incoming webhooks</a><a href="administrator-api-ingesters.html" rel="next">Next: Custom API ingesters →</a></nav></main></div></body></html>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-api-ingesters.html" rel="prev">← Previous: Custom API ingesters</a><a href="administrator-rules.html" rel="next">Next: Mapping rules →</a></nav>
+</main>
+</div>
+</body>
+</html>

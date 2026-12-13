@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Suggested rules - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<div class="chapter-pages">
+<a href="administrator-rule-write.html">Write a definition</a>
+<a href="administrator-rule-builtin.html">Built-in rules</a>
+<a aria-current="page" href="administrator-rule-suggestions.html">Suggested rules</a>
+<a href="administrator-rule-insights.html">Rule insights and pausing</a>
+<a href="administrator-rule-yaml.html">Storage and YAML export</a>
+<a href="administrator-rule-history.html">Historical mapping</a>
+</div>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#rule-suggestions">How suggestions are found</a>
+<a href="#review-suggestions">Review suggestions</a>
+<a href="#act-on-suggestions">Act on a suggestion</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Suggested rules</h1>
+<p class="edition">Chapter 6 of 14 · page 4 of 7</p>
+<!-- content -->
+<p>Keen suggests rules for evidence that no control holds yet.</p>
+<h2 id="rule-suggestions">How suggestions are found</h2>
+<p>Every six hours, Keen reads the latest 1,000 events of each source from the last 30 days. It groups the events no control of the default framework holds, by source and activity.</p>
+<p>An activity becomes a suggested rule when it has at least five such events, and no saved rule already reads every event of it. A suggestion is a source and activity, and up to three controls whose catalogue text matches.</p>
+<p>The same activity from several sources becomes one rule for those sources.</p>
+<p>Diary entries are never read.</p>
+<h2 id="review-suggestions">Review suggestions</h2>
+<p>Expand <strong>Suggested rules</strong>, above <strong>Rule insights</strong>.</p>
+<p>Administrators also see the count on the bell, which then opens a menu of notifications, comments and suggested rules. The count also appears under <strong>Needs attention</strong> on the home page.</p>
+<p>Each suggestion shows:</p>
+<ul>
+<li>how many events it covers</li>
+<li>the controls, with the reasons they were chosen</li>
+<li>recent events, each opening in a new tab. <strong>View these events</strong> lists them all on the Events page.</li>
+</ul>
+<h2 id="act-on-suggestions">Act on a suggestion</h2>
+<ul>
+<li><strong>Create rule</strong> saves the rule with the ticked controls. It maps past events in the background, as <strong>Apply saved rule to past evidence</strong> does.</li>
+<li><strong>Edit first</strong> opens the rule in the editor as a new mapping, with the ticked controls. Preview and save it there. Saving marks the suggestion as created.</li>
+<li><strong>Dismiss</strong> hides the suggestion, and that source and activity are not suggested again. Tick <strong>Show dismissed</strong> to find it, and <strong>Restore</strong> it.</li>
+</ul>
+<p><strong>Check now</strong> asks for a check straight away, instead of waiting for the next scheduled one.</p>
+<p>Nothing is mapped until you create a rule. A suggestion whose events have since been mapped, by another rule or by hand, leaves the list.</p>
+<details class="more"><summary>Going deeper: how controls are chosen</summary>
+<p>Keen matches the activity against the catalogue as words. <code>PullRequestEvent</code> reads as “pull request event”, and <code>posture.identity.mfa</code> as “posture identity mfa”.</p>
+<p>The activity counts most. The system most of the events share, and the name of the source, count half as much. The commonest summaries count a quarter.</p>
+<p>Related terms, such as “pull request” for change management, come from the same vocabulary as <strong>Suggest relevant controls</strong>.</p>
+<p>Saved rules count as precedent. A control gains weight when a rule maps it for the same activity, a related activity in the same family, the same system or the same source. The suggestion names that rule.</p>
+<p>The best control is suggested, with the others that score at least 60% as well. A suggestion too weak to explain is left out.</p>
+<p>A suggestion keeps the identifiers of its sample events, and no event content. The events' retention applies as before.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-rule-builtin.html" rel="prev">← Previous: Built-in rules</a><a href="administrator-rule-insights.html" rel="next">Next: Rule insights and pausing →</a></nav>
+</main>
+</div>
+</body>
+</html>

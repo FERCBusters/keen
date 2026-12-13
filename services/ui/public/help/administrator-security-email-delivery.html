@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Security email delivery - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<div class="chapter-pages">
+<a href="administrator-permissions.html">How permissions work</a>
+<a href="administrator-permission-reference.html">Permission reference</a>
+<a href="administrator-starting-groups.html">Starting groups</a>
+<a href="administrator-mfa.html">Two-factor authentication</a>
+<a href="administrator-mfa-recovery.html">Recover a locked-out account</a>
+<a href="administrator-sso-ldap.html">SSO email addresses and linking</a>
+<a href="administrator-ldap.html">LDAP directory sign-in</a>
+<a href="administrator-security-email.html">Security email</a>
+<a aria-current="page" href="administrator-security-email-delivery.html">Security email delivery</a>
+<a href="administrator-client-ip.html">Client addresses behind proxies</a>
+</div>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#security-notification-queue">How delivery works</a>
+<a href="#security-email-troubleshooting">Inspect the outbox</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Security email delivery</h1>
+<p class="edition">Chapter 2 of 14 · page 10 of 11</p>
+<!-- content -->
+<p>Security email is sent from an outbox in the background, so a sign-in or account change never waits for the mail server.</p>
+<h2 id="security-notification-queue">How delivery works</h2>
+<ul>
+<li>A change and its notification are committed together in PostgreSQL.</li>
+<li>Every minute, the mail worker sends up to ten queued messages.</li>
+<li>It retries an SMTP failure up to eight times, with growing delays of at most an hour.</li>
+</ul>
+<p>When SMTP accepts a message, the relay has taken it. Delivering it to the mailbox is the mail service's job.</p>
+<p>The outbox also carries SSO address verification links. Each expires thirty minutes after it is requested.</p>
+<h2 id="security-email-troubleshooting">Inspect the outbox</h2>
+<p>The worker logs each notification's ID, attempt count and status. It logs no SMTP error text and no message content.</p>
+<p>Operators can read the <code>security_notifications</code> table. Its <code>status</code>, <code>attempts</code>, <code>next_attempt_at</code> and <code>last_error</code> columns show where each message stands.</p>
+<p>A failed row cannot be queued again, because its text is cleared when it fails.</p>
+<details class="more"><summary>Going deeper: what the outbox keeps</summary>
+<ul>
+<li>Mail for an account deactivated or deleted since it was queued is failed, not sent.</li>
+<li>A sent or failed row keeps no message text or subject.</li>
+<li>Every row is removed thirty days after it was queued, whether or not SMTP is configured.</li>
+<li>Messages never contain passwords, authenticator secrets or recovery codes.</li>
+<li>A crash after SMTP accepts a message, but before Keen records it as sent, can send it twice.</li>
+</ul>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-security-email.html" rel="prev">← Previous: Security email</a><a href="administrator-client-ip.html" rel="next">Next: Client addresses behind proxies →</a></nav>
+</main>
+</div>
+</body>
+</html>

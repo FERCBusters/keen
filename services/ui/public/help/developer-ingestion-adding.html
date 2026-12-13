@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Add an integration - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a aria-current="true" href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="developer-architecture.html">1. Architecture, conventions and feature switches</a>
+<a href="developer-security.html">2. Identity, MFA and security notifications</a>
+<a href="developer-frameworks-rules.html">3. Frameworks, rules and field conditions</a>
+<a href="developer-ingestion.html">4. Ingestion, evidence and artefacts</a>
+<div class="chapter-pages">
+<a href="developer-ingestion-history.html">Historical mapping and artefacts</a>
+<a href="developer-ingestion-contract.html">The ingester contract</a>
+<a aria-current="page" href="developer-ingestion-adding.html">Add an integration</a>
+</div>
+<a href="developer-otlp.html">5. Agent and OTLP protocol</a>
+<a href="developer-isms.html">6. Risk and ISMS data models</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#adding-an-integration">Adding an integration</a>
+<a href="#connection-scoped-ingestion">Connection-scoped ingestion</a>
+<a href="#connection-identity">Connection identity on events</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Developing Keen</p>
+<h1>Add an integration</h1>
+<p class="edition">Chapter 4 of 6 · page 4 of 4</p>
+<!-- content -->
+<h2 id="adding-an-integration">Adding an integration</h2>
+<ol class="steps">
+<li>Inspect real records.</li>
+<li>Choose stable activity and result values, and document their meaning.</li>
+<li>Populate a result only when the source supports the claim.</li>
+</ol>
+<p>Where labels are defined:</p>
+<ul>
+<li>Guided API integrations extract JSON-pointer values or constants, and can apply explicit value translations.</li>
+<li>Built-in adapters define their normalisation in code, or in managed collection settings.</li>
+<li>The agent's parsers define their labels in <code>keen-agent/cmd/keen-agent/parser.go</code>.</li>
+</ul>
+<details class="more"><summary>Going deeper: how the rule editor presents these fields</summary>
+<p>The user-facing rule editor starts with a real event.</p>
+<ul>
+<li>Its “What happened?” and “What was the result?” labels retain the underlying <code>action</code> and <code>outcome</code> keys.</li>
+<li>Datalists show recent observed values.</li>
+<li>Blank optional fields permit any value.</li>
+<li>Preview includes concrete explanations of exact-field mismatches.</li>
+<li>Extra predicates remain available for specialised rules.</li>
+</ul>
+<p>Event selection and mapping never execute the named action.</p>
+</details>
+<h2 id="connection-scoped-ingestion">Connection-scoped ingestion</h2>
+<p>The <code>app.ingest.connections</code> module resolves named source configurations. It establishes a context-local scope for adapter runs. Adapter settings and input loading use this scope.</p>
+<p>Credentials remain encrypted in <code>source_connections</code> until the selected connection runs. Missing credentials on a named connection remain empty.</p>
+<h2 id="connection-identity">Connection identity on events</h2>
+<p>Event persistence attaches the trusted <code>connection_id</code> and <code>connection_name</code> from the execution scope.</p>
+<ul>
+<li>Upstream payloads cannot select a connection identity.</li>
+<li>Names are snapshots, retained with historical evidence.</li>
+<li>Mapping conditions support <code>connection_id</code>, alongside source and collector.</li>
+<li>Backfill reconciles previously owned mappings after scope changes.</li>
+<li>PostgreSQL advisory locks prevent overlapping polling runs for one connection.</li>
+</ul>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="developer-ingestion-contract.html" rel="prev">← Previous: The ingester contract</a><a href="developer-otlp.html" rel="next">Next: Agent and OTLP protocol →</a></nav>
+</main>
+</div>
+</body>
+</html>

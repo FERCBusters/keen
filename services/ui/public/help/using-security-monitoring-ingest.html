@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Bring security events in - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<div class="chapter-pages">
+<a aria-current="page" href="using-security-monitoring-ingest.html">Bring security events in</a>
+<a href="using-security-monitoring-example.html">From blocked attack to evidence</a>
+</div>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#security-evidence-paths">Bring security events into Keen</a>
+<a href="#security-through-loki">Through Loki</a>
+<a href="#security-through-webhooks">Through ingestion webhooks</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Bring security events in</h1>
+<p class="edition">Chapter 17 of 18 · page 2 of 3</p>
+<!-- content -->
+<h2 id="security-evidence-paths">Bring security events into Keen</h2>
+<p>There are two configured paths, and they can coexist.</p>
+<h2 id="security-through-loki">Through Loki</h2>
+<ol class="steps">
+<li>Ship OSSEC or Wazuh log records with a compatible collector, such as Grafana Alloy.</li>
+<li>Store them in Loki.</li>
+<li>Configure Keen's Loki collection with a focused LogQL query.</li>
+</ol>
+<p>Wazuh writes JSON alerts at <code>/var/ossec/logs/alerts/alerts.json</code>. Confirm paths and fields for your installed version.</p>
+<p>Collect the response records you need, as well as the detections.</p>
+<h2 id="security-through-webhooks">Through ingestion webhooks</h2>
+<p>A custom Wazuh integration, an active-response script or a relay can post an event to Keen's <code>/v1/webhooks/{provider}/{event_type}</code> route. With Keen's hosted UI proxy, the public path includes <code>/api</code>.</p>
+<ol class="steps">
+<li>Configure the provider's shared-secret header and environment secret.</li>
+<li>Adapt and test the sender's payload.</li>
+<li>Preserve the source event identifier, timestamp, affected system, triggering rule, action and observed outcome.</li>
+</ol>
+<p>Keen stores the submitted payload as an artefact. Mapping definitions give it its framework relationships.</p>
+<details class="more"><summary>Going deeper: sender responsibilities</summary>
+<p>The sender or relay needs installation-specific configuration.</p>
+<p>Keep reporting failures separate from the response action itself, and arrange bounded delivery retries.</p>
+<p>The inbound evidence webhook brings the alerts in. Keen's incidents record how each was handled.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-security-monitoring.html" rel="prev">← Previous: Keen alongside SIEM and security monitoring</a><a href="using-security-monitoring-example.html" rel="next">Next: From blocked attack to evidence →</a></nav>
+</main>
+</div>
+</body>
+</html>

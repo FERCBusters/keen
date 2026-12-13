@@ -1,0 +1,1120 @@
+[
+  {
+    "title": "Using Keen",
+    "page": "using.html",
+    "chapters": [
+      {
+        "title": "Getting started",
+        "page": "using-start.html",
+        "pages": [
+          {
+            "title": "Choose a framework and scope",
+            "page": "using-start-framework.html"
+          },
+          {
+            "title": "The home page",
+            "page": "using-start-home.html"
+          },
+          {
+            "title": "Find your way around",
+            "page": "using-start-find.html"
+          },
+          {
+            "title": "Sign-in and permissions",
+            "page": "using-start-access.html"
+          },
+          {
+            "title": "A first session",
+            "page": "using-start-first-session.html"
+          }
+        ]
+      },
+      {
+        "title": "Frameworks, scope and shared evidence",
+        "page": "using-frameworks.html",
+        "pages": [
+          {
+            "title": "Choose and edit frameworks",
+            "page": "using-frameworks-manage.html"
+          },
+          {
+            "title": "Controls and clauses",
+            "page": "using-frameworks-controls.html"
+          },
+          {
+            "title": "Owners and applicability",
+            "page": "using-frameworks-applicability.html"
+          },
+          {
+            "title": "Read a control's requirements",
+            "page": "using-frameworks-requirements.html"
+          },
+          {
+            "title": "Design a framework",
+            "page": "using-frameworks-design.html"
+          },
+          {
+            "title": "Reuse evidence across frameworks",
+            "page": "using-frameworks-reuse.html"
+          }
+        ]
+      },
+      {
+        "title": "Collect evidence",
+        "page": "using-collection.html",
+        "pages": [
+          {
+            "title": "Steps every source follows",
+            "page": "using-collection-sequence.html"
+          },
+          {
+            "title": "Connections, inputs and RSS",
+            "page": "using-collection-connections.html"
+          },
+          {
+            "title": "Bring a connector into service",
+            "page": "using-collection-rollout.html"
+          },
+          {
+            "title": "Build an API integration",
+            "page": "using-collection-builder.html"
+          },
+          {
+            "title": "Run and remove integrations",
+            "page": "using-collection-operate.html"
+          },
+          {
+            "title": "Server evidence from Keen Agent",
+            "page": "using-collection-agent.html"
+          }
+        ]
+      },
+      {
+        "title": "Build and preview evidence mappings",
+        "page": "using-mapping.html",
+        "pages": [
+          {
+            "title": "What each source records",
+            "page": "using-mapping-values.html"
+          },
+          {
+            "title": "The mapping editor",
+            "page": "using-mapping-editor.html"
+          },
+          {
+            "title": "Check and publish",
+            "page": "using-mapping-publish.html"
+          },
+          {
+            "title": "Map evidence already collected",
+            "page": "using-mapping-history.html"
+          },
+          {
+            "title": "Create a mapping from an event",
+            "page": "using-mapping-from-event.html"
+          }
+        ]
+      },
+      {
+        "title": "Map structured log fields",
+        "page": "using-structured-fields.html",
+        "pages": [
+          {
+            "title": "Operators and regex",
+            "page": "using-structured-fields-operators.html"
+          },
+          {
+            "title": "The focused rule editor",
+            "page": "using-structured-fields-editor.html"
+          },
+          {
+            "title": "nginx and client IP examples",
+            "page": "using-structured-fields-nginx.html"
+          }
+        ]
+      },
+      {
+        "title": "Review evidence",
+        "page": "using-events.html",
+        "pages": [
+          {
+            "title": "Find events",
+            "page": "using-events-find.html"
+          },
+          {
+            "title": "Read and chart events",
+            "page": "using-events-read.html"
+          },
+          {
+            "title": "Actions on an event",
+            "page": "using-events-actions.html"
+          },
+          {
+            "title": "The event page",
+            "page": "using-events-page.html"
+          },
+          {
+            "title": "Source activity insights",
+            "page": "using-events-sources.html"
+          },
+          {
+            "title": "Anomalies",
+            "page": "using-events-anomalies.html"
+          },
+          {
+            "title": "Settle and tune anomalies",
+            "page": "using-events-anomalies-settle.html"
+          },
+          {
+            "title": "Retention and audit samples",
+            "page": "using-events-retention.html"
+          }
+        ]
+      },
+      {
+        "title": "Comments, stories and incidents",
+        "page": "using-comments.html",
+        "pages": [
+          {
+            "title": "Who is told of comments",
+            "page": "using-comments-replies.html"
+          },
+          {
+            "title": "Start a story",
+            "page": "using-stories.html"
+          },
+          {
+            "title": "Build a story",
+            "page": "using-stories-build.html"
+          },
+          {
+            "title": "Use and share a story",
+            "page": "using-stories-use.html"
+          },
+          {
+            "title": "Run an incident",
+            "page": "using-incidents.html"
+          },
+          {
+            "title": "Incident access",
+            "page": "using-incidents-access.html"
+          }
+        ]
+      },
+      {
+        "title": "Risks, treatments and ownership",
+        "page": "using-risks.html",
+        "pages": [
+          {
+            "title": "Add a risk with the wizard",
+            "page": "using-risks-wizard.html"
+          },
+          {
+            "title": "Rate and treat a risk",
+            "page": "using-risks-rating.html"
+          },
+          {
+            "title": "The Risks dashboard",
+            "page": "using-risks-dashboard.html"
+          },
+          {
+            "title": "The risk library",
+            "page": "using-risks-library.html"
+          },
+          {
+            "title": "The Mitigator",
+            "page": "using-risks-mitigator.html"
+          },
+          {
+            "title": "Ownership by role",
+            "page": "using-risks-ownership.html"
+          }
+        ]
+      },
+      {
+        "title": "Context, objectives and ISMS records",
+        "page": "using-isms.html",
+        "pages": [
+          {
+            "title": "Context and interested parties",
+            "page": "using-isms-context.html"
+          },
+          {
+            "title": "Objectives",
+            "page": "using-isms-objectives.html"
+          },
+          {
+            "title": "The legal register",
+            "page": "using-isms-legal.html"
+          },
+          {
+            "title": "Legal items in detail",
+            "page": "using-isms-legal-items.html"
+          },
+          {
+            "title": "Meeting minutes",
+            "page": "using-isms-meetings.html"
+          }
+        ]
+      },
+      {
+        "title": "SWOT analysis and objective planning",
+        "page": "using-swot.html",
+        "pages": [
+          {
+            "title": "Create a SWOT item",
+            "page": "using-swot-create.html"
+          },
+          {
+            "title": "Link frameworks and records",
+            "page": "using-swot-links.html"
+          },
+          {
+            "title": "Views and statuses",
+            "page": "using-swot-views.html"
+          },
+          {
+            "title": "From response to objective",
+            "page": "using-swot-objectives.html"
+          },
+          {
+            "title": "Comments, audits and export",
+            "page": "using-swot-audits.html"
+          },
+          {
+            "title": "History and problems",
+            "page": "using-swot-history.html"
+          }
+        ]
+      },
+      {
+        "title": "Policies, processes and documents",
+        "page": "using-documents.html",
+        "pages": [
+          {
+            "title": "Folders and history",
+            "page": "using-documents-organise.html"
+          },
+          {
+            "title": "Write a policy in Keen",
+            "page": "using-documents-write.html"
+          },
+          {
+            "title": "Upload or link a document",
+            "page": "using-documents-upload.html"
+          },
+          {
+            "title": "Diagrams from MIDENA",
+            "page": "using-documents-midena.html"
+          }
+        ]
+      },
+      {
+        "title": "People, vendors, assets and access",
+        "page": "using-people-assets.html",
+        "pages": [
+          {
+            "title": "The People directory",
+            "page": "using-people.html"
+          },
+          {
+            "title": "Workstation posture",
+            "page": "using-people-workstations.html"
+          },
+          {
+            "title": "Vendors and 3rd parties",
+            "page": "using-vendors.html"
+          },
+          {
+            "title": "Add an asset",
+            "page": "using-assets.html"
+          },
+          {
+            "title": "The asset matrix",
+            "page": "using-assets-matrix.html"
+          },
+          {
+            "title": "Assignments, stock and files",
+            "page": "using-assets-stock.html"
+          },
+          {
+            "title": "Licences",
+            "page": "using-assets-licences.html"
+          },
+          {
+            "title": "The access matrix",
+            "page": "using-assets-access.html"
+          },
+          {
+            "title": "A connected asset register",
+            "page": "using-assets-register.html"
+          }
+        ]
+      },
+      {
+        "title": "Effectiveness measures and metric submissions",
+        "page": "using-measures.html",
+        "pages": [
+          {
+            "title": "Define a measure",
+            "page": "using-measures-define.html"
+          },
+          {
+            "title": "Record and read observations",
+            "page": "using-measures-record.html"
+          },
+          {
+            "title": "Send measurements from another system",
+            "page": "using-measures-submit.html"
+          }
+        ]
+      },
+      {
+        "title": "Quizzes and training checks",
+        "page": "using-quizzes.html",
+        "pages": [
+          {
+            "title": "Write a quiz",
+            "page": "using-quizzes-write.html"
+          },
+          {
+            "title": "Assign people and schedule rounds",
+            "page": "using-quizzes-assign.html"
+          },
+          {
+            "title": "Sit a quiz",
+            "page": "using-quizzes-sit.html"
+          },
+          {
+            "title": "Grade and read results",
+            "page": "using-quizzes-results.html"
+          }
+        ]
+      },
+      {
+        "title": "Plan audits and sample evidence",
+        "page": "using-audits.html",
+        "pages": [
+          {
+            "title": "Start an audit",
+            "page": "using-audits-start.html"
+          },
+          {
+            "title": "Sample evidence",
+            "page": "using-audits-sample.html"
+          },
+          {
+            "title": "Findings and completion",
+            "page": "using-audits-findings.html"
+          },
+          {
+            "title": "Scheduled audits",
+            "page": "using-audits-schedule.html"
+          },
+          {
+            "title": "Coverage and visualisations",
+            "page": "using-audits-coverage.html"
+          }
+        ]
+      },
+      {
+        "title": "Review progress and collection health",
+        "page": "using-operations.html",
+        "pages": [
+          {
+            "title": "The Map",
+            "page": "using-operations-map.html"
+          },
+          {
+            "title": "Search and preferences",
+            "page": "using-operations-settings.html"
+          },
+          {
+            "title": "Changes and common problems",
+            "page": "using-operations-changes.html"
+          },
+          {
+            "title": "Workers and delivery",
+            "page": "using-operations-health.html"
+          },
+          {
+            "title": "Back up and restore",
+            "page": "using-operations-recovery.html"
+          },
+          {
+            "title": "Diagnose a failure",
+            "page": "using-operations-diagnose.html"
+          },
+          {
+            "title": "Notifications and sign-in",
+            "page": "using-operations-notifications.html"
+          }
+        ]
+      },
+      {
+        "title": "Keen alongside SIEM and security monitoring",
+        "page": "using-security-monitoring.html",
+        "pages": [
+          {
+            "title": "Bring security events in",
+            "page": "using-security-monitoring-ingest.html"
+          },
+          {
+            "title": "From blocked attack to evidence",
+            "page": "using-security-monitoring-example.html"
+          }
+        ]
+      },
+      {
+        "title": "Account security and preferences",
+        "page": "using-account.html",
+        "pages": [
+          {
+            "title": "Sign in and recover",
+            "page": "using-account-signin.html"
+          },
+          {
+            "title": "Security emails",
+            "page": "using-account-emails.html"
+          },
+          {
+            "title": "Connect an AI app",
+            "page": "using-account-ai.html"
+          },
+          {
+            "title": "Let an AI app make changes",
+            "page": "using-account-ai-changes.html"
+          },
+          {
+            "title": "Keen chat",
+            "page": "using-account-chat.html"
+          },
+          {
+            "title": "Notifications",
+            "page": "using-account-notifications.html"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Administering Keen",
+    "page": "administrator.html",
+    "chapters": [
+      {
+        "title": "Install and configure Keen",
+        "page": "administrator-deployment.html",
+        "pages": [
+          {
+            "title": "Deploy a self-managed installation",
+            "page": "administrator-install.html"
+          },
+          {
+            "title": "Put Keen behind HTTPS",
+            "page": "administrator-proxy.html"
+          },
+          {
+            "title": "Workers, run budgets and upgrades",
+            "page": "administrator-workers.html"
+          },
+          {
+            "title": "Core settings and cookies",
+            "page": "administrator-settings.html"
+          },
+          {
+            "title": "Sign-in providers",
+            "page": "administrator-sso.html"
+          },
+          {
+            "title": "Capacity",
+            "page": "administrator-capacity.html"
+          },
+          {
+            "title": "Storage, mail and masking",
+            "page": "administrator-storage.html"
+          },
+          {
+            "title": "Reminders and comment webhooks",
+            "page": "administrator-reminders-webhooks.html"
+          },
+          {
+            "title": "MIDENA diagrams",
+            "page": "administrator-midena.html"
+          },
+          {
+            "title": "Choose the features available",
+            "page": "administrator-features.html"
+          }
+        ]
+      },
+      {
+        "title": "Accounts, sign-in and permissions",
+        "page": "administrator-identity.html",
+        "pages": [
+          {
+            "title": "How permissions work",
+            "page": "administrator-permissions.html"
+          },
+          {
+            "title": "Permission reference",
+            "page": "administrator-permission-reference.html"
+          },
+          {
+            "title": "Starting groups",
+            "page": "administrator-starting-groups.html"
+          },
+          {
+            "title": "Two-factor authentication",
+            "page": "administrator-mfa.html"
+          },
+          {
+            "title": "Recover a locked-out account",
+            "page": "administrator-mfa-recovery.html"
+          },
+          {
+            "title": "SSO email addresses and linking",
+            "page": "administrator-sso-ldap.html"
+          },
+          {
+            "title": "LDAP directory sign-in",
+            "page": "administrator-ldap.html"
+          },
+          {
+            "title": "Security email",
+            "page": "administrator-security-email.html"
+          },
+          {
+            "title": "Security email delivery",
+            "page": "administrator-security-email-delivery.html"
+          },
+          {
+            "title": "Client addresses behind proxies",
+            "page": "administrator-client-ip.html"
+          }
+        ]
+      },
+      {
+        "title": "AI apps and Keen chat",
+        "page": "administrator-ai.html",
+        "pages": [
+          {
+            "title": "Turn on MCP",
+            "page": "administrator-mcp.html"
+          },
+          {
+            "title": "How MCP connections are limited",
+            "page": "administrator-mcp-access.html"
+          },
+          {
+            "title": "Let connections make changes",
+            "page": "administrator-mcp-changes.html"
+          },
+          {
+            "title": "Turn on Keen chat",
+            "page": "administrator-chat.html"
+          },
+          {
+            "title": "How Keen chat is limited",
+            "page": "administrator-chat-limits.html"
+          }
+        ]
+      },
+      {
+        "title": "Frameworks and the risk library",
+        "page": "administrator-frameworks.html",
+        "pages": [
+          {
+            "title": "Edit frameworks and controls",
+            "page": "administrator-framework-editor.html"
+          },
+          {
+            "title": "The risk library",
+            "page": "administrator-risk-library.html"
+          },
+          {
+            "title": "Open Security Architecture catalogues",
+            "page": "administrator-osa.html"
+          }
+        ]
+      },
+      {
+        "title": "Sources and collection",
+        "page": "administrator-sources.html",
+        "pages": [
+          {
+            "title": "Define a source",
+            "page": "administrator-define-source.html"
+          },
+          {
+            "title": "Connect and check a source",
+            "page": "administrator-connect-source.html"
+          },
+          {
+            "title": "Named connections",
+            "page": "administrator-connections.html"
+          },
+          {
+            "title": "Schedules and manual runs",
+            "page": "administrator-scheduling.html"
+          },
+          {
+            "title": "Cursors",
+            "page": "administrator-cursors.html"
+          },
+          {
+            "title": "Pause and resume collection",
+            "page": "administrator-pause.html"
+          },
+          {
+            "title": "Incoming webhooks",
+            "page": "administrator-webhooks.html"
+          },
+          {
+            "title": "Measurement submissions",
+            "page": "administrator-measurement-submissions.html"
+          },
+          {
+            "title": "Custom API ingesters",
+            "page": "administrator-api-ingesters.html"
+          },
+          {
+            "title": "Diary evidence",
+            "page": "administrator-diary.html"
+          }
+        ]
+      },
+      {
+        "title": "Mapping rules",
+        "page": "administrator-rules.html",
+        "pages": [
+          {
+            "title": "Write a definition",
+            "page": "administrator-rule-write.html"
+          },
+          {
+            "title": "Built-in rules",
+            "page": "administrator-rule-builtin.html"
+          },
+          {
+            "title": "Suggested rules",
+            "page": "administrator-rule-suggestions.html"
+          },
+          {
+            "title": "Rule insights and pausing",
+            "page": "administrator-rule-insights.html"
+          },
+          {
+            "title": "Storage and YAML export",
+            "page": "administrator-rule-yaml.html"
+          },
+          {
+            "title": "Historical mapping",
+            "page": "administrator-rule-history.html"
+          }
+        ]
+      },
+      {
+        "title": "Keen Agent",
+        "page": "administrator-agents.html",
+        "pages": [
+          {
+            "title": "Set up agent access",
+            "page": "administrator-agent-access.html"
+          },
+          {
+            "title": "Install on a Linux server",
+            "page": "administrator-agent-linux.html"
+          },
+          {
+            "title": "Workstations",
+            "page": "administrator-agent-workstations.html"
+          },
+          {
+            "title": "Parsers and recognised events",
+            "page": "administrator-agent-parsers.html"
+          },
+          {
+            "title": "Evidence modes and paths",
+            "page": "administrator-agent-evidence-modes.html"
+          },
+          {
+            "title": "Signed evidence and its checks",
+            "page": "administrator-agent-signed-evidence.html"
+          },
+          {
+            "title": "Delivery and queues",
+            "page": "administrator-agent-delivery.html"
+          },
+          {
+            "title": "Evidence and mapping",
+            "page": "administrator-agent-mapping.html"
+          },
+          {
+            "title": "End-to-end encryption",
+            "page": "administrator-agent-encryption.html"
+          },
+          {
+            "title": "Post-quantum cryptography",
+            "page": "administrator-agent-post-quantum.html"
+          },
+          {
+            "title": "Security and privacy",
+            "page": "administrator-agent-security.html"
+          },
+          {
+            "title": "OTLP interoperability",
+            "page": "administrator-agent-otlp.html"
+          },
+          {
+            "title": "Health, checks and filtering",
+            "page": "administrator-agent-health.html"
+          },
+          {
+            "title": "Enrollment profiles for fleets",
+            "page": "administrator-agent-profiles.html"
+          },
+          {
+            "title": "Enrolment API for provisioning tools",
+            "page": "administrator-agent-enrol-api.html"
+          }
+        ]
+      },
+      {
+        "title": "Cloud vendor posture",
+        "page": "administrator-cloud-posture.html",
+        "pages": [
+          {
+            "title": "Where results appear",
+            "page": "administrator-cloud-posture-results.html"
+          },
+          {
+            "title": "Schedule and activity",
+            "page": "administrator-cloud-posture-schedule.html"
+          },
+          {
+            "title": "Evidence and mapping",
+            "page": "administrator-cloud-posture-evidence.html"
+          },
+          {
+            "title": "Record a risk",
+            "page": "administrator-cloud-posture-risks.html"
+          },
+          {
+            "title": "AWS",
+            "page": "administrator-aws.html"
+          },
+          {
+            "title": "Set up AWS",
+            "page": "administrator-aws-setup.html"
+          },
+          {
+            "title": "Microsoft Entra ID and Azure",
+            "page": "administrator-azure.html"
+          },
+          {
+            "title": "Set up Microsoft Entra ID and Azure",
+            "page": "administrator-azure-setup.html"
+          },
+          {
+            "title": "Google Cloud",
+            "page": "administrator-google-cloud.html"
+          },
+          {
+            "title": "Akamai Cloud (Linode)",
+            "page": "administrator-linode.html"
+          },
+          {
+            "title": "DigitalOcean",
+            "page": "administrator-digitalocean.html"
+          },
+          {
+            "title": "Scaleway",
+            "page": "administrator-scaleway.html"
+          },
+          {
+            "title": "Set up Scaleway",
+            "page": "administrator-scaleway-setup.html"
+          }
+        ]
+      },
+      {
+        "title": "Code and build sources",
+        "page": "administrator-git.html",
+        "pages": [
+          {
+            "title": "GitHub",
+            "page": "administrator-github.html"
+          },
+          {
+            "title": "Forgejo",
+            "page": "administrator-forgejo.html"
+          },
+          {
+            "title": "Gitea",
+            "page": "administrator-gitea.html"
+          },
+          {
+            "title": "GitLab",
+            "page": "administrator-gitlab.html"
+          },
+          {
+            "title": "Jenkins",
+            "page": "administrator-jenkins.html"
+          }
+        ]
+      },
+      {
+        "title": "Logs, feeds and mail",
+        "page": "administrator-log-sources.html",
+        "pages": [
+          {
+            "title": "Loki",
+            "page": "administrator-loki.html"
+          },
+          {
+            "title": "Elasticsearch",
+            "page": "administrator-elasticsearch.html"
+          },
+          {
+            "title": "Amazon CloudWatch Logs",
+            "page": "administrator-cloudwatch.html"
+          },
+          {
+            "title": "RSS and Atom feeds",
+            "page": "administrator-rss.html"
+          },
+          {
+            "title": "IMAP mail",
+            "page": "administrator-imap.html"
+          },
+          {
+            "title": "IMAP polling and limits",
+            "page": "administrator-imap-polling.html"
+          }
+        ]
+      },
+      {
+        "title": "Work tracking and suppliers",
+        "page": "administrator-work-sources.html",
+        "pages": [
+          {
+            "title": "Redmine",
+            "page": "administrator-redmine.html"
+          },
+          {
+            "title": "Redmine evidence and scans",
+            "page": "administrator-redmine-mapping.html"
+          },
+          {
+            "title": "Taiga",
+            "page": "administrator-taiga.html"
+          },
+          {
+            "title": "BookStack",
+            "page": "administrator-bookstack.html"
+          },
+          {
+            "title": "Risk Ledger",
+            "page": "administrator-riskledger.html"
+          },
+          {
+            "title": "Risk Ledger records and mapping",
+            "page": "administrator-riskledger-records.html"
+          }
+        ]
+      },
+      {
+        "title": "Identity, device and network services",
+        "page": "administrator-service-sources.html",
+        "pages": [
+          {
+            "title": "Google Workspace",
+            "page": "administrator-google-workspace.html"
+          },
+          {
+            "title": "1Password",
+            "page": "administrator-1password.html"
+          },
+          {
+            "title": "1Password evidence",
+            "page": "administrator-1password-mapping.html"
+          },
+          {
+            "title": "Bitwarden",
+            "page": "administrator-bitwarden.html"
+          },
+          {
+            "title": "Bitwarden evidence",
+            "page": "administrator-bitwarden-mapping.html"
+          },
+          {
+            "title": "Mosyle",
+            "page": "administrator-mosyle.html"
+          },
+          {
+            "title": "Cloudflare",
+            "page": "administrator-cloudflare.html"
+          },
+          {
+            "title": "Cloudflare evidence",
+            "page": "administrator-cloudflare-mapping.html"
+          }
+        ]
+      },
+      {
+        "title": "Retention and the audit trail",
+        "page": "administrator-retention.html",
+        "pages": [
+          {
+            "title": "Evidence storage and integrity",
+            "page": "administrator-evidence-storage.html"
+          },
+          {
+            "title": "Evidence retention",
+            "page": "administrator-retention-policy.html"
+          },
+          {
+            "title": "Retention overrides",
+            "page": "administrator-retention-overrides.html"
+          },
+          {
+            "title": "Purge all collected evidence",
+            "page": "administrator-purge.html"
+          },
+          {
+            "title": "The audit trail",
+            "page": "administrator-audit-trail.html"
+          },
+          {
+            "title": "Request records",
+            "page": "administrator-audit-requests.html"
+          }
+        ]
+      },
+      {
+        "title": "Upgrades, backups and diagnosis",
+        "page": "administrator-maintenance.html",
+        "pages": [
+          {
+            "title": "Backups and restore",
+            "page": "administrator-backups.html"
+          },
+          {
+            "title": "Diagnose problems",
+            "page": "administrator-diagnose.html"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Developing Keen",
+    "page": "developer.html",
+    "chapters": [
+      {
+        "title": "Architecture, conventions and feature switches",
+        "page": "developer-architecture.html",
+        "pages": [
+          {
+            "title": "Follow a request",
+            "page": "developer-architecture-request.html"
+          },
+          {
+            "title": "Develop and test a change",
+            "page": "developer-architecture-change.html"
+          },
+          {
+            "title": "Feature availability",
+            "page": "developer-architecture-features.html"
+          }
+        ]
+      },
+      {
+        "title": "Identity, MFA and security notifications",
+        "page": "developer-security.html",
+        "pages": [
+          {
+            "title": "OIDC, hosting and CSRF",
+            "page": "developer-security-oidc.html"
+          },
+          {
+            "title": "Local MFA and security email",
+            "page": "developer-security-mfa.html"
+          }
+        ]
+      },
+      {
+        "title": "Frameworks, rules and field conditions",
+        "page": "developer-frameworks-rules.html",
+        "pages": [
+          {
+            "title": "Evidence definitions",
+            "page": "developer-frameworks-definitions.html"
+          },
+          {
+            "title": "Rule matching and field conditions",
+            "page": "developer-frameworks-matching.html"
+          }
+        ]
+      },
+      {
+        "title": "Ingestion, evidence and artefacts",
+        "page": "developer-ingestion.html",
+        "pages": [
+          {
+            "title": "Historical mapping and artefacts",
+            "page": "developer-ingestion-history.html"
+          },
+          {
+            "title": "The ingester contract",
+            "page": "developer-ingestion-contract.html"
+          },
+          {
+            "title": "Add an integration",
+            "page": "developer-ingestion-adding.html"
+          }
+        ]
+      },
+      {
+        "title": "Agent and OTLP protocol",
+        "page": "developer-otlp.html",
+        "pages": [
+          {
+            "title": "The receiver",
+            "page": "developer-otlp-receiver.html"
+          },
+          {
+            "title": "Published catalogues",
+            "page": "developer-otlp-catalogues.html"
+          },
+          {
+            "title": "Test ingestion",
+            "page": "developer-otlp-tests.html"
+          }
+        ]
+      },
+      {
+        "title": "Risk and ISMS data models",
+        "page": "developer-isms.html",
+        "pages": [
+          {
+            "title": "Documents, people and assets",
+            "page": "developer-isms-documents.html"
+          },
+          {
+            "title": "SWOT",
+            "page": "developer-isms-swot.html"
+          },
+          {
+            "title": "Quizzes",
+            "page": "developer-isms-quizzes.html"
+          },
+          {
+            "title": "Schedules and reminders",
+            "page": "developer-isms-schedules.html"
+          }
+        ]
+      }
+    ]
+  }
+]

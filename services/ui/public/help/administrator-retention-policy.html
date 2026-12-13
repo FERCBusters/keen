@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Evidence retention - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<div class="chapter-pages">
+<a href="administrator-evidence-storage.html">Evidence storage and integrity</a>
+<a aria-current="page" href="administrator-retention-policy.html">Evidence retention</a>
+<a href="administrator-retention-overrides.html">Retention overrides</a>
+<a href="administrator-purge.html">Purge all collected evidence</a>
+<a href="administrator-audit-trail.html">The audit trail</a>
+<a href="administrator-audit-requests.html">Request records</a>
+</div>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#evidence-retention">How age is measured</a>
+<a href="#retention-anomalies">Keep four weeks for anomaly detection</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Evidence retention</h1>
+<p class="edition">Chapter 13 of 14 · page 3 of 7</p>
+<!-- content -->
+<p>Administrators open <a href="/admin.html#retention">Evidence retention</a> to choose one of:</p>
+<ul>
+<li>a maximum event age, in days</li>
+<li>keeping the newest N unsampled events</li>
+<li>keeping everything</li>
+</ul>
+<p>Settings cover all frameworks and sources. Automatic deletion starts off.</p>
+<p>A count-based policy keeps audit-protected events on top of its allowance.</p>
+<figure><a href="images/evidence-retention.jpg"><img alt="Evidence retention: the global policy, source-type and rule overrides, Preview changes, and the separate purge control." loading="lazy" src="images/evidence-retention.jpg"/></a><figcaption>Evidence retention: the global policy, source-type and rule overrides, Preview changes, and the separate purge control.</figcaption></figure>
+<h2 id="evidence-retention">How age is measured</h2>
+<p>Retention counts age from when the evidence happened. If its source dates it later than when Keen collected it, age counts from collection instead. Evidence dated in the future therefore neither stays among the newest events nor outlasts an age limit.</p>
+<p>Age is compared in UTC.</p>
+<div class="callout callout-caution"><p><strong>Historical items can be deleted as soon as they arrive.</strong> Long RSS feeds, mail backlogs, log archives and paged issue lists record publication or event times in the past. The next retention pass can delete freshly collected historical items.</p><p>If a source must keep its historical items, give it a source-type override before you turn on age-based deletion. Use Keep everything, or a longer maximum age.</p></div>
+<h2 id="retention-anomalies">Keep four weeks for anomaly detection</h2>
+<p>Source insights and anomaly detection compare each source with the same hours of earlier weeks. They need three such weeks before a spike or a quiet source opens an anomaly.</p>
+<p>A short maximum age, or a count limit on a busy source, can leave a source with less than four weeks of evidence. Its silences are still judged by their gaps, and it still raises collection-failing anomalies. It raises no spike or quiet anomalies.</p>
+<p>While anomaly detection is on, the Retention page warns when a policy or override could keep less.</p>
+<details class="more"><summary>Going deeper: retention and anomalies</summary>
+<p>A source's history starts at its oldest event that retention may delete. Events retention keeps, such as audit samples and an incident's events, therefore never make deleted weeks look silent.</p>
+<p>Open and dismissed anomalies are removed once their events have been deleted. An anomaly made into a story or an incident stays, and says when its events are no longer held.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-evidence-storage.html" rel="prev">← Previous: Evidence storage and integrity</a><a href="administrator-retention-overrides.html" rel="next">Next: Retention overrides →</a></nav>
+</main>
+</div>
+</body>
+</html>

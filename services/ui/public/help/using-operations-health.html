@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Workers and delivery - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<div class="chapter-pages">
+<a href="using-operations-map.html">The Map</a>
+<a href="using-operations-settings.html">Search and preferences</a>
+<a href="using-operations-changes.html">Changes and common problems</a>
+<a aria-current="page" href="using-operations-health.html">Workers and delivery</a>
+<a href="using-operations-recovery.html">Back up and restore</a>
+<a href="using-operations-diagnose.html">Diagnose a failure</a>
+<a href="using-operations-notifications.html">Notifications and sign-in</a>
+</div>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#daily-operations">Collection health, notifications and recovery</a>
+<a href="#scheduler-health">Check workers, schedules and metric delivery</a>
+<a href="#metric-delivery">Metric delivery</a>
+<a href="#outbound-delivery">Mail, invitations and webhooks</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Workers and delivery</h1>
+<p class="edition">Chapter 16 of 18 · page 5 of 8</p>
+<!-- content -->
+<h2 id="daily-operations">Collection health, notifications and recovery</h2>
+<p class="lead">The rest of this chapter is for the people who run Keen.</p>
+<p>It explains what to look at when scheduled work does not appear, how to back up and restore, how to diagnose from the failed boundary, and how notifications and sign-in are chosen. Administering Keen has the detailed settings.</p>
+<h2 id="scheduler-health">Check workers, schedules and metric delivery</h2>
+<p>Celery beat enqueues scheduled work, and the workers execute it.</p>
+<p>When a collection, an audit occurrence or a historical mapping job is missing, look at both sides:</p>
+<ul>
+<li>Is beat running (one instance only)?</li>
+<li>Is a worker consuming its queue?</li>
+</ul>
+<p>Audit creation also waits for the configured look-ahead window. A template can exist before its first audit does.</p>
+<h2 id="metric-delivery">Metric delivery</h2>
+<p>For effectiveness metrics, send one authenticated payload. Confirm it appears under the intended measure, with the right key, value, unit, period and source.</p>
+<p>When a trend looks odd, distinguish repeated delivery, missing observations, and automatically recorded zeros.</p>
+<h2 id="outbound-delivery">Mail, invitations and webhooks</h2>
+<p>Mail, calendar invitations and comment webhooks each need their own outbound configuration.</p>
+<p>Diagnose delivery failures without repeatedly notifying recipients. Keep the application record and the upstream acknowledgement as separate evidence.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-operations-changes.html" rel="prev">← Previous: Changes and common problems</a><a href="using-operations-recovery.html" rel="next">Next: Back up and restore →</a></nav>
+</main>
+</div>
+</body>
+</html>

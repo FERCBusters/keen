@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Signed evidence and its checks - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a href="using.html">Using Keen</a>
+<a aria-current="true" href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="administrator-deployment.html">1. Install and configure Keen</a>
+<a href="administrator-identity.html">2. Accounts, sign-in and permissions</a>
+<a href="administrator-ai.html">3. AI apps and Keen chat</a>
+<a href="administrator-frameworks.html">4. Frameworks and the risk library</a>
+<a href="administrator-sources.html">5. Sources and collection</a>
+<a href="administrator-rules.html">6. Mapping rules</a>
+<a href="administrator-agents.html">7. Keen Agent</a>
+<div class="chapter-pages">
+<a href="administrator-agent-access.html">Set up agent access</a>
+<a href="administrator-agent-linux.html">Install on a Linux server</a>
+<a href="administrator-agent-workstations.html">Workstations</a>
+<a href="administrator-agent-parsers.html">Parsers and recognised events</a>
+<a href="administrator-agent-evidence-modes.html">Evidence modes and paths</a>
+<a aria-current="page" href="administrator-agent-signed-evidence.html">Signed evidence and its checks</a>
+<a href="administrator-agent-delivery.html">Delivery and queues</a>
+<a href="administrator-agent-mapping.html">Evidence and mapping</a>
+<a href="administrator-agent-encryption.html">End-to-end encryption</a>
+<a href="administrator-agent-post-quantum.html">Post-quantum cryptography</a>
+<a href="administrator-agent-security.html">Security and privacy</a>
+<a href="administrator-agent-otlp.html">OTLP interoperability</a>
+<a href="administrator-agent-health.html">Health, checks and filtering</a>
+<a href="administrator-agent-profiles.html">Enrollment profiles for fleets</a>
+<a href="administrator-agent-enrol-api.html">Enrolment API for provisioning tools</a>
+</div>
+<a href="administrator-cloud-posture.html">8. Cloud vendor posture</a>
+<a href="administrator-git.html">9. Code and build sources</a>
+<a href="administrator-log-sources.html">10. Logs, feeds and mail</a>
+<a href="administrator-work-sources.html">11. Work tracking and suppliers</a>
+<a href="administrator-service-sources.html">12. Identity, device and network services</a>
+<a href="administrator-retention.html">13. Retention and the audit trail</a>
+<a href="administrator-maintenance.html">14. Upgrades, backups and diagnosis</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#agent-signed-evidence">What Keen checks</a>
+<a href="#evidence-provenance">What the event page shows</a>
+<a href="#evidence-changes">When Keen changes an envelope</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Administering Keen</p>
+<h1>Signed evidence and its checks</h1>
+<p class="edition">Chapter 7 of 14 · page 7 of 16</p>
+<!-- content -->
+<p>Every envelope follows Keen's profile of the draft UEU specification, <code>0.1-keen</code>. It names:</p>
+<ul>
+<li>its event type, and the catalogue that defines it</li>
+<li>the agent and asset that produced it</li>
+<li>the outcome, and typed facts or attributes</li>
+<li>a pseudonymous subject, where the type allows one</li>
+<li>the privacy transformations applied at source</li>
+<li>its place in the agent's hash chain</li>
+</ul>
+<p>Its evidence hash is the SHA-256 of its RFC 8785 canonical JSON.</p>
+<h2 id="agent-signed-evidence">What Keen checks</h2>
+<p>The agent signs a manifest listing every envelope's evidence ID and hash in each batch. It encrypts the request to Keen, and signs it. The signature uses RFC 9421 HTTP Message Signatures, over the method, operation, encryption key, encrypted body digest and content type.</p>
+<p>Keen checks, in order:</p>
+<ol class="steps">
+<li>the request signature, its time (within five minutes), that it is used once, and that it was made for this endpoint. Then Keen opens the encrypted body.</li>
+<li>that each envelope is exactly its canonical form and follows the profile. For a catalogue Keen holds, it must use only that type's declared fields, with their declared types, and none of its prohibited fields.</li>
+<li>the batch manifest's signature, and that the manifest lists exactly the batch's envelopes.</li>
+<li>each envelope's place in the agent's chain.</li>
+</ol>
+<p>A failure in steps 1 to 3 rejects the whole request, so nothing from it is stored.</p>
+<h2 id="evidence-provenance">What the event page shows</h2>
+<p>The event page shows each check's outcome under <strong>Evidence provenance</strong>:</p>
+<table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>Signature verified</td><td>The batch was signed with a key Keen holds for its producer.</td></tr>
+<tr><td>Unsigned</td><td>The producer sent no batch signature. The content is as received.</td></tr>
+<tr><td>Signed by an unknown key</td><td>The batch is signed with a key Keen does not hold, so the signature could not be checked.</td></tr>
+<tr><td>Continuous, stream started, gap, restarted, chain broken, out of order</td><td>How the envelope follows the previous one Keen received from the agent. A gap means envelopes in between did not arrive. The agent sends an <code>evidence.records.discarded</code> envelope when it discards queued evidence, which accounts for the gap.</td></tr>
+<tr><td>Catalogue checked, or catalogue not held</td><td>Whether Keen checked the typed fields against the named catalogue, or only the envelope's structure.</td></tr>
+<tr><td>Stored as signed, or changes by Keen</td><td>Whether Keen's redaction changed anything before storage, with each changed path and the reason.</td></tr>
+</tbody></table>
+<p>The page also shows the evidence ID, hash, sequence and signing key. Reviewers read the results there. Keen does not package evidence for offline verification.</p>
+<h2 id="evidence-changes">When Keen changes an envelope</h2>
+<p>Booleans, integers and timestamps cannot hold a secret. Keen therefore keeps typed measurements such as <code>password_required: true</code> whatever their names, and redacts text with its usual rules.</p>
+<p>The asset type an envelope declares is stored as the type Keen enrolled the identity as. Mapping rules for workstation controls therefore read evidence only from identities enrolled as workstations. An agent reassigned to another type declares its earlier type until it renews its key.</p>
+<p>When Keen changes an envelope, the stored copy no longer hashes to the evidence hash. Its custody record keeps the original hash, and lists the change. With no changes, the stored artifact is the exact signed bytes.</p>
+<details class="more"><summary>Going deeper: catalogues</summary>
+<p>An event catalogue is the implementor's vocabulary, much as OpenID Connect leaves claim names to implementations.</p>
+<p>Keen ships its own catalogue, <code>keen@2026.10</code>. It accepts envelopes naming another catalogue, with structural checks only.</p>
+<p>Operators can install further catalogues as JSON files in <code>KEEN_UEU_CATALOGUE_DIR</code> (default <code>/app/config/ueu/catalogues</code>). Keen loads them at start-up. It refuses duplicates, and catalogues that declare personal data or authentication secrets as sendable fields.</p>
+<p>Any signed-in account can list and download the catalogues Keen holds. See <a href="developer-otlp-catalogues.html#ueu-catalogues">published catalogues</a>.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="administrator-agent-evidence-modes.html" rel="prev">← Previous: Evidence modes and paths</a><a href="administrator-agent-delivery.html" rel="next">Next: Delivery and queues →</a></nav>
+</main>
+</div>
+</body>
+</html>

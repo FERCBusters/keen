@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Check and publish - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<div class="chapter-pages">
+<a href="using-mapping-values.html">What each source records</a>
+<a href="using-mapping-editor.html">The mapping editor</a>
+<a aria-current="page" href="using-mapping-publish.html">Check and publish</a>
+<a href="using-mapping-history.html">Map evidence already collected</a>
+<a href="using-mapping-from-event.html">Create a mapping from an event</a>
+</div>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#mapping-preview-results">Step 3: Check and publish</a>
+<a href="#definitions-before-events-arrive">Mappings before events arrive</a>
+<a href="#collection-settings-and-credentials">Collection settings and credentials</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Check and publish</h1>
+<p class="edition">Chapter 4 of 18 · page 4 of 6</p>
+<!-- content -->
+<h2 id="mapping-preview-results">Step 3: Check and publish</h2>
+<figure><a href="images/definition-preview.jpg"><img alt="Step 3, Check and publish: the summary of the mapping, then Preview matches shows which recent events match and explains, for each non-match, which condition failed." loading="lazy" src="images/definition-preview.jpg"/></a><figcaption>Step 3, Check and publish: the summary of the mapping, then Preview matches shows which recent events match. For each non-match it explains which condition failed.</figcaption></figure>
+<ol class="steps">
+<li>Check the <strong>Summary</strong>. Each line has a <strong>Change</strong> link back to its step.</li>
+<li>Choose <strong>Preview matches</strong>. Green <strong>Matches</strong> entries show the event and its proposed framework targets. Amber <strong>Does not match</strong> entries explain why an event was excluded. Labels accompany the colours.</li>
+<li>Test a positive sample, and an event that should not qualify. Make sure another collection item, a failed outcome or an unrelated environment cannot match by accident. If one does, go back and adjust the conditions.</li>
+<li>Under <strong>Advanced rule settings</strong>, review the confidence, whether the rule is enabled, and whether to apply it to previously collected evidence. Then choose <strong>Save rule</strong>. A background job runs separately from the save itself.</li>
+</ol>
+<p>Confidence is your own mapping confidence, between 0 and 1. Compliance is assessed through evidence and review.</p>
+<p>While a source type is paused in the source catalogue, its existing evidence stays available for review and mapping.</p>
+<div class="callout callout-tip"><p><strong>Example.</strong> Say the inspected event has system “production-api”, action “deployment” and outcome “success”. Those three conditions restrict the mapping to successful deployments of that system.</p><p>A failed deployment deserves its own mapping, or an incident investigation. Sharing the success mapping, just because both events came from Jenkins, would blur the evidence.</p></div>
+<h2 id="definitions-before-events-arrive">Mappings before events arrive</h2>
+<p>When there is no sample to preview, tick <strong>Predefine this rule before evidence is available</strong> under <strong>Advanced rule settings</strong>.</p>
+<p>As soon as collection runs, preview the mapping against the first real events. Correct any assumption about field values or collection identity.</p>
+<h2 id="collection-settings-and-credentials">Collection settings and credentials</h2>
+<p>Some sources shape what a rule sees:</p>
+<ul>
+<li><strong>Jenkins:</strong> a job's kind becomes the event action, and its label the event system.</li>
+<li><strong>Loki:</strong> configure the query and its normalised event fields.</li>
+<li><strong>BookStack:</strong> select a book, then a page, grouped by chapter. Use the picker's page-loading buttons when needed. The picker uses the server's configured credentials.</li>
+</ul>
+<p><strong>Additional input settings (advanced)</strong> takes connector-specific JSON options. <strong>Shared adapter settings</strong> holds advanced options common to an adapter.</p>
+<p>Neither is a place for secrets. Connection credentials and adapter enablement are server settings for the hosting operator.</p>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-mapping-editor.html" rel="prev">← Previous: The mapping editor</a><a href="using-mapping-history.html" rel="next">Next: Map evidence already collected →</a></nav>
+</main>
+</div>
+</body>
+</html>
