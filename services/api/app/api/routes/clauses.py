@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import Depends
 from mosp.api.routing import Router
+from mosp.security.auth import require_authenticated
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -26,10 +27,11 @@ def clause_changelog(
     clause_id: str,
     limit: int = 50,
     offset: int = 0,
+    user=Depends(require_authenticated),
     db: Session = Depends(get_db),
 ):
     return service.clause_changelog(
-        clause_id=clause_id, limit=limit, offset=offset, db=db
+        clause_id=clause_id, limit=limit, offset=offset, user=user, db=db
     )
 
 

@@ -8,8 +8,8 @@ than the records' own pages would.
 
 The overview leaves out events, which number in the tens of thousands, and the
 controls and clauses nothing refers to. Evidence sources join it on request,
-weighted by the events they supply to each control, and a record's neighbours
-can be read one record at a time.
+weighted by the events they supply to each control, and with the anomalies
+whose sources changed; a record's neighbours can be read one record at a time.
 """
 
 from __future__ import annotations
@@ -25,8 +25,11 @@ from mosp.services.features import state as feature_state
 from sqlalchemy import ColumnElement, exists, false, func, or_, select, true
 from sqlalchemy.orm import QueryableAttribute, Session
 
+from app.core.source_meta import get_source_meta
 from app.db.models import (
     AffectedLink,
+    Anomaly,
+    AnomalyMember,
     Audit,
     AuditAttendee,
     AuditFinding,
@@ -63,6 +66,8 @@ from app.db.models import (
     PestleClauseRelevance,
     PestleControlRelevance,
     PestleItem,
+    Quiz,
+    QuizAudience,
     Risk,
     RiskAsset,
     RiskClauseLink,
@@ -74,12 +79,15 @@ from app.db.models import (
 )
 from app.security.permissions import can_read_events
 from app.services import incidents, record_types
+from app.services.anomalies import access as anomaly_access
+from app.services.anomalies import records as anomaly_records
 from app.services.audits.access import attends, can_read_audits
 from app.services.event_filters import EventFilters
 from app.services.frameworks import framework_parameter
 from app.services.graph import graph_control_source
 from app.services.isms.access import can_read_isms, meeting_ids_for
 from app.services.pestle import can_read_pestle, rated_links
+from app.services.quizzes.access import can_manage_quizzes, can_read_quizzes
 from app.services.risks import can_read_risks
 from app.services.stories import can_read_stories
 
@@ -125,6 +133,8 @@ _RECORDS = frozenset(
         "story",
         "incident",
         "audit",
+        "anomaly",
+        "quiz",
     }
 )
 KINDS = (
@@ -183,6 +193,8 @@ class _Graph:
             # The people named on an incident read it.
             "incident": True,
             "audit": True,  # An attendee reads the audits they attend.
+            "anomaly": anomaly_access.can_read(db, self.user),
+            "quiz": can_read_quizzes(db, self.user),
             "source": can_read_events(db, self.user),
         }
         self.kinds = [
@@ -193,6 +205,13 @@ class _Graph:
         ]
         self.allowed = {kind.key for kind in self.kinds}
         self.reads_isms = isms
+        # Who a quiz is assigned to is named only to quiz managers; quiz.read
+        # sees how many.
+        self.reads_audience = "quiz" in self.allowed and can_manage_quizzes(
+            db, self.user
+        )
+        # The anomalies on the Map, named again once their sources are read.
+        self.anomalies: dict[uuid.UUID, Any] = {}
 
     # --- Records ---------------------------------------------------------------
 
@@ -269,7 +288,7 @@ class _Graph:
         return conditions
 
     def _incidents_read(
-        self, incident_id: QueryableAttribute[uuid.UUID] = Incident.id
+        self, incident_id: QueryableAttribute[uuid.UUID | None] = Incident.id
     ) -> ColumnElement[bool]:
         """The condition for the incidents the reader sees, as their own
         pages decide it, on the column naming the incident."""
@@ -384,6 +403,30 @@ class _Graph:
         )
         for row in self._rows("audit", audits):
             self.node("audit", row.id, row.title, row.audit_type)
+        for row in self._rows(
+            "anomaly",
+            db.query(Anomaly.id, Anomaly.direction, Anomaly.status, Anomaly.started_at),
+        ):
+            self.anomalies[row.id] = row
+            self._anomaly(row, [])
+        for row in self._rows(
+            "quiz",
+            db.query(Quiz.id, _head(Quiz.title), Quiz.status).filter(
+                Quiz.framework_slug == fw
+            ),
+        ):
+            self.node("quiz", row.id, row.title, row.status)
+
+    def _anomaly(self, row: Any, members: list[AnomalyMember]) -> None:
+        """An anomaly's node, named as its own page names it: by its direction
+        and, once ``load_links`` has read them, the sources that changed."""
+        self.node(
+            "anomaly",
+            row.id,
+            anomaly_records.title(row, members),
+            f"{anomaly_records.STATUS_LABELS[row.status]}"
+            f" · started {row.started_at:%Y-%m-%d %H:%M} UTC",
+        )
 
     # --- Relationships ---------------------------------------------------------
 
@@ -599,7 +642,46 @@ class _Graph:
                 ("person", "person_id"),
                 "attends",
             ),
+            (
+                db.query(Quiz.id, Quiz.measure_id).filter(Quiz.framework_slug == fw),
+                ("quiz", "id"),
+                ("effectiveness_measure", "measure_id"),
+                "results",
+            ),
+            (
+                db.query(Anomaly.id, Anomaly.story_id).filter(
+                    Anomaly.story_id.is_not(None)
+                ),
+                ("anomaly", "id"),
+                ("story", "story_id"),
+                "promoted",
+            ),
+            (
+                db.query(Anomaly.id, Anomaly.incident_id).filter(
+                    Anomaly.incident_id.is_not(None),
+                    self._incidents_read(Anomaly.incident_id),
+                ),
+                ("anomaly", "id"),
+                ("incident", "incident_id"),
+                "promoted",
+            ),
         ]
+        if self.reads_audience:
+            quizzes = select(Quiz.id).where(Quiz.framework_slug == fw)
+            plain += [
+                (
+                    db.query(QuizAudience.quiz_id, member.label("member_id")).filter(
+                        QuizAudience.quiz_id.in_(quizzes), member.is_not(None)
+                    ),
+                    ("quiz", "quiz_id"),
+                    (kind, "member_id"),
+                    "assigned",
+                )
+                for kind, member in (
+                    ("person", QuizAudience.person_id),
+                    ("org_node", QuizAudience.org_node_id),
+                )
+            ]
         for rows, a, b, relation in plain:
             self._relate(rows, a, b, relation)
         # Tables whose rows name the kind of record at one end.
@@ -657,6 +739,26 @@ class _Graph:
             "incident",
             b_kind_column="target_type",
         )
+        # The sources whose change each anomaly on the Map records. They name
+        # the anomaly, and a source the reader sees joins the Map with it,
+        # named as on its own page.
+        if self.anomalies:
+            members: dict[uuid.UUID, list[AnomalyMember]] = {
+                key: [] for key in self.anomalies
+            }
+            for member in self._link_rows(anomaly_records.members_query(db, members)):
+                members[member.anomaly_id].append(member)
+                if "source" in self.allowed:
+                    if f"source:{member.source}" not in self.nodes:
+                        label = get_source_meta(member.source).label
+                        self.node("source", member.source, label)
+                    self.link(
+                        ("anomaly", member.anomaly_id),
+                        ("source", member.source),
+                        "changed",
+                    )
+            for key, row in self.anomalies.items():
+                self._anomaly(row, members[key])
         # Last, the tables read whole before their rows are sorted into links,
         # so they cannot leave the ones above short.
         items = select(PestleItem.id).where(PestleItem.framework_slug == fw)
@@ -692,8 +794,11 @@ class _Graph:
                 for target in ("person", "vendor", "asset"):
                     self._relate(affected, owner, (target, f"{target}_id"), "affects")
 
-    def load_evidence(self, *, control: str | None = None, source: str | None = None):
-        """Add the sources that supply evidence, weighted by their events.
+    def load_evidence(
+        self, *, control: str | None = None, sources: tuple[str, ...] = ()
+    ):
+        """Add the sources that supply evidence, weighted by their events:
+        every source, or the ``sources`` named.
 
         The events are counted as the Visualisations page counts them, with the
         reader's own visibility; a count that cannot be made is noted.
@@ -703,7 +808,7 @@ class _Graph:
         scope = EventFilters(
             framework=self.framework,
             controls=(control,) if control else (),
-            sources=(source,) if source else (),
+            sources=sources,
         )
         try:
             data = graph_control_source(
@@ -842,11 +947,22 @@ def neighbours(*, context: ChangeContext, framework, node: str, db: Session):
         raise DomainError(404, "Record not available")
     graph.load_links()
     if kind == "source":
-        graph.load_evidence(source=record_id)
+        graph.load_evidence(sources=(record_id,))
+        # A source is there when it supplies evidence or an anomaly names it.
         if node not in graph.nodes:
             raise DomainError(404, "Record not available")
     elif kind == "control":
         graph.load_evidence(control=record_id)
+    elif kind == "anomaly":
+        # The sources that changed, with the evidence each supplies, as their
+        # own neighbours show it. Naming no source would ask for every source.
+        changed = sorted(
+            link["target"].removeprefix("source:")
+            for link in graph.links.values()
+            if link["source"] == node and link["relation"] == "changed"
+        )
+        if changed:
+            graph.load_evidence(sources=tuple(changed))
     keep = {node}
     for link in graph.links.values():
         if node in (link["source"], link["target"]):

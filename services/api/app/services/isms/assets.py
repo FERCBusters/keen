@@ -39,6 +39,7 @@ from app.db.models import (
     User,
 )
 from app.services import inbox, outside_links, record_files
+from app.services.disclosure import EVERYTHING, Reader, shown
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 from app.services.schedules import today_for_schedule
@@ -66,6 +67,7 @@ from .schemas import (
     AssetSubcategoryPayload,
 )
 from .serializers import (
+    ASSET_PLAN,
     _asset_categories_out,
     _asset_history,
     _asset_out,
@@ -307,16 +309,18 @@ def _after_change(db: Session, row: RiskAsset, user: User) -> None:
         licenses.review(db, row.license_entity, actor=user, today=today_for_schedule())
 
 
-def asset_detail(db: Session, row: RiskAsset, framework: str) -> dict[str, Any]:
+def asset_detail(
+    db: Session, row: RiskAsset, framework: str, *, reader: Reader
+) -> dict[str, Any]:
     """An asset as its own page shows it: with the people it is assigned to,
     its outside links and its files."""
-    out = _asset_out(db, row, framework)
+    out = _asset_out(db, row, framework, reader=EVERYTHING)
     out["assignments"] = asset_assignments(db, row.id)
     out["links"] = outside_links.described(
         db, IsmsAssetUrl, "asset_id", row.id, limit=MAX_ASSET_URLS
     )
     out["attachments"] = record_files.described(db, FILES, row.id)
-    return out
+    return shown(ASSET_PLAN, out, reader)
 
 
 def create_asset(
@@ -373,7 +377,7 @@ def create_asset(
     _after_change(db, row, user)
     db.commit()
     db.refresh(row)
-    return asset_detail(db, row, fw)
+    return asset_detail(db, row, fw, reader=Reader(db, user))
 
 
 def list_assets(
@@ -440,8 +444,12 @@ def list_assets(
         qry.order_by(func.lower(RiskAsset.name).asc()).offset(offset).limit(limit).all()
     )
     assigned = assigned_units(db, [r.id for r in rows])
+    reader = Reader(db, user)
     return _list_response(
-        [_asset_out(db, r, fw, assigned=assigned.get(r.id, 0)) for r in rows],
+        [
+            _asset_out(db, r, fw, reader=reader, assigned=assigned.get(r.id, 0))
+            for r in rows
+        ],
         total,
         limit,
         offset,
@@ -450,7 +458,12 @@ def list_assets(
 
 
 def get_asset(*, asset_id: str, framework: str, user: User, db: Session):
-    return asset_detail(db, asset_or_404(db, asset_id), framework_parameter(framework))
+    return asset_detail(
+        db,
+        asset_or_404(db, asset_id),
+        framework_parameter(framework),
+        reader=Reader(db, user),
+    )
 
 
 def update_asset(
@@ -526,7 +539,7 @@ def update_asset(
     _after_change(db, row, user)
     db.commit()
     db.refresh(row)
-    return asset_detail(db, row, fw)
+    return asset_detail(db, row, fw, reader=Reader(db, user))
 
 
 def delete_asset(
@@ -592,7 +605,7 @@ def assign(
     record_change(db, "asset", row.id, "updated", before, after, user, context)
     review(db, [row], actor=user)
     db.commit()
-    return asset_detail(db, row, fw)
+    return asset_detail(db, row, fw, reader=Reader(db, user))
 
 
 def unassign(
@@ -618,7 +631,7 @@ def unassign(
     record_change(db, "asset", row.id, "updated", before, after, user, context)
     review(db, [row], actor=user)
     db.commit()
-    return asset_detail(db, row, fw)
+    return asset_detail(db, row, fw, reader=Reader(db, user))
 
 
 # --- Files --------------------------------------------------------------------
@@ -660,7 +673,7 @@ def add_attachments(
         context,
     )
     db.commit()
-    return asset_detail(db, row, fw)
+    return asset_detail(db, row, fw, reader=Reader(db, user))
 
 
 def download_attachment(*, asset_id: str, attachment_id: str, user: User, db: Session):
@@ -694,4 +707,6 @@ def remove_attachment(
         context,
     )
     db.commit()
-    return asset_detail(db, asset, framework_parameter(framework))
+    return asset_detail(
+        db, asset, framework_parameter(framework), reader=Reader(db, user)
+    )

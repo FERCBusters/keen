@@ -45,6 +45,7 @@ from app.db.models import (
 )
 from app.services import record_types
 from app.services.control_refs import control_by_id_or_ref, control_reference
+from app.services.disclosure import Reader, plan, shown
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 from app.services.mailer import send_legal_assessment_reminder_email
@@ -528,6 +529,39 @@ def mapped_count(db: Session, framework: str) -> int:
     )
 
 
+# An item as its owner reads it on their own account page, with or without
+# ISMS read access: its own fields, without the records it relates to, its
+# controls or its assessments.
+OWNED_ITEM_PLAN = plan(
+    "legal register item its owner reads",
+    kind="legal_item",
+    own=(
+        "id",
+        "title",
+        "url",
+        "category_id",
+        "category",
+        "jurisdiction",
+        "authority",
+        "requirement",
+        "applicability",
+        "in_scope",
+        "owner_user_id",
+        "owner",
+        "compliance_status",
+        "compliance_status_label",
+        "last_assessed_date",
+        "next_assessment_date",
+        "assessment_due",
+        "version",
+        "created_at",
+        "updated_at",
+        "display",
+    ),
+    carries={},
+)
+
+
 def owned_items(db: Session, user: User) -> list[dict[str, Any]]:
     """The items ``user`` owns, those with an assessment due first and then by
     title, for the owner's own account page."""
@@ -541,11 +575,16 @@ def owned_items(db: Session, user: User) -> list[dict[str, Any]]:
         .limit(MAX_MAPPED)
         .all()
     )
+    reader = Reader(db, user)
     return [
-        {
-            **summary(row),
-            "compliance_status_label": STATUS_LABELS[row.compliance_status],
-        }
+        shown(
+            OWNED_ITEM_PLAN,
+            {
+                **summary(row),
+                "compliance_status_label": STATUS_LABELS[row.compliance_status],
+            },
+            reader,
+        )
         for row in rows
     ]
 

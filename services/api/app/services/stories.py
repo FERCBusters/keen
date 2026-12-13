@@ -62,6 +62,7 @@ from app.db.models import (
 )
 from app.security.diary_visibility import is_diary_event_visible
 from app.services import record_types
+from app.services.disclosure import Reader
 from app.services.entity_changelog import (
     list_entity_changelogs,
     record_change,
@@ -652,7 +653,12 @@ def changelog(*, story_id, limit, offset, user, db):
     require_read(db, user)
     row = _story_or_404(db, story_id)
     return list_entity_changelogs(
-        db, entity_type="story", entity_id=row.id, limit=limit, offset=offset
+        db,
+        reader=Reader(db, user),
+        entity_type="story",
+        entity_id=row.id,
+        limit=limit,
+        offset=offset,
     )
 
 

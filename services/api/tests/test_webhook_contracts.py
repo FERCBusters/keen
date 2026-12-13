@@ -14,7 +14,7 @@ def policy(monkeypatch):
     monkeypatch.setattr(
         webhooks,
         "load_webhook_policies",
-        lambda path: {
+        lambda path, db=None: {
             "providers": {
                 "monitor": {
                     "secret_header": "X-Monitor-Secret",
@@ -136,7 +136,7 @@ def test_a_failed_store_releases_the_replay_claim_even_without_valkey(monkeypatc
     redis = fakeredis.FakeRedis()
     monkeypatch.setattr(webhooks, "get_valkey", lambda: redis)
     monkeypatch.setattr(
-        webhooks, "load_webhook_policies", lambda path: {"providers": {}}
+        webhooks, "load_webhook_policies", lambda path, db=None: {"providers": {}}
     )
 
     def failing_store(db, **kwargs):
@@ -164,7 +164,7 @@ def test_stored_webhooks_summarise_hints_and_keep_raw_bodies(monkeypatch):
     monkeypatch.setattr(
         webhooks,
         "load_webhook_policies",
-        lambda path: {
+        lambda path, db=None: {
             "providers": {
                 "monitor": {
                     "secret_header": "X-Monitor-Secret",

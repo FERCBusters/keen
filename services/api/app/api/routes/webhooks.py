@@ -140,7 +140,7 @@ def _admit(provider: str, request: Request, db: Session, connection_id: str | No
         log.warning("Webhook connection %s has credentials Keen cannot read", key)
         _refuse_webhook(request)
     with connection_scope(resolved):
-        if not verify_secret(provider, dict(request.headers.items())):
+        if not verify_secret(provider, dict(request.headers.items()), db=db):
             _refuse_webhook(request)
         service.spend_address_allowance(
             get_valkey(), _generic_limit(provider), request_ip(request)

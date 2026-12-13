@@ -524,3 +524,26 @@ test("opening a record marks the person's notifications about it, and a failure 
   assert.equal(await u.api.markRecordNotificationsRead('audit', 'a1'), undefined);
   assert.equal(posted.length, 4);
 });
+
+test("a change's length reads to the minute below a day and to the hour above", () => {
+  const start = '2026-10-10T09:00:00';
+  const after = (seconds) =>
+    a.fmtLasted(
+      start,
+      new Date(Date.parse(`${start}Z`) + seconds * 1000).toISOString().slice(0, 19),
+    );
+  assert.deepEqual([59, 60, 3600, 3600 + 25 * 60, 86400, 2 * 86400 + 5 * 3600 + 59].map(after), [
+    'under a minute',
+    '1 min',
+    '1 h',
+    '1 h 25 min',
+    '1 d',
+    '2 d 5 h',
+  ]);
+  // Times the API sends with fractions of a second read the same.
+  assert.equal(a.fmtLasted('2026-10-10T09:00:00.250000', '2026-10-10T09:30:00.750000'), '30 min');
+  // A missing or unreadable time, or an end before the start, reads as unknown.
+  assert.equal(a.fmtLasted(start, null), '-');
+  assert.equal(a.fmtLasted('soon', start), '-');
+  assert.equal(a.fmtLasted(start, '2026-10-10T08:00:00'), '-');
+});

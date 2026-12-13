@@ -46,8 +46,10 @@ EVENT_TYPE_CHARS = 128
 _WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS = 900
 
 
-def load_webhook_policies(path: str) -> dict[str, Any]:
-    return load_document("webhooks", path)
+def load_webhook_policies(path: str, db: Session | None = None) -> dict[str, Any]:
+    """The webhook providers' policies, read with ``db`` when a request holds
+    one, so that admitting a delivery takes no second database connection."""
+    return load_document("webhooks", path, db=db)
 
 
 def _secret_matches(got, expected) -> bool:
@@ -62,7 +64,9 @@ def _secret_matches(got, expected) -> bool:
     )
 
 
-def verify_secret(provider: str, headers: dict[str, str]) -> bool:
+def verify_secret(
+    provider: str, headers: dict[str, str], db: Session | None = None
+) -> bool:
     connection = current_connection()
     if connection and connection.managed_by != "environment":
         if provider != connection.configuration.get("provider"):
@@ -74,7 +78,7 @@ def verify_secret(provider: str, headers: dict[str, str]) -> bool:
         got = {k.lower(): v for k, v in headers.items()}.get(header)
         return _secret_matches(got, expected)
     pol = (
-        load_webhook_policies(settings.webhooks_path)
+        load_webhook_policies(settings.webhooks_path, db=db)
         .get("providers", {})
         .get(provider, {})
     )
@@ -197,7 +201,7 @@ def _store_webhook_event(
         parsed = {"raw": body.decode("utf-8", errors="replace")}
 
     pol = (
-        load_webhook_policies(settings.webhooks_path)
+        load_webhook_policies(settings.webhooks_path, db=db)
         .get("providers", {})
         .get(provider, {})
     )

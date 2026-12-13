@@ -36,6 +36,7 @@ from app.services.control_refs import (
     control_reference,
     control_summary,
 )
+from app.services.disclosure import Reader, plan, shown
 from app.services.isms.access import can_read_isms
 from app.services.isms.legal_register import mapped_count as legal_mapped_count
 from app.services.isms.legal_register import mapped_items as legal_mapped_items
@@ -58,8 +59,27 @@ from app.services.risks import (
     risk_owner_out,
 )
 
+# A PESTLE(E) item as the Statement of Applicability lists it; who and what it
+# affects are ISMS register records.
+PESTLE_SUMMARY_PLAN = plan(
+    "PESTLE(E) item in the Statement of Applicability",
+    kind="pestle_item",
+    own=(
+        "id",
+        "framework",
+        "type",
+        "lens",
+        "item",
+        "overall_relevance",
+        "rationale",
+        "clauses",
+        "controls",
+    ),
+    carries={"affected": ("person", "vendor", "asset")},
+)
 
-def _pestle_summary(item: PestleItem, *, readable: bool) -> dict[str, Any]:
+
+def _pestle_summary(item: PestleItem, *, reader: Reader) -> dict[str, Any]:
     clause_links = sorted(
         rated_links(item.clause_links),
         key=lambda link: (
@@ -67,7 +87,7 @@ def _pestle_summary(item: PestleItem, *, readable: bool) -> dict[str, Any]:
             _ref_sort_key(link.clause.ref),
         ),
     )
-    return {
+    out = {
         "id": str(item.id),
         "framework": item.framework_slug,
         "type": item.type,
@@ -92,8 +112,9 @@ def _pestle_summary(item: PestleItem, *, readable: bool) -> dict[str, Any]:
                 key=lambda link: (link.control.type, _ref_sort_key(link.control.ref)),
             )
         ],
-        "affected": affected_list(list(item.affected_links), readable=readable),
+        "affected": affected_list(list(item.affected_links), reader=reader),
     }
+    return shown(PESTLE_SUMMARY_PLAN, out, reader)
 
 
 def _risk_summary(db: Session, risk: Risk, framework: str) -> dict[str, Any]:
@@ -169,6 +190,7 @@ def statement_of_applicability(
     can_view_risks = can_read_risks(db, user)
     can_view_pestle = can_read_pestle(db, user)
     can_view_isms = can_read_isms(db, user)
+    reader = Reader(db, user)
     risk_rows: list[dict[str, Any]] = []
     if can_view_risks:
         risks = (
@@ -201,9 +223,7 @@ def statement_of_applicability(
             )
             .all()
         )
-        pestle_rows = [
-            _pestle_summary(item, readable=can_view_isms) for item in pestle_items
-        ]
+        pestle_rows = [_pestle_summary(item, reader=reader) for item in pestle_items]
 
     can_view_swot = can_view_isms and state(db).enabled("swot")
     swot_rows = []
@@ -256,14 +276,14 @@ def statement_of_applicability(
             .all()
         ]
         isms_org_nodes = [
-            _entity_out(db, "org_node", row, fw)
+            _entity_out(db, "org_node", row, fw, reader=reader)
             for row in db.query(IsmsOrgNode)
             .order_by(IsmsOrgNode.sort_order.asc(), IsmsOrgNode.name.asc())
             .limit(1000)
             .all()
         ]
         isms_assets = [
-            _asset_out(db, row, fw)
+            _asset_out(db, row, fw, reader=reader)
             for row in db.query(RiskAsset)
             .order_by(RiskAsset.name.asc())
             .limit(1000)
@@ -278,7 +298,7 @@ def statement_of_applicability(
             .all()
         ]
         isms_meetings = [
-            _meeting_out(db, row, fw)
+            _meeting_out(db, row, fw, reader=reader)
             for row in db.query(IsmsMeeting)
             .order_by(IsmsMeeting.date.desc(), IsmsMeeting.start_time.desc())
             .limit(500)

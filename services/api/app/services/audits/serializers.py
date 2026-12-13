@@ -26,6 +26,7 @@ from app.db.models import (
 )
 from app.services.audits.references import clause_out, control_out, document_out
 from app.services.audits.samples import audit_sample_entity_reference
+from app.services.disclosure import Reader, plan, shown
 
 
 def scope_response(
@@ -213,13 +214,34 @@ def evidence_dict(
     }
 
 
-def attendee_dict(x: AuditAttendee) -> dict[str, Any]:
+# An attendee as an audit's answer names them. Who attended is part of the
+# audit, so its readers see each attendee's name; an address, and the account
+# a People record attends through, are shown to readers of the People
+# register, among them everyone who edits audits.
+ATTENDEE_PLAN = plan(
+    "audit attendee",
+    kind="audit",
+    own=(
+        "id",
+        "audit_id",
+        "user_id",
+        "person_id",
+        "username",
+        "name",
+        "role",
+        "created_at",
+    ),
+    carries={"email": ("person",), "person_username": ("person",)},
+)
+
+
+def attendee_dict(x: AuditAttendee, *, reader: Reader) -> dict[str, Any]:
     u = getattr(x, "user", None)
     person = getattr(x, "person", None)
     # A People record attends through the account linked to it, so the
     # people who edit the audit see which account that is.
     linked = getattr(person, "user", None) if person is not None else None
-    return {
+    out = {
         "id": str(x.id),
         "audit_id": str(x.audit_id),
         "user_id": str(x.user_id) if x.user_id else None,
@@ -231,6 +253,7 @@ def attendee_dict(x: AuditAttendee) -> dict[str, Any]:
         "role": x.role,
         "created_at": iso_or_none(x.created_at),
     }
+    return shown(ATTENDEE_PLAN, out, reader)
 
 
 def finding_dict(

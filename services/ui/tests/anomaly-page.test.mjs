@@ -296,7 +296,7 @@ test('a reviewer dismisses an anomaly, then reopens it', async (t) => {
   assert.match(settled, /^Dismissed as expected by a removed account on 2026-10-10T12:00:00\./);
   assert.match(settled, /Planned <b>migration<\/b>/);
   assert.match(ui.el('anomalyContext').textContent, /Most watched sources changed at once/);
-  assert.match(ui.el('anomalyMeta').textContent, / · ended 2026-10-11T09:00:00 · /);
+  assert.match(ui.el('anomalyMeta').textContent, / · ended 2026-10-11T09:00:00, lasted 1 d · /);
   // Only Reopen is offered.
   assert.equal(ui.el('actions').hidden, false);
   assert.equal(ui.el('promoteForm').hidden, true);

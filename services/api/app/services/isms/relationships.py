@@ -20,6 +20,7 @@ from app.db.models import (
     IsmsEntityControlLink,
     User,
 )
+from app.services.disclosure import Reader
 from app.services.entity_changelog import list_entity_changelogs
 from app.services.features import ENTITY_FEATURES
 from app.services.frameworks import framework_parameter
@@ -46,12 +47,17 @@ def isms_entity_changelog(
     if not eid:
         raise DomainError(status_code=400, detail="entity_id must be a UUID")
     return list_entity_changelogs(
-        db, entity_type=changelog_type, entity_id=eid, limit=limit, offset=offset
+        db,
+        reader=Reader(db, user),
+        entity_type=changelog_type,
+        entity_id=eid,
+        limit=limit,
+        offset=offset,
     )
 
 
 def _reverse_refs_for(
-    entity_side: str, entity_id: uuid.UUID, framework: str, db: Session
+    entity_side: str, entity_id: uuid.UUID, framework: str, db: Session, reader: Reader
 ) -> dict[str, Any]:
     links: list[IsmsEntityControlLink] | list[IsmsEntityClauseLink]
     if entity_side == "control":
@@ -105,7 +111,9 @@ def _reverse_refs_for(
             "meeting": "meetings",
             "legal_item": "legal_items",
         }[et]
-        grouped[key].append(_entity_out(db, et, row, framework, include_links=False))
+        grouped[key].append(
+            _entity_out(db, et, row, framework, reader=reader, include_links=False)
+        )
     return {**grouped, "total": sum(len(v) for v in grouped.values())}
 
 
@@ -245,7 +253,10 @@ def control_isms(*, control_id: str, framework: str, user: User, db: Session):
     cid = _try_uuid(control_id)
     if not cid:
         raise DomainError(status_code=400, detail="control_id must be a UUID")
-    return {"framework": fw, **_reverse_refs_for("control", cid, fw, db)}
+    return {
+        "framework": fw,
+        **_reverse_refs_for("control", cid, fw, db, Reader(db, user)),
+    }
 
 
 def clause_isms(*, clause_id: str, framework: str, user: User, db: Session):
@@ -253,4 +264,7 @@ def clause_isms(*, clause_id: str, framework: str, user: User, db: Session):
     cid = _try_uuid(clause_id)
     if not cid:
         raise DomainError(status_code=400, detail="clause_id must be a UUID")
-    return {"framework": fw, **_reverse_refs_for("clause", cid, fw, db)}
+    return {
+        "framework": fw,
+        **_reverse_refs_for("clause", cid, fw, db, Reader(db, user)),
+    }

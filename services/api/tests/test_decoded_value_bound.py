@@ -96,7 +96,7 @@ def test_within_the_bound_documents_are_still_redacted_as_structures():
 
 
 def test_a_webhook_delivery_at_its_size_limit_is_kept_as_text(monkeypatch):
-    monkeypatch.setattr(webhooks, "load_webhook_policies", lambda path: {})
+    monkeypatch.setattr(webhooks, "load_webhook_policies", lambda path, db=None: {})
     stored = {}
 
     def store(db, **fields):

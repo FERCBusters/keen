@@ -25,6 +25,7 @@ from app.db.models import (
     User,
 )
 from app.services.control_refs import control_reference
+from app.services.disclosure import Reader
 from app.services.features import SECTION_FEATURES
 from app.services.frameworks import framework_parameter
 from app.services.schedules import today_for_schedule
@@ -117,7 +118,10 @@ def isms_meta(*, framework: str, section: str | None, user: User, db: Session):
 
     if wants("access"):
         assets = db.query(RiskAsset).order_by(func.lower(RiskAsset.name).asc()).all()
-        payload["assets"] = [_asset_out(db, a, fw, include_links=False) for a in assets]
+        reader = Reader(db, user)
+        payload["assets"] = [
+            _asset_out(db, a, fw, reader=reader, include_links=False) for a in assets
+        ]
 
     if wants("assets"):
         licenses = (
@@ -182,6 +186,7 @@ def isms_meta(*, framework: str, section: str | None, user: User, db: Session):
 
 def isms_summary(*, framework: str, section: str | None, user: User, db: Session):
     fw, section_key, wants, features = _section_scope(db, framework, section)
+    reader = Reader(db, user)
 
     counts = {
         "objectives": int(db.query(IsmsObjective.id).count() or 0),
@@ -247,7 +252,7 @@ def isms_summary(*, framework: str, section: str | None, user: User, db: Session
             .all()
         )
         payload["org_nodes"] = [
-            _entity_out(db, "org_node", row, fw) for row in org_nodes
+            _entity_out(db, "org_node", row, fw, reader=reader) for row in org_nodes
         ]
 
     if wants("assets"):
@@ -259,7 +264,8 @@ def isms_summary(*, framework: str, section: str | None, user: User, db: Session
         )
         assigned = assigned_units(db, [row.id for row in assets])
         payload["assets"] = [
-            _asset_out(db, row, fw, assigned=assigned.get(row.id, 0)) for row in assets
+            _asset_out(db, row, fw, reader=reader, assigned=assigned.get(row.id, 0))
+            for row in assets
         ]
 
     if wants("access"):
@@ -292,7 +298,9 @@ def isms_summary(*, framework: str, section: str | None, user: User, db: Session
             .limit(500)
             .all()
         )
-        payload["meetings"] = [_meeting_out(db, row, fw) for row in meetings]
+        payload["meetings"] = [
+            _meeting_out(db, row, fw, reader=reader) for row in meetings
+        ]
 
     hidden = {
         "objectives": "objectives",

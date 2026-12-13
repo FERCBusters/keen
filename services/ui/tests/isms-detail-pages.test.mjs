@@ -441,11 +441,14 @@ test('assets show classification, owners and risk counts', async (t) => {
       category: null,
       category_name: '',
       subcategory_name: '',
+      risk_count: null,
     }),
     swot: true,
     me: { can_view_isms: true },
   });
   assert.equal(reader.ui.el('assetTitle').textContent, 'Laptop');
+  // A reader of no risks is not told how many name the asset.
+  assert.equal(reader.ui.el('assetRiskCount').textContent, '-');
   assert.equal(reader.ui.el('editDetails').hidden, true);
   assert.equal(reader.ui.el('deleteAsset').hidden, true);
   assert.equal(reader.ui.el('sampleAssetAudit').style.display, 'none');

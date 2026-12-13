@@ -178,6 +178,75 @@ test('an incident is drawn in its colour, linked to what it includes and bears o
   assert.equal(panel().querySelector('img'), null);
 });
 
+test('quizzes and anomalies are drawn in their colours, their links read from each end', async (t) => {
+  const QUIZ = record('quiz', 'q1', `Phishing ${HOSTILE}`, 'active');
+  const MEASURE = {
+    ...record('effectiveness_measure', 'm1', 'Quiz: Phishing'),
+    url: '/isms-effectiveness-measure.html?id=m1',
+  };
+  const SPIKE = record('anomaly', 'a1', 'Spike in Jenkins', 'Open · started 2026-03-01 11:00 UTC');
+  const REVIEW = record('story', 's1', 'Outage review', 'open');
+  const { ui, group, fire, panel, related, kind } = await map(t, {
+    data: overview({
+      nodes: [A1, ADA, JENKINS, QUIZ, MEASURE, SPIKE, REVIEW],
+      links: [
+        link(QUIZ.id, MEASURE.id, 'results'),
+        link(QUIZ.id, ADA.id, 'assigned'),
+        link(MEASURE.id, A1.id, 'mapped'),
+        link(SPIKE.id, JENKINS.id, 'changed'),
+        link(SPIKE.id, REVIEW.id, 'promoted'),
+      ],
+      kinds: [
+        ...KINDS,
+        { key: 'effectiveness_measure', label: 'Effectiveness measures', count: 0 },
+        { key: 'story', label: 'Stories', count: 0 },
+        { key: 'anomaly', label: 'Anomalies', count: 0 },
+        { key: 'quiz', label: 'Quizzes', count: 0 },
+      ],
+    }),
+  });
+  assert.equal(group(QUIZ.id).querySelector('circle').getAttribute('fill'), '#16a34a');
+  assert.equal(group(SPIKE.id).querySelector('circle').getAttribute('fill'), '#c026d3');
+  assert.match(kind('quiz').querySelector('.map-dot').getAttribute('style'), /#16a34a/);
+  assert.match(kind('anomaly').querySelector('.map-dot').getAttribute('style'), /#c026d3/);
+  assert.equal(
+    group(QUIZ.id).querySelector('title').textContent,
+    `Quizzes · Phishing ${HOSTILE} · active`,
+  );
+  const titles = [...ui.document.querySelectorAll('line.map-link title')].map(
+    (el) => el.textContent,
+  );
+  assert.ok(titles.includes('Spike in Jenkins · Source that changed · Jenkins'));
+  assert.ok(titles.includes(`Phishing ${HOSTILE} · Results recorded on · Quiz: Phishing`));
+  assert.equal(ui.document.querySelector('#mapCanvas img'), null);
+
+  fire(group(QUIZ.id), 'click');
+  assert.equal(ui.el('mapOpen').getAttribute('href'), '/quiz.html?id=q1&framework=A');
+  assert.deepEqual(related(), [
+    ['Ada', 'Assigned to · People'],
+    ['Quiz: Phishing', 'Results recorded on · Effectiveness measures'],
+  ]);
+  fire(group(MEASURE.id), 'click');
+  assert.deepEqual(related(), [
+    ['A.1', 'Mapped to · Controls'],
+    [`Phishing ${HOSTILE}`, 'Results from · Quizzes'],
+  ]);
+  fire(group(ADA.id), 'click');
+  assert.deepEqual(related(), [[`Phishing ${HOSTILE}`, 'Assigned · Quizzes']]);
+
+  fire(group(SPIKE.id), 'click');
+  assert.equal(ui.el('mapOpen').getAttribute('href'), '/anomaly.html?id=a1&framework=A');
+  assert.deepEqual(related(), [
+    ['Outage review', 'Made into · Stories'],
+    ['Jenkins', 'Source that changed · Evidence sources'],
+  ]);
+  fire(group(JENKINS.id), 'click');
+  assert.deepEqual(related(), [['Spike in Jenkins', 'Change in this source · Anomalies']]);
+  fire(group(REVIEW.id), 'click');
+  assert.deepEqual(related(), [['Spike in Jenkins', 'Made from · Anomalies']]);
+  assert.equal(panel().querySelector('img'), null);
+});
+
 test('a kind of record is hidden and shown again from the legend', async (t) => {
   const { ui, drawn, kind } = await map(t);
   kind('risk').click();

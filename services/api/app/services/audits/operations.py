@@ -67,6 +67,7 @@ from app.services.audits.validation import (
     require_mutable_audit,
     validate_dates,
 )
+from app.services.disclosure import Reader
 from app.services.frameworks import framework_parameter
 from app.services.isms.related_records import resolve_target
 from app.services.people import mail_address
@@ -457,7 +458,7 @@ def add_attendee(
     inbox.audit_started(db, a, [row], user)
     db.commit()
     db.refresh(row)
-    return attendee_dict(row)
+    return attendee_dict(row, reader=Reader(db, user))
 
 
 def delete_attendee(*, audit_id: str, attendee_id: str, db: Session, user: User):

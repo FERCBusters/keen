@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import Depends, Request
 from mosp.api.routing import Router
+from mosp.security.auth import require_authenticated
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.events import require_events_read
@@ -32,10 +33,11 @@ def control_changelog(
     control_id: str,
     limit: int = 50,
     offset: int = 0,
+    user=Depends(require_authenticated),
     db: Session = Depends(get_db),
 ):
     return service.control_changelog(
-        control_id=control_id, limit=limit, offset=offset, db=db
+        control_id=control_id, limit=limit, offset=offset, user=user, db=db
     )
 
 

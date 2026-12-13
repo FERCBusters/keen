@@ -43,6 +43,20 @@ export function node(tag, attrs = {}, ...children) {
   return el;
 }
 
+// How long a change lasted between two of the API's UTC timestamps, to the
+// minute below a day and to the hour above, as Keen's messages say it.
+export function fmtLasted(start, end) {
+  const seconds = (Date.parse(`${end}Z`) - Date.parse(`${start}Z`)) / 1000;
+  if (!(seconds >= 0)) return '-';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return 'under a minute';
+  const hours = Math.floor(minutes / 60);
+  if (!hours) return `${minutes} min`;
+  const days = Math.floor(hours / 24);
+  if (days) return hours % 24 ? `${days} d ${hours % 24} h` : `${days} d`;
+  return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
+}
+
 // A decorative Bootstrap icon.
 export function icon(name) {
   return node('i', { class: `bi ${name}`, 'aria-hidden': 'true' });

@@ -20,16 +20,17 @@ from app.db.models import (
     RiskAsset,
     User,
 )
+from app.services.disclosure import Reader, shown
 from app.services.frameworks import framework_parameter
 
-from .access import can_read_isms, meeting_ids_for
+from .access import meeting_ids_for
 from .legal_register import owned_items as owned_legal_items
 from .serializers import (
+    OBJECTIVE_PLAN,
     _asset_out,
     _meeting_out,
     _objective_out,
     _org_node_out,
-    meeting_for_attendee,
 )
 
 
@@ -53,7 +54,13 @@ def my_isms_objectives(*, framework: str, user: User, db: Session):
         )
         .all()
     )
-    return {"framework": fw, "items": [_objective_out(db, r, fw) for r in rows]}
+    reader = Reader(db, user)
+    return {
+        "framework": fw,
+        "items": [
+            shown(OBJECTIVE_PLAN, _objective_out(db, r, fw), reader) for r in rows
+        ],
+    }
 
 
 def my_isms_role(*, user: User, db: Session):
@@ -112,15 +119,15 @@ def my_isms_meetings(*, framework: str, user: User, db: Session):
         .filter(IsmsPerson.user_id == user.id),
     ]:
         types.setdefault(meeting_id, set()).add(kind)
-    readable = can_read_isms(db, user)
+    reader = Reader(db, user)
     items = []
     labels = {"attendee": "Attendee", "apology": "Apology"}
     for meeting in rows:
         mine = [kind for kind in labels if kind in types.get(meeting.id, set())]
-        out = _meeting_out(db, meeting, fw)
+        out = _meeting_out(db, meeting, fw, reader=reader)
         out["my_attendance_types"] = mine
         out["my_attendance_label"] = ", ".join(labels[kind] for kind in mine)
-        items.append(out if readable else meeting_for_attendee(out))
+        items.append(out)
     return {"framework": fw, "items": items}
 
 
@@ -142,8 +149,9 @@ def my_isms_assets(*, framework: str, user: User, db: Session):
     )
     items = []
     node_id_set = {str(nid) for nid in node_ids}
+    reader = Reader(db, user)
     for row in rows:
-        out = _asset_out(db, row, fw)
+        out = _asset_out(db, row, fw, reader=reader)
         owner_id = str(row.owner_org_node_id) if row.owner_org_node_id else None
         out["is_owner"] = owner_id in node_id_set
         items.append(out)

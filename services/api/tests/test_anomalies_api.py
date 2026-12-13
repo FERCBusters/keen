@@ -6,6 +6,8 @@ that creates that record) and changes a source's sensitivity or mute. A story
 or incident is created only when someone settles the anomaly that way. A
 dismissed anomaly can be reopened; one made into a story can still be escalated
 to an incident. Each change a person makes is kept in the anomaly's changelog.
+The open anomalies whose changes have ended are listed apart from those still
+going, and can be dismissed together.
 """
 
 import uuid
@@ -652,6 +654,128 @@ def test_a_dismissed_anomaly_is_reopened_and_its_changes_are_kept(world):
     assert [e["summary"] for e in paged.json()["items"]] == [
         "Updated Dismissed as, Note, Status"
     ]
+
+
+def _ended(world, *anomalies, at=START + timedelta(hours=3)):
+    for anomaly in anomalies:
+        anomaly.ended_at = at
+    world.db.commit()
+
+
+def test_open_anomalies_are_listed_as_ended_or_still_going(world):
+    _ended(world, world.drop)
+    reader = world.client("anomaly.read")
+
+    def listed(query):
+        answer = reader.get(f"/v1/anomalies?{query}")
+        assert answer.status_code == 200, answer.text
+        body = answer.json()
+        return [item["id"] for item in body["items"]], body
+
+    ids, body = listed("status=open&ended=true")
+    assert ids == [str(world.drop.id)]
+    assert (body["total"], body["open_count"], body["ended_count"]) == (1, 2, 1)
+    assert listed("status=open&ended=false")[0] == [str(world.anomaly.id)]
+    assert len(listed("status=open")[0]) == 2
+    # A dismissed anomaly that ended is not awaiting review.
+    world.drop.status = "dismissed"
+    world.db.commit()
+    assert listed("ended=true")[0] == [str(world.drop.id)]
+    assert listed("status=open")[1]["ended_count"] == 0
+
+
+def test_ended_anomalies_are_dismissed_together_or_not_at_all(world):
+    db = world.db
+    third = Anomaly(
+        direction="drop",
+        status="open",
+        started_at=START,
+        detected_at=START + timedelta(hours=3),
+        updated_at=START + timedelta(hours=3),
+    )
+    db.add(third)
+    db.flush()
+    db.add(
+        AnomalyMember(
+            anomaly_id=third.id,
+            source="ci",
+            kind="quiet",
+            started_at=START,
+            ended_at=START + timedelta(hours=2),
+        )
+    )
+    _ended(world, world.drop, third)
+    reader = world.client("anomaly.read")
+    manager = world.client("anomaly.manage")
+
+    def dismiss(client, listed, **change):
+        return client.post(
+            f"/v1/anomalies/dismiss-ended?framework={FW}",
+            json={
+                "dismissal": "expected",
+                "note": "  Maintenance window  ",
+                "anomalies": [
+                    {"id": str(row.id), "expected_version": version}
+                    for row, version in listed
+                ],
+                **change,
+            },
+            headers=unsafe(client),
+        )
+
+    both = [(world.drop, 1), (third, 1)]
+    refused = dismiss(reader, both)
+    assert (refused.status_code, refused.json()) == (
+        403,
+        {"detail": "anomaly.manage permission required"},
+    )
+    for listed, answer in (
+        (
+            [(world.drop, 1), (world.drop, 1)],
+            (400, "An anomaly is listed more than once"),
+        ),
+        ([(world.drop, 1), (Anomaly(id=uuid.uuid4()), 1)], (404, "Anomaly not found")),
+        (
+            [(world.drop, 1), (third, 2)],
+            (409, "This anomaly changed. Reload before saving."),
+        ),
+        # One whose change continues is reviewed on its own.
+        ([(world.drop, 1), (world.anomaly, 1)], (409, "This anomaly is still going")),
+    ):
+        refused = dismiss(manager, listed)
+        assert (refused.status_code, refused.json()) == (
+            answer[0],
+            {"detail": answer[1]},
+        )
+    assert dismiss(manager, []).status_code == 422
+    assert dismiss(manager, both, dismissal="resolved").status_code == 422
+    # Nothing was dismissed by a refused request.
+    db.expire_all()
+    assert {db.get(Anomaly, world.drop.id).status, third.status} == {"open"}
+    done = dismiss(manager, both)
+    assert done.status_code == 200, done.text
+    assert done.json() == {"dismissed": 2}
+    db.expire_all()
+    for row in (world.drop, third):
+        row = db.get(Anomaly, row.id)
+        assert (row.status, row.dismissal, row.note, row.version) == (
+            "dismissed",
+            "expected",
+            "Maintenance window",
+            2,
+        )
+        assert row.decided_by_user_id == manager.account.id
+        [entry] = reader.get(f"/v1/anomalies/{row.id}/changelog").json()["items"]
+        assert entry["summary"] == "Updated Dismissed as, Note, Status"
+        assert entry["request_path"] == "/v1/anomalies/dismiss-ended"
+        assert entry["changed_by_username"] == manager.account.username
+    # Dismissed already: listing them again is refused.
+    again = dismiss(manager, [(world.drop, 2)])
+    assert (again.status_code, again.json()) == (
+        409,
+        {"detail": "This anomaly has already been settled"},
+    )
+    assert world.anomaly.status == "open"
 
 
 def test_open_anomalies_need_attention_on_home_for_their_readers(world):

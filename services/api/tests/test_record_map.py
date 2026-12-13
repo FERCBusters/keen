@@ -15,6 +15,8 @@ import pytest
 from app.core.config import settings
 from app.db.models import (
     AffectedLink,
+    Anomaly,
+    AnomalyMember,
     Audit,
     AuditAttendee,
     AuditFinding,
@@ -57,6 +59,8 @@ from app.db.models import (
     PestleControlRelevance,
     PestleItem,
     PestleRelevanceLevel,
+    Quiz,
+    QuizAudience,
     Risk,
     RiskAsset,
     RiskAssetSubcategory,
@@ -94,6 +98,8 @@ EVERY_KIND = [
     "story",
     "incident",
     "audit",
+    "anomaly",
+    "quiz",
     "source",
 ]
 MAP_PAGE = Path(__file__).resolve().parents[3] / "services/ui/public/pages/map.js"
@@ -247,7 +253,9 @@ def world(keen, monkeypatch):  # noqa: F811 - fixture imported above
     measure = add(
         IsmsEffectivenessMeasure(framework_slug="A", summary="", metric_key="uptime")
     )
-    add(IsmsEffectivenessMeasure(framework_slug="B", summary="Another framework's"))
+    other_measure = add(
+        IsmsEffectivenessMeasure(framework_slug="B", summary="Another framework's")
+    )
     meeting = add(IsmsMeeting(title="", date=date(2026, 2, 3)))
     private = add(IsmsMeeting(title="Board", date=date(2026, 2, 4)))
     for kind, row in (
@@ -380,6 +388,70 @@ def world(keen, monkeypatch):  # noqa: F811 - fixture imported above
             incident_id=hidden.id, control_item_id=change.id, framework_slug="A"
         )
     )
+
+    # A quiz records its results on its measure and is assigned to a person and
+    # a role; another framework's quiz and its audience stay with it.
+    quiz = add(
+        Quiz(
+            title="Phishing awareness",
+            framework_slug="A",
+            status="active",
+            measure_id=measure.id,
+        )
+    )
+    add(QuizAudience(quiz_id=quiz.id, person_id=person.id))
+    add(QuizAudience(quiz_id=quiz.id, org_node_id=team.id))
+    other_quiz = add(
+        Quiz(
+            title="Another framework's quiz",
+            framework_slug="B",
+            measure_id=other_measure.id,
+        )
+    )
+    add(QuizAudience(quiz_id=other_quiz.id, person_id=person.id))
+
+    # An anomaly made into the story and then the incident, one still open
+    # over three sources (one of them supplying no evidence), and one whose
+    # sources are not recorded.
+    surge = add(
+        Anomaly(
+            direction="spike",
+            status="promoted",
+            started_at=datetime(2026, 3, 1, 11, 0),
+            ended_at=datetime(2026, 3, 1, 14, 0),
+            story_id=story.id,
+            incident_id=breach.id,
+        )
+    )
+    add(
+        AnomalyMember(
+            anomaly_id=surge.id,
+            source="jenkins",
+            kind="spike",
+            started_at=datetime(2026, 3, 1, 11, 0),
+            ended_at=datetime(2026, 3, 1, 14, 0),
+        )
+    )
+    lull = add(
+        Anomaly(direction="drop", status="open", started_at=datetime(2026, 3, 2, 9))
+    )
+    for minute, source in ((0, "github"), (10, "jenkins"), (20, "okta")):
+        add(
+            AnomalyMember(
+                anomaly_id=lull.id,
+                source=source,
+                kind="quiet",
+                started_at=datetime(2026, 3, 2, 9, minute),
+            )
+        )
+    bare = add(
+        Anomaly(
+            direction="drop",
+            status="dismissed",
+            dismissal="false_positive",
+            started_at=datetime(2026, 3, 3, 8),
+        )
+    )
     db.commit()
     return SimpleNamespace(
         keen=keen,
@@ -401,6 +473,12 @@ def world(keen, monkeypatch):  # noqa: F811 - fixture imported above
         responder=responder,
         breach=breach,
         hidden=hidden,
+        story=story,
+        measure=measure,
+        quiz=quiz,
+        surge=surge,
+        lull=lull,
+        bare=bare,
     )
 
 
@@ -441,10 +519,19 @@ def test_the_map_relates_every_kind_of_record_without_events(world):
     assert [kind["key"] for kind in data["kinds"]] == EVERY_KIND
     counts = {kind["key"]: kind["count"] for kind in data["kinds"]}
     # The controls and clauses nothing refers to are left out, as are the
-    # records of another framework and every event and source.
+    # records of another framework, every event and the sources no anomaly
+    # names.
     assert labels(data, "control") == ["A.1", "A.2"]
     assert labels(data, "clause") == ["4.1", "6.1"]
-    assert (counts["control"], counts["source"], counts["audit"]) == (2, 0, 2)
+    assert (counts["control"], counts["source"], counts["audit"]) == (2, 3, 2)
+    assert labels(data, "source") == ["GitHub", "Jenkins", "Okta"]
+    assert labels(data, "quiz") == ["Phishing awareness"]
+    # An anomaly is named by its direction and the sources that changed.
+    assert labels(data, "anomaly") == [
+        "Drop",
+        "GitHub, Jenkins and Okta went quiet",
+        "Spike in Jenkins",
+    ]
     assert labels(data, "incident") == ["Board-only incident", "Mailbox breach"]
     assert labels(data, "pestle_item") == ["New regulation"]
     assert labels(data, "effectiveness_measure") == ["uptime"]
@@ -462,6 +549,9 @@ def test_the_map_relates_every_kind_of_record_without_events(world):
         ("Backup policy", "mapped", "A.2", 1),
         ("Board-only incident", "mapped", "A.2", 1),
         ("Engineering", "mapped", "A.1", 1),
+        ("GitHub, Jenkins and Okta went quiet", "changed", "GitHub", 1),
+        ("GitHub, Jenkins and Okta went quiet", "changed", "Jenkins", 1),
+        ("GitHub, Jenkins and Okta went quiet", "changed", "Okta", 1),
         ("Internal audit", "attends", "Ada", 1),
         ("Internal audit", "finding", "A.2", 1),
         ("Internal audit", "scope", "4.1", 1),
@@ -493,6 +583,9 @@ def test_the_map_relates_every_kind_of_record_without_events(world):
         ("Payroll", "mapped", "A.1", 1),
         ("Payroll", "owned", "Engineering", 1),
         ("Payroll", "supplied", "Hosting Ltd", 1),
+        ("Phishing awareness", "assigned", "Ada", 1),
+        ("Phishing awareness", "assigned", "Engineering", 1),
+        ("Phishing awareness", "results", "uptime", 1),
         ("Privacy Act", "mapped", "A.1", 1),
         ("Privacy Act", "related", "Backup policy", 1),
         ("Privacy Act", "related", "Skilled team", 1),
@@ -502,6 +595,9 @@ def test_the_map_relates_every_kind_of_record_without_events(world):
         ("Skilled team", "related", "Ada", 1),
         ("Skilled team", "related", "Outage", 1),
         ("Skilled team", "related", "Recover", 1),
+        ("Spike in Jenkins", "changed", "Jenkins", 1),
+        ("Spike in Jenkins", "promoted", "Mailbox breach", 1),
+        ("Spike in Jenkins", "promoted", "Outage review", 1),
         ("uptime", "mapped", "A.1", 1),
     ]
     # A node names its record, says what it is and where it opens. Text is
@@ -522,6 +618,30 @@ def test_the_map_relates_every_kind_of_record_without_events(world):
         "label": "Mailbox breach",
         "detail": "In progress",
         "url": f"/incident.html?id={world.breach.id}",
+    }
+    assert by_label["Spike in Jenkins"] == {
+        "id": f"anomaly:{world.surge.id}",
+        "kind": "anomaly",
+        "label": "Spike in Jenkins",
+        "detail": "Made into a record · started 2026-03-01 11:00 UTC",
+        "url": f"/anomaly.html?id={world.surge.id}",
+    }
+    assert by_label["Drop"]["detail"] == "Dismissed · started 2026-03-03 08:00 UTC"
+    assert by_label["Phishing awareness"] == {
+        "id": f"quiz:{world.quiz.id}",
+        "kind": "quiz",
+        "label": "Phishing awareness",
+        "detail": "active",
+        "url": f"/quiz.html?id={world.quiz.id}",
+    }
+    # A source an anomaly names opens its own page, without a count of events
+    # until evidence is asked for.
+    assert by_label["Okta"] == {
+        "id": "source:okta",
+        "kind": "source",
+        "label": "Okta",
+        "detail": "",
+        "url": "/source.html?source=okta",
     }
 
 
@@ -721,7 +841,10 @@ def test_evidence_sources_join_the_map_weighted_by_their_events(world, monkeypat
     from app.services import record_map
 
     data = read(world.admin, "&evidence=true")
-    assert labels(data, "source") == ["GitHub", "Jenkins"]
+    # A source an anomaly names stays on the map though it supplies no
+    # evidence, and is linked to the anomalies as before.
+    assert labels(data, "source") == ["GitHub", "Jenkins", "Okta"]
+    assert ("Spike in Jenkins", "changed", "Jenkins", 1) in relations(data)
     # A control with evidence joins the map though no record refers to it.
     assert labels(data, "control") == ["A.1", "A.2", "A.3"]
     assert [row for row in relations(data) if row[1] == "evidence"] == [
@@ -756,10 +879,13 @@ def test_evidence_sources_join_the_map_weighted_by_their_events(world, monkeypat
     assert data["notes"] == [
         "Evidence sources are not shown: The pattern took too long"
     ]
-    assert labels(data, "source") == [] and labels(data, "risk") == [
-        "Outage",
-        "Payroll",
-    ]
+    assert labels(data, "risk") == ["Outage", "Payroll"]
+    # The sources anomalies name stand too, without evidence or counts.
+    assert labels(data, "source") == ["GitHub", "Jenkins", "Okta"]
+    assert [link for link in data["links"] if link["relation"] == "evidence"] == []
+    assert {node["detail"] for node in data["nodes"] if node["kind"] == "source"} == {
+        ""
+    }
 
 
 def test_a_records_neighbours_reach_the_catalogue_and_its_evidence(world):
@@ -788,10 +914,13 @@ def test_a_records_neighbours_reach_the_catalogue_and_its_evidence(world):
     assert not any(
         link["relation"] == "evidence" and link in beyond for link in data["links"]
     )
-    # A source's neighbours are the controls it supplies.
+    # A source's neighbours are the controls it supplies and the anomalies
+    # that name it.
     assert relations(near("source:jenkins")) == [
+        ("GitHub, Jenkins and Okta went quiet", "changed", "Jenkins", 1),
         ("Jenkins", "evidence", "A.1", 2),
         ("Jenkins", "evidence", "A.2", 1),
+        ("Spike in Jenkins", "changed", "Jenkins", 1),
     ]
     # A record with nothing related is returned alone.
     alone = near(f"risk:{world.unnamed.id}")
@@ -967,6 +1096,9 @@ def test_the_map_reads_a_bounded_number_of_rows(world, monkeypatch):
     data = read(world.admin)
     assert data["truncated"] is True
     assert 0 < len(data["links"]) < whole
+    # The sources that name an anomaly are relationships too: past the limit
+    # an anomaly is named by its direction alone.
+    assert labels(data, "anomaly") == ["Drop", "Drop", "Spike in Jenkins"]
     monkeypatch.setattr(record_map, "MAX_LINK_ROWS", 20000)
     assert read(world.admin)["truncated"] is False
 
@@ -1201,6 +1333,10 @@ def test_a_reader_spends_the_allowance_only_on_what_they_can_see(world, monkeypa
         "affected_links",
         "isms_person_assets",
         "bookstack_section_evidence",
+        "anomalies",
+        "anomaly_members",
+        "quizzes",
+        "quiz_audience",
     ):
         assert f"FROM {table}" not in statements, table
     assert "FROM control_clause_links" in statements
@@ -1342,3 +1478,236 @@ def test_relationships_are_read_only_for_the_audits_and_risks_a_reader_sees(
     risks = rows_read(world.keen.user("isms.read", "risk.read"))
     pestle = rows_read(world.keen.user("isms.read", "pestle.read"))
     assert (risks["affected_links"], pestle["affected_links"]) == (3, 1)
+
+
+def test_quizzes_and_anomalies_are_shown_by_the_rules_their_pages_apply(world):
+    keen = world.keen  # noqa: F811
+
+    def kinds(data):
+        return {kind["key"] for kind in data["kinds"]}
+
+    # quiz.read reads quizzes and the measure each records its results on, but
+    # not who a quiz is assigned to, which only quiz managers are told.
+    reader = read(keen.client(keen.user("quiz.read", "isms.read")))
+    assert labels(reader, "quiz") == ["Phishing awareness"]
+    assert [row for row in relations(reader) if row[0] == "Phishing awareness"] == [
+        ("Phishing awareness", "results", "uptime", 1)
+    ]
+    # Without the ISMS, the quiz stands alone.
+    alone = read(keen.client(keen.user("quiz.read")))
+    assert labels(alone, "quiz") == ["Phishing awareness"]
+    assert alone["links"] == []
+    manager = read(keen.client(keen.user("quiz.manage", "isms.read")))
+    assert [row for row in relations(manager) if row[0] == "Phishing awareness"] == [
+        ("Phishing awareness", "assigned", "Ada", 1),
+        ("Phishing awareness", "assigned", "Engineering", 1),
+        ("Phishing awareness", "results", "uptime", 1),
+    ]
+    assert "quiz" not in kinds(read(keen.client(keen.user("isms.manage"))))
+
+    # anomaly.read reads anomalies named by the sources that changed, as their
+    # own pages name them; the sources join as records only with events.read,
+    # and the story and incident made from one only for their readers.
+    anomalies = read(keen.client(keen.user("anomaly.read")))
+    assert labels(anomalies, "anomaly") == [
+        "Drop",
+        "GitHub, Jenkins and Okta went quiet",
+        "Spike in Jenkins",
+    ]
+    assert "source" not in kinds(anomalies)
+    assert anomalies["links"] == []
+    sources = read(keen.client(keen.user("anomaly.read", "events.read")))
+    assert relations(sources) == [
+        ("GitHub, Jenkins and Okta went quiet", "changed", "GitHub", 1),
+        ("GitHub, Jenkins and Okta went quiet", "changed", "Jenkins", 1),
+        ("GitHub, Jenkins and Okta went quiet", "changed", "Okta", 1),
+        ("Spike in Jenkins", "changed", "Jenkins", 1),
+    ]
+    # Reading events alone shows no anomaly, and so none of their sources.
+    events = read(keen.client(keen.user("events.read")))
+    assert "anomaly" not in kinds(events) and events["nodes"] == []
+    stories = read(keen.client(keen.user("anomaly.read", "stories.read")))
+    assert [row for row in relations(stories) if row[1] == "promoted"] == [
+        ("Spike in Jenkins", "promoted", "Outage review", 1)
+    ]
+    incidents = read(keen.client(keen.user("anomaly.read", "incident.read")))
+    assert [row for row in relations(incidents) if row[1] == "promoted"] == [
+        ("Spike in Jenkins", "promoted", "Mailbox breach", 1)
+    ]
+    # Someone named on an incident sees it made from its anomaly; someone
+    # named on another incident does not.
+    named, other = keen.user("anomaly.read"), keen.user("anomaly.read")
+    world.db.add_all(
+        [
+            IncidentPerson(incident_id=world.breach.id, user_id=named.id, role="sme"),
+            IncidentPerson(incident_id=world.hidden.id, user_id=other.id, role="sme"),
+        ]
+    )
+    world.db.commit()
+    assert [
+        row for row in relations(read(keen.client(named))) if row[1] == "promoted"
+    ] == [("Spike in Jenkins", "promoted", "Mailbox breach", 1)]
+    assert [
+        row for row in relations(read(keen.client(other))) if row[1] == "promoted"
+    ] == []
+    assert "anomaly" not in kinds(read(keen.client(keen.user("isms.read"))))
+
+
+def test_a_connection_reads_no_anomaly_and_only_managers_read_an_audience(
+    world, monkeypatch
+):
+    from app.services import record_map
+    from mosp.services.context import ChangeContext
+    from sqlalchemy import event as sql_event
+
+    # An MCP connection reads no anomaly, whatever its scopes, as no route of
+    # theirs serves one to it.
+    connection = world.keen.user()
+    connection.scope_limited = True
+    connection.effective_permission_codes = {"anomaly.read", "events.read"}
+    data = record_map.overview(
+        context=ChangeContext(actor=connection), framework="A", db=world.db
+    )
+    assert labels(data, "anomaly") == [] and labels(data, "source") == []
+
+    def statements(user):
+        found = []
+
+        def capture(conn, cursor, statement, parameters, context, executemany):
+            found.append(statement)
+
+        sql_event.listen(world.db.get_bind(), "before_cursor_execute", capture)
+        try:
+            graph = record_map._Graph(world.db, ChangeContext(actor=user), "A")
+            graph.load_records()
+            graph.load_links()
+        finally:
+            sql_event.remove(world.db.get_bind(), "before_cursor_execute", capture)
+        return graph, "\n".join(found)
+
+    # A quiz reader's map does not read who quizzes are assigned to.
+    graph, read_sql = statements(world.keen.user("quiz.read", "isms.read"))
+    assert "quiz" in graph.allowed and graph.reads_audience is False
+    assert "FROM quiz_audience" not in read_sql
+    # A manager's reads only the selected framework's quizzes' audience.
+    manager = world.keen.user("quiz.manage", "isms.read")
+    graph = record_map._Graph(world.db, ChangeContext(actor=manager), "A")
+    read_rows = graph._link_rows
+    audience = []
+
+    def counted(query):
+        rows = read_rows(query)
+        if query.column_descriptions[0]["entity"] is QuizAudience:
+            audience.extend(rows)
+        return rows
+
+    monkeypatch.setattr(graph, "_link_rows", counted)
+    graph.load_records()
+    graph.load_links()
+    assert graph.reads_audience is True
+    assert {row.quiz_id for row in audience} == {world.quiz.id}
+    assert len(audience) == 2
+
+
+def test_quizzes_and_anomalies_follow_their_features(world):
+    switch(world.admin, quizzes=False, anomalies=False)
+    data = read(world.admin)
+    keys = [kind["key"] for kind in data["kinds"]]
+    assert not {"quiz", "anomaly"} & set(keys)
+    # With no anomaly to name them, the sources wait for evidence.
+    assert labels(data, "source") == []
+    assert not {"results", "assigned", "promoted", "changed"} & {
+        link["relation"] for link in data["links"]
+    }
+    for node in (f"quiz:{world.quiz.id}", f"anomaly:{world.surge.id}"):
+        refused = world.admin.get(f"/v1/map/neighbours?framework=A&node={node}")
+        assert (refused.status_code, refused.json()) == (
+            404,
+            {"detail": "Record not available"},
+        )
+    # Anomaly detection needs the Sources workspace.
+    switch(world.admin, anomalies=True, sources=False)
+    assert "anomaly" not in [kind["key"] for kind in read(world.admin)["kinds"]]
+
+
+def test_a_quizs_and_an_anomalys_neighbours(world, monkeypatch):
+    from app.services import record_map
+    from app.services.graph import graph_control_source
+
+    counted = []
+
+    def counting(**kwargs):
+        counted.append(kwargs["scope"].sources)
+        return graph_control_source(**kwargs)
+
+    monkeypatch.setattr(record_map, "graph_control_source", counting)
+
+    def near(node, client=world.admin, expect=200):
+        return read(client, f"&node={node}", expect, "/v1/map/neighbours")
+
+    # An anomaly's neighbours are the sources that changed, with the evidence
+    # each supplies counted for those sources alone, and the records made
+    # from it.
+    lull = near(f"anomaly:{world.lull.id}")
+    assert counted == [("github", "jenkins", "okta")]
+    assert relations(lull) == [
+        ("GitHub, Jenkins and Okta went quiet", "changed", "GitHub", 1),
+        ("GitHub, Jenkins and Okta went quiet", "changed", "Jenkins", 1),
+        ("GitHub, Jenkins and Okta went quiet", "changed", "Okta", 1),
+    ]
+    details = {
+        node["label"]: node["detail"]
+        for node in lull["nodes"]
+        if node["kind"] == "source"
+    }
+    assert details == {
+        "GitHub": "1 mapped events",
+        "Jenkins": "2 mapped events",
+        "Okta": "",
+    }
+    # Their evidence comes too, so the page can join them to the controls.
+    assert {
+        (link["source"], link["value"])
+        for link in lull["links"]
+        if link["relation"] == "evidence"
+    } == {("source:github", 1), ("source:jenkins", 2), ("source:jenkins", 1)}
+    surge = near(f"anomaly:{world.surge.id}")
+    assert [row for row in relations(surge) if row[0] == "Spike in Jenkins"] == [
+        ("Spike in Jenkins", "changed", "Jenkins", 1),
+        ("Spike in Jenkins", "promoted", "Mailbox breach", 1),
+        ("Spike in Jenkins", "promoted", "Outage review", 1),
+    ]
+    # One that names no source is returned alone, and counts no evidence:
+    # naming none would count every source's.
+    counted.clear()
+    bare = near(f"anomaly:{world.bare.id}")
+    assert ([node["label"] for node in bare["nodes"]], bare["links"]) == (
+        ["Drop"],
+        [],
+    )
+    assert counted == []
+    # A source that supplies no evidence is there when an anomaly names it.
+    assert relations(near("source:okta")) == [
+        ("GitHub, Jenkins and Okta went quiet", "changed", "Okta", 1)
+    ]
+
+    # A quiz's neighbours are its measure and, for a manager, its audience; a
+    # measure reaches its quiz.
+    assert relations(near(f"quiz:{world.quiz.id}")) == [
+        ("Phishing awareness", "assigned", "Ada", 1),
+        ("Phishing awareness", "assigned", "Engineering", 1),
+        ("Phishing awareness", "results", "uptime", 1),
+    ]
+    measure = near(f"effectiveness_measure:{world.measure.id}")
+    assert ("Phishing awareness", "results", "uptime", 1) in relations(measure)
+
+    # What the reader cannot open is not available.
+    events = world.keen.client(world.keen.user("events.read"))
+    isms = world.keen.client(world.keen.user("isms.read"))
+    for node, client in (
+        ("source:okta", events),
+        (f"anomaly:{world.lull.id}", isms),
+        (f"quiz:{world.quiz.id}", isms),
+        (f"anomaly:{uuid.uuid4()}", world.admin),
+    ):
+        assert near(node, client, 404) == {"detail": "Record not available"}

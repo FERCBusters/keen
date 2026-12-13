@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import IsmsMeeting, User
 from app.services import inbox
+from app.services.disclosure import EVERYTHING, Reader
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 
@@ -28,7 +29,7 @@ from .mutations import (
     _replace_meeting_person_links,
 )
 from .schemas import MeetingPayload
-from .serializers import _meeting_out, meeting_for_attendee
+from .serializers import _meeting_out
 
 
 def create_meeting(
@@ -71,7 +72,7 @@ def create_meeting(
     )
     _replace_meeting_links(db, row, payload.links or [])
     _apply_links(db, "meeting", row.id, fw, payload, user)
-    after = _meeting_out(db, row, fw)
+    after = _meeting_out(db, row, fw, reader=EVERYTHING)
     record_change(db, "meeting", row.id, "created", None, after, user, context)
     # Notified last, just before the commit: notify holds the notification
     # lock until then.
@@ -79,7 +80,7 @@ def create_meeting(
         inbox.meeting_minutes(db, row, inbox.meeting_attendees(db, row.id), user)
     db.commit()
     db.refresh(row)
-    return _meeting_out(db, row, fw)
+    return _meeting_out(db, row, fw, reader=Reader(db, user))
 
 
 def list_meetings(*, framework: str, user: User, db: Session):
@@ -89,21 +90,26 @@ def list_meetings(*, framework: str, user: User, db: Session):
         .order_by(IsmsMeeting.date.desc(), IsmsMeeting.start_time.desc())
         .all()
     )
-    return {"framework": fw, "items": [_meeting_out(db, r, fw) for r in rows]}
+    reader = Reader(db, user)
+    return {
+        "framework": fw,
+        "items": [_meeting_out(db, r, fw, reader=reader) for r in rows],
+    }
 
 
 def get_meeting(*, meeting_id: str, framework: str, user: User, db: Session):
     fw = framework_parameter(framework)
     if can_read_isms(db, user):
         row = _by_id_or_404(db, IsmsMeeting, meeting_id, "Meeting")
-        return _meeting_out(db, row, fw)
+        return _meeting_out(db, row, fw, reader=Reader(db, user))
     # Someone on a meeting reads it without ISMS access. Any other meeting,
     # or none at all, is refused alike.
     mid = try_uuid(meeting_id)
     if mid is None or not can_read_meeting(db, user, mid):
         raise permission_refused("isms.read")
     row = _by_id_or_404(db, IsmsMeeting, meeting_id, "Meeting")
-    return meeting_for_attendee(_meeting_out(db, row, fw))
+    # The meeting's plan gives them what they may see of it (MEETING_PLAN).
+    return _meeting_out(db, row, fw, reader=Reader(db, user))
 
 
 def update_meeting(
@@ -117,7 +123,7 @@ def update_meeting(
 ):
     fw = framework_parameter(framework)
     row = _by_id_or_404(db, IsmsMeeting, meeting_id, "Meeting")
-    before = _meeting_out(db, row, fw)
+    before = _meeting_out(db, row, fw, reader=EVERYTHING)
     had_minutes = rich_text_has_text(row.agenda_minutes_notes)
     attended = inbox.meeting_attendees(db, row.id)
     fields = set(payload.model_fields_set or set())
@@ -161,7 +167,7 @@ def update_meeting(
     if "links" in fields:
         _replace_meeting_links(db, row, payload.links or [])
     _apply_links(db, "meeting", row.id, fw, payload, user)
-    after = _meeting_out(db, row, fw)
+    after = _meeting_out(db, row, fw, reader=EVERYTHING)
     record_change(db, "meeting", row.id, "updated", before, after, user, context)
     if rich_text_has_text(row.agenda_minutes_notes):
         # Attendees hear once that minutes are there: all of them when the
@@ -174,7 +180,7 @@ def update_meeting(
         )
     db.commit()
     db.refresh(row)
-    return _meeting_out(db, row, fw)
+    return _meeting_out(db, row, fw, reader=Reader(db, user))
 
 
 def delete_meeting(
@@ -182,7 +188,7 @@ def delete_meeting(
 ):
     fw = framework_parameter(framework)
     row = _by_id_or_404(db, IsmsMeeting, meeting_id, "Meeting")
-    before = _meeting_out(db, row, fw)
+    before = _meeting_out(db, row, fw, reader=EVERYTHING)
     record_change(db, "meeting", row.id, "deleted", before, None, user, context)
     _delete_entity_links(db, "meeting", row.id, fw)
     db.delete(row)

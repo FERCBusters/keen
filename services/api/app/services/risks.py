@@ -51,14 +51,13 @@ from app.services.control_refs import (
     control_reference,
     control_summary,
 )
+from app.services.disclosure import Reader, plan, reads_kinds, shown
 from app.services.entity_changelog import (
     list_entity_changelogs,
     record_change,
     risk_changelog_state,
-    without_changes_to,
 )
 from app.services.frameworks import framework_parameter, list_frameworks
-from app.services.isms.access import can_read_isms
 from app.services.isms.link_diary import (
     remove_entity_link_diary,
     sync_entity_link_diary,
@@ -68,7 +67,11 @@ from app.services.isms.mutations import (
     asset_or_404,
 )
 from app.services.record_imports import IMPORT_ROWS, import_rows, row_payload
-from app.services.risk_mitigator import RISK_TYPES, analyse_risk_mitigation
+from app.services.risk_mitigator import (
+    RISK_TYPES,
+    analyse_risk_mitigation,
+    kept_mitigator_context,
+)
 
 RISK_READ_PERMISSION = "risk.read"
 RISK_MANAGE_PERMISSION = "risk.manage"
@@ -149,6 +152,10 @@ class RiskUpsertPayload(BaseModel):
 
 def can_read_risks(db: Session, user: User | None) -> bool:
     return has_any_permission(db, user, RISK_MANAGE_PERMISSION, RISK_READ_PERMISSION)
+
+
+# A risk's owners read that risk without this; the rule is the register's.
+reads_kinds(can_read_risks, "risk")
 
 
 def can_manage_risks(db: Session, user: User | None) -> bool:
@@ -613,13 +620,59 @@ def _replace_affected(
     db.flush()
 
 
+# Every field of a risk's answer. The people, vendors and assets it affects
+# are ISMS register records; the asset a risk is recorded against, with its
+# category, is part of the risk (SECURITY.md), and so are its owners.
+RISK_PLAN = plan(
+    "risk",
+    kind="risk",
+    own=(
+        "id",
+        "asset",
+        "asset_id",
+        "asset_entity",
+        "category",
+        "subcategory",
+        "title",
+        "display",
+        "method",
+        "risk_types",
+        "risk_owner",
+        "threat_summary",
+        "treatment_strategy",
+        "treatment_status",
+        "treatment_plan",
+        "treatment_due_at",
+        "register_likelihood",
+        "register_impact",
+        "register_residual_likelihood",
+        "register_residual_impact",
+        "risk_score",
+        "risk_score_class",
+        "residual_risk_score",
+        "residual_risk_score_class",
+        "note",
+        "mitigator_context",
+        "created_by",
+        "created_at",
+        "updated_at",
+        "framework",
+        "control_count",
+        "controls",
+        "clause_count",
+        "clauses",
+    ),
+    carries={"affected": ("person", "vendor", "asset")},
+)
+
+
 def _risk_out(
     db: Session,
     risk: Risk,
     *,
     framework: str | None = None,
     include_controls: bool = False,
-    readable: bool,
+    reader: Reader,
 ) -> dict[str, Any]:
     fw = (
         framework_parameter(framework)
@@ -655,7 +708,7 @@ def _risk_out(
     asset = risk.asset
     category = asset.category if asset else None
     subcategory = asset.subcategory if asset else None
-    return {
+    out = {
         "id": str(risk.id),
         # Risk lists show the asset by name.
         "asset": asset.name if asset else "",
@@ -667,7 +720,7 @@ def _risk_out(
         "display": risk_display(risk),
         "method": risk_method(risk),
         "risk_types": list(risk.risk_types or []),
-        "affected": affected_list(list(risk.affected_links), readable=readable),
+        "affected": affected_list(list(risk.affected_links), reader=reader),
         "risk_owner": risk_owner_out(risk),
         "threat_summary": risk.threat_summary or "",
         "treatment_strategy": risk.treatment_strategy or "",
@@ -683,7 +736,7 @@ def _risk_out(
         "residual_risk_score": int(risk.residual_risk_score or 0),
         "residual_risk_score_class": _score_class(risk.residual_risk_score),
         "note": risk.note or "",
-        "mitigator_context": risk.mitigator_context or {},
+        "mitigator_context": kept_mitigator_context(risk.mitigator_context),
         "created_by": getattr(risk.created_by, "username", None),
         "created_at": iso_or_none(risk.created_at),
         "updated_at": iso_or_none(risk.updated_at),
@@ -695,6 +748,7 @@ def _risk_out(
         "clause_count": clause_count,
         "clauses": [clause_summary(c) for c in clauses] if include_controls else None,
     }
+    return shown(RISK_PLAN, out, reader)
 
 
 def _apply_payload(
@@ -785,16 +839,13 @@ def _apply_payload(
         )
 
     if is_create or "mitigator_context" in fields:
-        context = (
-            payload.mitigator_context
-            if isinstance(payload.mitigator_context, dict)
-            else {}
-        )
         # Keep this bounded because it is surfaced in changelogs/admin review and should
         # remain questionnaire metadata, not a generic document store.
-        if len(str(context)) > 50000:
+        if len(str(payload.mitigator_context or {})) > 50000:
             raise DomainError(status_code=400, detail="mitigator_context is too large")
-        risk.mitigator_context = context
+        # Only the questionnaire's own fields are kept: the context is shown to
+        # every reader of the risk, so it never holds another record's copy.
+        risk.mitigator_context = kept_mitigator_context(payload.mitigator_context)
 
     # A rating the request leaves out keeps its value; a new risk starts at 1.
     for name in REGISTER_RATINGS:
@@ -833,6 +884,11 @@ def list_risk_categories(*, user, db: Session):
 def list_risk_assets(
     *, q: str = "", category_id: str = "", subcategory_id: str = "", user, db: Session
 ):
+    # The picker lists the asset register with each asset's licence and
+    # owning role: a risk reader who does not read them, such as a
+    # connection whose scope stands in for no other register, is refused.
+    if not Reader(db, user).reads("asset", "license", "org_node"):
+        raise DomainError(status_code=403, detail="Not enough permissions")
     qry = (
         db.query(RiskAsset)
         .join(RiskCategory, RiskCategory.id == RiskAsset.category_id)
@@ -926,6 +982,7 @@ def list_my_owned_risks(
         .all()
     )
 
+    reader = Reader(db, user)
     return {
         "framework": fw,
         "total": total,
@@ -935,7 +992,7 @@ def list_my_owned_risks(
             _risk_out(
                 db,
                 r,
-                readable=can_read_isms(db, user),
+                reader=reader,
                 framework=fw,
                 include_controls=False,
             )
@@ -1027,6 +1084,7 @@ def list_risks(
         .limit(limit)
         .all()
     )
+    reader = Reader(db, user)
     return {
         "framework": fw,
         "total": total,
@@ -1036,7 +1094,7 @@ def list_risks(
             _risk_out(
                 db,
                 r,
-                readable=can_read_isms(db, user),
+                reader=reader,
                 framework=fw,
                 include_controls=False,
             )
@@ -1105,6 +1163,40 @@ def list_controls_without_risks(
     }
 
 
+def _without_pestle_matches(matches: dict[str, Any]) -> dict[str, Any]:
+    return {**matches, "pestle_items": []}
+
+
+# The Keen Mitigator's answer to the risk reader who runs it: catalogue
+# controls, rule-derived signals, the risks it matched and a drafted risk are
+# the reader's own to see; the people, vendors and assets it suggests, and the
+# PESTLE(E) items it matched or quotes in a drafted item, only to their readers.
+MITIGATOR_ANALYSIS_PLAN = plan(
+    "Mitigator analysis",
+    kind="risk",
+    own=(
+        "framework",
+        "risk_types",
+        "risk_weights",
+        "asset_category",
+        "signals",
+        "query_terms",
+        "suggestions",
+        "control_suggestions",
+        "library_suggestions",
+        "pestle_hits",
+        "draft_risk",
+    ),
+    carries={
+        "affected_suggestions": ("person", "vendor", "asset"),
+        "pestle_suggestions": ("pestle_item",),
+        "draft_pestle_item": ("pestle_item",),
+        "existing_matches": ("pestle_item",),
+    },
+    reduced={"existing_matches": _without_pestle_matches},
+)
+
+
 def analyse_mitigator_risk(*, payload: RiskMitigatorAnalysePayload, user, db: Session):
     fw = framework_parameter(payload.framework)
     # Reuse existing validation helpers for framework/category/subcategory shape where
@@ -1117,7 +1209,7 @@ def analyse_mitigator_risk(*, payload: RiskMitigatorAnalysePayload, user, db: Se
     risk_types = None
     if payload.risk_types:
         risk_types = _clean_risk_types(payload.risk_types)
-    return analyse_risk_mitigation(
+    analysis = analyse_risk_mitigation(
         db,
         framework=fw,
         issue=clean_text(payload.issue, max_len=12000, required=True, label="issue"),
@@ -1140,6 +1232,7 @@ def analyse_mitigator_risk(*, payload: RiskMitigatorAnalysePayload, user, db: Se
         impact_flags=payload.impact_flags or {},
         limit=payload.limit or 10,
     )
+    return shown(MITIGATOR_ANALYSIS_PLAN, analysis, Reader(db, user))
 
 
 def create_risk(
@@ -1150,7 +1243,7 @@ def create_risk(
     db.commit()
     db.refresh(risk)
     return _risk_out(
-        db, risk, readable=can_read_isms(db, user), framework=fw, include_controls=True
+        db, risk, reader=Reader(db, user), framework=fw, include_controls=True
     )
 
 
@@ -1277,6 +1370,8 @@ def import_risks(
     """Add many risks at once, all or none; a dry run checks them and keeps none."""
     fw = framework_parameter(framework)
 
+    reader = Reader(db, user)
+
     def add(row: dict[str, Any]) -> dict[str, Any]:
         risk = insert_risk(
             payload=row_payload(
@@ -1289,7 +1384,7 @@ def import_risks(
         out = _risk_out(
             db,
             risk,
-            readable=can_read_isms(db, user),
+            reader=reader,
             framework=fw,
             include_controls=True,
         )
@@ -1327,7 +1422,7 @@ def get_risk(
     risk = _risk_or_404(db, risk_id)
     _require_risk_read_or_owner(db, user, risk)
     return _risk_out(
-        db, risk, readable=can_read_isms(db, user), framework=fw, include_controls=True
+        db, risk, reader=Reader(db, user), framework=fw, include_controls=True
     )
 
 
@@ -1343,14 +1438,16 @@ def risk_changelog(
     framework_parameter(framework)  # validates the parameter
     risk = _risk_or_404(db, risk_id)
     _require_risk_read_or_owner(db, user, risk)
-    page = list_entity_changelogs(
-        db, entity_type="risk", entity_id=risk.id, limit=limit, offset=offset
+    # Who and what a risk affects are ISMS register records, so their past
+    # values reach only readers of those registers (RISK_HISTORY).
+    return list_entity_changelogs(
+        db,
+        reader=Reader(db, user),
+        entity_type="risk",
+        entity_id=risk.id,
+        limit=limit,
+        offset=offset,
     )
-    # Who and what a risk affects are ISMS register records (see affected_list),
-    # so their past values are shown only to readers of those registers.
-    if can_read_isms(db, user):
-        return page
-    return without_changes_to(page, {"affected"})
 
 
 def update_risk(
@@ -1392,7 +1489,7 @@ def update_risk(
     db.commit()
     db.refresh(risk)
     return _risk_out(
-        db, risk, readable=can_read_isms(db, user), framework=fw, include_controls=True
+        db, risk, reader=Reader(db, user), framework=fw, include_controls=True
     )
 
 
@@ -1458,6 +1555,7 @@ def control_risks(
         )
         .all()
     )
+    reader = Reader(db, user)
     return {
         "control": control_summary(control),
         "framework": fw,
@@ -1465,7 +1563,7 @@ def control_risks(
             _risk_out(
                 db,
                 r,
-                readable=can_read_isms(db, user),
+                reader=reader,
                 framework=fw,
                 include_controls=False,
             )
@@ -1496,6 +1594,7 @@ def clause_risks(*, clause_id: str, user, db: Session):
         )
         .all()
     )
+    reader = Reader(db, user)
     return {
         "clause": clause_summary(clause),
         "framework": fw,
@@ -1503,7 +1602,7 @@ def clause_risks(*, clause_id: str, user, db: Session):
             _risk_out(
                 db,
                 r,
-                readable=can_read_isms(db, user),
+                reader=reader,
                 framework=fw,
                 include_controls=False,
             )

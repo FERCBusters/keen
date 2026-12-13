@@ -598,6 +598,7 @@ POLICY = {
     "GET /v1/anomalies": ANOMALY_READ,
     "GET /v1/anomalies/watches": ANOMALY_READ,
     "PUT /v1/anomalies/watches": ANOMALY_MANAGE,
+    "POST /v1/anomalies/dismiss-ended": ANOMALY_MANAGE,
     "GET /v1/anomalies/{anomaly_id}": ANOMALY_READ,
     "GET /v1/anomalies/{anomaly_id}/changelog": ANOMALY_READ,
     "POST /v1/anomalies/{anomaly_id}/dismiss": ANOMALY_MANAGE,
@@ -882,3 +883,71 @@ def _with_implications(rule):
 
 
 POLICY = {key: _with_implications(rule) for key, rule in POLICY.items()}
+
+
+# Who reads each kind of record by permission, keyed as record_types names
+# them. tests/test_record_disclosure.py holds every answer to this: a record
+# of a kind its reader does not read appears nowhere, apart from the
+# deliberate disclosures that test lists with their reasons.
+ISMS_KINDS = (
+    "person",
+    "vendor",
+    "asset",
+    "license",
+    "document",
+    "objective",
+    "meeting",
+    "org_node",
+    "swot",
+    "legal_item",
+    "effectiveness_measure",
+    "effectiveness_metric",
+    "access_control_matrix",
+)
+KIND_READERS = {
+    kind: _with_implications(rule)
+    for kind, rule in {
+        **{kind: ISMS_READ for kind in ISMS_KINDS},
+        "risk": RISK_READ,
+        "pestle_item": PESTLE_READ,
+        "event": EVENTS_READ,
+        "story": STORIES_READ,
+        "incident": any_of("incident.read", "incident.manage"),
+        "audit": AUDITS_READ,
+        "anomaly": ANOMALY_READ,
+        "quiz": QUIZ_READ,
+    }.items()
+}
+# An MCP connection reads with its scopes alone, each for its own domain:
+# risk.read stands in for no ISMS or PESTLE(E) permission there (SECURITY.md).
+CONNECTION_KIND_READERS = {
+    **{kind: any_of("isms.read") for kind in ISMS_KINDS},
+    "risk": any_of("risk.read"),
+    "pestle_item": any_of("pestle.read"),
+    "event": any_of("events.read"),
+    "story": any_of("stories.read"),
+    "incident": any_of("incident.read"),
+}
+# Being named on a record lets an account read that record without a
+# permission (SECURITY.md), and nothing more: the kind it reads.
+NAMED_READERS = {
+    "risk owner": "risk",
+    "member of a role that owns a risk": "risk",
+    "meeting attendee": "meeting",
+    "meeting attendee through a People record": "meeting",
+    "audit attendee": "audit",
+    "incident coordinator, expert or participant": "incident",
+    "objective owner": "objective",
+    "member of an asset's owning role": "asset",
+    "legal item owner": "legal_item",
+    "quiz participant": "quiz",
+}
+
+
+def kinds_read(codes, readers=None):
+    """The kinds of record an account holding ``codes`` reads."""
+    return frozenset(
+        kind
+        for kind, rule in (readers or KIND_READERS).items()
+        if any(alternative <= frozenset(codes) for alternative in rule.alternatives)
+    )

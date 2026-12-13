@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Audit, AuditAttendee, Event, IsmsPerson, Risk, User
 from app.security.diary_visibility import is_diary_event_visible
+from app.services.disclosure import reads_kinds
 from app.services.isms.access import can_read_isms
 from app.services.stories import can_read_stories
 
@@ -29,6 +30,9 @@ def can_read_audits(db: Session, user: User | None) -> bool:
     return can_manage_audits(db, user) or has_permission(
         db, user, AUDIT_READ_PERMISSION
     )
+
+
+reads_kinds(can_read_audits, "audit")
 
 
 def can_manage_audits(db: Session, user: User | None) -> bool:

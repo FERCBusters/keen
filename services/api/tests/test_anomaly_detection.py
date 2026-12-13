@@ -359,7 +359,12 @@ def test_the_diary_is_not_watched_and_only_one_pass_runs(world):
     with engine.connect() as other:
         other.execute(text("SELECT pg_advisory_lock(:key)"), {"key": detection._LOCK})
         try:
-            assert run(db) == {"skipped": True, "opened": [], "correlated": []}
+            assert run(db) == {
+                "skipped": True,
+                "opened": [],
+                "correlated": [],
+                "ended": [],
+            }
         finally:
             other.execute(
                 text("SELECT pg_advisory_unlock(:key)"), {"key": detection._LOCK}
@@ -530,7 +535,7 @@ def test_an_anomaly_a_pass_could_not_announce_is_announced_by_the_next(
         db, now=NOW + HOUR, announced=lambda *ids: told.append(ids)
     )
     assert result["opened"] == [str(anomaly.id)]
-    assert told == [([str(anomaly.id)], [])]
+    assert told == [([str(anomaly.id)], [], [])]
     assert db.query(InboxItem).filter_by(subject_id=anomaly.id).count() == 2
     db.refresh(anomaly)
     assert anomaly.opened_notified_at is not None
@@ -555,6 +560,79 @@ def test_an_anomaly_settled_before_it_was_announced_tells_nobody(world):
     [anomaly] = anomalies(db)
     assert anomaly.opened_notified_at and anomaly.correlated_notified_at
     assert db.query(InboxItem).count() == 0
+
+
+def test_the_end_of_an_open_anomaly_is_announced_to_the_webhooks_once(world):
+    db = world.db
+    add(db, "ci", hourly(skip=lambda moment: moment >= NOW - timedelta(days=3)))
+    told = []
+
+    def detect(at):
+        return detection.detect(db, now=at, announced=lambda *ids: told.append(ids))
+
+    detect(NOW)
+    [anomaly] = anomalies(db)
+    assert told == [([str(anomaly.id)], [], [])]
+    add(db, "ci", [NOW + timedelta(hours=1, minutes=30)])
+    result = detect(NOW + 2 * HOUR)
+    assert result["ended"] == [str(anomaly.id)]
+    assert told[1:] == [([], [], [str(anomaly.id)])]
+    db.refresh(anomaly)
+    assert anomaly.ended_notified_at is not None
+    # Only the webhooks are told: nobody's inbox gains an item for the end.
+    assert db.query(InboxItem).filter_by(subject_id=anomaly.id).count() == 2
+    assert detect(NOW + 3 * HOUR)["ended"] == []
+    # Continuing again, as when a source rejoins it, it is told of its next
+    # end too.
+    [member] = members(db, anomaly)
+    member.ended_at = None
+    again = detection._Pass(clock=NOW, announced=told.append, touched={anomaly.id})
+    detection._settle_anomalies(db, again, 1)
+    assert (anomaly.ended_at, anomaly.ended_notified_at) == (None, None)
+
+
+def test_an_end_announced_with_its_opening_or_after_settling_tells_no_more(world):
+    db = world.db
+    ended = NOW - HOUR
+    # Opened and ended before a pass announced it: told once, as it opened.
+    first = Anomaly(
+        direction="spike",
+        status="open",
+        started_at=NOW - 3 * HOUR,
+        ended_at=ended,
+        detected_at=NOW,
+        updated_at=NOW,
+    )
+    # Dismissed, then ended: its end is for nobody.
+    second = Anomaly(
+        direction="drop",
+        status="dismissed",
+        started_at=NOW - 3 * HOUR,
+        ended_at=ended,
+        detected_at=NOW,
+        updated_at=NOW,
+        opened_notified_at=NOW,
+    )
+    db.add_all([first, second])
+    db.flush()
+    # Their events are still held, so neither is removed with them.
+    add(db, "ci", [NOW - 4 * HOUR])
+    db.add_all(
+        AnomalyMember(
+            anomaly_id=row.id,
+            source="ci",
+            kind=kind,
+            started_at=row.started_at,
+            ended_at=ended,
+        )
+        for row, kind in ((first, "spike"), (second, "quiet"))
+    )
+    db.commit()
+    result = run(db)
+    assert (result["opened"], result["ended"]) == ([str(first.id)], [])
+    db.refresh(first)
+    db.refresh(second)
+    assert first.ended_notified_at and second.ended_notified_at
 
 
 def test_the_sources_judged_longest_ago_are_judged_first(world):

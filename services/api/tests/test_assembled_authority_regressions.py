@@ -451,7 +451,7 @@ def test_failed_webhook_persistence_releases_replay_claim(keen, monkeypatch):
     monkeypatch.setattr(
         webhooks,
         "load_webhook_policies",
-        lambda path: {
+        lambda path, db=None: {
             "providers": {
                 "synthetic": {
                     "secret_header": "X-Synthetic-Secret",
@@ -489,6 +489,55 @@ def test_failed_webhook_persistence_releases_replay_claim(keen, monkeypatch):
     assert len(calls) == 2
 
 
+def test_a_webhook_delivery_takes_no_second_database_connection(keen, monkeypatch):
+    # A delivery is admitted and stored with the request's own session. One
+    # that opened another while holding it would let a burst of unverified
+    # requests hold every pooled connection and wait for a second one.
+    from app.core import managed_configuration
+    from app.db.models import ManagedConfiguration
+    from app.ingest import webhooks
+
+    monkeypatch.setenv("SYNTHETIC_WEBHOOK_SECRET", "synthetic-webhook-secret")
+    keen.db.merge(
+        ManagedConfiguration(
+            name="webhooks",
+            document={
+                "providers": {
+                    "synthetic": {
+                        "secret_header": "X-Synthetic-Secret",
+                        "secret_env": "SYNTHETIC_WEBHOOK_SECRET",
+                        "summary_hints": ["kind"],
+                    }
+                }
+            },
+        )
+    )
+    keen.db.flush()
+
+    def second_session():
+        raise AssertionError("a webhook request opened a second session")
+
+    monkeypatch.setattr(managed_configuration, "SessionLocal", second_session)
+    stored = []
+    monkeypatch.setattr(
+        webhooks,
+        "store_event_with_artifact",
+        lambda db, **kw: stored.append(kw) or {"ok": True, "event_id": "e"},
+    )
+    client = keen.client()
+    refused = client.post(
+        "/v1/webhooks/synthetic/alert", headers={"X-Synthetic-Secret": "wrong"}
+    )
+    assert refused.status_code == 403, refused.text
+    delivered = client.post(
+        "/v1/webhooks/synthetic/alert",
+        content=b'{"kind": "probe"}',
+        headers={"X-Synthetic-Secret": "synthetic-webhook-secret"},
+    )
+    assert delivered.status_code == 200, delivered.text
+    assert [kw["summary"] for kw in stored] == ["webhook:synthetic/alert kind=probe"]
+
+
 def test_webhook_allowances_are_per_built_in_provider_and_address(keen, monkeypatch):
     from app.ingest import webhooks
 
@@ -496,7 +545,7 @@ def test_webhook_allowances_are_per_built_in_provider_and_address(keen, monkeypa
     monkeypatch.setattr(
         webhooks,
         "load_webhook_policies",
-        lambda path: {
+        lambda path, db=None: {
             "providers": {
                 "monitor": {
                     "secret_header": "X-Monitor-Secret",
@@ -818,7 +867,7 @@ def test_anonymous_requests_are_audited_sixty_a_minute_per_address(keen, monkeyp
     monkeypatch.setattr(
         webhooks,
         "load_webhook_policies",
-        lambda path: {
+        lambda path, db=None: {
             "providers": {
                 "synthetic": {
                     "secret_header": "X-Synthetic-Secret",
@@ -1044,7 +1093,7 @@ def test_webhook_state_is_not_disclosed_before_secret_verification(keen, monkeyp
     from app.ingest import webhooks
     from app.services import ingestion_pause
 
-    monkeypatch.setattr(webhooks, "load_webhook_policies", lambda path: {})
+    monkeypatch.setattr(webhooks, "load_webhook_policies", lambda path, db=None: {})
     monkeypatch.setattr(
         ingestion_pause,
         "require_receiving",

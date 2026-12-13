@@ -12,9 +12,10 @@ from app.core.config import settings
 from app.core.references import control_justification as _control_justification
 from app.core.references import control_upstream_url as _upstream_url
 from app.core.references import ref_sort_key as _ref_sort_key
-from app.db.models import ControlClauseLink, ControlItem, FrameworkClause
+from app.db.models import ControlClauseLink, ControlItem, FrameworkClause, User
 from app.services.control_owners import owners_of
 from app.services.control_refs import clause_summary, control_exclusion_reason
+from app.services.disclosure import Reader
 from app.services.entity_changelog import list_entity_changelogs
 
 
@@ -136,7 +137,9 @@ def _clause_detail(db: Session, clause: FrameworkClause) -> dict:
     }
 
 
-def clause_changelog(*, clause_id: str, limit: int = 50, offset: int = 0, db: Session):
+def clause_changelog(
+    *, clause_id: str, limit: int = 50, offset: int = 0, user: User, db: Session
+):
     cid = try_uuid(clause_id)
     if cid is None:
         raise DomainError(status_code=400, detail="clause_id must be a UUID")
@@ -144,7 +147,12 @@ def clause_changelog(*, clause_id: str, limit: int = 50, offset: int = 0, db: Se
     if not exists:
         raise DomainError(status_code=404, detail="Clause not found")
     return list_entity_changelogs(
-        db, entity_type="clause", entity_id=cid, limit=limit, offset=offset
+        db,
+        reader=Reader(db, user),
+        entity_type="clause",
+        entity_id=cid,
+        limit=limit,
+        offset=offset,
     )
 
 

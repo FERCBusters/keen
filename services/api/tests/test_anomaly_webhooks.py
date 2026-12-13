@@ -4,7 +4,7 @@ An anomaly's message carries its title, sources and counts and a link to
 review it, never an event's content. Source names come from evidence and are
 neutralised like any other untrusted text. The detection task runs only while
 anomaly detection is switched on, and queues one delivery for each anomaly
-that opened or became correlated.
+that opened, became correlated or ended while open for review.
 """
 
 import contextlib
@@ -68,6 +68,55 @@ def test_an_anomaly_message_names_its_sources_and_counts():
         "Sources changed together: a source",
         "Most watched sources changed: check Keen's own collection first.",
     ]
+
+
+def test_an_ended_anomaly_says_when_and_how_long_it_lasted():
+    ended = qw.build_anomaly_payload(
+        event_type=qw.ANOMALY_ENDED,
+        anomaly={**ANOMALY, "status": "open", "ended_at": "2026-10-10T12:20:00"},
+        link=LINK,
+    )
+    assert qw._text(ended).splitlines() == [
+        "Anomaly ended: Spikes in Ci and <!channel|Web>",
+        "Started: 2026-10-10T09:00:00 UTC",
+        "Ended: 2026-10-10T12:20:00 UTC",
+        "Lasted: 3 h 20 min",
+        "Ci: 41 events, about 1 usual",
+        "[x](https://evil): collection failing",
+        "It is still open for review.",
+        f"Open: {LINK}",
+    ]
+    assert qw.slack_payload(ended)["text"].startswith(":checkered_flag: Anomaly ended")
+    assert qw.teams_payload(ended)["summary"] == "Keen anomaly"
+    # Settled by the time it is sent, it is no longer said to await review; an
+    # anomaly that opened already ended says so as it opens.
+    settled = {**ended, "anomaly": {**ended["anomaly"], "status": "dismissed"}}
+    assert "It is still open for review." not in qw._text(settled)
+    opened = {**ended, "type": qw.ANOMALY_OPENED}
+    assert qw._text(opened).splitlines()[:4] == [
+        "Anomaly detected: Spikes in Ci and <!channel|Web>",
+        "Started: 2026-10-10T09:00:00 UTC",
+        "Ended: 2026-10-10T12:20:00 UTC",
+        "Lasted: 3 h 20 min",
+    ]
+    # A time that cannot be read says when, not how long.
+    odd = {"type": qw.ANOMALY_ENDED, "anomaly": {"ended_at": "soon"}, "links": {}}
+    assert qw._text(odd).splitlines() == ["Anomaly ended: a source", "Ended: soon UTC"]
+
+
+@pytest.mark.parametrize(
+    ("seconds", "text"),
+    [
+        (59, "under a minute"),
+        (60, "1 min"),
+        (3600, "1 h"),
+        (3600 + 25 * 60, "1 h 25 min"),
+        (86400, "1 d"),
+        (2 * 86400 + 5 * 3600 + 59, "2 d 5 h"),
+    ],
+)
+def test_a_change_lasts_minutes_below_a_day_and_hours_above(seconds, text):
+    assert qw._duration(seconds) == text
 
 
 def test_each_chat_service_reads_untrusted_names_as_text():
@@ -181,6 +230,8 @@ def test_the_task_sends_an_anomaly_with_its_link(sent, monkeypatch):
     assert payload["links"]["record"].endswith(f"/anomaly.html?id={sent.anomaly.id}")
     tasks.send_anomaly_webhooks_task(str(sent.anomaly.id), "opened")
     assert sent.delivered[-1]["type"] == "keen.anomaly.opened"
+    tasks.send_anomaly_webhooks_task(str(sent.anomaly.id), "ended")
+    assert sent.delivered[-1]["type"] == "keen.anomaly.ended"
     # A removed anomaly sends nothing.
     assert tasks.send_anomaly_webhooks_task(str(uuid.uuid4()), "opened") == {
         "enabled": False,
@@ -209,6 +260,7 @@ def test_nothing_is_sent_without_destinations_or_while_switched_off(sent, monkey
         "skipped": True,
         "opened": [],
         "correlated": [],
+        "ended": [],
     }
     monkeypatch.setattr(
         tasks.OutboundWebhookConfig,
@@ -223,8 +275,8 @@ def test_nothing_is_sent_without_destinations_or_while_switched_off(sent, monkey
 
 def test_the_detection_task_queues_a_delivery_for_each_announcement(sent, monkeypatch):
     def detect(db, *, announced):
-        announced(["a", "b"], [])
-        announced([], ["c"])
+        announced(["a", "b"], [], [])
+        announced([], ["c"], ["d"])
         return {"skipped": False, "opened": ["a", "b"], "correlated": ["c"]}
 
     monkeypatch.setattr(tasks, "detect_anomalies", detect)
@@ -236,4 +288,9 @@ def test_the_detection_task_queues_a_delivery_for_each_announcement(sent, monkey
     )
     result = tasks.detect_anomalies_task.run()
     assert result["opened"] == ["a", "b"]
-    assert queued == [("a", "opened"), ("b", "opened"), ("c", "correlated")]
+    assert queued == [
+        ("a", "opened"),
+        ("b", "opened"),
+        ("c", "correlated"),
+        ("d", "ended"),
+    ]

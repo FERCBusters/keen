@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import IsmsMeetingAttendee, IsmsMeetingPerson, IsmsPerson, User
 from app.security.permissions import ISMS_READ_PERMISSION, has_shared_permission
+from app.services.disclosure import reads_kinds
 
 from .constants import (
     ISMS_MANAGE_PERMISSION,
@@ -26,6 +27,27 @@ def can_read_isms(db: Session, user: User | None) -> bool:
     return has_any_permission(
         db, user, ISMS_READ_PERMISSION, ISMS_MANAGE_PERMISSION
     ) or has_shared_permission(db, user, RISK_READ_PERMISSION, RISK_MANAGE_PERMISSION)
+
+
+# The ISMS registers. The people named on one of their records (a meeting's
+# attendees, an asset's owning role, an objective's or legal item's owner)
+# read that record without this; the rule is the register's.
+reads_kinds(
+    can_read_isms,
+    "person",
+    "vendor",
+    "asset",
+    "license",
+    "document",
+    "objective",
+    "meeting",
+    "org_node",
+    "swot",
+    "legal_item",
+    "effectiveness_measure",
+    "effectiveness_metric",
+    "access_control_matrix",
+)
 
 
 def can_manage_isms(db: Session, user: User | None) -> bool:

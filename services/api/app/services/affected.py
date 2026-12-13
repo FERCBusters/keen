@@ -21,6 +21,7 @@ from sqlalchemy.orm.interfaces import LoaderOption
 
 from app.db.models import AffectedLink, IsmsPerson, IsmsVendor, RiskAsset
 from app.services import record_types
+from app.services.disclosure import Reader
 
 MAX_AFFECTED = 100
 KINDS = ("person", "vendor", "asset")
@@ -132,19 +133,21 @@ def _described(links: list[AffectedLink]) -> list[dict[str, Any]]:
     return [item for link in links if (item := affected_out(link)) is not None]
 
 
-def affected_list(links: list[AffectedLink], *, readable: bool) -> list[dict[str, Any]]:
+def affected_list(links: list[AffectedLink], *, reader: Reader) -> list[dict[str, Any]]:
     """The affected records a reader sees. People, vendors and assets are ISMS
-    registers: a reader who cannot read them (``readable`` is
-    ``can_read_isms``) is shown none, as their own routes would refuse them."""
-    return _described(links) if readable else []
+    registers: a reader who cannot read them is shown none, as their own
+    routes would refuse them. Each answer's plan declares the field as
+    carrying these kinds, so the plan withholds it as well."""
+    return _described(links) if reader.reads(*KINDS) else []
 
 
 def affected_labels(links: list[AffectedLink]) -> list[str]:
     """Each affected record as "Name (kind)", for the stored change history.
 
-    Unlike affected_list this applies no reader rule: the labels are stored, so
-    whoever serves the history leaves out the "affected" changes for a reader
-    who may not read People, Vendors and Assets (without_changes_to)."""
+    Unlike affected_list this applies no reader rule: the labels are stored,
+    and each history plan declares the field as carrying People, Vendors and
+    Assets, so a reader who may not read them is never given these changes
+    (``disclosure.changes_shown``)."""
 
     return [
         f"{item['label']} ({KIND_LABELS[item['kind']].lower()})"

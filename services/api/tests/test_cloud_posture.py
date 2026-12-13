@@ -293,6 +293,25 @@ def test_due_refreshes_follow_the_interval(keen, cloud):
     )
 
 
+def test_a_read_that_ends_the_run_waits_its_interval(keen, cloud, monkeypatch):
+    # A worker stopped while reading a provider, at its memory or time limit,
+    # leaves the attempt recorded, so the next run starts with the providers
+    # after it rather than reading it first again.
+    class Stopped(BaseException):
+        pass
+
+    def stopped(provider):
+        raise Stopped
+
+    db = keen.db
+    monkeypatch.setattr(runner, "_results", stopped)
+    with pytest.raises(Stopped):
+        runner.refresh_all(db)
+    db.rollback()
+    assert not runner.due(db, "aws", utc_now_naive())
+    assert db.get(CloudProvider, "aws").checked_at is None
+
+
 def test_demo_mode_answers_with_fictional_data(keen, cloud, monkeypatch):
     monkeypatch.setattr(settings, "demo_mode", True)
     assert runner.refresh(keen.db, "aws")["scopes"] == 2
@@ -996,6 +1015,32 @@ def test_schedules_report_a_provider_that_fails_and_carry_on(keen, monkeypatch, 
     assert {"provider": "aws", "error": "failed"} in refreshed
     assert {"provider": "aws", "error": "failed"} in read
     assert len(read) == len(KEYS) and "token=secret" not in caplog.text
+
+
+def test_each_activity_run_starts_one_provider_further_along(keen, monkeypatch):
+    # Every run reads every provider's activity. A provider whose read ends
+    # the run (the worker stopped at its memory limit) would otherwise come
+    # first in every run, and the providers after it would never be read.
+    class Stopped(BaseException):
+        pass
+
+    read = []
+
+    def collect(db, key, **kwargs):
+        read.append(key)
+        if key == KEYS[1]:
+            raise Stopped
+        return {"provider": key, "records": 0}
+
+    monkeypatch.setattr(runner, "collect_activity", collect)
+    runs = []
+    for _ in KEYS:
+        read.clear()
+        with pytest.raises(Stopped):
+            runner.activity_all(keen.db)
+        runs.append(list(read))
+    assert {run[0] for run in runs} == set(KEYS)
+    assert set().union(*runs) == set(KEYS)
 
 
 class Missing:

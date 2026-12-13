@@ -4783,6 +4783,9 @@ class Anomaly(Base):
     correlated_notified_at: Mapped[datetime | None] = mapped_column(
         DateTime, nullable=True
     )
+    # When its end was announced; None while it continues, so it is told
+    # again if it ends after a source rejoins it.
+    ended_notified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     __table_args__ = (
         CheckConstraint(
             f"direction IN ({_sql_values(ANOMALY_DIRECTIONS)})",

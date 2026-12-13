@@ -34,7 +34,13 @@ from app.db.models import (
 from app.ingest.cloud import KEYS, base, demo
 from app.ingest.cloud import provider as cloud_provider
 from app.ingest.common import RecordReader, store_event_with_artifact
-from app.ingest.connections import Connection, connection_scope, namespace, run_lock
+from app.ingest.connections import (
+    Connection,
+    connection_scope,
+    namespace,
+    rotated,
+    run_lock,
+)
 from app.services.ingestion_pause import is_paused
 from app.services.posture_risks import category_asset
 
@@ -357,6 +363,12 @@ def refresh(db, key: str, *, force: bool = False) -> dict:
         with run_lock(db, "cloud-posture:" + key) as acquired:
             if not acquired:
                 return {"provider": key, "skipped": True, "reason": "running"}
+            # The attempt is recorded before the provider is read: a read that
+            # ends the run (a worker stopped at its memory or time limit) waits
+            # a full interval like any other, so the providers after it in the
+            # schedule still take their turn.
+            provider_row(db, provider).attempted_at = utc_now_naive()
+            db.commit()
             try:
                 results, failure = _results(provider), ""
             except base.Unavailable as exc:
@@ -657,8 +669,12 @@ def refresh_all(db) -> list[dict]:
 
 
 def activity_all(db) -> list[dict]:
+    """Read each provider's activity. Every run reads every provider, so each
+    run starts one provider further along than the last: a provider whose
+    read ends the run, at the worker's memory or time limit, is not always
+    read before the others."""
     out = []
-    for key in KEYS:
+    for key in rotated("cloud-activity", list(KEYS), key=KEYS.index):
         # A run past its task's deadline reads no further provider.
         task_deadline.check()
         try:

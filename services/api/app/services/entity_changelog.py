@@ -29,6 +29,7 @@ from app.db.models import (
 from app.services import record_types
 from app.services.affected import affected_labels
 from app.services.control_refs import control_summary
+from app.services.disclosure import Reader, changes_shown, plan
 
 _CHANGE_FIELD_LABELS = {
     "agenda_minutes_notes": "Agenda/minutes/notes",
@@ -151,6 +152,10 @@ _CHANGE_FIELD_LABELS = {
     "owner_user_id": "Owner",
     "parent": "Parent clause",
     "ref": "Reference",
+    "register_likelihood": "Inherent likelihood",
+    "register_impact": "Inherent impact",
+    "register_residual_likelihood": "Residual likelihood",
+    "register_residual_impact": "Residual impact",
     "residual_risk_score": "Residual risk score",
     "risk_score": "Risk score",
     "risk_types": "Risk types",
@@ -513,6 +518,70 @@ def _risk_clauses(
     return out
 
 
+# The people, vendors and assets a risk or PESTLE(E) item affects are ISMS
+# register records, as were the Keen Mitigator's suggestions of them, which
+# risk history recorded before the Mitigator stopped storing them.
+_AFFECTED_KINDS = ("person", "vendor", "asset")
+RISK_HISTORY = plan(
+    "risk history",
+    kind="risk",
+    history_of="risk",
+    own=(
+        "id",
+        "framework",
+        "display",
+        "title",
+        # The asset a risk is recorded against is part of the risk (SECURITY.md).
+        "asset",
+        "category",
+        "subcategory",
+        "risk_types",
+        "treatment_strategy",
+        "treatment_status",
+        "treatment_plan",
+        "treatment_due_at",
+        "owner",
+        "owner_role",
+        "owner_role_id",
+        "threat_summary",
+        "register_likelihood",
+        "register_impact",
+        "register_residual_likelihood",
+        "register_residual_impact",
+        "risk_score",
+        "residual_risk_score",
+        "note",
+        "controls",
+        "clauses",
+        "created_at",
+        "updated_at",
+        # Register edits recorded the risk's answer before they recorded this
+        # state; these are its fields that the state does not hold.
+        "asset_id",
+        "asset_entity",
+        "method",
+        "risk_owner",
+        "risk_score_class",
+        "residual_risk_score_class",
+        "created_by",
+        "control_count",
+        "clause_count",
+        # Scores the risk recorded before the register ratings replaced them.
+        "threat_score",
+        "vulnerability_score",
+        "impact_score",
+        "residual_vulnerability_score",
+        "residual_impact_score",
+    ),
+    carries={
+        "affected": _AFFECTED_KINDS,
+        "mitigator_context": _AFFECTED_KINDS,
+        # The parties risks named before their affected links.
+        "interested_parties": ("person", "vendor"),
+    },
+)
+
+
 def risk_changelog_state(
     db: Session, risk_or_id: Risk | uuid.UUID | str, *, framework: str | None = None
 ) -> dict[str, Any] | None:
@@ -554,6 +623,10 @@ def risk_changelog_state(
         if risk.risk_owner_role_id
         else None,
         "threat_summary": risk.threat_summary,
+        "register_likelihood": risk.register_likelihood,
+        "register_impact": risk.register_impact,
+        "register_residual_likelihood": risk.register_residual_likelihood,
+        "register_residual_impact": risk.register_residual_impact,
         "risk_score": risk.risk_score,
         "residual_risk_score": risk.residual_risk_score,
         "note": risk.note,
@@ -606,6 +679,32 @@ def _pestle_control_links(db: Session, item_id: uuid.UUID) -> list[dict[str, Any
     ]
     out.sort(key=lambda x: (_ref_sort_key(x["ref"] or ""), x["title"] or ""))
     return out
+
+
+PESTLE_HISTORY = plan(
+    "PESTLE(E) item history",
+    kind="pestle_item",
+    history_of="pestle_item",
+    own=(
+        "id",
+        "framework",
+        "type",
+        "lens",
+        "item",
+        "overall_relevance",
+        "rationale",
+        "clauses",
+        "controls",
+        "created_at",
+        "updated_at",
+    ),
+    carries={
+        "affected": _AFFECTED_KINDS,
+        # Business processes, an ISMS register Keen no longer keeps, that
+        # items once named; ISMS readers read processes as documents now.
+        "business_processes": ("document",),
+    },
+)
 
 
 def pestle_item_changelog_state(
@@ -661,6 +760,7 @@ def changelog_item_out(row: EntityChangelog) -> dict[str, Any]:
 def list_entity_changelogs(
     db: Session,
     *,
+    reader: Reader,
     entity_type: str | None = None,
     entity_id: uuid.UUID | str | None = None,
     username: str | None = None,
@@ -699,20 +799,12 @@ def list_entity_changelogs(
     rows = (
         qry.order_by(desc(EntityChangelog.changed_at)).limit(limit).offset(offset).all()
     )
-    return {
-        "total": total,
-        "limit": limit,
-        "offset": offset,
-        "items": [changelog_item_out(r) for r in rows],
-    }
-
-
-def without_changes_to(page: dict[str, Any], fields: set[str]) -> dict[str, Any]:
-    """A changelog page with the changes to the named fields left out, for a
-    reader who may not see their values. The summary keeps only field labels."""
-    for item in page["items"]:
-        item["changes"] = [c for c in item["changes"] if c.get("field") not in fields]
-    return page
+    items = [changelog_item_out(r) for r in rows]
+    # Each change reaches only a reader of the records it names; the summary
+    # names fields by label only.
+    for item in items:
+        item["changes"] = changes_shown(item["entity_type"], item["changes"], reader)
+    return {"total": total, "limit": limit, "offset": offset, "items": items}
 
 
 def affected_clause_ids_for_control(

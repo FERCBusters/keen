@@ -42,14 +42,13 @@ from app.services.control_refs import (
     control_reference,
     control_summary,
 )
+from app.services.disclosure import Reader, plan, reads_kinds, shown
 from app.services.entity_changelog import (
     list_entity_changelogs,
     pestle_item_changelog_state,
     record_change,
-    without_changes_to,
 )
 from app.services.frameworks import framework_parameter
-from app.services.isms.access import can_read_isms
 
 PESTLE_READ_PERMISSION = "pestle.read"
 PESTLE_MANAGE_PERMISSION = "pestle.manage"
@@ -134,6 +133,9 @@ def can_read_pestle(db: Session, user: User | None) -> bool:
     return has_any_permission(
         db, user, PESTLE_MANAGE_PERMISSION, PESTLE_READ_PERMISSION
     ) or has_shared_permission(db, user, RISK_MANAGE_PERMISSION, RISK_READ_PERMISSION)
+
+
+reads_kinds(can_read_pestle, "pestle_item")
 
 
 def can_manage_pestle(db: Session, user: User | None) -> bool:
@@ -235,12 +237,38 @@ def rated_links(links) -> list:
     return [link for link in links if link.relevance.code != "na"]
 
 
+# Every field of a PESTLE(E) item's answer; who and what it affects are ISMS
+# register records.
+PESTLE_PLAN = plan(
+    "PESTLE(E) item",
+    kind="pestle_item",
+    own=(
+        "id",
+        "framework",
+        "type",
+        "lens",
+        "item",
+        "overall_relevance",
+        "overall_relevance_id",
+        "rationale",
+        "created_by",
+        "created_at",
+        "updated_at",
+        "clause_count",
+        "control_count",
+        "clauses",
+        "controls",
+    ),
+    carries={"affected": ("person", "vendor", "asset")},
+)
+
+
 def _item_out(
     db: Session,
     row: PestleItem,
     *,
     include_links: bool = False,
-    readable: bool,
+    reader: Reader,
 ) -> dict[str, Any]:
     clause_links = rated_links(row.clause_links)
     control_links = rated_links(row.control_links)
@@ -260,7 +288,7 @@ def _item_out(
         "updated_at": iso_or_none(row.updated_at),
         "clause_count": len(clause_links),
         "control_count": len(control_links),
-        "affected": affected_list(list(row.affected_links), readable=readable),
+        "affected": affected_list(list(row.affected_links), reader=reader),
     }
     if include_links:
         out["clauses"] = [
@@ -290,7 +318,7 @@ def _item_out(
                 key=lambda x: (x.control.type, _ref_sort_key(x.control.ref)),
             )
         ]
-    return out
+    return shown(PESTLE_PLAN, out, reader)
 
 
 def _item_or_404(db: Session, item_id: str | uuid.UUID) -> PestleItem:
@@ -408,12 +436,13 @@ def list_pestle_items(
         .limit(limit)
         .all()
     )
+    reader = Reader(db, user)
     return {
         "framework": fw,
         "total": total,
         "limit": limit,
         "offset": offset,
-        "items": [_item_out(db, row, readable=can_read_isms(db, user)) for row in rows],
+        "items": [_item_out(db, row, reader=reader) for row in rows],
     }
 
 
@@ -449,12 +478,12 @@ def create_pestle_item(
     )
     db.commit()
     db.refresh(row)
-    return _item_out(db, row, readable=can_read_isms(db, user), include_links=True)
+    return _item_out(db, row, reader=Reader(db, user), include_links=True)
 
 
 def get_pestle_item(*, item_id: str, user, db: Session):
     row = _item_or_404(db, item_id)
-    return _item_out(db, row, readable=can_read_isms(db, user), include_links=True)
+    return _item_out(db, row, reader=Reader(db, user), include_links=True)
 
 
 def update_pestle_item(
@@ -484,7 +513,7 @@ def update_pestle_item(
     )
     db.commit()
     db.refresh(row)
-    return _item_out(db, row, readable=can_read_isms(db, user), include_links=True)
+    return _item_out(db, row, reader=Reader(db, user), include_links=True)
 
 
 def delete_pestle_item(
@@ -513,7 +542,7 @@ def _relevance_rows(
     key: str,
     summary,
     *,
-    readable: bool,
+    reader: Reader,
 ) -> dict[str, Any]:
     """Every clause, or control, of the item's framework with its relevance."""
     by_target = {getattr(link, key + "_id"): link for link in links}
@@ -529,7 +558,7 @@ def _relevance_rows(
                 "relevance_id": str(relevance.id),
             }
         )
-    return {"item": _item_out(db, row, readable=readable), "items": items}
+    return {"item": _item_out(db, row, reader=reader), "items": items}
 
 
 def _replace_relevance(
@@ -605,7 +634,7 @@ def get_item_clause_relevance(*, item_id: str, user, db: Session):
         list(row.clause_links),
         "clause",
         clause_summary,
-        readable=can_read_isms(db, user),
+        reader=Reader(db, user),
     )
 
 
@@ -650,7 +679,7 @@ def get_item_control_relevance(*, item_id: str, user, db: Session):
         list(row.control_links),
         "control_item",
         control_reference,
-        readable=can_read_isms(db, user),
+        reader=Reader(db, user),
     )
 
 
@@ -681,14 +710,16 @@ def pestle_item_changelog(
     *, item_id: str, limit: int = 50, offset: int = 0, user, db: Session
 ):
     row = _item_or_404(db, item_id)
-    page = list_entity_changelogs(
-        db, entity_type="pestle_item", entity_id=row.id, limit=limit, offset=offset
+    # As on the item itself, who and what an item affects is shown only to
+    # readers of People, Vendors and Assets (PESTLE_HISTORY).
+    return list_entity_changelogs(
+        db,
+        reader=Reader(db, user),
+        entity_type="pestle_item",
+        entity_id=row.id,
+        limit=limit,
+        offset=offset,
     )
-    # As on the item itself, who and what a factor affects is shown only to
-    # readers of People, Vendors and Assets.
-    if can_read_isms(db, user):
-        return page
-    return without_changes_to(page, {"affected"})
 
 
 def pestle_visualisations(
@@ -714,6 +745,7 @@ def pestle_visualisations(
             "count": 0,
         }
     item_summaries = []
+    reader = Reader(db, user)
     for item in items:
         lens_type_counts.setdefault(item.lens, {}).setdefault(item.type, 0)
         lens_type_counts[item.lens][item.type] += 1
@@ -723,7 +755,7 @@ def pestle_visualisations(
             code, {"code": code, "label": getattr(rel, "label", code), "count": 0}
         )
         relevance_counts[code]["count"] += 1
-        item_summaries.append(_item_out(db, item, readable=can_read_isms(db, user)))
+        item_summaries.append(_item_out(db, item, reader=reader))
 
     clause_links = []
     if item_ids:
@@ -759,11 +791,11 @@ def pestle_visualisations(
     }
 
 
-def _factors_out(db: Session, links: list, *, readable: bool) -> list[dict[str, Any]]:
+def _factors_out(db: Session, links: list, *, reader: Reader) -> list[dict[str, Any]]:
     links.sort(key=lambda x: (x.pestle_item.type, x.pestle_item.lens))
     return [
         {
-            "pestle_item": _item_out(db, link.pestle_item, readable=readable),
+            "pestle_item": _item_out(db, link.pestle_item, reader=reader),
             "relevance": relevance_summary(link.relevance),
             "relevance_id": str(link.relevance_id),
         }
@@ -782,7 +814,7 @@ def clause_pestle_relevance(*, clause_id: str, user, db: Session):
     )
     return {
         "clause": clause_summary(clause),
-        "items": _factors_out(db, links, readable=can_read_isms(db, user)),
+        "items": _factors_out(db, links, reader=Reader(db, user)),
     }
 
 
@@ -802,5 +834,5 @@ def control_pestle_relevance(*, control_id: str, user, db: Session):
     )
     return {
         "control": control_summary(control),
-        "items": _factors_out(db, links, readable=can_read_isms(db, user)),
+        "items": _factors_out(db, links, reader=Reader(db, user)),
     }
