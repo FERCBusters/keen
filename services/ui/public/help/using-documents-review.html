@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Owners and review dates - Keen documentation</title>
+<link href="design-tokens.css" rel="stylesheet"/>
+<link href="docs.css" rel="stylesheet"/>
+<script src="docs-theme.js"></script>
+<script defer="" src="search-index.js"></script>
+<script defer="" src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a href="index.html">Keen documentation</a><div class="header-actions"><button aria-label="Switch colour mode" id="docs-theme-toggle" type="button">Colour mode</button><a href="/">Open Keen ↗</a></div></header>
+<div class="layout">
+<aside>
+<label for="search">Search all handbooks</label>
+<input id="search" placeholder="Mapping, audit, LDAP" type="search"/>
+<div aria-live="polite" id="results" role="status"></div>
+<nav aria-label="Handbooks">
+<a aria-current="true" href="using.html">Using Keen</a>
+<a href="administrator.html">Administering Keen</a>
+<a href="developer.html">Developing Keen</a>
+</nav>
+<details class="chapter-menu" open="">
+<summary>Chapters</summary>
+<nav aria-label="Chapters">
+<a href="using-start.html">1. Getting started</a>
+<a href="using-frameworks.html">2. Frameworks, scope and shared evidence</a>
+<a href="using-collection.html">3. Collect evidence</a>
+<a href="using-mapping.html">4. Build and preview evidence mappings</a>
+<a href="using-structured-fields.html">5. Map structured log fields</a>
+<a href="using-events.html">6. Review evidence</a>
+<a href="using-comments.html">7. Comments, stories and incidents</a>
+<a href="using-risks.html">8. Risks, treatments and ownership</a>
+<a href="using-isms.html">9. Context, objectives and ISMS records</a>
+<a href="using-swot.html">10. SWOT analysis and objective planning</a>
+<a href="using-documents.html">11. Policies, processes and documents</a>
+<div class="chapter-pages">
+<a href="using-documents-organise.html">Folders and history</a>
+<a href="using-documents-write.html">Write a policy in Keen</a>
+<a href="using-documents-upload.html">Upload or link a document</a>
+<a href="using-documents-midena.html">Diagrams from MIDENA</a>
+<a aria-current="page" href="using-documents-review.html">Owners and review dates</a>
+</div>
+<a href="using-people-assets.html">12. People, vendors, assets and access</a>
+<a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
+<a href="using-quizzes.html">14. Quizzes and training checks</a>
+<a href="using-audits.html">15. Plan audits and sample evidence</a>
+<a href="using-operations.html">16. Review progress and collection health</a>
+<a href="using-security-monitoring.html">17. Keen alongside SIEM and security monitoring</a>
+<a href="using-account.html">18. Account security and preferences</a>
+</nav>
+</details>
+<nav aria-label="On this page">
+<a href="#document-review">Owners and review dates</a>
+<a href="#document-review-notice">How the owner is told</a>
+</nav>
+</aside>
+<main id="content">
+<p class="eyebrow">Using Keen</p>
+<h1>Owners and review dates</h1>
+<p class="edition">Chapter 11 of 18 · page 6 of 6</p>
+<!-- content -->
+<h2 id="document-review">Owners and review dates</h2>
+<p>A policy or process can name its owner, the Keen account that answers for it, and the date to review it by.</p>
+<ol class="steps">
+<li>In <strong>ISMS → Policies &amp; processes</strong>, edit the document.</li>
+<li>Choose its <strong>Owner</strong>.</li>
+<li>Set <strong>Review by</strong> to the date the next review is due.</li>
+<li>Set <strong>Tell the owner (days before)</strong> to how much notice the owner needs. It is 30 days unless you change it, and 0 tells the owner on the day.</li>
+<li>Save.</li>
+</ol>
+<p>The document's page shows the owner and the review date, with <strong>Due in …</strong>, <strong>Due today</strong> or <strong>Overdue by …</strong> once the notice has started. The register marks a document <strong>Review due</strong> or <strong>Review overdue</strong> beside its title.</p>
+<h2 id="document-review-notice">How the owner is told</h2>
+<p>From the notice before the review date, the owner gets a notification. Their own notification setting decides how they hear: in Keen, by email, or both.</p>
+<ul>
+<li>A save that brings the date within its notice tells the owner at once.</li>
+<li>Otherwise the daily reminder run tells them.</li>
+<li>An owner who set the date themselves is told by the daily run.</li>
+<li>A date that has already passed still tells the owner, once.</li>
+</ul>
+<p>The owner hears once for each date. After the review, set the next review date: the owner is told again as that one nears. Choosing a new owner tells them afresh, and takes the earlier owner's notification away.</p>
+<div class="callout callout-note">An owner who cannot read the ISMS is told, but cannot open the notification until they can. Give owners ISMS read access.</div>
+<details class="more"><summary>Going deeper: other dated records</summary>
+<p>Legal register items tell their owners the same way as an assessment falls due, and licences tell their assets' owners as their end date nears. <a href="administrator-reminders-webhooks.html#reminder-settings">Scheduled audits and reminders</a> lists what the daily run sends.</p>
+</details>
+<!-- /content -->
+<nav aria-label="Chapter pagination" class="chapter-pagination"><a href="using-documents-midena.html" rel="prev">← Previous: Diagrams from MIDENA</a><a href="using-people-assets.html" rel="next">Next: People, vendors, assets and access →</a></nav>
+</main>
+</div>
+</body>
+</html>

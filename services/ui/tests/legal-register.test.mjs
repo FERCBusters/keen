@@ -81,6 +81,7 @@ const ITEM = {
   category_id: 'c1',
   owner_user_id: 'u2',
   in_scope: false,
+  assessment_notice_days: 14,
   version: 4,
   controls: [{ id: 'k31', ref: 'A.5.31', title: 'Legal requirements' }],
   clauses: [{ id: 'q42', ref: '4.2' }],
@@ -139,10 +140,29 @@ function state(overrides = {}) {
   };
 }
 
-async function register(t, { world = state(), ...options } = {}) {
-  const ui = await page(t, 'legal-register', { get: reads(world), ...options });
+async function register(t, { world = state(), post, ...options } = {}) {
+  world.marked = [];
+  const ui = await page(t, 'legal-register', {
+    get: reads(world),
+    // An item's page marks its notifications read once it loads.
+    post: async (url, body) => {
+      if (url.pathname.startsWith('/api/v1/me/inbox/records/')) {
+        world.marked.push(url.pathname);
+        return { marked: 0 };
+      }
+      if (!post) throw new Error('Unexpected POST ' + url);
+      return post(url, body);
+    },
+    ...options,
+  });
   return Object.assign(ui, { world });
 }
+
+// The writes a test made, without the page marking its notifications read.
+const writes = (ui, method) =>
+  ui.calls.filter(
+    (call) => call.method === method && !call.url.startsWith('/api/v1/me/inbox/records/'),
+  );
 
 function detail(t, { world = state(), query = '', ...options } = {}) {
   return register(t, { world, query: '&id=l1' + query, ...options });
@@ -701,7 +721,7 @@ test('a SWOT item is related like the other records, and left out when SWOT is o
   ui.el('linkItem').value = 'w2';
   submit(ui, 'linkForm');
   await settle(() => ui.el('status').textContent === 'Record linked.');
-  assert.deepEqual(copy(ui.calls.find((call) => call.method === 'POST')).body, {
+  assert.deepEqual(copy(writes(ui, 'POST')[0]).body, {
     target_type: 'swot',
     target_id: 'w2',
     expected_version: 4,
@@ -749,6 +769,7 @@ test('saving an item sends its fields with the version it was read at', async (t
     in_scope: true,
     owner_user_id: null,
     next_assessment_date: null,
+    assessment_notice_days: 14,
     controls: ['k31', 'k1'],
     clauses: ['q42'],
     category_id: null,
@@ -761,6 +782,8 @@ test('saving an item sends its fields with the version it was read at', async (t
   ui.el('newCategory').value = ' Privacy ';
   ui.el('owner').value = 'u2';
   ui.el('nextAssessment').value = '2027-01-01';
+  // A notice left empty is the 30 days a new item starts with.
+  ui.el('assessmentNotice').value = '';
   ui.el('url').value = 'https://example.test/act';
   submit(ui, 'itemForm');
   await settle(() => ui.calls.filter((call) => call.method === 'PATCH').length === 2);
@@ -768,8 +791,14 @@ test('saving an item sends its fields with the version it was read at', async (t
   assert.equal(second.category_name, 'Privacy');
   assert.equal('category_id' in second, false);
   assert.deepEqual(
-    [second.owner_user_id, second.next_assessment_date, second.url, second.expected_version],
-    ['u2', '2027-01-01', 'https://example.test/act', 5],
+    [
+      second.owner_user_id,
+      second.next_assessment_date,
+      second.assessment_notice_days,
+      second.url,
+      second.expected_version,
+    ],
+    ['u2', '2027-01-01', 30, 'https://example.test/act', 5],
   );
   await settle(() => ui.el('newCategory').value === '');
 
@@ -797,7 +826,7 @@ test('an assessment is added with its outcome, assessor and next date', async (t
   ui.el('assessmentNotes').value = 'No retention schedule.';
   submit(ui, 'assessmentForm');
   await settle(() => ui.el('status').textContent === 'Assessment added.');
-  const [first] = ui.calls.filter((call) => call.method === 'POST');
+  const [first] = writes(ui, 'POST');
   assert.equal(first.url, BASE + '/l1/assessments?framework=A');
   // With no next date entered, none is sent and the item keeps its own.
   assert.deepEqual(copy(first.body), {
@@ -813,8 +842,8 @@ test('an assessment is added with its outcome, assessor and next date', async (t
   ui.el('assessmentNext').value = '2027-05-01';
   ui.el('assessedBy').value = 'u2';
   submit(ui, 'assessmentForm');
-  await settle(() => ui.calls.filter((call) => call.method === 'POST').length === 2);
-  const second = copy(ui.calls.filter((call) => call.method === 'POST')[1].body);
+  await settle(() => writes(ui, 'POST').length === 2);
+  const second = copy(writes(ui, 'POST')[1].body);
   assert.deepEqual([second.next_assessment_date, second.assessed_by_user_id], ['2027-05-01', 'u2']);
   await settle(() => ui.el('assessmentNext').value === '');
 
@@ -869,7 +898,7 @@ test('records are searched, linked and unlinked on the Related items tab', async
   ui.el('linkItem').value = 'a9';
   submit(ui, 'linkForm');
   await settle(() => ui.el('status').textContent === 'Record linked.');
-  assert.deepEqual(copy(ui.calls.find((call) => call.method === 'POST')), {
+  assert.deepEqual(copy(writes(ui, 'POST')[0]), {
     method: 'POST',
     url: BASE + '/l1/links',
     body: { target_type: 'asset', target_id: 'a9', expected_version: 4 },
@@ -942,8 +971,8 @@ test('an item is sampled into an audit with a link back to it', async (t) => {
   ui.el('sample').click();
   await settle(() => ui.el('entityAuditSampleSelect')?.value === 'au1');
   ui.el('entityAuditSampleSubmit').click();
-  await settle(() => ui.calls.some((call) => call.method === 'POST'));
-  const post = ui.calls.find((call) => call.method === 'POST');
+  await settle(() => writes(ui, 'POST').length);
+  const post = writes(ui, 'POST')[0];
   assert.equal(post.url, '/api/v1/audits/au1/evidence');
   assert.deepEqual(copy(post.body), {
     entity_type: 'isms_legal_item',
@@ -1037,6 +1066,7 @@ test('a new item starts with the control for legal requirements and opens once s
     in_scope: true,
     owner_user_id: null,
     next_assessment_date: null,
+    assessment_notice_days: 30,
     controls: ['k31'],
     clauses: [],
     category_id: 'c2',
@@ -1089,4 +1119,11 @@ test('a new item and an account without story access have no Stories card', asyn
   assert.equal(reader.el('relatedStories'), null);
   // The cards for the kinds of record are there all the same.
   assert.ok(reader.el('relatedList').children.length > 0);
+});
+
+test('an item shows its notice and marks its notifications read once it loads', async (t) => {
+  const ui = await detail(t);
+  await settle(() => ui.world.marked.length === 1);
+  assert.deepEqual(ui.world.marked, ['/api/v1/me/inbox/records/legal_item/l1/read']);
+  assert.equal(ui.el('assessmentNotice').value, '14');
 });

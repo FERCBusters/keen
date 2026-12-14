@@ -228,8 +228,9 @@ def test_meta_lists_the_choices_for_each_section(isms):
 
     documents = _send(reader, "GET", "/v1/isms/meta", section="Policies")
     assert documents["section"] == "documents"
-    assert {"controls", "clauses"} <= set(documents)
-    assert not {"users", "org_nodes", "assets", "licenses"} & set(documents)
+    # A document names an account as its owner.
+    assert {"controls", "clauses", "users"} <= set(documents)
+    assert not {"org_nodes", "assets", "licenses"} & set(documents)
     access = _send(reader, "GET", "/v1/isms/meta", section="access-control")
     assert access["section"] == "access"
     assert {"users", "org_nodes", "assets"} <= set(access)

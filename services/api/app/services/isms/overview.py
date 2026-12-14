@@ -6,7 +6,7 @@ from typing import Any
 
 from mosp.services.features import state
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.references import ref_sort_key as _ref_sort_key
 from app.db.models import (
@@ -92,8 +92,16 @@ def isms_meta(*, framework: str, section: str | None, user: User, db: Session):
         "effectiveness_threshold_operators": ["", "lt", "lte", "eq", "gte", "gt"],
     }
 
+    # The accounts a record may name as its owner, attendee or member.
     if wants(
-        "objectives", "org", "assets", "access", "effectiveness", "app", "meetings"
+        "objectives",
+        "documents",
+        "org",
+        "assets",
+        "access",
+        "effectiveness",
+        "app",
+        "meetings",
     ):
         users = (
             db.query(User)
@@ -114,7 +122,15 @@ def isms_meta(*, framework: str, section: str | None, user: User, db: Session):
         ]
 
     if wants("meetings"):
-        docs = db.query(IsmsDocument).order_by(IsmsDocument.title.asc()).all()
+        docs = (
+            db.query(IsmsDocument)
+            .options(
+                selectinload(IsmsDocument.owner),
+                selectinload(IsmsDocument.uploaded_by),
+            )
+            .order_by(IsmsDocument.title.asc())
+            .all()
+        )
         payload["documents"] = [
             _document_out(db, d, fw, include_links=False) for d in docs
         ]

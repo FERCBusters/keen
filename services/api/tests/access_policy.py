@@ -668,6 +668,7 @@ POLICY = {
     "POST /v1/isms/documents/{document_id}/file": ISMS_MANAGE,
     "GET /v1/isms/documents/{document_id}/revisions": ISMS_READ,
     "GET /v1/isms/documents/{document_id}/revisions/{version}": ISMS_READ,
+    "POST /v1/isms/documents/{document_id}/revisions/{version}/restore": ISMS_MANAGE,
     "GET /v1/isms/documents/{document_id}/diagrams": ISMS_READ,
     "POST /v1/isms/documents/{document_id}/diagrams": ISMS_MANAGE,
     "GET /v1/isms/documents/{document_id}/diagrams/{diagram_id}": ISMS_READ,

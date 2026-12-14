@@ -943,6 +943,97 @@ export function renderRichTextContent(raw, emptyHtml = '<span class="small-muted
   return html || emptyHtml;
 }
 
+// Rich text as lines of plain text for comparing two versions of it: each
+// block on a line of its own, headings as # lines, list items as - or 1.
+// lines, quotes as > lines, preformatted text indented by four spaces, and
+// inline marks as Markdown writes them (**bold**, *italic*, ~~struck~~,
+// `code`, [text](link)), so a change of formatting shows as a changed line.
+// The text passes the shared sanitiser first and is parsed in a template,
+// which runs and loads nothing.
+const _DIFF_MARKS = { strong: '**', em: '*', u: '_', s: '~~', code: '`' };
+const _DIFF_BLOCKS = 'div,p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,pre,hr';
+export function richTextDiffText(raw) {
+  const template = document.createElement('template');
+  template.innerHTML = renderRichTextContent(raw, '');
+  const lines = [];
+  const inline = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent.replace(/\s+/g, ' ');
+    const tag = node.tagName.toLowerCase();
+    if (tag === 'br') return '\n';
+    const text = Array.from(node.childNodes).map(inline).join('');
+    const mark = _DIFF_MARKS[tag];
+    if (mark && text.trim()) return `${mark}${text}${mark}`;
+    const href = tag === 'a' ? node.getAttribute('href') : null;
+    return href ? `[${text}](${href})` : text;
+  };
+  // Each non-blank line of `text`: the first after `first`, the rest after
+  // `rest`. Whether any line was written.
+  const emit = (text, first, rest) => {
+    let wrote = false;
+    for (const line of text.split('\n').map((part) => part.replace(/ {2,}/g, ' ').trim())) {
+      if (!line) continue;
+      lines.push((wrote ? rest : first) + line);
+      wrote = true;
+    }
+    return wrote;
+  };
+  const block = (node, first, rest) => {
+    const tag = node.tagName.toLowerCase();
+    if (/^h[1-6]$/.test(tag)) {
+      const hashes = `${'#'.repeat(Number(tag[1]))} `;
+      return emit(inline(node), first + hashes, rest + hashes);
+    }
+    if (tag === 'hr') return emit('---', first, rest);
+    if (tag === 'pre') {
+      // Preformatted lines keep their own indent.
+      let wrote = false;
+      for (const line of node.textContent.split('\n')) {
+        if (!line.trim()) continue;
+        lines.push(`${wrote ? rest : first}    ${line.trimEnd()}`);
+        wrote = true;
+      }
+      return wrote;
+    }
+    if (tag === 'ul' || tag === 'ol') {
+      let wrote = false;
+      let number = 0;
+      for (const child of node.childNodes) {
+        const item = child.nodeType === Node.ELEMENT_NODE && child.tagName === 'LI';
+        if (item) number += 1;
+        const marker = !item ? '' : tag === 'ol' ? `${number}. ` : '- ';
+        const lead = wrote ? rest : first;
+        if (
+          nodes(item ? child.childNodes : [child], lead + marker, rest + ' '.repeat(marker.length))
+        )
+          wrote = true;
+      }
+      return wrote;
+    }
+    if (tag === 'blockquote') return nodes(node.childNodes, `${first}> `, `${rest}> `);
+    return nodes(node.childNodes, first, rest);
+  };
+  // A run of text and inline marks is one line; each block takes its own.
+  const nodes = (children, first, rest) => {
+    let wrote = false;
+    let run = '';
+    const lead = () => (wrote ? rest : first);
+    const flush = () => {
+      if (emit(run, lead(), rest)) wrote = true;
+      run = '';
+    };
+    for (const child of children) {
+      if (child.nodeType === Node.ELEMENT_NODE && child.matches(_DIFF_BLOCKS)) {
+        flush();
+        if (block(child, lead(), rest)) wrote = true;
+      } else run += inline(child);
+    }
+    flush();
+    return wrote;
+  };
+  nodes(template.content.childNodes, '', '');
+  return lines.join('\n');
+}
+
 export function plainTextFromRichText(value) {
   const text = String(value || '')
     .replace(/<\/?(?:p|div|h[1-6]|li|ul|ol|blockquote|br|hr)\b[^>]*>/gi, ' ')

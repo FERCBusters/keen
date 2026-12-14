@@ -474,6 +474,8 @@ class World:
             },
             method="patch",
         )
+        # The probe owns the document, whose review is overdue, so it holds a
+        # notification of a document it cannot open.
         self.create(
             "document",
             "/v1/isms/documents",
@@ -481,6 +483,8 @@ class World:
                 "title": title("document"),
                 "description": body("document"),
                 "content_html": body("document"),
+                "owner_user_id": probe,
+                "review_due_on": "2020-01-01",
             },
         )
         self.create(
@@ -600,6 +604,8 @@ class World:
                 "title": title("legal_item"),
                 "requirement": body("legal_item"),
                 "owner_user_id": probe,
+                # Overdue, so the probe holds a notification of it too.
+                "next_assessment_date": "2020-01-01",
                 "links": [
                     {"target_type": kind, "target_id": ids[kind]}
                     for kind in ("document", "asset", "risk", "swot")

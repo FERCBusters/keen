@@ -83,6 +83,8 @@
               <div class="card-body">
                 <dl class="row mb-0">
                   <dt class="col-sm-5">Type</dt><dd class="col-sm-7" id="documentType">-</dd>
+                  <dt class="col-sm-5">Owner</dt><dd class="col-sm-7" id="documentOwner">-</dd>
+                  <dt class="col-sm-5">Review by</dt><dd class="col-sm-7" id="documentReview">-</dd>
                   <dt class="col-sm-5">Tags</dt><dd class="col-sm-7" id="documentTags">-</dd>
                   <dt class="col-sm-5">External URL</dt><dd class="col-sm-7" id="documentUrl">-</dd>
                   <dt class="col-sm-5">Uploaded file</dt><dd class="col-sm-7" id="documentFile">-</dd>
@@ -99,8 +101,14 @@
       <section class="tab-pane fade" id="documentRevisionsPane" role="tabpanel" tabindex="0">
         <div class="card">
           <div class="card-body">
-            <p class="small-muted">Each save that changes the text written in Keen is a numbered revision. Choose one to read it with its SHA-256 checksum; the current document stays as it is.</p>
+            <p class="small-muted">Each save that changes the text written in Keen is a numbered revision. Choose one to read it with its SHA-256 checksum, or compare two revisions line by line. Restoring an earlier revision saves its text as a new revision, so nothing is lost.</p>
             <div id="revisionList" class="small-muted">Loading revisions</div>
+            <form id="revisionCompare" class="row g-2 align-items-end mt-3 no-print" hidden>
+              <div class="col-sm-4"><label class="form-label" for="revisionFrom">From</label><select id="revisionFrom" class="form-select form-select-sm"></select></div>
+              <div class="col-sm-4"><label class="form-label" for="revisionTo">To</label><select id="revisionTo" class="form-select form-select-sm"></select></div>
+              <div class="col-sm-4 d-flex gap-2"><button type="submit" class="btn btn-sm btn-primary">Compare</button><button id="revisionSwap" type="button" class="btn btn-sm btn-outline-secondary">Swap</button></div>
+            </form>
+            <div id="revisionDiff" class="mt-3"></div>
             <div id="revisionPreview" class="mt-3" aria-live="polite"></div>
           </div>
         </div>

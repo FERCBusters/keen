@@ -9,9 +9,10 @@ request at a time, each read recorded in the licence's history. Model Context
 Protocol connections never receive a code.
 
 From ``renewal_notice_days`` before its end, a licence named by an active
-asset tells that asset's owners, once for each end date: a save that brings
-the licence into its notice tells them then, and the daily reminder run tells
-them otherwise. A new end date withdraws the earlier notifications.
+asset tells that asset's owners, once for each end date, as every dated
+record does (``services/review_dates.py``): a save that brings the licence
+into its notice tells them then, and the daily reminder run tells them
+otherwise. A new end date withdraws the earlier notifications.
 
 A licence has a page of its own, as an asset does: the assets naming it and
 their owners, its files (such as its contract or certificate, stored under
@@ -27,11 +28,9 @@ from datetime import date
 from typing import Any
 
 from cryptography.fernet import InvalidToken
-from mosp.core import task_deadline
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
-from mosp.services.features import state
 from mosp.services.text import clean_text
 from mosp.services.uploads import Upload
 from sqlalchemy import and_, func, or_
@@ -47,7 +46,7 @@ from app.db.models import (
 )
 from app.integrations.errors import IntegrationError
 from app.integrations.transport import decrypt, encrypt
-from app.services import inbox, outside_links, record_files
+from app.services import inbox, outside_links, record_files, review_dates
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 from app.services.schedules import today_for_schedule
@@ -73,6 +72,22 @@ FILES = record_files.Shelf(
     download=lambda license_id, file_id: (
         f"/api/v1/isms/licenses/{license_id}/attachments/{file_id}/download"
     ),
+)
+
+
+def _owners(db: Session, row: IsmsLicense) -> set[uuid.UUID]:
+    return owner_accounts(db, _assets(db, row))
+
+
+# The owners of a licence's active assets are told as its end nears.
+EXPIRY = review_dates.Dated(
+    kind=inbox.LICENSE_EXPIRING,
+    feature="assets",
+    model=IsmsLicense,
+    date=IsmsLicense.ends_on,
+    notice=IsmsLicense.renewal_notice_days,
+    told_for=IsmsLicense.expiry_notified_for,
+    owners=_owners,
 )
 # Where a licence's term stands, as the register filters it: due within its
 # notice, expired past its end, or either ("attention").
@@ -223,23 +238,6 @@ def _assets(db: Session, row: IsmsLicense) -> list[RiskAsset]:
     return db.query(RiskAsset).filter(RiskAsset.license_id == row.id).all()
 
 
-def review(db: Session, row: IsmsLicense, *, actor: User | None, today: date) -> int:
-    """Tell the owners of the licence's active assets, once for its end date,
-    when it is within its notice or past its end. Returns how many were told.
-
-    A licence whose assets have no owners yet is told about once one does.
-    """
-    if row.ends_on is None or row.expiry_notified_for == row.ends_on:
-        return 0
-    if (row.ends_on - today).days > row.renewal_notice_days:
-        return 0
-    owners = owner_accounts(db, _assets(db, row))
-    if not owners:
-        return 0
-    row.expiry_notified_for = row.ends_on
-    return inbox.license_expiring(db, row, owners, actor)
-
-
 def create_license(
     *,
     payload: LicensePayload,
@@ -306,8 +304,7 @@ def update_license(
     )
     if row.ends_on != ends_on:
         # Owners were told about the old end date; the new one is told afresh.
-        row.expiry_notified_for = None
-        inbox.forget(db, inbox.LICENSE_EXPIRING, row.id)
+        review_dates.moved(db, EXPIRY, row)
     if payload.links is not None:
         outside_links.replace_links(
             db, IsmsLicenseUrl, "license_id", row.id, payload.links
@@ -317,7 +314,7 @@ def update_license(
     record_change(
         db, ENTITY, row.id, "updated", before, _history(db, row), user, context
     )
-    review(db, row, actor=user, today=today_for_schedule())
+    review_dates.tell(db, EXPIRY, row, actor=user, today=today_for_schedule())
     db.commit()
     db.refresh(row)
     return license_detail(db, row)
@@ -335,7 +332,7 @@ def delete_license(
             detail="Cannot delete a license that is related to one or more assets",
         )
     record_change(db, ENTITY, row.id, "deleted", _history(db, row), None, user, context)
-    inbox.forget(db, inbox.LICENSE_EXPIRING, row.id)
+    inbox.forget(db, EXPIRY.kind, row.id)
     # Links and files cascade with the licence; the files' stored objects are
     # queued for deletion.
     record_files.remove_all(db, FILES, row.id)
@@ -373,40 +370,6 @@ def reveal_code(
     )
     db.commit()
     return {"code": code}
-
-
-def review_licences(db: Session, *, today: date | None = None) -> dict[str, Any]:
-    """Tell the owners of each licence within its notice that has not told
-    them about its end date yet; the daily reminder run calls this."""
-    if not state(db, refresh=True).enabled("assets"):
-        return {"enabled": False, "told": 0}
-    today = today or today_for_schedule()
-    ids = [
-        license_id
-        for (license_id,) in db.query(IsmsLicense.id)
-        .filter(
-            IsmsLicense.ends_on.isnot(None),
-            or_(
-                IsmsLicense.expiry_notified_for.is_(None),
-                IsmsLicense.expiry_notified_for != IsmsLicense.ends_on,
-            ),
-            IsmsLicense.ends_on - IsmsLicense.renewal_notice_days <= today,
-        )
-        .order_by(IsmsLicense.ends_on, IsmsLicense.id)
-    ]
-    told = 0
-    for license_id in ids:
-        # A run past its deadline tells no further licence; the next run does.
-        task_deadline.check()
-        row = db.get(IsmsLicense, license_id)
-        if row is None:
-            # Deleted since it was listed.
-            continue
-        # Two runs, or a run and a save, telling at once tell each owner
-        # once: an owner holds one notification of each licence.
-        told += review(db, row, actor=None, today=today)
-        db.commit()
-    return {"enabled": True, "told": told}
 
 
 # --- Files --------------------------------------------------------------------

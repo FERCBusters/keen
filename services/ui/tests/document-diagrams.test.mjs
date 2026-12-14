@@ -91,6 +91,8 @@ async function documentPage(
       throw new Error('Unexpected GET ' + u);
     },
     post: async (u, body) => {
+      // The page marks the document's notifications read once it loads.
+      if (u.pathname === '/api/v1/me/inbox/records/document/d1/read') return { marked: 0 };
       state.writes.push(['POST', u.pathname + u.search, JSON.parse(JSON.stringify(body))]);
       if (u.pathname.endsWith('/refresh')) {
         if (answers.refresh) throw answers.refresh;

@@ -18,6 +18,7 @@ from app.db.models import (
     IsmsOrgNode,
     IsmsOrgNodeUser,
 )
+from app.services import review_dates
 from app.services.isms import licenses
 from app.services.schedules import today_for_schedule
 from cryptography.fernet import Fernet
@@ -236,7 +237,10 @@ def test_owners_of_active_assets_are_told_once_for_each_end_date(lic):
     assert item["date_label"] == "Ends"
     # Saving again, or the daily run, tells nobody twice.
     lic.manage("PATCH", f"licenses/{made['id']}", {"description": "Cloud"})
-    assert licenses.review_licences(lic.db) == {"enabled": True, "told": 0}
+    assert review_dates.tell_due(lic.db, licenses.EXPIRY) == {
+        "enabled": True,
+        "told": 0,
+    }
     assert len(lic.told(made["id"])) == 1
 
     # A new end date withdraws the notification; the daily run tells it once
@@ -245,10 +249,13 @@ def test_owners_of_active_assets_are_told_once_for_each_end_date(lic):
     lic.manage("PATCH", f"licenses/{made['id']}", {"ends_on": later})
     assert lic.told(made["id"]) == []
     assert lic.row(made["id"]).expiry_notified_for is None
-    assert licenses.review_licences(lic.db) == {"enabled": True, "told": 0}
+    assert review_dates.tell_due(lic.db, licenses.EXPIRY) == {
+        "enabled": True,
+        "told": 0,
+    }
     in_notice = today + timedelta(days=15)
     # Keen itself tells the run's news, so every owner hears, the manager too.
-    assert licenses.review_licences(lic.db, today=in_notice) == {
+    assert review_dates.tell_due(lic.db, licenses.EXPIRY, today=in_notice) == {
         "enabled": True,
         "told": 2,
     }
@@ -308,11 +315,17 @@ def test_the_daily_run_needs_the_asset_register_and_skips_what_went(lic, monkeyp
         "licenses",
         {"name": "Miro", "ends_on": (lic.today + timedelta(days=1)).isoformat()},
     )
-    assert licenses.review_licences(lic.db) == {"enabled": True, "told": 0}
+    assert review_dates.tell_due(lic.db, licenses.EXPIRY) == {
+        "enabled": True,
+        "told": 0,
+    }
     assert lic.row(unowned["id"]).expiry_notified_for is None
     # Asked about a later day, the run finds the licence within its notice.
     later = lic.today + timedelta(days=45)
-    assert licenses.review_licences(lic.db, today=later) == {"enabled": True, "told": 1}
+    assert review_dates.tell_due(lic.db, licenses.EXPIRY, today=later) == {
+        "enabled": True,
+        "told": 1,
+    }
 
     gone = lic.manage(
         "POST",
@@ -328,13 +341,19 @@ def test_the_daily_run_needs_the_asset_register_and_skips_what_went(lic, monkeyp
             lic.db.commit()
         checks.append(1)
 
-    monkeypatch.setattr(licenses.task_deadline, "check", check)
-    assert licenses.review_licences(lic.db) == {"enabled": True, "told": 0}
+    monkeypatch.setattr(review_dates.task_deadline, "check", check)
+    assert review_dates.tell_due(lic.db, licenses.EXPIRY) == {
+        "enabled": True,
+        "told": 0,
+    }
     assert checks
 
     admin = lic.keen.user(role="admin")
     features.update(lic.db, admin, 0, {"assets": False})
-    assert licenses.review_licences(lic.db) == {"enabled": False, "told": 0}
+    assert review_dates.tell_due(lic.db, licenses.EXPIRY) == {
+        "enabled": False,
+        "told": 0,
+    }
 
 
 def test_notifications_reach_only_readers_of_the_asset_register(lic):

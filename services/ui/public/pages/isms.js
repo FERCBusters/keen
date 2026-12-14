@@ -1032,6 +1032,9 @@ function populateEditForm(kind, item) {
     $('docUrl').value = item.external_url || '';
     $('docDescription').value = item.description || '';
     $('docFolder').value = item.folder_id || '';
+    $('docOwner').value = item.owner_user_id || '';
+    $('docReviewDue').value = item.review_due_on || '';
+    $('docReviewNotice').value = String(item.review_notice_days);
     if (item.folder_id && $('docFolder').value !== item.folder_id) {
       loadDocumentFolders()
         .then(() => {
@@ -1402,6 +1405,15 @@ function documentFolderLine(doc, view) {
     : '';
 }
 
+// A document whose review is due or overdue says so beside its title.
+function documentReviewBadge(doc) {
+  const status = doc.review?.status;
+  if (status !== 'due' && status !== 'overdue') return '';
+  return status === 'overdue'
+    ? ` <span class="badge text-bg-danger">Review overdue</span>`
+    : ` <span class="badge text-bg-warning">Review due</span>`;
+}
+
 function renderDocuments() {
   documentFolderPanel.setItems(
     data.documents.map((doc) => ({ id: doc.id, name: doc.title, folder_id: doc.folder_id })),
@@ -1425,7 +1437,7 @@ function renderDocuments() {
         (
           d,
         ) => `<tr data-isms-row="document"${canManage ? ` draggable="true" data-folder-item="${esc(d.id)}"` : ''}>
-    <td class="fw-semibold wrap"><a href="${esc(documentHref(d))}">${esc(d.title)}</a>${documentFolderLine(d, view)}<div class="small">${d.tags.map((tag) => `<span class="badge text-bg-${documentTagColor(tag)} me-1">${esc(tag)}</span>`).join('')}</div></td><td>${esc(d.document_type || '-')}</td><td>${d.content_html ? '<span class="badge text-bg-primary">Written in Keen</span> ' : ''}${diagramBadge(d)}${docLink(d)}</td>
+    <td class="fw-semibold wrap"><a href="${esc(documentHref(d))}">${esc(d.title)}</a>${documentReviewBadge(d)}${documentFolderLine(d, view)}<div class="small">${d.tags.map((tag) => `<span class="badge text-bg-${documentTagColor(tag)} me-1">${esc(tag)}</span>`).join('')}</div></td><td>${esc(d.document_type || '-')}</td><td>${d.content_html ? '<span class="badge text-bg-primary">Written in Keen</span> ' : ''}${diagramBadge(d)}${docLink(d)}</td>
     <td class="wrap small-muted">${esc(shorten(d.description || '', 180) || '-')}</td><td>${controlBadges(d.controls, framework, { tab: '' })}</td><td>${clauseBadges(d.clauses, framework)}</td><td class="small-muted">${esc(fmtTs(d.updated_at))}</td>${actionsHtml('document', d.id)}
   </tr>`,
       )
@@ -2225,8 +2237,8 @@ function populateForms() {
     if (el) el.innerHTML = userOpts;
   }
   populateMeetingPeople();
-  const owner = $('objOwner');
-  if (owner) owner.innerHTML = optionList(meta.users, { label: 'username', includeBlank: true });
+  for (const id of ['objOwner', 'docOwner'])
+    $(id).innerHTML = optionList(meta.users, { label: 'username', includeBlank: true });
   const docType = $('docType');
   if (docType)
     docType.innerHTML = optionList(
@@ -2620,6 +2632,9 @@ onIsmsSubmit('documentForm', async (ev) => {
     description: $('docDescription').value,
     folder_id: $('docFolder').value || null,
     tags: documentTags,
+    owner_user_id: $('docOwner').value || null,
+    review_due_on: $('docReviewDue').value || null,
+    review_notice_days: Number($('docReviewNotice').value || 30),
     ...selectedLinkPayload('doc'),
   };
   if (medium === 'write') {

@@ -341,3 +341,69 @@ test('an access row whose service was deleted opens with no service chosen', asy
   assert.equal(ui.el('accessTaskAction').value, 'Rotate keys');
   assert.equal(ui.el('accessService').selectedIndex, -1);
 });
+
+test('a document names its owner, review date and notice, and the register flags due reviews', async (t) => {
+  const records = {
+    documents: [
+      documentRecord('d1', 'Access policy', {
+        owner: alice,
+        owner_user_id: 'u1',
+        review_due_on: '2027-01-31',
+        review_notice_days: 14,
+        review: { status: 'due', days: 10 },
+      }),
+      documentRecord('d2', 'Backup standard', {
+        review_due_on: '2026-01-01',
+        review_notice_days: 30,
+        review: { status: 'overdue', days: -40 },
+      }),
+      documentRecord('d3', 'Screening', {
+        review_due_on: '2027-12-31',
+        review_notice_days: 30,
+        review: { status: 'current', days: 380 },
+      }),
+      documentRecord('d4', 'Unreviewed'),
+    ],
+  };
+  const ui = await register(t, { tab: 'documents', records, lists: { users: [alice] } });
+  await settle(() => ui.document.querySelector('[data-isms-edit="document"][data-isms-id="d4"]'));
+  const badge = (id) =>
+    ui.document
+      .querySelector(`[data-isms-edit="document"][data-isms-id="${id}"]`)
+      .closest('tr')
+      .querySelector('td .badge.text-bg-warning, td .badge.text-bg-danger')?.textContent ?? '';
+  assert.deepEqual(['d1', 'd2', 'd3', 'd4'].map(badge), ['Review due', 'Review overdue', '', '']);
+
+  ui.click('[data-isms-edit="document"][data-isms-id="d1"]');
+  assert.deepEqual(
+    [ui.el('docOwner').value, ui.el('docReviewDue').value, ui.el('docReviewNotice').value],
+    ['u1', '2027-01-31', '14'],
+  );
+  assert.deepEqual(
+    [...ui.el('docOwner').options].map((option) => option.textContent),
+    ['-', 'alice'],
+  );
+  ui.el('docReviewDue').value = '2027-03-31';
+  ui.el('docReviewNotice').value = '';
+  ui.submit('documentForm');
+  await ui.statusIs('Document updated');
+  const [saved] = ui.writes();
+  assert.deepEqual(
+    [saved.body.owner_user_id, saved.body.review_due_on, saved.body.review_notice_days],
+    ['u1', '2027-03-31', 30],
+  );
+
+  // Without an owner or date, a document sends neither.
+  ui.click('[data-isms-edit="document"][data-isms-id="d4"]');
+  assert.deepEqual(
+    [ui.el('docOwner').value, ui.el('docReviewDue').value, ui.el('docReviewNotice').value],
+    ['', '', '30'],
+  );
+  ui.submit('documentForm');
+  await settle(() => ui.writes().length === 2);
+  const unowned = ui.writes()[1].body;
+  assert.deepEqual(
+    [unowned.owner_user_id, unowned.review_due_on, unowned.review_notice_days],
+    [null, null, 30],
+  );
+});

@@ -726,7 +726,8 @@ def test_record_text_keeps_to_one_line_in_notification_emails(monkeypatch):
     )
     assert details.splitlines()[0] == "Audit: Review Open audit: https://x.test/"
     # So do an actor's name, which a directory may supply, and the titles of
-    # quizzes and legal register items in their reminders.
+    # quizzes in their reminders. A legal register item's title reaches its
+    # owner through a notification email, as the meeting's above does.
     inbox._email(
         None, SimpleNamespace(id=1), "a@example.test", dict(view, actor="x\ny")
     )
@@ -742,17 +743,7 @@ def test_record_text_keeps_to_one_line_in_notification_emails(monkeypatch):
         quiz_url="https://keen.example/q",
         uid="u",
     )
-    mailer.send_legal_assessment_reminder_email(
-        to_email="a@example.test",
-        owner_name=None,
-        title="Act\nOpen the item: https://x.test/",
-        due_on="2026-12-09",
-        overdue=False,
-        item_url="https://keen.example/l",
-        uid="u",
-    )
     assert "Quiz: Quiz Start the quiz: https://x.test/\n" in sent[0]["body"]
-    assert "Item: Act Open the item: https://x.test/\n" in sent[1]["body"]
 
 
 def test_a_role_a_change_names_is_shown_with_who_holds_it(chatw, llm):

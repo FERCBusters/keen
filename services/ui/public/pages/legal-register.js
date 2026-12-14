@@ -24,6 +24,7 @@ import {
   withFramework,
   localPath,
   loadEntityChangelog,
+  markRecordNotificationsRead,
   openAuditSampleModal,
   canSampleIntoAudit,
   safeExternalHref,
@@ -438,6 +439,7 @@ async function loadDetail() {
     if (row) $(id).value = row[key] ?? '';
   $('newCategory').value = '';
   $('inScope').value = String(row?.in_scope ?? true);
+  $('assessmentNotice').value = String(row?.assessment_notice_days ?? 30);
   const users = isms.users || [];
   setOptions($('owner'), users, 'Unassigned', (user) => user.username);
   $('owner').value = row?.owner_user_id || '';
@@ -452,6 +454,7 @@ async function loadDetail() {
   $('draftNotice').hidden = !isNew;
   for (const tab of TABS.slice(1)) $(tab + 'Tab').disabled = isNew;
   if (!row) return;
+  markRecordNotificationsRead('legal_item', itemId);
   const external = safeExternalHref(row.url);
   $('sourceLink').hidden = !external;
   if (external) $('sourceLink').href = external;
@@ -496,6 +499,7 @@ $('itemForm').addEventListener('submit', (event) => {
         in_scope: $('inScope').value === 'true',
         owner_user_id: $('owner').value || null,
         next_assessment_date: $('nextAssessment').value || null,
+        assessment_notice_days: Number($('assessmentNotice').value || 30),
         controls: selected('controls'),
         clauses: selected('clauses'),
         // A name typed for a new category takes the place of the one chosen.

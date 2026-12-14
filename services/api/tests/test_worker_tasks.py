@@ -5,7 +5,7 @@ import uuid
 from datetime import timedelta
 from importlib import import_module
 from types import SimpleNamespace
-from unittest.mock import ANY, MagicMock, patch
+from unittest.mock import ANY, MagicMock, call, patch
 
 import pytest
 from app.worker import tasks as wt
@@ -116,26 +116,34 @@ def test_quiz_invitations_run_for_the_rounds_queued():
     sessions[0].close.assert_called_once()
 
 
-def test_reminders_go_to_audit_attendees_quiz_participants_and_legal_owners():
+def test_reminders_go_to_attendees_participants_and_owners_of_dated_records():
+    told = {
+        wt.legal_register.ASSESSMENT.kind: {"told": 3},
+        wt.licenses.EXPIRY.kind: {"told": 4},
+        wt.documents.REVIEW.kind: {"told": 5},
+    }
     with (
         running_session([]) as sessions,
         patch.object(wt, "send_audit_reminders", return_value={"sent": 1}) as audits,
         patch.object(wt, "send_quiz_reminders", return_value={"sent": 2}) as quizzes,
         patch.object(
-            wt, "send_assessment_reminders", return_value={"sent": 3}
-        ) as legal,
-        patch.object(wt, "review_licences", return_value={"told": 4}) as licences,
+            wt.review_dates, "tell_due", side_effect=lambda db, dated: told[dated.kind]
+        ) as dated,
     ):
         assert wt.send_reminders_task() == {
             "audits": {"sent": 1},
             "quizzes": {"sent": 2},
-            "legal_register": {"sent": 3},
+            "legal_register": {"told": 3},
             "licences": {"told": 4},
+            "documents": {"told": 5},
         }
     audits.assert_called_once_with(sessions[0])
     quizzes.assert_called_once_with(sessions[0])
-    legal.assert_called_once_with(sessions[0])
-    licences.assert_called_once_with(sessions[0])
+    assert dated.call_args_list == [
+        call(sessions[0], wt.legal_register.ASSESSMENT),
+        call(sessions[0], wt.licenses.EXPIRY),
+        call(sessions[0], wt.documents.REVIEW),
+    ]
     sessions[0].close.assert_called_once()
 
 

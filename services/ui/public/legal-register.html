@@ -312,7 +312,11 @@
                   <div class="col-md-3">
                     <label for="nextAssessment" class="form-label">Next assessment date</label>
                     <input type="date" id="nextAssessment" class="form-control" />
-                    <div class="form-text">The owner is emailed a reminder as it falls due.</div>
+                    <div class="form-text">The owner is told through their notifications as it nears.</div>
+                  </div>
+                  <div class="col-md-3">
+                    <label for="assessmentNotice" class="form-label">Tell the owner (days before)</label>
+                    <input type="number" id="assessmentNotice" class="form-control" min="0" max="365" step="1" value="30" />
                   </div>
                   <div class="col-md-3">
                     <span class="form-label d-block">Compliance status</span>

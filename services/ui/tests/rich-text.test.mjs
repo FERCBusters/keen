@@ -82,3 +82,50 @@ for (const href of ['//evil.example', '/\\evil.example', '/\t/evil.example'])
     ui.document.body.innerHTML = a.sanitizeRichTextHtml(`<a href="${href}">link</a>`);
     assert.equal(ui.document.querySelector('a').hasAttribute('href'), false);
   });
+
+// Comparing two versions of a document reads each as lines of plain text:
+// headings, list items, quotes and preformatted text keep their structure,
+// and formatting is written as Markdown writes it, so it shows in a diff.
+test('rich text becomes lines of plain text that keep its structure and marks', () => {
+  assert.equal(
+    a.richTextDiffText(
+      '<h2>Access <em>policy</em></h2>' +
+        '<p>Staff <strong>must</strong> <u>lock</u> <s>old</s> <code>screens</code>.<br>Second  line</p>' +
+        '<ul><li>One<ul><li>Nested</li></ul></li><li>Two <a href="https://wiki.example/a">link</a></li></ul>' +
+        '<ol>\n<li>First</li><li><p>Para</p><p>More</p></li></ol>' +
+        '<blockquote><p>Quote</p><p>Again</p></blockquote>' +
+        '<pre>  code\n\n    more  </pre><hr>' +
+        'Tail <a href="javascript:alert(1)">unsafe</a> <strong> </strong>end',
+    ),
+    [
+      '## Access *policy*',
+      'Staff **must** _lock_ ~~old~~ `screens`.',
+      'Second line',
+      '- One',
+      '  - Nested',
+      '- Two [link](https://wiki.example/a)',
+      '1. First',
+      '2. Para',
+      '   More',
+      '> Quote',
+      '> Again',
+      '      code',
+      '        more',
+      '---',
+      'Tail unsafe end',
+    ].join('\n'),
+  );
+});
+
+test('markup the sanitiser refuses never reaches the compared lines as markup', () => {
+  const text = a.richTextDiffText(
+    '<p>Kept</p><script>alert(1)</script><img src=x onerror=alert(2)><h6>Six</h6><div><br></div>',
+  );
+  assert.equal(text, ['Kept', 'alert(1)', '###### Six'].join('\n'));
+  assert.equal(a.richTextDiffText(''), '');
+  // Text without markup is read as paragraphs.
+  assert.equal(
+    a.richTextDiffText('Plain words\n\nSecond paragraph'),
+    'Plain words\nSecond paragraph',
+  );
+});

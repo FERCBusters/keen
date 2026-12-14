@@ -152,8 +152,9 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(hour=0, minute=20),
     },
     # Each audit attendee and quiz participant is reminded at most once, each
-    # legal register owner once for each assessment date, and each asset owner
-    # once for each end date of a licence their assets name.
+    # legal register owner once for each assessment date, each asset owner
+    # once for each end date of a licence their assets name, and each document
+    # owner once for each review date.
     "send-reminders-daily": {
         "task": "app.worker.tasks.send_reminders_task",
         "schedule": crontab(hour=6, minute=45),

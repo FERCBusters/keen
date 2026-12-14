@@ -157,6 +157,7 @@ def my_isms_assets(*, framework: str, user: User, db: Session):
 
 
 def my_legal_items(*, user: User, db: Session):
-    """The legal register items the account owns. An owner is reminded of each
-    assessment by email, and reads the items here without ISMS read access."""
+    """The legal register items the account owns. An owner reads the items
+    here without ISMS read access; their notifications tell them of each
+    assessment coming due, with ISMS read access to open the item."""
     return {"items": owned_legal_items(db, user)}

@@ -3,16 +3,19 @@
 Keen tells a person when an audit they attend starts, when they are asked to
 sit a quiz round, when minutes appear for a meeting they attended, when a
 measure they own falls outside its threshold, when a licence of an asset they
-own nears or passes its end, when an asset they own runs low on stock, and,
-for administrators and holders of anomaly.manage, when an anomaly opens or
+own nears or passes its end, when an asset they own runs low on stock, when a
+policy or process they own nears or passes its review date, when a legal
+register item they own nears or passes its next assessment date, and, for
+administrators and holders of anomaly.manage, when an anomaly opens or
 sources that do not usually move together join one. The person who made the
 change is not told, and nobody is told about the same record twice: a licence
 given a new end date, or an asset whose stock recovered, has its
-notifications removed, so the next end or fall is told again. An item names its record only: the title and link are read when
-the inbox is shown, and an item is shown only while its record exists, its
-feature is on and its reader can open it. Opening a record marks the person's
-notifications about it as read, however they reached it: from the inbox, an
-email, the home page or a list.
+notifications removed, so the next end or fall is told again, and so is a
+document or legal register item given a new date or owner. An item names its record only: the
+title and link are read when the inbox is shown, and an item is shown only
+while its record exists, its feature is on and its reader can open it. Opening
+a record marks the person's notifications about it as read, however they
+reached it: from the inbox, an email, the home page or a list.
 """
 
 from __future__ import annotations
@@ -38,8 +41,10 @@ from app.db.models import (
     Audit,
     AuditAttendee,
     InboxItem,
+    IsmsDocument,
     IsmsEffectivenessMeasure,
     IsmsEffectivenessMetricEntry,
+    IsmsLegalItem,
     IsmsLicense,
     IsmsMeeting,
     IsmsMeetingAttendee,
@@ -72,6 +77,8 @@ ANOMALY_OPENED = "anomaly_opened"
 ANOMALY_CORRELATED = "anomaly_correlated"
 LICENSE_EXPIRING = "license_expiring"
 ASSET_STOCK_LOW = "asset_stock_low"
+DOCUMENT_REVIEW = "document_review"
+LEGAL_ASSESSMENT = "legal_assessment"
 # The inbox lists this many of a person's latest items it can show.
 LIST_LIMIT = 100
 # The most notification emails that may wait for one account before a new
@@ -411,22 +418,6 @@ def measure_result(
     )
 
 
-def license_expiring(
-    db: Session,
-    license_row: IsmsLicense,
-    owners: Iterable[uuid.UUID],
-    actor: User | None,
-) -> int:
-    """Tell the owners of a licence's assets that it nears or passed its end."""
-    return notify(
-        db,
-        kind=LICENSE_EXPIRING,
-        subject_id=license_row.id,
-        user_ids=owners,
-        actor=actor,
-    )
-
-
 def asset_stock_low(
     db: Session, asset: RiskAsset, owners: Iterable[uuid.UUID], actor: User | None
 ) -> int:
@@ -507,6 +498,21 @@ def _stock_subjects(db: Session, user: User, features) -> Any:
     return select(RiskAsset.id).where(RiskAsset.quantity.isnot(None))
 
 
+def _document_review_subjects(db: Session, user: User, features) -> Any:
+    if not features.enabled("documents") or not can_read_isms(db, user):
+        return None
+    return select(IsmsDocument.id).where(IsmsDocument.review_due_on.isnot(None))
+
+
+def _legal_assessment_subjects(db: Session, user: User, features) -> Any:
+    if not features.enabled("legal_register") or not can_read_isms(db, user):
+        return None
+    return select(IsmsLegalItem.id).where(
+        IsmsLegalItem.next_assessment_date.isnot(None),
+        IsmsLegalItem.in_scope.is_(True),
+    )
+
+
 def _anomaly_subjects(db: Session, user: User, features) -> Any:
     if not features.enabled("anomalies") or not anomaly_access.can_read(db, user):
         return None
@@ -522,6 +528,8 @@ SUBJECTS = {
     ANOMALY_CORRELATED: _anomaly_subjects,
     LICENSE_EXPIRING: _license_subjects,
     ASSET_STOCK_LOW: _stock_subjects,
+    DOCUMENT_REVIEW: _document_review_subjects,
+    LEGAL_ASSESSMENT: _legal_assessment_subjects,
 }
 
 
@@ -645,6 +653,35 @@ def _stock_views(db: Session, ids: set, subjects: Any) -> dict:
     return views
 
 
+def _due_views(model: Any, due: Any, record_type: str, noun: str, label: str):
+    """The views of records told of a date they are due by: a document's
+    review, a legal register item's assessment."""
+
+    def views(db: Session, ids: set, subjects: Any) -> dict:
+        today = today_for_schedule()
+        rows = db.query(model).filter(model.id.in_(ids), model.id.in_(subjects))
+        out = {}
+        for row in rows:
+            # Subjects have the date; it is never null here.
+            on = getattr(row, due.key) or today
+            out[row.id] = {
+                "summary": (
+                    f"{noun} overdue"
+                    if on < today
+                    else f"{noun} due today"
+                    if on == today
+                    else f"{noun} due soon"
+                ),
+                "title": row.title,
+                "href": record_types.page(record_type, row.id),
+                "date_label": label,
+                "date": on.isoformat(),
+            }
+        return out
+
+    return views
+
+
 def _anomaly_views(summary: str):
     def views(db: Session, ids: set, subjects: Any) -> dict:
         rows = (
@@ -676,6 +713,16 @@ VIEWS = {
     ANOMALY_CORRELATED: _anomaly_views("Sources changed together"),
     LICENSE_EXPIRING: _license_views,
     ASSET_STOCK_LOW: _stock_views,
+    DOCUMENT_REVIEW: _due_views(
+        IsmsDocument, IsmsDocument.review_due_on, "document", "Review", "Review by"
+    ),
+    LEGAL_ASSESSMENT: _due_views(
+        IsmsLegalItem,
+        IsmsLegalItem.next_assessment_date,
+        "legal_item",
+        "Assessment",
+        "Assess by",
+    ),
 }
 
 
@@ -798,6 +845,8 @@ OPENED_BY = {
     "anomaly": ((ANOMALY_OPENED, ANOMALY_CORRELATED), _subject_is),
     "license": ((LICENSE_EXPIRING,), _subject_is),
     "asset": ((ASSET_STOCK_LOW,), _subject_is),
+    "document": ((DOCUMENT_REVIEW,), _subject_is),
+    "legal_item": ((LEGAL_ASSESSMENT,), _subject_is),
 }
 
 

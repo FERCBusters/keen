@@ -8,7 +8,7 @@ from mosp.core.identifiers import try_uuid as _try_uuid
 from mosp.services.errors import DomainError
 from sqlalchemy.orm import Session
 
-from app.db.models import ControlItem, FrameworkClause
+from app.db.models import ControlItem, FrameworkClause, User
 from app.services.control_refs import clause_by_id_or_ref, control_by_id_or_ref
 
 from .constants import ISMS_SECTION_ALIASES
@@ -37,6 +37,17 @@ def _by_id_or_404(db: Session, model, raw_id: str, label: str, *, lock=False):
     if not row:
         raise DomainError(status_code=404, detail=f"{label} not found")
     return row
+
+
+def require_active_user(db: Session, user_id: Any, label: str) -> None:
+    """Refuse an account that does not exist or is deactivated, such as an
+    owner a save names."""
+    if (
+        not db.query(User.id)
+        .filter(User.id == user_id, User.is_active.is_(True))
+        .first()
+    ):
+        raise DomainError(400, f"Unknown active {label}")
 
 
 def _control_by_ref_or_id(db: Session, raw: str, framework: str) -> ControlItem:

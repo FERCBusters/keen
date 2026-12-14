@@ -17,7 +17,11 @@ from app.db.session import get_db
 from app.services.isms import diagrams
 from app.services.isms import documents as service
 from app.services.isms.diagrams import DiagramInput
-from app.services.isms.schemas import DocumentFolderPayload, DocumentPayload
+from app.services.isms.schemas import (
+    DocumentFolderPayload,
+    DocumentPayload,
+    RevisionRestorePayload,
+)
 from app.storage.filenames import (
     attachment_media_type,
     content_disposition_attachment,
@@ -82,6 +86,27 @@ def get_document_revision(
 ):
     return service.get_document_revision(
         document_id=document_id, version=version, user=user, db=db
+    )
+
+
+@router.post("/v1/isms/documents/{document_id}/revisions/{version}/restore")
+def restore_document_revision(
+    document_id: uuid.UUID,
+    version: int,
+    payload: RevisionRestorePayload,
+    request: Request,
+    framework: str = settings.default_framework_slug,
+    user=Depends(require_isms_manage),
+    db: Session = Depends(get_db),
+):
+    return service.restore_document_revision(
+        document_id=document_id,
+        version=version,
+        payload=payload,
+        context=ChangeContext(method=request.method, path=request.url.path),
+        framework=framework,
+        user=user,
+        db=db,
     )
 
 

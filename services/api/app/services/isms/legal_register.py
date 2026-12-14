@@ -6,17 +6,20 @@ An item links to controls and clauses of a framework through the ISMS link
 tables, and to documents, assets, risks and SWOT items through its own. A related record
 is resolved with the reader's own access each time it is shown, so an item
 never shows more of a record than the record's own page would.
+
+An in-scope item's owner is told through their notifications from its notice
+before its next assessment date, once for each date, as every dated record's
+owners are (``services/review_dates.py``). A new date, owner or scope tells
+the owner afresh.
 """
 
 from __future__ import annotations
 
 import csv
 import io
-from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date, timedelta
-from functools import partial
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -26,8 +29,6 @@ from mosp.security.csv import spreadsheet_cell
 from mosp.security.urls import external_url as validate_external_url
 from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
-from mosp.services.features import state
-from mosp.services.mailer import user_email
 from mosp.services.text import clean_text
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import exists, func, or_
@@ -43,16 +44,20 @@ from app.db.models import (
     IsmsLegalItemLink,
     User,
 )
-from app.services import record_types
+from app.services import inbox, review_dates
 from app.services.control_refs import control_by_id_or_ref, control_reference
 from app.services.disclosure import Reader, plan, shown
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
-from app.services.mailer import send_legal_assessment_reminder_email
-from app.services.schedules import deliver_once, reminder_window, today_for_schedule
+from app.services.schedules import today_for_schedule
 
 from .access import can_manage_isms, require_isms
-from .common import _by_id_or_404, _clause_by_ref_or_id, _control_by_ref_or_id
+from .common import (
+    _by_id_or_404,
+    _clause_by_ref_or_id,
+    _control_by_ref_or_id,
+    require_active_user,
+)
 from .mutations import _apply_links, _delete_entity_links
 from .related_records import (
     add_link,
@@ -111,6 +116,8 @@ class LegalItemPayload(BaseModel):
     in_scope: bool | None = Field(None, strict=True)
     owner_user_id: UUID | None = None
     next_assessment_date: date | None = None
+    # How many days before the next assessment date the owner is told.
+    assessment_notice_days: int = Field(30, ge=0, le=365)
     controls: list[Reference] | None = Field(None, max_length=100)
     clauses: list[Reference] | None = Field(None, max_length=100)
     links: list[DraftLink] | None = Field(None, max_length=MAX_LINKS)
@@ -149,15 +156,6 @@ def _item(db: Session, item_id: Any, *, lock: bool = False) -> IsmsLegalItem:
     )
 
 
-def _active_user(db: Session, user_id: UUID, label: str) -> None:
-    if (
-        not db.query(User.id)
-        .filter(User.id == user_id, User.is_active.is_(True))
-        .first()
-    ):
-        raise DomainError(400, f"Unknown active {label}")
-
-
 def summary(row: IsmsLegalItem) -> dict[str, Any]:
     """An item as the register lists it, without its links and assessments."""
     category = row.category
@@ -180,6 +178,7 @@ def summary(row: IsmsLegalItem) -> dict[str, Any]:
         "compliance_status": row.compliance_status,
         "last_assessed_date": iso_or_none(row.last_assessed_date),
         "next_assessment_date": iso_or_none(due),
+        "assessment_notice_days": row.assessment_notice_days,
         # An item out of scope is not assessed, so it is never due.
         "assessment_due": bool(
             row.in_scope and due is not None and due <= today_for_schedule()
@@ -552,6 +551,7 @@ OWNED_ITEM_PLAN = plan(
         "compliance_status_label",
         "last_assessed_date",
         "next_assessment_date",
+        "assessment_notice_days",
         "assessment_due",
         "version",
         "created_at",
@@ -736,9 +736,12 @@ def save_item(*, payload: LegalItemPayload, framework, user, db, context, item_i
         raise DomainError(400, "title is required")
     if "url" in fields:
         row.url = payload.url
+    # A new scope, owner or date tells the owner afresh.
+    moved = False
     if "in_scope" in fields:
         if payload.in_scope is None:
             raise DomainError(400, "in_scope cannot be empty")
+        moved = payload.in_scope != row.in_scope
         row.in_scope = payload.in_scope
     if "category_id" in fields or "category_name" in fields:
         category = _category_for(db, payload.category_id, payload.category_name)
@@ -746,17 +749,20 @@ def save_item(*, payload: LegalItemPayload, framework, user, db, context, item_i
         row.category_id = category.id if category else None
     if "owner_user_id" in fields and payload.owner_user_id != row.owner_user_id:
         if payload.owner_user_id:
-            _active_user(db, payload.owner_user_id, "owner")
+            require_active_user(db, payload.owner_user_id, "owner")
         row.owner_user_id = payload.owner_user_id
-        # A new owner is reminded of a date the previous owner was told of.
-        row.reminded_at = None
+        moved = True
     if "next_assessment_date" in fields:
-        _set_next_assessment(row, payload.next_assessment_date)
+        moved |= _set_next_assessment(row, payload.next_assessment_date)
+    if "assessment_notice_days" in fields or not item_id:
+        row.assessment_notice_days = payload.assessment_notice_days
     row.version += 1
     row.updated_at = _utcnow()
     db.add(row)
     db.flush()
     db.refresh(row)
+    if moved:
+        review_dates.moved(db, ASSESSMENT, row)
     controls = payload.controls
     if not item_id and controls is None:
         # A new item starts with the framework's control for legal requirements.
@@ -797,14 +803,17 @@ def save_item(*, payload: LegalItemPayload, framework, user, db, context, item_i
         user,
         context,
     )
+    review_dates.tell(db, ASSESSMENT, row, actor=user, today=today_for_schedule())
     db.commit()
     return output(db, row, fw, user)
 
 
-def _set_next_assessment(row: IsmsLegalItem, due: date | None) -> None:
-    if due != row.next_assessment_date:
-        row.next_assessment_date = due
-        row.reminded_at = None
+def _set_next_assessment(row: IsmsLegalItem, due: date | None) -> bool:
+    """Set the next assessment date; whether it changed."""
+    if due == row.next_assessment_date:
+        return False
+    row.next_assessment_date = due
+    return True
 
 
 def delete_item(*, item_id, expected_version: int, framework, user, db, context):
@@ -822,6 +831,7 @@ def delete_item(*, item_id, expected_version: int, framework, user, db, context)
     db.query(IsmsLegalAssessment).filter_by(item_id=row.id).delete(
         synchronize_session=False
     )
+    inbox.forget(db, ASSESSMENT.kind, row.id)
     db.delete(row)
     db.commit()
     return {"ok": True}
@@ -897,7 +907,7 @@ def add_assessment(
         )
     assessor = payload.assessed_by_user_id or user.id
     if assessor != user.id:
-        _active_user(db, assessor, "assessor")
+        require_active_user(db, assessor, "assessor")
     if _assessments(db, row.id).count() >= MAX_ASSESSMENTS:
         raise DomainError(
             400, f"A legal register item keeps up to {MAX_ASSESSMENTS} assessments"
@@ -915,8 +925,10 @@ def add_assessment(
     db.add(assessment)
     db.flush()
     _apply_latest_assessment(db, row)
-    if "next_assessment_date" in payload.model_fields_set:
-        _set_next_assessment(row, due)
+    if "next_assessment_date" in payload.model_fields_set and _set_next_assessment(
+        row, due
+    ):
+        review_dates.moved(db, ASSESSMENT, row)
     row.version += 1
     row.updated_at = _utcnow()
     db.flush()
@@ -926,6 +938,7 @@ def add_assessment(
         "outcome": assessment.outcome,
     }
     record_change(db, ENTITY, row.id, "assessed", before, after, user, context)
+    review_dates.tell(db, ASSESSMENT, row, actor=user, today=today_for_schedule())
     db.commit()
     return output(db, row, fw, user)
 
@@ -969,69 +982,15 @@ def delete_assessment(
 # --- Reminders --------------------------------------------------------------------
 
 
-# The most assessment reminders one owner is sent in a run.
-REMINDERS_PER_OWNER = 10
-
-
-def item_url(item_id: UUID) -> str:
-    return record_types.link("legal_item", item_id)
-
-
-def send_assessment_reminders(
-    db: Session, *, today: date | None = None
-) -> dict[str, Any]:
-    """Remind each owner once that an in-scope item's assessment is due.
-
-    An item is due a reminder from the configured number of days before its
-    next assessment date, and stays due while that date has passed without one.
-    """
-    window = reminder_window(today)
-    if window is None or not state(db, refresh=True).enabled("legal_register"):
-        return {"enabled": False, "sent": 0}
-    first, last = window
-    ids = [
-        item_id
-        for (item_id,) in db.query(IsmsLegalItem.id)
-        .filter(
-            IsmsLegalItem.in_scope.is_(True),
-            IsmsLegalItem.owner_user_id.isnot(None),
-            IsmsLegalItem.next_assessment_date.isnot(None),
-            IsmsLegalItem.next_assessment_date <= last,
-            IsmsLegalItem.reminded_at.is_(None),
-        )
-        .order_by(IsmsLegalItem.next_assessment_date, IsmsLegalItem.id)
-        .all()
-    ]
-
-    reminded: Counter = Counter()
-
-    def compose(item: IsmsLegalItem):
-        owner = item.owner
-        email = user_email(owner) if owner and owner.is_active else None
-        # The date may have been cleared since the items were listed.
-        if not email or item.next_assessment_date is None:
-            return False
-        # However many items one person's changes make due, an owner is sent
-        # a few reminders a run; the rest stay due for the next runs.
-        if reminded[owner.id] >= REMINDERS_PER_OWNER:
-            return False
-        reminded[owner.id] += 1
-        return partial(
-            send_legal_assessment_reminder_email,
-            to_email=email,
-            owner_name=owner.username,
-            title=item.title,
-            due_on=item.next_assessment_date.isoformat(),
-            overdue=item.next_assessment_date < first,
-            item_url=item_url(item.id),
-            uid=f"keen-legal-assessment-{item.id}",
-        )
-
-    return {
-        "enabled": True,
-        "sent": deliver_once(
-            db, model=IsmsLegalItem, marker="reminded_at", ids=ids, compose=compose
-        ),
-        "window_start": first.isoformat(),
-        "window_end": last.isoformat(),
-    }
+# The owner of an in-scope item is told from its notice before its next
+# assessment date (services/review_dates.py).
+ASSESSMENT = review_dates.Dated(
+    kind=inbox.LEGAL_ASSESSMENT,
+    feature="legal_register",
+    model=IsmsLegalItem,
+    date=IsmsLegalItem.next_assessment_date,
+    notice=IsmsLegalItem.assessment_notice_days,
+    told_for=IsmsLegalItem.assessment_notified_for,
+    owners=review_dates.owned_by(IsmsLegalItem.owner_user_id),
+    applies=IsmsLegalItem.in_scope,
+)

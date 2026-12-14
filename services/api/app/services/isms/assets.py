@@ -38,7 +38,7 @@ from app.db.models import (
     RiskCategory,
     User,
 )
-from app.services import inbox, outside_links, record_files
+from app.services import inbox, outside_links, record_files, review_dates
 from app.services.disclosure import EVERYTHING, Reader, shown
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
@@ -306,7 +306,13 @@ def _after_change(db: Session, row: RiskAsset, user: User) -> None:
     licence's end when the licence is within its notice."""
     review(db, [row], actor=user)
     if row.license_entity is not None:
-        licenses.review(db, row.license_entity, actor=user, today=today_for_schedule())
+        review_dates.tell(
+            db,
+            licenses.EXPIRY,
+            row.license_entity,
+            actor=user,
+            today=today_for_schedule(),
+        )
 
 
 def asset_detail(
