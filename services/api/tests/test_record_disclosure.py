@@ -604,6 +604,8 @@ class World:
                 "title": title("legal_item"),
                 "requirement": body("legal_item"),
                 "owner_user_id": probe,
+                # Overdue, so the probe holds a notification of it too.
+                "next_assessment_date": "2020-01-01",
                 "links": [
                     {"target_type": kind, "target_id": ids[kind]}
                     for kind in ("document", "asset", "risk", "swot")

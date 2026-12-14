@@ -43,10 +43,6 @@ from .serializers import _document_out
 MAX_DOCUMENT_BYTES = MAX_FILE_UPLOAD
 
 
-def _owners(db: Session, row: IsmsDocument) -> set[uuid.UUID]:
-    return {row.owner_user_id} if row.owner_user_id else set()
-
-
 # A document's owner reviews it by its review date, and is told from its
 # notice before that date (services/review_dates.py).
 REVIEW = review_dates.Dated(
@@ -56,7 +52,7 @@ REVIEW = review_dates.Dated(
     date=IsmsDocument.review_due_on,
     notice=IsmsDocument.review_notice_days,
     told_for=IsmsDocument.review_notified_for,
-    owners=_owners,
+    owners=review_dates.owned_by(IsmsDocument.owner_user_id),
 )
 
 

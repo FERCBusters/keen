@@ -76,11 +76,15 @@
 <p>Record an item that does not apply as out of scope, with the reason under Applicability. The register then shows it was considered.</p>
 <h2 id="legal-owners">Owners and reminders</h2>
 <p>Give each item an <strong>owner</strong> and a <strong>next assessment date</strong>.</p>
+<p><strong>Tell the owner (days before)</strong> sets how much notice the owner needs. It is 30 days unless you change it, and 0 tells the owner on the day.</p>
 <ul>
 <li>Owners find their items under <strong>Account › Settings › My legal items</strong>, with the next assessment first. They do so whether or not they can read the rest of the ISMS.</li>
-<li>Keen emails the owner a reminder, with a calendar entry, when the date falls within the reminder period your administrator has set. It does so once more for each new date.</li>
-<li>An item that is out of scope is not assessed, and sends no reminder.</li>
+<li>From that notice before the date, the owner gets a notification. Their own notification setting decides how they hear: in Keen, by email, or both.</li>
+<li>A save that brings the date within its notice tells the owner at once. Otherwise the daily reminder run tells them, as it does an owner who set the date themselves.</li>
+<li>The owner hears once for each date. Recording an assessment with the next date, or choosing a new date or owner, tells them afresh.</li>
+<li>An item that is out of scope is not assessed, and tells nobody. Taking it out of scope withdraws its notification.</li>
 </ul>
+<div class="callout callout-note">The notification opens the item in the register, which needs ISMS read access. An owner without it is told, but cannot open the notification until they can. Their own items stay listed on their account page.</div>
 <h2 id="legal-where-listed">Where the register appears</h2>
 <p>The ISMS overview diagram opens the register from <strong>Legal register</strong>, beside <strong>SWOT</strong>.</p>
 <p>The Statement of Applicability lists the items linked to the selected framework, on its <strong>Legal register</strong> tab.</p>

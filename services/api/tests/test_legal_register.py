@@ -1,14 +1,13 @@
 """The legal register through sign-in, middleware and its domain operations:
 items and their categories, framework links, related records, assessments,
-the export, audit sampling, comments and assessment reminders."""
+the export, audit sampling, comments and notifications of assessments due."""
 
 import csv
 import io
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 import pytest
-from app.core.config import settings
 from app.db.models import (
     AuditEvidence,
     ControlItem,
@@ -16,6 +15,7 @@ from app.db.models import (
     Event,
     Framework,
     FrameworkClause,
+    InboxItem,
     IsmsDocument,
     IsmsLegalAssessment,
     IsmsLegalCategory,
@@ -26,6 +26,7 @@ from app.db.models import (
     RiskAssetSubcategory,
     RiskCategory,
 )
+from app.services import review_dates
 from app.services.isms import legal_register as service
 from app.services.schedules import today_for_schedule
 
@@ -1193,168 +1194,232 @@ def test_the_register_is_withdrawn_when_its_feature_is_off(keen, smtp):  # noqa:
         assert (refused.status_code, refused.json()) == (404, disabled), path
     refused = manager.post(BASE, json={"title": "x"}, headers=unsafe(manager))
     assert (refused.status_code, refused.json()) == (404, disabled)
-    assert service.send_assessment_reminders(keen.db) == {"enabled": False, "sent": 0}
+    assert review_dates.tell_due(keen.db, service.ASSESSMENT) == {
+        "enabled": False,
+        "told": 0,
+    }
     # Other ISMS registers stay available.
     assert manager.get("/v1/isms/swot").status_code == 200
 
 
-# --- Reminders ------------------------------------------------------------------------
+# --- Notifications of assessments due ------------------------------------------------
 
 
-def test_owners_are_reminded_once_of_each_assessment_date(keen, smtp, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(settings, "reminder_days_before", 7)
-    today = date(2026, 11, 26)
-    owner = keen.user()
-    owner.email = "owner@example.test"
-    silent = keen.user()
-    inactive = keen.user()
-    inactive.email = "gone@example.test"
-    inactive.is_active = False
-    keen.db.commit()
-    manager = keen.client(keen.user("isms.manage"))
-
-    def item(title, due, **values):
-        return create(
-            manager,
-            title=title,
-            next_assessment_date=(today + timedelta(days=due)).isoformat(),
-            **values,
-        )
-
-    soon = item("Soon", 7, owner_user_id=str(owner.id))
-    overdue = item("Overdue", -3, owner_user_id=str(owner.id))
-    item("Later", 8, owner_user_id=str(owner.id))
-    item("Out of scope", 1, owner_user_id=str(owner.id), in_scope=False)
-    item("Unowned", 1)
-    item("No address", 1, owner_user_id=str(silent.id))
-    create(manager, title="No date", owner_user_id=str(owner.id))
-    keen.db.query(IsmsLegalItem).filter_by(title="No address").update(
-        {"owner_user_id": silent.id}
-    )
-    stale = item("Inactive owner", 1)
-    keen.db.query(IsmsLegalItem).filter_by(id=stale["id"]).update(
-        {"owner_user_id": inactive.id}
-    )
-    keen.db.commit()
-
-    result = service.send_assessment_reminders(keen.db, today=today)
-    assert result == {
-        "enabled": True,
-        "sent": 2,
-        "window_start": "2026-11-26",
-        "window_end": "2026-12-03",
-    }
-    sent = {}
-    for client in smtp.instances:
-        (message,) = client.messages
-        assert client.recipients == ["owner@example.test"]
-        sent[message["Subject"]] = (
-            message.get_body(preferencelist=("plain",)).get_content(),
-            list(message.iter_attachments())[0],
-        )
-    assert sorted(sent) == [
-        "Keen Alerts: Legal register assessment due 2026-11-23 - Overdue",
-        "Keen Alerts: Legal register assessment due 2026-12-03 - Soon",
-    ]
-    body, invite = sent["Keen Alerts: Legal register assessment due 2026-12-03 - Soon"]
-    assert body.startswith(f"Hello {owner.username},\n\n")
-    assert "a legal register item you own is due soon." in body
-    assert "Item: Soon\nAssessment due: 2026-12-03\n" in body
-    assert f"https://keen.example/legal-register.html?id={soon['id']}" in body
-    assert invite.get_filename() == "keen-legal-assessment.ics"
-    ics = invite.get_content()
-    assert f"UID:keen-legal-assessment-{soon['id']}@keen" in ics
-    assert "DTSTART;VALUE=DATE:20261203" in ics and "SUMMARY:Assess: Soon" in ics
-    late, _ = sent["Keen Alerts: Legal register assessment due 2026-11-23 - Overdue"]
-    assert "a legal register item you own is overdue." in late
-
-    def reminded(title):
-        keen.db.expire_all()
-        return (
-            keen.db.query(IsmsLegalItem).filter_by(title=title).one().reminded_at
-            is not None
-        )
-
-    assert reminded("Soon") and reminded("Overdue")
-    # An item whose owner has no address, or is inactive, stays due a reminder.
-    assert not reminded("No address") and not reminded("Inactive owner")
-    assert not reminded("Later") and not reminded("Out of scope")
-    # Nobody is reminded of the same date twice.
-    smtp.instances.clear()
-    assert service.send_assessment_reminders(keen.db, today=today)["sent"] == 0
-    assert smtp.instances == []
-    # A new date, a new owner or an assessment that sets the next date each make
-    # the item due a reminder again; other changes do not.
-    current = manager.get(f"{BASE}/{soon['id']}").json()
-    current = patch(
-        manager,
-        current,
-        authority="ICO",
-        owner_user_id=str(owner.id),
-        next_assessment_date=current["next_assessment_date"],
-    )
-    assert reminded("Soon")
-    current = patch(
-        manager, current, next_assessment_date=(today + timedelta(days=2)).isoformat()
-    )
-    assert not reminded("Soon")
-    late_item = manager.get(f"{BASE}/{overdue['id']}").json()
-    late_item = assess(manager, late_item, next_assessment_date="2026-11-30")
-    assert not reminded("Overdue")
-    assert service.send_assessment_reminders(keen.db, today=today)["sent"] == 2
-    patch(manager, manager.get(f"{BASE}/{soon['id']}").json(), owner_user_id=None)
-    assert not reminded("Soon")
-    # With reminders switched off, nothing is sent.
-    monkeypatch.setattr(settings, "reminder_days_before", 0)
-    assert service.send_assessment_reminders(keen.db, today=today) == {
-        "enabled": False,
-        "sent": 0,
-    }
-
-
-def test_a_date_cleared_while_reminders_run_sends_nothing(keen, smtp, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(settings, "reminder_days_before", 2)
-    owner = keen.user()
-    owner.email = "owner@example.test"
-    keen.db.commit()
-    manager = keen.client(keen.user("isms.manage"))
-    today = date(2026, 11, 26)
-    item = create(
-        manager, owner_user_id=str(owner.id), next_assessment_date="2026-11-27"
-    )
-    real = service.deliver_once
-
-    def cleared_first(db, **kwargs):
-        db.query(IsmsLegalItem).filter_by(id=item["id"]).update(
-            {"next_assessment_date": None}
-        )
-        db.commit()
-        return real(db, **kwargs)
-
-    monkeypatch.setattr(service, "deliver_once", cleared_first)
-    assert service.send_assessment_reminders(keen.db, today=today)["sent"] == 0
-    assert smtp.instances == []
+def told(keen, item_id):  # noqa: F811
     keen.db.expire_all()
-    assert keen.db.get(IsmsLegalItem, uuid.UUID(item["id"])).reminded_at is None
-
-
-def test_the_reminder_email_greets_an_unnamed_owner(smtp):  # noqa: F811
-    from app.services import mailer as keen_mailer
-
-    keen_mailer.send_legal_assessment_reminder_email(
-        to_email="owner@example.test",
-        owner_name=" ",
-        title="Bribery Act 2010",
-        due_on="2026-04-10",
-        overdue=False,
-        item_url="https://keen.example/legal-register.html?id=1",
-        uid="keen-legal-assessment-1",
+    return sorted(
+        str(row.user_id)
+        for row in keen.db.query(InboxItem).filter_by(
+            kind="legal_assessment", subject_id=uuid.UUID(item_id)
+        )
     )
-    (client,) = smtp.instances
-    (message,) = client.messages
-    body = message.get_body(preferencelist=("plain",)).get_content()
-    assert body.startswith("Hello there,\n\nThe assessment of a legal register item")
-    assert body.endswith("because you are the item's owner.\n")
+
+
+def run(keen, today=None):  # noqa: F811
+    return review_dates.tell_due(keen.db, service.ASSESSMENT, today=today)
+
+
+def day(offset):
+    return (today_for_schedule() + timedelta(days=offset)).isoformat()
+
+
+def test_owners_are_told_once_of_each_assessment_date(keen):  # noqa: F811
+    owner = keen.user("isms.read")
+    manager_user = keen.user("isms.manage")
+    manager = keen.client(manager_user)
+    mine = str(owner.id)
+
+    soon = create(
+        manager, title="Soon", owner_user_id=mine, next_assessment_date=day(7)
+    )
+    later = create(
+        manager, title="Later", owner_user_id=mine, next_assessment_date=day(40)
+    )
+    short = create(
+        manager,
+        title="Short notice",
+        owner_user_id=mine,
+        next_assessment_date=day(10),
+        assessment_notice_days=5,
+    )
+    outside = create(
+        manager,
+        title="Out of scope",
+        owner_user_id=mine,
+        next_assessment_date=day(1),
+        in_scope=False,
+    )
+    unowned = create(manager, title="Unowned", next_assessment_date=day(1))
+    # A save that makes an in-scope, owned item due tells its owner at once.
+    assert told(keen, soon["id"]) == [mine]
+    assert (soon["assessment_notice_days"], short["assessment_notice_days"]) == (30, 5)
+    for item in (later, short, outside, unowned):
+        assert told(keen, item["id"]) == [], item["title"]
+    owner_client = keen.client(owner)
+    (shown,) = owner_client.get("/v1/me/inbox").json()["items"]
+    assert (
+        shown["kind"],
+        shown["summary"],
+        shown["title"],
+        shown["href"],
+        shown["date_label"],
+        shown["date"],
+        shown["actor"],
+    ) == (
+        "legal_assessment",
+        "Assessment due soon",
+        "Soon",
+        f"/legal-register.html?id={soon['id']}",
+        "Assess by",
+        day(7),
+        manager_user.username,
+    )
+
+    # The daily run tells nobody twice, and tells each item once in its notice.
+    assert run(keen) == {"enabled": True, "told": 0}
+    assert run(keen, today_for_schedule() + timedelta(days=5)) == {
+        "enabled": True,
+        "told": 1,
+    }
+    assert told(keen, short["id"]) == [mine]
+    assert run(keen, today_for_schedule() + timedelta(days=5))["told"] == 0
+
+    # Other changes tell nobody again; a new date withdraws the notification
+    # and is told once it is within the notice.
+    # A save naming the same date and owner is no new date.
+    current = patch(
+        manager, soon, authority="ICO", owner_user_id=mine, next_assessment_date=day(7)
+    )
+    assert told(keen, soon["id"]) == [mine]
+    assert (
+        keen.db.get(IsmsLegalItem, uuid.UUID(soon["id"])).assessment_notified_for
+        is not None
+    )
+    current = patch(manager, current, next_assessment_date=day(45))
+    assert told(keen, soon["id"]) == []
+    assert (
+        keen.db.get(IsmsLegalItem, uuid.UUID(soon["id"])).assessment_notified_for
+        is None
+    )
+    # An assessment that sets the next date within the notice tells it then.
+    assess(manager, current, next_assessment_date=day(-1))
+    assert told(keen, soon["id"]) == [mine]
+    (shown,) = [
+        item
+        for item in owner_client.get("/v1/me/inbox").json()["items"]
+        if item["title"] == "Soon"
+    ]
+    assert shown["summary"] == "Assessment overdue"
+
+    # Bringing an item into scope, or naming an owner, tells them.
+    patch(manager, outside, in_scope=True)
+    assert told(keen, outside["id"]) == [mine]
+    successor = keen.user("isms.read")
+    patch(manager, unowned, owner_user_id=str(successor.id))
+    assert told(keen, unowned["id"]) == [str(successor.id)]
+    # A new owner is told afresh, and the earlier owner's notification goes.
+    current = manager.get(f"{BASE}/{outside['id']}").json()
+    current = patch(manager, current, owner_user_id=str(successor.id))
+    assert told(keen, outside["id"]) == [str(successor.id)]
+    # Taking an item out of scope withdraws its notification.
+    patch(manager, current, in_scope=False)
+    assert told(keen, outside["id"]) == []
+
+    # A date due today says so, and opening the item marks it read.
+    today_item = create(
+        manager, title="Today", owner_user_id=mine, next_assessment_date=day(0)
+    )
+    (shown,) = [
+        item
+        for item in owner_client.get("/v1/me/inbox").json()["items"]
+        if item["title"] == "Today"
+    ]
+    assert shown["summary"] == "Assessment due today"
+    marked = owner_client.post(
+        f"/v1/me/inbox/records/legal_item/{today_item['id']}/read",
+        headers=unsafe(owner_client),
+    )
+    assert marked.json() == {"marked": 1}
+
+    # Deleting an item takes its notifications with it.
+    response = manager.delete(
+        f"{BASE}/{today_item['id']}?expected_version={today_item['version']}",
+        headers=unsafe(manager),
+    )
+    assert response.status_code == 200, response.text
+    assert told(keen, today_item["id"]) == []
+
+
+def test_an_owner_without_isms_read_is_told_but_shown_nothing(keen):  # noqa: F811
+    owner = keen.user()
+    manager = keen.client(keen.user("isms.manage"))
+    item = create(manager, owner_user_id=str(owner.id), next_assessment_date=day(0))
+    # Told, but the item's page needs ISMS read access, so nothing shows and
+    # nothing is emailed; the account page still lists the item.
+    assert told(keen, item["id"]) == [str(owner.id)]
+    client = keen.client(owner)
+    assert client.get("/v1/me/inbox").json()["items"] == []
+    (listed,) = client.get("/v1/me/isms-legal-items").json()["items"]
+    assert (listed["next_assessment_date"], listed["assessment_notice_days"]) == (
+        day(0),
+        30,
+    )
+
+
+def test_an_owner_who_sets_their_own_date_is_told_by_the_daily_run(keen):  # noqa: F811
+    owner = keen.user("isms.manage")
+    client = keen.client(owner)
+    item = create(client, owner_user_id=str(owner.id), next_assessment_date=day(3))
+    assert told(keen, item["id"]) == []
+    assert run(keen) == {"enabled": True, "told": 1}
+    assert told(keen, item["id"]) == [str(owner.id)]
+
+
+def test_a_notice_is_a_number_of_days_within_a_year(keen):  # noqa: F811
+    manager = keen.client(keen.user("isms.manage"))
+    for days in (-1, 366, None):
+        create(manager, expect=422, assessment_notice_days=days)
+    item = create(manager, assessment_notice_days=365)
+    changed = patch(manager, item, assessment_notice_days=0)
+    assert changed["assessment_notice_days"] == 0
+    # A save that leaves it out keeps it.
+    assert patch(manager, changed, authority="ICO")["assessment_notice_days"] == 0
+    keen.db.expire_all()
+    entry = (
+        keen.db.query(EntityChangelog)
+        .filter_by(entity_id=uuid.UUID(item["id"]), action="updated")
+        .order_by(EntityChangelog.changed_at)
+        .first()
+    )
+    assert entry.summary == "Updated Assessment reminder (days before), Version"
+
+
+def test_a_date_cleared_after_the_run_listed_the_item_tells_nobody(keen, monkeypatch):  # noqa: F811
+    owner = keen.user("isms.read")
+    manager = keen.client(keen.user("isms.manage"))
+    item = create(
+        manager,
+        owner_user_id=str(owner.id),
+        next_assessment_date=day(10),
+        assessment_notice_days=0,
+    )
+    checks = []
+
+    def check():
+        if not checks:
+            keen.db.query(IsmsLegalItem).filter_by(id=uuid.UUID(item["id"])).update(
+                {"next_assessment_date": None}
+            )
+            keen.db.commit()
+        checks.append(1)
+
+    monkeypatch.setattr(review_dates.task_deadline, "check", check)
+    assert run(keen, today_for_schedule() + timedelta(days=10)) == {
+        "enabled": True,
+        "told": 0,
+    }
+    assert checks == [1]
+    assert told(keen, item["id"]) == []
 
 
 # --- Automatic diary entries ----------------------------------------------------------
@@ -1564,25 +1629,3 @@ def test_an_owner_lists_the_items_they_own_on_their_account(keen):  # noqa: F811
         404,
         {"detail": "This feature is disabled by an administrator."},
     )
-
-
-def test_an_owner_is_sent_a_few_reminders_a_run(keen, smtp, monkeypatch):  # noqa: F811
-    # However many items are made due for one owner, a run sends them a few
-    # reminders and leaves the rest due, so its mail stays short.
-    monkeypatch.setattr(settings, "reminder_days_before", 2)
-    monkeypatch.setattr(service, "REMINDERS_PER_OWNER", 2)
-    owner = keen.user()
-    owner.email = "owner@example.test"
-    keen.db.commit()
-    manager = keen.client(keen.user("isms.manage"))
-    today = date(2026, 11, 26)
-    for n in range(3):
-        create(
-            manager,
-            title=f"Item {n}",
-            owner_user_id=str(owner.id),
-            next_assessment_date="2026-11-27",
-        )
-    assert service.send_assessment_reminders(keen.db, today=today)["sent"] == 2
-    assert service.send_assessment_reminders(keen.db, today=today)["sent"] == 1
-    assert len(smtp.instances) == 3

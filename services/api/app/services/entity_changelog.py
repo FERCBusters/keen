@@ -134,6 +134,7 @@ _CHANGE_FIELD_LABELS = {
     "nature": "Nature of interest",
     "applicability": "Applicability",
     "assessment": "Assessment",
+    "assessment_notice_days": "Assessment reminder (days before)",
     "authority": "Authority",
     "compliance_status": "Compliance status",
     "jurisdiction": "Jurisdiction",

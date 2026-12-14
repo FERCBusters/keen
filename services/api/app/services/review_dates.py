@@ -1,6 +1,7 @@
 """Dates by which a record's owners act on it, and telling them as each nears.
 
-A policy is reviewed by a date and a licence renewed or retired by its end.
+A policy is reviewed by a date, a legal register item assessed by its next
+assessment date, and a licence renewed or retired by its end.
 Each kind of dated record is described once by a ``Dated``: the inbox kind
 that tells its owners, the feature that switches the records on, its model,
 the column holding the date, the column holding how many days before it the
@@ -16,8 +17,8 @@ worker was stopped, still tells its owners.
 A save that makes a record due tells its owners at once, except the account
 that saved it, who knows. When that account is the record's only owner, the
 record stays due and the daily run tells it, from Keen. Moving the date, or
-changing who owns the record, withdraws what owners were told (``moved``), so
-the new date or owner is told afresh.
+changing who owns the record or whether it applies, withdraws what owners
+were told (``moved``), so the new date or owner is told afresh.
 
 Dates are read in Keen's configured timezone (``today_for_schedule``).
 """
@@ -56,6 +57,22 @@ class Dated:
     told_for: QueryableAttribute[Any]
     # The accounts that own a record.
     owners: Callable[[Session, Any], set[uuid.UUID]]
+    # A boolean column a record must hold true to be due, such as a legal
+    # register item's scope; every record is due-able without one.
+    applies: QueryableAttribute[Any] | None = None
+
+
+def owned_by(
+    column: QueryableAttribute[Any],
+) -> Callable[[Session, Any], set[uuid.UUID]]:
+    """Owners read from one account column of the record, such as a
+    document's owner."""
+
+    def owners(db: Session, row: Any) -> set[uuid.UUID]:
+        owner = getattr(row, column.key)
+        return {owner} if owner is not None else set()
+
+    return owners
 
 
 def standing(
@@ -76,6 +93,7 @@ def is_due(dated: Dated, row: Any, today: date) -> bool:
     due_on = getattr(row, dated.date.key)
     return (
         due_on is not None
+        and (dated.applies is None or getattr(row, dated.applies.key))
         and getattr(row, dated.told_for.key) != due_on
         and (due_on - today).days <= getattr(row, dated.notice.key)
     )
@@ -116,14 +134,17 @@ def tell_due(db: Session, dated: Dated, *, today: date | None = None) -> dict[st
         return {"enabled": False, "told": 0}
     today = today or today_for_schedule()
     model = dated.model
+    conditions = [
+        dated.date.isnot(None),
+        or_(dated.told_for.is_(None), dated.told_for != dated.date),
+        dated.date - dated.notice <= today,
+    ]
+    if dated.applies is not None:
+        conditions.append(dated.applies.is_(True))
     ids = [
         row_id
         for (row_id,) in db.query(model.id)
-        .filter(
-            dated.date.isnot(None),
-            or_(dated.told_for.is_(None), dated.told_for != dated.date),
-            dated.date - dated.notice <= today,
-        )
+        .filter(*conditions)
         .order_by(dated.date, model.id)
     ]
     told = 0

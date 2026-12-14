@@ -88,6 +88,14 @@ export function frameworkComparison(host) {
     rows = [],
     offset = 0;
   const find = (selector) => host.querySelector(selector);
+  // Each entry's fields are compared once a comparison: paging and filtering
+  // redraw the page from the same rows.
+  const tables = new WeakMap();
+  function entryTable(row, fields) {
+    if (!tables.has(row))
+      tables.set(row, fieldsTable(row.left, row.right, fields, before.name, after.name));
+    return tables.get(row);
+  }
 
   function clearResult() {
     generation++;
@@ -147,7 +155,7 @@ export function frameworkComparison(host) {
         row.status === 'changed'
           ? row.fields
           : FIELDS.filter(([field]) => value(row.left, field) || value(row.right, field));
-      item.innerHTML = `<div class="card-header"><span class="badge text-bg-${tone} me-2">${symbol} ${row.status}</span><strong>${esc(row.kind)} ${esc(row.ref)}</strong> · ${esc((row.right || row.left).title)}</div><div class="card-body">${fieldsTable(row.left, row.right, fields, before.name, after.name)}</div>`;
+      item.innerHTML = `<div class="card-header"><span class="badge text-bg-${tone} me-2">${symbol} ${row.status}</span><strong>${esc(row.kind)} ${esc(row.ref)}</strong> · ${esc((row.right || row.left).title)}</div><div class="card-body">${entryTable(row, fields)}</div>`;
       list.append(item);
     }
     find('[data-prev]').onclick = () => {

@@ -22,6 +22,7 @@ const ICONS = {
   license_expiring: 'bi-key',
   asset_stock_low: 'bi-box-seam',
   document_review: 'bi-file-earmark-check',
+  legal_assessment: 'bi-bank',
 };
 const $ = (suffix) => document.getElementById(`inbox-${suffix}`);
 let items = [],

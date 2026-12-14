@@ -1654,9 +1654,12 @@ class IsmsLegalItem(Base):
     )
     last_assessed_date: Mapped[date | None] = mapped_column(Date)
     next_assessment_date: Mapped[date | None] = mapped_column(Date, index=True)
-    # When the owner was reminded of next_assessment_date; cleared when that
-    # date changes, so each due date is reminded once.
-    reminded_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # How many days before next_assessment_date the owner is told, and the
+    # date they were last told of (services/review_dates.py).
+    assessment_notice_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=30
+    )
+    assessment_notified_for: Mapped[date | None] = mapped_column(Date)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
@@ -1675,6 +1678,10 @@ class IsmsLegalItem(Base):
             "compliance_status in ('not_assessed','compliant',"
             "'partially_compliant','non_compliant')",
             name="ck_legal_item_status",
+        ),
+        CheckConstraint(
+            "assessment_notice_days BETWEEN 0 AND 365",
+            name="ck_legal_item_notice_days",
         ),
     )
 
@@ -3617,7 +3624,8 @@ class InboxItem(Base):
         CheckConstraint(
             "kind IN ('audit_started','quiz_round','meeting_minutes',"
             "'measure_outside','anomaly_opened','anomaly_correlated',"
-            "'license_expiring','asset_stock_low','document_review')",
+            "'license_expiring','asset_stock_low','document_review',"
+            "'legal_assessment')",
             name="ck_inbox_items_kind",
         ),
         Index("ix_inbox_items_user_created", "user_id", "created_at"),
