@@ -70,6 +70,7 @@
 <p><code>KEEN_SCHEDULED_AUDIT_CREATE_DAYS_AHEAD</code> controls how far ahead scheduled audits are created.</p>
 <p><code>KEEN_REMINDER_DAYS_BEFORE</code> sets how many days before an audit starts, or a quiz round is due, its attendees and participants get an email reminder. It is 2 by default, and 0 turns reminders off.</p>
 <p>The worker sends reminders once a day at 06:45 UTC. Each person gets each reminder at most once, and only if their account is active.</p>
+<p>The same daily run tells the owners of dated records, through their notifications: asset owners as a licence nears its end, and document owners as a review date nears. Each record sets its own notice in days, so <code>KEEN_REMINDER_DAYS_BEFORE</code> does not apply to them. Each owner's notification setting decides whether they are also emailed.</p>
 <p>Quiz invitations go out as rounds start. The worker opens and closes quiz rounds daily at 00:20 UTC, then invites anyone an open round has missed.</p>
 <h2 id="comment-webhooks">Comment and reply webhooks</h2>
 <p>Outbound comment and reply webhooks:</p>

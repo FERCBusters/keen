@@ -1,4 +1,4 @@
-import { apiGet, esc, errorText } from '/app.js';
+import { apiGet, diffWords, esc, errorText } from '/app.js';
 
 const FIELDS = [
   ['title', 'Title'],
@@ -51,34 +51,24 @@ export function compareNodes(before, after) {
     );
 }
 
-// A linear prefix/suffix diff keeps large imported descriptions inexpensive.
-// Multiple edits in the middle appear together as one replaced passage.
+// The words removed and added between two values, as the design system's
+// shared text diff finds them: matched one by one while that stays cheap,
+// and otherwise the changed middle of a large imported description marked as
+// one replaced passage. An empty side shows a dash.
 function textPair(left, right) {
   if (left === right) return [esc(left), esc(right)];
-  const a = left.split(/(\s+)/),
-    b = right.split(/(\s+)/);
-  let start = 0,
-    end = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  while (
-    end < a.length - start &&
-    end < b.length - start &&
-    a[a.length - 1 - end] === b[b.length - 1 - end]
-  )
-    end++;
-  const mark = (tokens, tag, tone) => {
-    const middle = tokens.slice(start, end ? -end : undefined).join('');
-    return (
-      esc(tokens.slice(0, start).join('')) +
-      (middle
-        ? `<${tag} class="text-bg-${tone}">${esc(middle)}</${tag}>`
-        : tokens.join('')
-          ? ''
-          : '—') +
-      esc(end ? tokens.slice(-end).join('') : '')
-    );
-  };
-  return [mark(a, 'del', 'danger'), mark(b, 'ins', 'success')];
+  const { before, after } = diffWords(left, right);
+  const mark = (pieces, tag, tone) =>
+    pieces.length
+      ? pieces
+          .map((piece) =>
+            piece.changed
+              ? `<${tag} class="text-bg-${tone}">${esc(piece.text)}</${tag}>`
+              : esc(piece.text),
+          )
+          .join('')
+      : '—';
+  return [mark(before, 'del', 'danger'), mark(after, 'ins', 'success')];
 }
 
 function fieldsTable(left, right, fields, beforeName, afterName) {

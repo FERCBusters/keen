@@ -1828,6 +1828,18 @@ class IsmsDocument(Base):
     tags: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     content_html: Mapped[str] = mapped_column(Text, nullable=False, default="")
     content_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # The account that owns the document and reviews it by review_due_on,
+    # told from review_notice_days before that date (services/review_dates.py).
+    # review_notified_for is the date the owner was last told of.
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    review_due_on: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    review_notice_days: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    review_notified_for: Mapped[date | None] = mapped_column(Date, nullable=True)
     storage_uri: Mapped[str | None] = mapped_column(String(512), nullable=True)
     filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
     content_type: Mapped[str | None] = mapped_column(String(128), nullable=True)
@@ -1849,6 +1861,7 @@ class IsmsDocument(Base):
 
     uploaded_by = relationship("User", foreign_keys=[uploaded_by_user_id])
     created_by = relationship("User", foreign_keys=[created_by_user_id])
+    owner = relationship("User", foreign_keys=[owner_user_id])
     folder = relationship("IsmsDocumentFolder")
     content_revisions = relationship(
         "IsmsDocumentRevision", cascade="all, delete-orphan"
@@ -1860,6 +1873,12 @@ class IsmsDocument(Base):
         cascade="all, delete-orphan",
         lazy="selectin",
         order_by="IsmsDocumentDiagram.captured_at",
+    )
+    __table_args__ = (
+        CheckConstraint(
+            "review_notice_days BETWEEN 0 AND 365",
+            name="ck_isms_documents_review_notice_days",
+        ),
     )
 
 
@@ -1928,6 +1947,8 @@ class IsmsDocumentRevision(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     content_html: Mapped[str] = mapped_column(Text, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    # The earlier version whose text this one restored, if it was a restore.
+    restored_from_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -3596,7 +3617,7 @@ class InboxItem(Base):
         CheckConstraint(
             "kind IN ('audit_started','quiz_round','meeting_minutes',"
             "'measure_outside','anomaly_opened','anomaly_correlated',"
-            "'license_expiring','asset_stock_low')",
+            "'license_expiring','asset_stock_low','document_review')",
             name="ck_inbox_items_kind",
         ),
         Index("ix_inbox_items_user_created", "user_id", "created_at"),

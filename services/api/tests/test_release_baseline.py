@@ -145,6 +145,7 @@ def test_release_revision_chain_contains_no_catalogue_transformations():
     config.set_main_option("script_location", str(root / "alembic"))
     script = ScriptDirectory.from_config(config)
     assert [r.revision for r in script.walk_revisions()] == [
+        "0080_document_reviews",
         "0079_event_connection_search",
         "0078_anomaly_ended_notice",
         "0077_mitigator_copies",

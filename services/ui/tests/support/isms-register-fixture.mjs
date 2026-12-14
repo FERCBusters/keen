@@ -75,6 +75,11 @@ export const documentRecord = (id, title, fields = {}) => ({
   tags: [],
   content_html: '',
   content_version: 0,
+  owner_user_id: null,
+  owner: null,
+  review_due_on: null,
+  review_notice_days: 30,
+  review: null,
   has_file: false,
   filename: null,
   content_type: null,
@@ -324,7 +329,7 @@ export const externalLink = (id, url, title = '') => ({
 
 // Which meta keys isms_meta sends for each section.
 const metaSections = {
-  users: ['objectives', 'org', 'assets', 'access', 'effectiveness', 'meetings'],
+  users: ['objectives', 'documents', 'org', 'assets', 'access', 'effectiveness', 'meetings'],
   org_nodes: ['org', 'assets', 'access'],
   documents: ['meetings'],
   assets: ['access'],

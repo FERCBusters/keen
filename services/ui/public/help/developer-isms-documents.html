@@ -53,6 +53,8 @@
 <h2 id="8-documents-people-and-assurance-records">Documents, people and assurance records</h2>
 <p>Native documents support folders, types, tags, rich-text content, immutable content revisions and hashes. Comments are the shared comment threads every record takes.</p>
 <p>The UI's update includes <code>expected_content_version</code>, to detect concurrent content edits. Preserve server-side sanitisation and version checks when extending the editor.</p>
+<p><code>POST /api/v1/isms/documents/{id}/revisions/{version}/restore</code> saves an earlier revision's text as a new revision, with its <code>restored_from_version</code>. It takes the same <code>expected_content_version</code>, and passes the stored text through the sanitiser again.</p>
+<p>A document's <code>owner_user_id</code>, <code>review_due_on</code> and <code>review_notice_days</code> drive its review notifications. <code>app/services/review_dates.py</code> holds that logic for every dated record, licences included: describe a new kind with a <code>Dated</code>, call <code>tell</code> after a save and <code>moved</code> when its date or owners change, and add its <code>tell_due</code> to the daily reminder task.</p>
 <div class="callout callout-note"><p><strong>Keep people and accounts separate.</strong> People and personnel-assurance records are separate from login identities. A person can have no Keen account, and still have a role, assets, training or other assurance records.</p><p>Never turn an assurance record into an implicit authentication grant.</p></div>
 <h2 id="vendors-and-assets-model">Vendors, assets and ISMS links</h2>
 <ul>

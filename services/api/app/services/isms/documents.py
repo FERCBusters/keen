@@ -16,7 +16,7 @@ from mosp.services.hierarchy import refuse_sibling_name, validate_parent
 from mosp.services.text import clean_text
 from mosp.services.uploads import upload_size
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.db.models import (
     BookStackSectionEvidence,
@@ -27,19 +27,55 @@ from app.db.models import (
 )
 from app.db.session import track_unpublished_object
 from app.security.request_policy import MAX_FILE_UPLOAD
-from app.services import evidence_retention
+from app.services import evidence_retention, inbox, review_dates
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
+from app.services.schedules import today_for_schedule
 from app.storage.filenames import kept_filename, safe_download_ext
 from app.storage.s3 import put_file
 
-from .common import _by_id_or_404, _list_response
+from .common import _by_id_or_404, _list_response, require_active_user
 from .constants import DOCUMENT_TYPES
 from .mutations import _apply_links, _delete_entity_links
-from .schemas import DocumentFolderPayload, DocumentPayload
+from .schemas import DocumentFolderPayload, DocumentPayload, RevisionRestorePayload
 from .serializers import _document_out
 
 MAX_DOCUMENT_BYTES = MAX_FILE_UPLOAD
+
+
+def _owners(db: Session, row: IsmsDocument) -> set[uuid.UUID]:
+    return {row.owner_user_id} if row.owner_user_id else set()
+
+
+# A document's owner reviews it by its review date, and is told from its
+# notice before that date (services/review_dates.py).
+REVIEW = review_dates.Dated(
+    kind=inbox.DOCUMENT_REVIEW,
+    feature="documents",
+    model=IsmsDocument,
+    date=IsmsDocument.review_due_on,
+    notice=IsmsDocument.review_notice_days,
+    told_for=IsmsDocument.review_notified_for,
+    owners=_owners,
+)
+
+
+def _answer(db: Session, row: IsmsDocument, framework: str) -> dict:
+    """A document as its pages read it: its record, and where its review
+    stands today. A change history keeps the record alone, since where the
+    review stands moves with the calendar."""
+    return {
+        **_document_out(db, row, framework),
+        "review": review_dates.standing(
+            row.review_due_on, row.review_notice_days, today_for_schedule()
+        ),
+    }
+
+
+def _owner(db: Session, user_id: uuid.UUID | None) -> uuid.UUID | None:
+    if user_id:
+        require_active_user(db, user_id, "owner")
+    return user_id
 
 
 def _document_folder(db: Session, folder_id: uuid.UUID | None) -> uuid.UUID | None:
@@ -59,13 +95,16 @@ def _document_tags(tags: list[str] | None) -> list[str]:
     return cleaned
 
 
-def _save_document_revision(db: Session, row: IsmsDocument, user: User) -> None:
+def _save_document_revision(
+    db: Session, row: IsmsDocument, user: User, *, restored_from: int | None = None
+) -> None:
     db.add(
         IsmsDocumentRevision(
             document_id=row.id,
             version=row.content_version,
             content_html=row.content_html,
             sha256=hashlib.sha256(row.content_html.encode("utf-8")).hexdigest(),
+            restored_from_version=restored_from,
             created_by_user_id=user.id,
             created_at=_utcnow(),
         )
@@ -169,6 +208,7 @@ def list_document_revisions(*, document_id: uuid.UUID, user: User, db: Session):
             "created_by_user_id": str(row.created_by_user_id)
             if row.created_by_user_id
             else None,
+            "restored_from_version": row.restored_from_version,
         }
         for row in db.query(IsmsDocumentRevision)
         .filter_by(document_id=document_id)
@@ -192,7 +232,50 @@ def get_document_revision(
         "sha256": row.sha256,
         "content_html": row.content_html,
         "created_at": row.created_at.isoformat(),
+        "restored_from_version": row.restored_from_version,
     }
+
+
+def restore_document_revision(
+    *,
+    document_id: uuid.UUID,
+    version: int,
+    payload: RevisionRestorePayload,
+    context: ChangeContext,
+    framework: str,
+    user: User,
+    db: Session,
+):
+    """Make an earlier revision's text the document's text again, as a new
+    revision, so the text it replaces stays in the history."""
+    fw = framework_parameter(framework)
+    # Locked as a text save is, so the version checked is the one replaced.
+    row = _by_id_or_404(db, IsmsDocument, str(document_id), "Document", lock=True)
+    require_version(row.content_version, payload.expected_content_version, "document")
+    revision = (
+        db.query(IsmsDocumentRevision)
+        .filter_by(document_id=row.id, version=version)
+        .first()
+    )
+    if revision is None:
+        raise DomainError(status_code=404, detail="Revision not found")
+    # Stored text passes the sanitiser again, as any text saved now does.
+    html = sanitize_rich_text_html(revision.content_html)
+    if html == row.content_html:
+        raise DomainError(
+            status_code=409, detail=f"Version {version} matches the current text"
+        )
+    before = _document_out(db, row, fw)
+    row.content_html = html
+    row.content_version += 1
+    row.updated_at = _utcnow()
+    _save_document_revision(db, row, user, restored_from=version)
+    db.flush()
+    after = {**_document_out(db, row, fw), "restored_from_version": version}
+    record_change(db, "document", row.id, "restored", before, after, user, context)
+    db.commit()
+    db.refresh(row)
+    return _answer(db, row, fw)
 
 
 def create_document(
@@ -218,6 +301,9 @@ def create_document(
         if payload.content_html
         else "",
         content_version=1 if payload.content_html else 0,
+        owner_user_id=_owner(db, payload.owner_user_id),
+        review_due_on=payload.review_due_on,
+        review_notice_days=payload.review_notice_days,
         created_by_user_id=user.id,
         created_at=_utcnow(),
         updated_at=_utcnow(),
@@ -229,9 +315,10 @@ def create_document(
     _apply_links(db, "document", row.id, fw, payload, user)
     after = _document_out(db, row, fw)
     record_change(db, "document", row.id, "created", None, after, user, context)
+    review_dates.tell(db, REVIEW, row, actor=user, today=today_for_schedule())
     db.commit()
     db.refresh(row)
-    return _document_out(db, row, fw)
+    return _answer(db, row, fw)
 
 
 def list_documents(
@@ -240,7 +327,10 @@ def list_documents(
     fw = framework_parameter(framework)
     limit = max(1, min(int(limit or 200), 1000))
     offset = max(0, int(offset or 0))
-    qry = db.query(IsmsDocument)
+    # Each document names the accounts that own it and uploaded its file.
+    qry = db.query(IsmsDocument).options(
+        selectinload(IsmsDocument.owner), selectinload(IsmsDocument.uploaded_by)
+    )
     if q.strip():
         needle = f"%{q.strip()}%"
         qry = qry.filter(
@@ -257,13 +347,11 @@ def list_documents(
         .limit(limit)
         .all()
     )
-    return _list_response(
-        [_document_out(db, r, fw) for r in rows], total, limit, offset, fw
-    )
+    return _list_response([_answer(db, r, fw) for r in rows], total, limit, offset, fw)
 
 
 def get_document(*, document_id: str, framework: str, user: User, db: Session):
-    return _document_out(
+    return _answer(
         db,
         _by_id_or_404(db, IsmsDocument, document_id, "Document"),
         framework_parameter(framework),
@@ -300,6 +388,19 @@ def update_document(
         row.folder_id = _document_folder(db, payload.folder_id)
     if "tags" in fields:
         row.tags = _document_tags(payload.tags)
+    owner = (
+        _owner(db, payload.owner_user_id)
+        if "owner_user_id" in fields
+        else row.owner_user_id
+    )
+    due = payload.review_due_on if "review_due_on" in fields else row.review_due_on
+    if (owner, due) != (row.owner_user_id, row.review_due_on):
+        # A new owner, or a new date, is told afresh.
+        row.owner_user_id = owner
+        row.review_due_on = due
+        review_dates.moved(db, REVIEW, row)
+    if "review_notice_days" in fields:
+        row.review_notice_days = payload.review_notice_days
     if "content_html" in fields:
         require_version(
             row.content_version, payload.expected_content_version, "document"
@@ -312,12 +413,15 @@ def update_document(
     row.updated_at = _utcnow()
     db.add(row)
     db.flush()
+    # The owner is read again, for the new account a save may name.
+    db.expire(row, ["owner"])
     _apply_links(db, "document", row.id, fw, payload, user)
     after = _document_out(db, row, fw)
     record_change(db, "document", row.id, "updated", before, after, user, context)
+    review_dates.tell(db, REVIEW, row, actor=user, today=today_for_schedule())
     db.commit()
     db.refresh(row)
-    return _document_out(db, row, fw)
+    return _answer(db, row, fw)
 
 
 def upload_document_file(
@@ -365,7 +469,7 @@ def upload_document_file(
     record_change(db, "document", row.id, "updated", before, after, user, context)
     db.commit()
     db.refresh(row)
-    return {"ok": True, "document": _document_out(db, row, fw)}
+    return {"ok": True, "document": _answer(db, row, fw)}
 
 
 def document_file(*, db: Session, document_id: str):
@@ -396,6 +500,7 @@ def delete_document(
     before = _document_out(db, row, fw)
     record_change(db, "document", row.id, "deleted", before, None, user, context)
     _delete_entity_links(db, "document", row.id, fw)
+    inbox.forget(db, REVIEW.kind, row.id)
 
     evidence_retention.queue_object(db, row.storage_uri)
     db.delete(row)

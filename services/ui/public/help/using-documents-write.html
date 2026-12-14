@@ -42,6 +42,7 @@
 <a aria-current="page" href="using-documents-write.html">Write a policy in Keen</a>
 <a href="using-documents-upload.html">Upload or link a document</a>
 <a href="using-documents-midena.html">Diagrams from MIDENA</a>
+<a href="using-documents-review.html">Owners and review dates</a>
 </div>
 <a href="using-people-assets.html">12. People, vendors, assets and access</a>
 <a href="using-measures.html">13. Effectiveness measures and metric submissions</a>
@@ -55,13 +56,15 @@
 <nav aria-label="On this page">
 <a href="#native-policies">Write a policy directly in Keen</a>
 <a href="#native-revisions">Revisions</a>
+<a href="#native-compare">Compare two revisions</a>
+<a href="#native-restore">Restore an earlier revision</a>
 <a href="#native-approval">Discussion and approval</a>
 </nav>
 </aside>
 <main id="content">
 <p class="eyebrow">Using Keen</p>
 <h1>Write a policy in Keen</h1>
-<p class="edition">Chapter 11 of 18 · page 3 of 5</p>
+<p class="edition">Chapter 11 of 18 · page 3 of 6</p>
 <!-- content -->
 <h2 id="native-policies">Write a policy directly in Keen</h2>
 <ol class="steps">
@@ -71,8 +74,26 @@
 <li>To continue writing, open the document and choose <strong>Edit document</strong>. Change the text and save.</li>
 </ol>
 <h2 id="native-revisions">Revisions</h2>
-<p>Open a version on the document's <strong>Revisions</strong> tab to read its saved content and SHA-256 checksum.</p>
+<p>Each save that changes the text written in Keen is a numbered revision. Open a version on the document's <strong>Revisions</strong> tab to read its saved content and SHA-256 checksum.</p>
 <p>Choosing an old version shows a preview. The current document stays unchanged.</p>
+<h3 id="native-compare">Compare two revisions</h3>
+<ol class="steps">
+<li>On the <strong>Revisions</strong> tab, choose the earlier version under <strong>From</strong> and the later one under <strong>To</strong>. They start as the two newest.</li>
+<li>Choose <strong>Compare</strong>. Keen shows the change line by line, as git does. A <code>−</code> marks a removed line and a <code>+</code> an added one, and the words that changed are highlighted.</li>
+<li>Choose <strong>Swap</strong> to compare the other way round.</li>
+</ol>
+<p>A version's preview also offers <strong>Compare with the current text</strong>.</p>
+<p>Each block of text is one line. Headings start with <code>#</code>, list items with <code>-</code> or a number, and quotes with <code>&gt;</code>. Formatting shows as Markdown writes it, such as <code>**bold**</code>, so a change of formatting is a changed line too.</p>
+<p>Long runs of unchanged lines fold away. Choose <strong>Show … unchanged lines</strong> to read them.</p>
+<h3 id="native-restore">Restore an earlier revision</h3>
+<p>Anyone who manages the ISMS can put an earlier version's text back.</p>
+<ol class="steps">
+<li>Open the version on the <strong>Revisions</strong> tab.</li>
+<li>Choose <strong>Restore version …</strong>, and confirm.</li>
+</ol>
+<p>Keen saves the old text as a new revision, which names the version it restored. The text it replaces stays in the history, so a restore can be undone the same way.</p>
+<p>The changelog records each restore, with the version it came from.</p>
+<div class="callout callout-note">If someone saved the document since you opened it, Keen refuses the restore. Reload the page and try again.</div>
 <h2 id="native-approval">Discussion and approval</h2>
 <p>Use the <strong>Comments</strong> tab for discussion.</p>
 <p>Record formal approval the way your organisation's review process requires.</p>

@@ -90,6 +90,9 @@ _CHANGE_FIELD_LABELS = {
     "resource_requirements_text": "Resource requirements text",
     "resource_users": "Resource users",
     "resource_user_ids": "Resource users",
+    "restored_from_version": "Restored from version",
+    "review_due_on": "Review by",
+    "review_notice_days": "Review reminder (days before)",
     "source": "Source",
     "source_type": "Source type",
     "affected": "Affected",
@@ -288,6 +291,8 @@ def _summarize(entity_type: str, action: str, changes: list[dict[str, Any]]) -> 
         return f"{label} deleted"
     if action == "code_viewed":
         return f"{label} code viewed"
+    if action == "restored":
+        return f"{label} text restored"
     # An update with no changes is never recorded, so there is always a change.
     names = [str(c.get("label") or c.get("field")) for c in changes[:4]]
     suffix = "" if len(changes) <= 4 else f" and {len(changes) - 4} more"

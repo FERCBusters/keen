@@ -52,7 +52,12 @@ from app.services.mailer import send_legal_assessment_reminder_email
 from app.services.schedules import deliver_once, reminder_window, today_for_schedule
 
 from .access import can_manage_isms, require_isms
-from .common import _by_id_or_404, _clause_by_ref_or_id, _control_by_ref_or_id
+from .common import (
+    _by_id_or_404,
+    _clause_by_ref_or_id,
+    _control_by_ref_or_id,
+    require_active_user,
+)
 from .mutations import _apply_links, _delete_entity_links
 from .related_records import (
     add_link,
@@ -147,15 +152,6 @@ def _item(db: Session, item_id: Any, *, lock: bool = False) -> IsmsLegalItem:
     return _by_id_or_404(
         db, IsmsLegalItem, str(item_id), "Legal register item", lock=lock
     )
-
-
-def _active_user(db: Session, user_id: UUID, label: str) -> None:
-    if (
-        not db.query(User.id)
-        .filter(User.id == user_id, User.is_active.is_(True))
-        .first()
-    ):
-        raise DomainError(400, f"Unknown active {label}")
 
 
 def summary(row: IsmsLegalItem) -> dict[str, Any]:
@@ -746,7 +742,7 @@ def save_item(*, payload: LegalItemPayload, framework, user, db, context, item_i
         row.category_id = category.id if category else None
     if "owner_user_id" in fields and payload.owner_user_id != row.owner_user_id:
         if payload.owner_user_id:
-            _active_user(db, payload.owner_user_id, "owner")
+            require_active_user(db, payload.owner_user_id, "owner")
         row.owner_user_id = payload.owner_user_id
         # A new owner is reminded of a date the previous owner was told of.
         row.reminded_at = None
@@ -897,7 +893,7 @@ def add_assessment(
         )
     assessor = payload.assessed_by_user_id or user.id
     if assessor != user.id:
-        _active_user(db, assessor, "assessor")
+        require_active_user(db, assessor, "assessor")
     if _assessments(db, row.id).count() >= MAX_ASSESSMENTS:
         raise DomainError(
             400, f"A legal register item keeps up to {MAX_ASSESSMENTS} assessments"

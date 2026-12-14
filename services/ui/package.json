@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@fercbusters/mosp-design-system": "github:FERCBusters/mosp-design-system#40ea44f033eb0163846def4dd1c5eaf66570ac6d",
+    "@fercbusters/mosp-design-system": "github:FERCBusters/mosp-design-system#42a7af62f9e200410ea09e7f70fca45895b929bb",
     "bootstrap": "5.3.8",
     "bootstrap-icons": "1.13.1",
     "d3": "7.9.0",

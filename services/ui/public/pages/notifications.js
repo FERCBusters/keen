@@ -21,6 +21,7 @@ const ICONS = {
   anomaly_correlated: 'bi-diagram-3',
   license_expiring: 'bi-key',
   asset_stock_low: 'bi-box-seam',
+  document_review: 'bi-file-earmark-check',
 };
 const $ = (suffix) => document.getElementById(`inbox-${suffix}`);
 let items = [],

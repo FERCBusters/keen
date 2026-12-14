@@ -1443,7 +1443,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Create a document',
     book: 'Using Keen',
     url: 'using-documents-organise.html#documents-create',
-    text: "Create folders where they belong. Open the parent folder and choose New folder , type the name and press Enter. A simple structure such as Governance, People, Operations and Reviews works well. Control links connect material across it. Folder names are unique within their parent. Create a document with a title, type, folder and tags, and a short description of its purpose. Link the relevant controls and clauses. Choose the content mode: Write in Keen , Upload a file or Link to a URL . Save, reopen and read the actual content. Check an uploaded file is the right one. Use headings and lists in written text, so responsibilities and procedures are easy to find. For text written in Keen, each save of changed content creates a numbered revision. Open the document's Revisions tab to preview earlier content and its checksum. Use folders, types and coloured tags to keep current material findable. Check links after moving a document.",
+    text: "Create folders where they belong. Open the parent folder and choose New folder , type the name and press Enter. A simple structure such as Governance, People, Operations and Reviews works well. Control links connect material across it. Folder names are unique within their parent. Create a document with a title, type, folder and tags, and a short description of its purpose. Link the relevant controls and clauses. Choose the content mode: Write in Keen , Upload a file or Link to a URL . Save, reopen and read the actual content. Check an uploaded file is the right one. Use headings and lists in written text, so responsibilities and procedures are easy to find. For text written in Keen, each save of changed content creates a numbered revision. Open the document's Revisions tab to preview earlier content and its checksum, compare two revisions or restore one. Name the document's owner and, if it is reviewed, the date to review it by. Owners and review dates explains how the owner is told. Use folders, types and coloured tags to keep current material findable. Check links after moving a document.",
   },
   {
     title: 'Arrange folders and move documents',
@@ -1479,7 +1479,19 @@ window.KEEN_DOC_INDEX = [
     title: 'Revisions',
     book: 'Using Keen',
     url: 'using-documents-write.html#native-revisions',
-    text: "Open a version on the document's Revisions tab to read its saved content and SHA-256 checksum. Choosing an old version shows a preview. The current document stays unchanged.",
+    text: "Each save that changes the text written in Keen is a numbered revision. Open a version on the document's Revisions tab to read its saved content and SHA-256 checksum. Choosing an old version shows a preview. The current document stays unchanged.",
+  },
+  {
+    title: 'Compare two revisions',
+    book: 'Using Keen',
+    url: 'using-documents-write.html#native-compare',
+    text: "On the Revisions tab, choose the earlier version under From and the later one under To . They start as the two newest. Choose Compare . Keen shows the change line by line, as git does. A − marks a removed line and a + an added one, and the words that changed are highlighted. Choose Swap to compare the other way round. A version's preview also offers Compare with the current text . Each block of text is one line. Headings start with # , list items with - or a number, and quotes with > . Formatting shows as Markdown writes it, such as **bold** , so a change of formatting is a changed line too. Long runs of unchanged lines fold away. Choose Show … unchanged lines to read them.",
+  },
+  {
+    title: 'Restore an earlier revision',
+    book: 'Using Keen',
+    url: 'using-documents-write.html#native-restore',
+    text: "Anyone who manages the ISMS can put an earlier version's text back. Open the version on the Revisions tab. Choose Restore version … , and confirm. Keen saves the old text as a new revision, which names the version it restored. The text it replaces stays in the history, so a restore can be undone the same way. The changelog records each restore, with the version it came from. If someone saved the document since you opened it, Keen refuses the restore. Reload the page and try again.",
   },
   {
     title: 'Discussion and approval',
@@ -1540,6 +1552,24 @@ window.KEEN_DOC_INDEX = [
     book: 'Using Keen',
     url: 'using-documents-midena.html#midena-access',
     text: 'A diagram reaches Keen only when the MIDENA account Keen reads as can read it. Open in MIDENA opens the diagram itself, for those with a MIDENA account that can read it. Remove stops showing a diagram with the document. The diagram stays in MIDENA. A document keeps showing the versions it captured while MIDENA is unreachable, or after a diagram is deleted there.',
+  },
+  {
+    title: 'Owners and review dates',
+    book: 'Using Keen',
+    url: 'using-documents-review.html',
+    text: '',
+  },
+  {
+    title: 'Owners and review dates',
+    book: 'Using Keen',
+    url: 'using-documents-review.html#document-review',
+    text: "A policy or process can name its owner, the Keen account that answers for it, and the date to review it by. In ISMS → Policies & processes , edit the document. Choose its Owner . Set Review by to the date the next review is due. Set Tell the owner (days before) to how much notice the owner needs. It is 30 days unless you change it, and 0 tells the owner on the day. Save. The document's page shows the owner and the review date, with Due in … , Due today or Overdue by … once the notice has started. The register marks a document Review due or Review overdue beside its title.",
+  },
+  {
+    title: 'How the owner is told',
+    book: 'Using Keen',
+    url: 'using-documents-review.html#document-review-notice',
+    text: "From the notice before the review date, the owner gets a notification. Their own notification setting decides how they hear: in Keen, by email, or both. A save that brings the date within its notice tells the owner at once. Otherwise the daily reminder run tells them. An owner who set the date themselves is told by the daily run. A date that has already passed still tells the owner, once. The owner hears once for each date. After the review, set the next review date: the owner is told again as that one nears. Choosing a new owner tells them afresh, and takes the earlier owner's notification away. An owner who cannot read the ISMS is told, but cannot open the notification until they can. Give owners ISMS read access. Going deeper: other dated records Licences tell their assets' owners the same way as their end date nears. Scheduled audits and reminders lists what the daily run sends.",
   },
   {
     title: 'People, vendors, assets and access',
@@ -2511,7 +2541,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Notifications',
     book: 'Using Keen',
     url: 'using-account-notifications.html#notifications',
-    text: "The bell in the navigation bar gathers what concerns you that someone else did. Choose Notifications under it to open your inbox. Keen tells you when: an audit you attend starts, including a scheduled one, you are asked to take a quiz, once its round opens, minutes are added for a meeting you attended, the latest result of an effectiveness measure you own falls outside its threshold. A measure that stays outside is not reported again until it has recovered. You are not told about your own changes. You hear about each record once: later edits to a meeting's minutes do not tell you again. Someone added to a meeting's attendees after its minutes were written is told then.",
+    text: "The bell in the navigation bar gathers what concerns you that someone else did. Choose Notifications under it to open your inbox. Keen tells you when: an audit you attend starts, including a scheduled one, you are asked to take a quiz, once its round opens, minutes are added for a meeting you attended, the latest result of an effectiveness measure you own falls outside its threshold, a policy or process you own nears or passes its review date. A measure that stays outside is not reported again until it has recovered. You are not told about your own changes. You hear about each record once: later edits to a meeting's minutes do not tell you again. Someone added to a meeting's attendees after its minutes were written is told then.",
   },
   {
     title: 'Comments',
@@ -2757,7 +2787,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Scheduled audits and reminders',
     book: 'Administering Keen',
     url: 'administrator-reminders-webhooks.html#reminder-settings',
-    text: 'KEEN_SCHEDULED_AUDIT_CREATE_DAYS_AHEAD controls how far ahead scheduled audits are created. KEEN_REMINDER_DAYS_BEFORE sets how many days before an audit starts, or a quiz round is due, its attendees and participants get an email reminder. It is 2 by default, and 0 turns reminders off. The worker sends reminders once a day at 06:45 UTC. Each person gets each reminder at most once, and only if their account is active. Quiz invitations go out as rounds start. The worker opens and closes quiz rounds daily at 00:20 UTC, then invites anyone an open round has missed.',
+    text: "KEEN_SCHEDULED_AUDIT_CREATE_DAYS_AHEAD controls how far ahead scheduled audits are created. KEEN_REMINDER_DAYS_BEFORE sets how many days before an audit starts, or a quiz round is due, its attendees and participants get an email reminder. It is 2 by default, and 0 turns reminders off. The worker sends reminders once a day at 06:45 UTC. Each person gets each reminder at most once, and only if their account is active. The same daily run tells the owners of dated records, through their notifications: asset owners as a licence nears its end, and document owners as a review date nears. Each record sets its own notice in days, so KEEN_REMINDER_DAYS_BEFORE does not apply to them. Each owner's notification setting decides whether they are also emailed. Quiz invitations go out as rounds start. The worker opens and closes quiz rounds daily at 00:20 UTC, then invites anyone an open round has missed.",
   },
   {
     title: 'Comment and reply webhooks',
@@ -3225,7 +3255,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Compare two versions',
     book: 'Administering Keen',
     url: 'administrator-framework-editor.html#compare-versions',
-    text: 'Choose Compare to review two versions of a framework without changing either. Compare framework versions by category and reference, with counts of added, removed and changed entries. The comparison covers saved text, hierarchy, clause links, scope and order. It is structural. Renumbering shows as a removal and an addition. Review overlaps in meaning separately.',
+    text: 'Choose Compare to review two versions of a framework without changing either. Compare framework versions by category and reference, with counts of added, removed and changed entries. The comparison covers saved text, hierarchy, clause links, scope and order. It is structural. Renumbering shows as a removal and an addition. Review overlaps in meaning separately. Within a changed field, the words removed and added are highlighted, each change on its own. A long imported description with too many changes to match word by word shows its changed middle as one passage.',
   },
   {
     title: 'The risk library',
@@ -5829,7 +5859,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Documents, people and assurance records',
     book: 'Developing Keen',
     url: 'developer-isms-documents.html#8-documents-people-and-assurance-records',
-    text: "Native documents support folders, types, tags, rich-text content, immutable content revisions and hashes. Comments are the shared comment threads every record takes. The UI's update includes expected_content_version , to detect concurrent content edits. Preserve server-side sanitisation and version checks when extending the editor. Keep people and accounts separate. People and personnel-assurance records are separate from login identities. A person can have no Keen account, and still have a role, assets, training or other assurance records. Never turn an assurance record into an implicit authentication grant.",
+    text: "Native documents support folders, types, tags, rich-text content, immutable content revisions and hashes. Comments are the shared comment threads every record takes. The UI's update includes expected_content_version , to detect concurrent content edits. Preserve server-side sanitisation and version checks when extending the editor. POST /api/v1/isms/documents/{id}/revisions/{version}/restore saves an earlier revision's text as a new revision, with its restored_from_version . It takes the same expected_content_version , and passes the stored text through the sanitiser again. A document's owner_user_id , review_due_on and review_notice_days drive its review notifications. app/services/review_dates.py holds that logic for every dated record, licences included: describe a new kind with a Dated , call tell after a save and moved when its date or owners change, and add its tell_due to the daily reminder task. Keep people and accounts separate. People and personnel-assurance records are separate from login identities. A person can have no Keen account, and still have a role, assets, training or other assurance records. Never turn an assurance record into an implicit authentication grant.",
   },
   {
     title: 'Vendors, assets and ISMS links',

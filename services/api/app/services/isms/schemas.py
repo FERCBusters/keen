@@ -43,8 +43,17 @@ class DocumentPayload(IsmsLinksPayload):
     tags: list[str] | None = None
     content_html: str | None = Field(default=None, max_length=200000)
     expected_content_version: int | None = None
+    owner_user_id: uuid.UUID | None = None
+    review_due_on: date_type | None = None
+    review_notice_days: int = Field(default=30, ge=0, le=365)
 
     _validate_url = field_validator("external_url")(validate_external_url)
+
+
+class RevisionRestorePayload(BaseModel):
+    # The text version the restoring editor opened, so a restore made from a
+    # page another save has moved on from is refused.
+    expected_content_version: int
 
 
 class OrgNodePayload(IsmsLinksPayload):

@@ -3,16 +3,18 @@
 Keen tells a person when an audit they attend starts, when they are asked to
 sit a quiz round, when minutes appear for a meeting they attended, when a
 measure they own falls outside its threshold, when a licence of an asset they
-own nears or passes its end, when an asset they own runs low on stock, and,
-for administrators and holders of anomaly.manage, when an anomaly opens or
+own nears or passes its end, when an asset they own runs low on stock, when a
+policy or process they own nears or passes its review date, and, for
+administrators and holders of anomaly.manage, when an anomaly opens or
 sources that do not usually move together join one. The person who made the
 change is not told, and nobody is told about the same record twice: a licence
 given a new end date, or an asset whose stock recovered, has its
-notifications removed, so the next end or fall is told again. An item names its record only: the title and link are read when
-the inbox is shown, and an item is shown only while its record exists, its
-feature is on and its reader can open it. Opening a record marks the person's
-notifications about it as read, however they reached it: from the inbox, an
-email, the home page or a list.
+notifications removed, so the next end or fall is told again, and so is a
+document given a new review date or owner. An item names its record only: the
+title and link are read when the inbox is shown, and an item is shown only
+while its record exists, its feature is on and its reader can open it. Opening
+a record marks the person's notifications about it as read, however they
+reached it: from the inbox, an email, the home page or a list.
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ from app.db.models import (
     Audit,
     AuditAttendee,
     InboxItem,
+    IsmsDocument,
     IsmsEffectivenessMeasure,
     IsmsEffectivenessMetricEntry,
     IsmsLicense,
@@ -72,6 +75,7 @@ ANOMALY_OPENED = "anomaly_opened"
 ANOMALY_CORRELATED = "anomaly_correlated"
 LICENSE_EXPIRING = "license_expiring"
 ASSET_STOCK_LOW = "asset_stock_low"
+DOCUMENT_REVIEW = "document_review"
 # The inbox lists this many of a person's latest items it can show.
 LIST_LIMIT = 100
 # The most notification emails that may wait for one account before a new
@@ -411,22 +415,6 @@ def measure_result(
     )
 
 
-def license_expiring(
-    db: Session,
-    license_row: IsmsLicense,
-    owners: Iterable[uuid.UUID],
-    actor: User | None,
-) -> int:
-    """Tell the owners of a licence's assets that it nears or passed its end."""
-    return notify(
-        db,
-        kind=LICENSE_EXPIRING,
-        subject_id=license_row.id,
-        user_ids=owners,
-        actor=actor,
-    )
-
-
 def asset_stock_low(
     db: Session, asset: RiskAsset, owners: Iterable[uuid.UUID], actor: User | None
 ) -> int:
@@ -507,6 +495,12 @@ def _stock_subjects(db: Session, user: User, features) -> Any:
     return select(RiskAsset.id).where(RiskAsset.quantity.isnot(None))
 
 
+def _document_review_subjects(db: Session, user: User, features) -> Any:
+    if not features.enabled("documents") or not can_read_isms(db, user):
+        return None
+    return select(IsmsDocument.id).where(IsmsDocument.review_due_on.isnot(None))
+
+
 def _anomaly_subjects(db: Session, user: User, features) -> Any:
     if not features.enabled("anomalies") or not anomaly_access.can_read(db, user):
         return None
@@ -522,6 +516,7 @@ SUBJECTS = {
     ANOMALY_CORRELATED: _anomaly_subjects,
     LICENSE_EXPIRING: _license_subjects,
     ASSET_STOCK_LOW: _stock_subjects,
+    DOCUMENT_REVIEW: _document_review_subjects,
 }
 
 
@@ -645,6 +640,31 @@ def _stock_views(db: Session, ids: set, subjects: Any) -> dict:
     return views
 
 
+def _document_review_views(db: Session, ids: set, subjects: Any) -> dict:
+    today = today_for_schedule()
+    rows = db.query(IsmsDocument).filter(
+        IsmsDocument.id.in_(ids), IsmsDocument.id.in_(subjects)
+    )
+    views = {}
+    for row in rows:
+        # Subjects have a review date; it is never null here.
+        due = row.review_due_on or today
+        views[row.id] = {
+            "summary": (
+                "Review overdue"
+                if due < today
+                else "Review due today"
+                if due == today
+                else "Review due soon"
+            ),
+            "title": row.title,
+            "href": record_types.page("document", row.id),
+            "date_label": "Review by",
+            "date": due.isoformat(),
+        }
+    return views
+
+
 def _anomaly_views(summary: str):
     def views(db: Session, ids: set, subjects: Any) -> dict:
         rows = (
@@ -676,6 +696,7 @@ VIEWS = {
     ANOMALY_CORRELATED: _anomaly_views("Sources changed together"),
     LICENSE_EXPIRING: _license_views,
     ASSET_STOCK_LOW: _stock_views,
+    DOCUMENT_REVIEW: _document_review_views,
 }
 
 
@@ -798,6 +819,7 @@ OPENED_BY = {
     "anomaly": ((ANOMALY_OPENED, ANOMALY_CORRELATED), _subject_is),
     "license": ((LICENSE_EXPIRING,), _subject_is),
     "asset": ((ASSET_STOCK_LOW,), _subject_is),
+    "document": ((DOCUMENT_REVIEW,), _subject_is),
 }
 
 
