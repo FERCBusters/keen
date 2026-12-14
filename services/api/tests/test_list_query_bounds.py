@@ -4,10 +4,12 @@ Each list below sends the same number of statements however many records it
 shows, and answers with exactly what serialising each record alone answers.
 """
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from app.core import managed_configuration
+from app.core.config import settings
 from app.db.models import (
     ControlItem,
     Framework,
@@ -216,7 +218,15 @@ def test_links_read_for_a_list_are_dropped_when_links_change(world):
     assert len([sql for sql in seen if "FROM framework_clauses" in sql]) == 1
 
 
-def test_admin_listings_read_their_configuration_documents_in_one_query(world):
+def test_admin_listings_read_their_configuration_documents_in_one_query(
+    world, monkeypatch
+):
+    # The documents the image ships under /app/config, read from the repository.
+    shipped = Path(__file__).resolve().parents[3] / "config"
+    for field in type(settings).model_fields:
+        value = getattr(settings, field)
+        if isinstance(value, str) and value.startswith("/app/config/"):
+            monkeypatch.setattr(settings, field, str(shipped / Path(value).name))
     admin = world.keen.user(role="admin")
     client = world.keen.client(admin)
     for path in (
