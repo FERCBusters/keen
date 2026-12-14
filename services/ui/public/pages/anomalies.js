@@ -1,8 +1,9 @@
 // Anomalies: the register of sources whose rhythm changed, each opening on its
-// own page (pages/anomaly.js), and each source's watch. Open anomalies whose
-// changes have ended are listed apart from those still going, and the ended
-// ones listed can be dismissed together. The API checks every permission; the
-// page only leaves out what the reader cannot do.
+// own page (pages/anomaly.js), and each source's watch. A tile for each status
+// counts its anomalies and lists them. Open anomalies are ongoing or, once
+// their changes have ended, awaiting review, and those awaiting review can be
+// dismissed together. The API checks every permission; the page only leaves
+// out what the reader cannot do.
 import {
   confirmAction,
   errorText,
@@ -12,6 +13,7 @@ import {
   apiPut,
   fmtLasted,
   fmtTs,
+  icon,
   node,
   toast,
   getCurrentFramework,
@@ -19,26 +21,34 @@ import {
   sourceBadge,
   withFramework,
 } from '/app.js';
+import { ANOMALY_STATES, anomalyStateBadge } from '/pages/anomaly-common.js';
 
 const $ = (id) => document.getElementById(id);
 const me = await initNavbar();
 const framework = getCurrentFramework();
 const manager = Boolean(me?.is_admin || me?.can_manage_anomalies);
-// Each filter's query: a status, and whether the anomalies' changes ended.
+// Each filter's query (a status, and whether the anomalies' changes ended) and
+// the states of the anomalies it lists.
 const FILTERS = {
-  open: { status: 'open' },
-  'open-continuing': { status: 'open', ended: 'false' },
-  'open-ended': { status: 'open', ended: 'true' },
-  dismissed: { status: 'dismissed' },
-  promoted: { status: 'promoted' },
-  all: {},
+  open: { query: { status: 'open' }, states: ['ongoing', 'awaiting_review'] },
+  'open-continuing': { query: { status: 'open', ended: 'false' }, states: ['ongoing'] },
+  'open-ended': { query: { status: 'open', ended: 'true' }, states: ['awaiting_review'] },
+  dismissed: { query: { status: 'dismissed' }, states: ['dismissed'] },
+  promoted: { query: { status: 'promoted' }, states: ['promoted'] },
+  all: { query: {}, states: Object.keys(ANOMALY_STATES) },
+};
+// The tiles, as open and settled, each listing only the anomalies in its state.
+const TILE_GROUPS = [
+  ['Open', ['ongoing', 'awaiting_review']],
+  ['Settled', ['dismissed', 'promoted']],
+];
+const STATE_FILTERS = {
+  ongoing: 'open-continuing',
+  awaiting_review: 'open-ended',
+  dismissed: 'dismissed',
+  promoted: 'promoted',
 };
 const DISMISSALS = { false_positive: 'False positive', expected: 'Expected' };
-const STATUS = {
-  open: ['text-bg-warning', 'Open'],
-  dismissed: ['text-bg-secondary', 'Dismissed'],
-  promoted: ['text-bg-success', 'Made into a record'],
-};
 const SENSITIVITIES = { low: 'Low', normal: 'Normal', high: 'High' };
 // How long a source can be muted for, in hours; Forever lasts until someone
 // unmutes the source.
@@ -74,10 +84,6 @@ function anomalyHref(id) {
   return withFramework(`/anomaly.html?id=${enc(id)}`, framework);
 }
 
-function badge([className, label]) {
-  return node('span', { class: `badge ${className}` }, label);
-}
-
 function anomaliesText(count) {
   return count === 1 ? '1 anomaly' : `${count} anomalies`;
 }
@@ -99,19 +105,52 @@ function row(anomaly) {
       anomaly.ended_at ? fmtLasted(anomaly.started_at, anomaly.ended_at) : 'Continuing',
     ),
     node('td', { class: 'small-muted' }, fmtTs(anomaly.detected_at)),
-    node('td', {}, badge(STATUS[anomaly.status])),
+    node('td', {}, anomalyStateBadge(anomaly.state)),
+  );
+}
+
+// A state's tile: how many anomalies are in it, or "-" when the register
+// could not be read, opening the register filtered to that state. The tiles of
+// the filter shown are marked current, so the open filter marks both states
+// that make up an open anomaly.
+function tile(key, counts) {
+  const meta = ANOMALY_STATES[key];
+  const filter = STATE_FILTERS[key];
+  return node(
+    'a',
+    {
+      class: 'kpi anomaly-tile text-decoration-none',
+      href: withFramework(`/anomalies.html?status=${filter}`, framework),
+      'data-state': key,
+      'data-tone': meta.tone,
+      ...(FILTERS[state.status].states.includes(key) ? { 'aria-current': 'true' } : {}),
+    },
+    node('span', { class: 'label' }, icon(`${meta.icon} me-1`), meta.label),
+    node('span', { class: 'value' }, counts ? String(counts[key]) : '-'),
+    node('span', { class: 'small-muted' }, meta.detail),
+  );
+}
+
+function showTiles(counts) {
+  $('stateTiles').replaceChildren(
+    ...TILE_GROUPS.map(([caption, keys]) =>
+      node(
+        'div',
+        { class: 'anomaly-tile-group' },
+        node('div', { class: 'small-muted mb-1' }, caption),
+        node('div', { class: 'anomaly-tile-row' }, ...keys.map((key) => tile(key, counts))),
+      ),
+    ),
   );
 }
 
 // The ended anomalies listed, which a manager can dismiss together.
 function showDismissEnded() {
-  const count = state.status === 'open-ended' && manager ? state.items.length : 0;
-  $('dismissEndedForm').hidden = !count;
-  $('dismissEnded').textContent = `Dismiss these ${anomaliesText(count)}`;
+  $('dismissEndedForm').hidden = !(state.status === 'open-ended' && manager && state.items.length);
 }
 
 async function load() {
-  const params = new URLSearchParams(FILTERS[state.status]);
+  const params = new URLSearchParams(FILTERS[state.status].query);
   params.set('limit', String(state.limit));
   params.set('offset', String(state.offset));
   $('meta').textContent = 'Loading';
@@ -120,9 +159,8 @@ async function load() {
     state.total = data.total;
     state.items = data.items;
     const page = offsetPagerState(state);
-    const ended = data.ended_count ? ` · ${data.ended_count} ended, awaiting review` : '';
-    $('meta').textContent =
-      `${page.start}-${page.end} of ${page.total} · ${data.open_count} open${ended}`;
+    $('meta').textContent = `${page.start}-${page.end} of ${page.total}`;
+    showTiles(data.counts);
     $('prev').disabled = state.offset <= 0;
     $('next').disabled = state.offset + state.limit >= state.total;
     $('rows').replaceChildren(
@@ -144,6 +182,7 @@ async function load() {
     state.items = [];
     toast($('status'), `Failed to load anomalies: ${errorText(error)}`, 'danger');
     $('meta').textContent = '-';
+    showTiles(null);
   }
   showDismissEnded();
 }

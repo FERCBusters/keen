@@ -36,6 +36,7 @@ const OPEN = {
   title: 'Spikes in <img src=x> and Web',
   direction: 'spike',
   status: 'open',
+  state: 'ongoing',
   started_at: '2026-10-10T09:00:00',
   ended_at: null,
   detected_at: '2026-10-10T11:20:00',
@@ -60,6 +61,7 @@ const DISMISSED = {
   title: 'Deploys went quiet',
   direction: 'drop',
   status: 'dismissed',
+  state: 'dismissed',
   dismissal: 'false_positive',
   note: 'Planned <b>migration</b>',
   decided_by: 'bob',
@@ -148,9 +150,13 @@ test('an anomaly shows each source with its events, the context and what its rev
     ui.el('anomalyMeta').textContent,
     'Started 2026-10-10T09:00:00 · continuing · detected 2026-10-10T11:20:00',
   );
+  // Its status is the register's badge, its meaning in the tooltip.
   assert.deepEqual(
-    [...ui.el('anomalyBadges').children].map((badge) => badge.textContent),
-    ['Open', 'Sources changed together'],
+    [...ui.el('anomalyBadges').children].map((badge) => [badge.textContent, badge.title]),
+    [
+      ['Ongoing', 'Open, and its change continues'],
+      ['Sources changed together', ''],
+    ],
   );
   assert.match(ui.el('anomalyContext').textContent, /do not usually rise and fall together/);
   assert.deepEqual(members(), [
@@ -219,6 +225,7 @@ test('a reviewer makes a story, then escalates it to an incident', async (t) => 
   const story = {
     ...OPEN,
     status: 'promoted',
+    state: 'promoted',
     version: 2,
     decided_by: 'alice',
     decided_at: '2026-10-10T12:00:00',
@@ -251,6 +258,7 @@ test('a reviewer makes a story, then escalates it to an incident', async (t) => 
   ]);
   // The changelog shows the change.
   await settle(() => requests.filter((r) => r.includes('/changelog')).length === 2);
+  assert.equal(ui.el('anomalyBadges').firstChild.textContent, 'Made into a record');
   assert.equal(ui.el('settled').hidden, false);
   assert.equal(
     ui.el('settled').textContent,
@@ -292,6 +300,7 @@ test('a reviewer dismisses an anomaly, then reopens it', async (t) => {
     '/api/v1/anomalies/a1/dismiss',
     { dismissal: 'expected', note: 'Planned migration', expected_version: 1 },
   ]);
+  assert.equal(ui.el('anomalyBadges').firstChild.textContent, 'Dismissed');
   const settled = ui.el('settled').textContent;
   assert.match(settled, /^Dismissed as expected by a removed account on 2026-10-10T12:00:00\./);
   assert.match(settled, /Planned <b>migration<\/b>/);

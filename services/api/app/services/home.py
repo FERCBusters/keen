@@ -39,6 +39,17 @@ def outside_threshold(value, target, comparison, unit, target_unit):
     return threshold_status(value, target, comparison, unit, target_unit) == "outside"
 
 
+def _anomaly_detail(row: Anomaly) -> str:
+    """An open anomaly's line under Needs attention: ongoing, with when it was
+    detected, or awaiting review, with when its change ended."""
+    direction = "spike" if row.direction == "spike" else "drop"
+    if anomaly_records.state(row.status, row.ended_at is not None) == "ongoing":
+        return f"Ongoing anomaly · {direction} detected {row.detected_at:%Y-%m-%d %H:%M} UTC"
+    return (
+        f"Anomaly awaiting review · {direction} ended {row.ended_at:%Y-%m-%d %H:%M} UTC"
+    )
+
+
 def home_overview(
     *,
     context: ChangeContext,
@@ -193,10 +204,7 @@ def home_overview(
             {
                 "kind": "anomaly",
                 "label": anomaly_records.title(row, members[row.id]),
-                "detail": (
-                    f"Open anomaly · {'spike' if row.direction == 'spike' else 'drop'}"
-                    f" detected {row.detected_at:%Y-%m-%d %H:%M} UTC"
-                ),
+                "detail": _anomaly_detail(row),
                 "href": record_types.page("anomaly", row.id),
             }
             for row in rows

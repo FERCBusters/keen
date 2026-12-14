@@ -17,6 +17,7 @@ import {
   loadEntityChangelog,
   markRecordNotificationsRead,
 } from '/app.js';
+import { anomalyStateBadge } from '/pages/anomaly-common.js';
 import { mountCommentThreads } from '/pages/comment-threads.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,11 +27,6 @@ const params = new URLSearchParams(location.search);
 const anomalyId = params.get('id') || '';
 const enc = encodeURIComponent;
 const base = `/api/v1/anomalies/${enc(anomalyId)}`;
-const STATUS = {
-  open: ['text-bg-warning', 'Open'],
-  dismissed: ['text-bg-secondary', 'Dismissed'],
-  promoted: ['text-bg-success', 'Made into a record'],
-};
 const KINDS = { spike: 'Spike', quiet: 'Went quiet', collection_failing: 'Collection failing' };
 const DISMISSALS = { false_positive: 'a false positive', expected: 'expected' };
 let current = null;
@@ -135,7 +131,7 @@ function render(anomaly) {
   $('anomalyMeta').textContent =
     `Started ${fmtTs(anomaly.started_at)} · ${progress} · detected ${fmtTs(anomaly.detected_at)}`;
   $('anomalyBadges').replaceChildren(
-    badge(STATUS[anomaly.status]),
+    anomalyStateBadge(anomaly.state),
     ...(anomaly.correlated ? [badge(['text-bg-info', 'Sources changed together'])] : []),
   );
   const text = context(anomaly);

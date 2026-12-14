@@ -2722,3 +2722,59 @@ dialog.keen-confirm [data-message] {
 .story-related-action {
   min-width: 8.5rem;
 }
+
+/* Anomalies: a tile for each status, grouped as open and settled. Each tile's
+   side marker takes its badge's colour, and the tiles of the filter shown
+   take the selected-state wash. The dark appearance recolours every .kpi's
+   background and borders with a stronger selector, which these match. */
+.anomaly-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+}
+
+.anomaly-tile-group {
+  flex: 1 1 22rem;
+}
+
+.anomaly-tile-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.anomaly-tile {
+  display: flex;
+  flex-direction: column;
+  color: var(--bs-body-color);
+  transition: box-shadow 120ms ease;
+}
+
+.anomaly-tile[data-tone='warning'] {
+  --anomaly-tone: var(--bs-warning);
+}
+
+.anomaly-tile[data-tone='secondary'] {
+  --anomaly-tone: var(--bs-secondary);
+}
+
+.anomaly-tile[data-tone='success'] {
+  --anomaly-tone: var(--bs-success);
+}
+
+.anomaly-tile,
+:root[data-bs-theme='dark'] .anomaly-tile {
+  border-inline-start: 4px solid var(--anomaly-tone);
+}
+
+.anomaly-tile:hover {
+  color: var(--bs-body-color);
+  box-shadow: 0 0.65rem 1.5rem rgba(15, 23, 42, 0.1);
+}
+
+.anomaly-tile[aria-current='true'],
+:root[data-bs-theme='dark'] .anomaly-tile[aria-current='true'] {
+  background: var(--keen-accent-100);
+  border-block-color: rgba(var(--keen-accent-rgb), 0.55);
+  border-inline-end-color: rgba(var(--keen-accent-rgb), 0.55);
+}

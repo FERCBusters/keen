@@ -45,7 +45,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Needs attention',
     book: 'Using Keen',
     url: 'using-start-home.html#needs-attention',
-    text: 'Needs attention gathers what is worth a look: open anomalies waiting for a decision controls without evidence open audits past their end date effectiveness measures whose latest numeric entry is outside its threshold Choose Refresh to update it. Going deeper: what Needs attention checks Open anomalies are listed newest first, five at most. They show for people who read anomalies, while anomaly detection is on. Thresholds are compared only when the measure and its entry use the same unit. Administrators also see enabled API collectors with consecutive failures. Those checks cover the whole installation, whichever framework is selected.',
+    text: 'Needs attention gathers what is worth a look: open anomalies waiting for a decision controls without evidence open audits past their end date effectiveness measures whose latest numeric entry is outside its threshold Choose Refresh to update it. Going deeper: what Needs attention checks Open anomalies are listed newest first, five at most. Each says whether it is ongoing or awaiting review. They show for people who read anomalies, while anomaly detection is on. Thresholds are compared only when the measure and its entry use the same unit. Administrators also see enabled API collectors with consecutive failures. Those checks cover the whole installation, whichever framework is selected.',
   },
   {
     title: 'Evidence activity',
@@ -735,7 +735,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Open an anomaly',
     book: 'Using Keen',
     url: 'using-events-anomalies.html#anomalies-open',
-    text: "Activity → Anomalies lists open anomalies first. Open anomalies are also listed under Needs attention on the home page. Open, still going lists those whose change continues. Open, ended, awaiting review lists those whose sources are back to their rhythm. Lasted shows how long each ended one lasted. An anomaly stays open when its change ends. A source that recovers, or a burst that passes, still needs someone to look at what happened. Select one, or the notification, to open its page. It shows each source's change, when it started and ended, and the events seen against those usually seen. A source's name opens its Insights tab. View events opens the Events page with that source and the change's time window already set. This needs events.read . ← Anomalies returns to the list.",
+    text: "Activity → Anomalies lists open anomalies first. Open anomalies are also listed under Needs attention on the home page. An open anomaly's badge says where its change stands: Ongoing : the change continues. Awaiting review : the change has ended, and its sources are back to their rhythm. Lasted shows how long it lasted. An anomaly stays open when its change ends. A source that recovers, or a burst that passes, still needs someone to look at what happened. A tile above the list counts the anomalies of each status: ongoing, awaiting review, dismissed and made into a record. Select a tile to list only those. The tiles of the statuses listed are highlighted, so the Open filter highlights both open tiles. Select one, or the notification, to open its page. It shows each source's change, when it started and ended, and the events seen against those usually seen. A source's name opens its Insights tab. View events opens the Events page with that source and the change's time window already set. This needs events.read . ← Anomalies returns to the list.",
   },
   {
     title: 'Read the context',
@@ -759,7 +759,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Reopen or dismiss in bulk',
     book: 'Using Keen',
     url: 'using-events-anomalies-settle.html#anomalies-reopen',
-    text: 'Changed your mind about a dismissal? Reopen returns the anomaly to open, to be dismissed or made into a record afresh. An anomaly made into a story or an incident stays settled. Under Open, ended, awaiting review , Dismiss these dismisses every anomaly listed at once, with one reason and note. Each is recorded as if dismissed on its own. If any of them changed after you loaded the list, such as a source rejoining one, none is dismissed and the list reloads.',
+    text: 'Changed your mind about a dismissal? Reopen returns the anomaly to open, to be dismissed or made into a record afresh. An anomaly made into a story or an incident stays settled. Under Awaiting review , Dismiss dismisses every anomaly listed at once, with one reason and note. Each is recorded as if dismissed on its own. If any of them changed after you loaded the list, such as a source rejoining one, none is dismissed and the list reloads.',
   },
   {
     title: 'Discuss it and follow its history',

@@ -23,9 +23,11 @@
 
     <div id="status" class="alert alert-info" style="display:none;" role="status"></div>
 
+    <nav id="stateTiles" class="anomaly-tiles mb-3" aria-label="Anomalies by status"></nav>
+
     <form id="filters" class="card mb-3">
       <div class="card-body row g-2 align-items-end">
-        <div class="col-md-4"><label for="statusFilter" class="form-label">Status</label><select id="statusFilter" class="form-select"><option value="open">Open</option><option value="open-continuing">Open, still going</option><option value="open-ended">Open, ended, awaiting review</option><option value="dismissed">Dismissed</option><option value="promoted">Made into a story or incident</option><option value="all">Every status</option></select></div>
+        <div class="col-md-4"><label for="statusFilter" class="form-label">Status</label><select id="statusFilter" class="form-select"><option value="open">Open (ongoing or awaiting review)</option><option value="open-continuing">Ongoing</option><option value="open-ended">Awaiting review</option><option value="dismissed">Dismissed</option><option value="promoted">Made into a record</option><option value="all">Every status</option></select></div>
         <div class="col-md-2"><button class="btn btn-primary" type="submit">Apply</button></div>
       </div>
     </form>
@@ -35,7 +37,7 @@
         <div class="col-12 small-muted">Dismiss every anomaly listed below at once, with the same reason and note. If any of them changed after you loaded the list, none is dismissed and the list reloads.</div>
         <div class="col-md-3"><label for="endedDismissal" class="form-label">Dismiss as</label><select id="endedDismissal" class="form-select"><option value="false_positive">False positive</option><option value="expected">Expected</option></select></div>
         <div class="col-md-6"><label for="endedNote" class="form-label">Note</label><input id="endedNote" class="form-control" maxlength="2000" placeholder="Optional: why"></div>
-        <div class="col-md-3"><button id="dismissEnded" class="btn btn-outline-secondary" type="submit">Dismiss these</button></div>
+        <div class="col-md-3"><button id="dismissEnded" class="btn btn-outline-secondary" type="submit">Dismiss</button></div>
       </div>
     </form>
 

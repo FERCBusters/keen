@@ -37,7 +37,7 @@ from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from mosp.services.text import clean_text
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import ColumnElement, exists, or_, select
+from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.orm import Query, Session, object_session
 
 from app.core.source_meta import apply_user_source_overrides, get_source_meta
@@ -67,6 +67,9 @@ STATUS_LABELS = {
     "promoted": "Made into a record",
 }
 DISMISSAL_LABELS = {"false_positive": "False positive", "expected": "Expected"}
+# An anomaly's state as its reviewers see it: an open anomaly is ongoing while
+# its change continues, and awaits review once its change has ended.
+STATES = ("ongoing", "awaiting_review", "dismissed", "promoted")
 KIND_LABELS = {
     "spike": "spike",
     "quiet": "went quiet",
@@ -227,6 +230,13 @@ def _linked(db: Session, user: User, row: Anomaly) -> dict[str, Any]:
     return out
 
 
+def state(status: str, ended: bool) -> str:
+    "The state of an anomaly of this status whose change has or has not ended."
+    if status != "open":
+        return status
+    return "awaiting_review" if ended else "ongoing"
+
+
 def summary(
     row: Anomaly, members: list[AnomalyMember], colors: dict | None = None
 ) -> dict[str, Any]:
@@ -235,6 +245,7 @@ def summary(
         "title": title(row, members),
         "direction": row.direction,
         "status": row.status,
+        "state": state(row.status, row.ended_at is not None),
         "started_at": row.started_at.isoformat(),
         "ended_at": iso_or_none(row.ended_at),
         "detected_at": row.detected_at.isoformat(),
@@ -279,8 +290,8 @@ def list_anomalies(
     offset: int = 0,
 ) -> dict[str, Any]:
     """Anomalies newest first, of one status, and those whose changes have
-    all ended or those still going; ``ended_count`` counts the open anomalies
-    that have ended and await review."""
+    all ended or those still going; ``counts`` counts every anomaly in each
+    state, whichever are listed."""
     require_read(db, user)
     query = db.query(Anomaly)
     if status:
@@ -300,15 +311,18 @@ def list_anomalies(
         .all()
     )
     members = members_of(db, [row.id for row in rows])
+    change_ended = Anomaly.ended_at.is_not(None)
+    counts = dict.fromkeys(STATES, 0)
+    for status_, has_ended, count in db.query(
+        Anomaly.status, change_ended, func.count()
+    ).group_by(Anomaly.status, change_ended):
+        counts[state(status_, has_ended)] += count
     return {
         "items": [
             summary(row, members[row.id], user.pref_source_colors) for row in rows
         ],
         "total": total,
-        "open_count": db.query(Anomaly).filter(Anomaly.status == "open").count(),
-        "ended_count": db.query(Anomaly)
-        .filter(Anomaly.status == "open", Anomaly.ended_at.is_not(None))
-        .count(),
+        "counts": counts,
         "limit": limit,
         "offset": offset,
         "can_manage": can_manage(db, user),

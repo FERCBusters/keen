@@ -158,9 +158,10 @@ def test_readers_list_and_open_anomalies_and_nobody_else_does(world):
     listed = reader.get("/v1/anomalies?status=open")
     assert listed.status_code == 200, listed.text
     body = listed.json()
-    assert (body["total"], body["open_count"], body["can_manage"]) == (2, 2, False)
+    assert (body["total"], body["can_manage"]) == (2, False)
     item = next(row for row in body["items"] if row["id"] == str(world.anomaly.id))
     assert item["title"] == "Spikes in Ci and Web"
+    assert (item["status"], item["state"]) == ("open", "ongoing")
     assert item["correlated"] is True
     assert [(m["source"], m["label"], m["color"]) for m in item["members"]] == [
         ("ci", "Ci", "#123456"),
@@ -674,14 +675,36 @@ def test_open_anomalies_are_listed_as_ended_or_still_going(world):
 
     ids, body = listed("status=open&ended=true")
     assert ids == [str(world.drop.id)]
-    assert (body["total"], body["open_count"], body["ended_count"]) == (1, 2, 1)
-    assert listed("status=open&ended=false")[0] == [str(world.anomaly.id)]
+    assert [item["state"] for item in body["items"]] == ["awaiting_review"]
+    # Every anomaly is counted in its state, whichever are listed.
+    counts = {"ongoing": 1, "awaiting_review": 1, "dismissed": 0, "promoted": 0}
+    assert (body["total"], body["counts"]) == (1, counts)
+    ids, body = listed("status=open&ended=false")
+    assert ids == [str(world.anomaly.id)]
+    assert [item["state"] for item in body["items"]] == ["ongoing"]
+    assert body["counts"] == counts
     assert len(listed("status=open")[0]) == 2
     # A dismissed anomaly that ended is not awaiting review.
     world.drop.status = "dismissed"
     world.db.commit()
-    assert listed("ended=true")[0] == [str(world.drop.id)]
-    assert listed("status=open")[1]["ended_count"] == 0
+    ids, body = listed("ended=true")
+    assert ids == [str(world.drop.id)]
+    assert [item["state"] for item in body["items"]] == ["dismissed"]
+    assert listed("status=open")[1]["counts"] == {
+        "ongoing": 1,
+        "awaiting_review": 0,
+        "dismissed": 1,
+        "promoted": 0,
+    }
+    # Made into a record, whether or not its change ended, it is promoted.
+    world.anomaly.status = "promoted"
+    world.db.commit()
+    assert listed("status=dismissed")[1]["counts"] == {
+        "ongoing": 0,
+        "awaiting_review": 0,
+        "dismissed": 1,
+        "promoted": 1,
+    }
 
 
 def test_ended_anomalies_are_dismissed_together_or_not_at_all(world):
@@ -800,7 +823,7 @@ def test_open_anomalies_need_attention_on_home_for_their_readers(world):
             if item["kind"] == "anomaly"
         ]
 
-    detail = "Open anomaly · {} detected 2026-10-10 11:00 UTC"
+    detail = "Ongoing anomaly · {} detected 2026-10-10 11:00 UTC"
     reader = world.client("anomaly.read")
     count, items = attention(reader)
     assert count == 2
@@ -816,6 +839,13 @@ def test_open_anomalies_need_attention_on_home_for_their_readers(world):
             f"/anomaly.html?id={world.anomaly.id}",
         ),
     ]
+    # One whose change has ended awaits review, and says when it ended.
+    _ended(world, world.drop, at=START + timedelta(hours=4, minutes=5))
+    assert sorted(attention(reader)[1])[0] == (
+        "Deploys went quiet",
+        "Anomaly awaiting review · drop ended 2026-10-10 13:05 UTC",
+        f"/anomaly.html?id={world.drop.id}",
+    )
     # At most five, newest first.
     db.query(Anomaly).filter(Anomaly.id == world.drop.id).update(
         {"detected_at": START + timedelta(hours=3)}

@@ -1,6 +1,7 @@
-// The anomalies page: the register and its filter, each anomaly opening on its
-// own page, the ended ones dismissed together, and each source's watch.
-// Hostile titles and labels stay text.
+// The anomalies page: the register, a tile counting each status and its
+// filter, each anomaly opening on its own page, those awaiting review
+// dismissed together, and each source's watch. Hostile titles and labels stay
+// text.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { page, settle } from './support/page-fixture.mjs';
@@ -33,6 +34,7 @@ const OPEN = {
   title: 'Spikes in <img src=x> and Web',
   direction: 'spike',
   status: 'open',
+  state: 'ongoing',
   started_at: '2026-10-10T09:00:00',
   ended_at: null,
   detected_at: '2026-10-10T11:20:00',
@@ -55,6 +57,7 @@ const DROP = {
   title: 'Deploys went quiet',
   direction: 'drop',
   status: 'dismissed',
+  state: 'dismissed',
   correlated: false,
   ended_at: '2026-10-11T09:00:00',
   members: [{ ...MEMBERS[0], kind: 'quiet', source: 'deploys', label: 'Deploys' }],
@@ -64,10 +67,12 @@ const ENDED = {
   id: 'a3',
   title: 'Builds went quiet',
   direction: 'drop',
+  state: 'awaiting_review',
   version: 2,
   ended_at: '2026-10-10T11:30:00',
   members: [{ ...MEMBERS[0], kind: 'quiet', source: 'builds', label: 'Builds' }],
 };
+const COUNTS = { ongoing: 1, awaiting_review: 3, dismissed: 12, promoted: 0 };
 const WATCHES = [
   {
     source: 'ci',
@@ -105,7 +110,7 @@ async function anomalies(
     query = '',
     items = [OPEN, DROP],
     total,
-    endedCount = 0,
+    counts = COUNTS,
     watches = WATCHES,
     post,
     put,
@@ -129,8 +134,7 @@ async function anomalies(
         return {
           items,
           total: total ?? items.length,
-          open_count: 1,
-          ended_count: endedCount,
+          counts,
           limit: 50,
           offset: Number(url.searchParams.get('offset')),
         };
@@ -146,7 +150,15 @@ async function anomalies(
     [...ui.document.querySelectorAll('#rows [data-anomaly-id]')].map((tr) =>
       [...tr.cells].map((td) => td.textContent),
     );
-  return { ui, requests, rows };
+  // Each tile: its status, count and meaning, the filter it opens, and
+  // whether it is one of the statuses listed.
+  const tiles = () =>
+    [...ui.document.querySelectorAll('#stateTiles a')].map((a) => [
+      a.textContent,
+      a.getAttribute('href'),
+      a.getAttribute('aria-current'),
+    ]);
+  return { ui, requests, rows, tiles };
 }
 
 test('open anomalies are listed first, as text, and the filter follows the URL', async (t) => {
@@ -162,7 +174,7 @@ test('open anomalies are listed first, as text, and the filter follows the URL',
       '2026-10-10T09:00:00',
       'Continuing',
       '2026-10-10T11:20:00',
-      'Open',
+      'Ongoing',
     ],
     [
       'Deploys went quiet',
@@ -178,11 +190,79 @@ test('open anomalies are listed first, as text, and the filter follows the URL',
     ui.document.querySelector('#rows a').getAttribute('href'),
     '/anomaly.html?id=a1&framework=A',
   );
-  assert.equal(ui.el('meta').textContent, '1-2 of 2 · 1 open');
+  assert.deepEqual(
+    [...ui.el('rows').querySelectorAll('.badge')].map((badge) => [
+      badge.className,
+      badge.title,
+      badge.querySelector('i').className,
+    ]),
+    [
+      ['badge text-bg-warning', 'Open, and its change continues', 'bi bi-activity me-1'],
+      [
+        'badge text-bg-secondary',
+        'Dismissed as a false positive, or as expected',
+        'bi bi-slash-circle me-1',
+      ],
+    ],
+  );
+  assert.equal(ui.el('meta').textContent, '1-2 of 2');
   ui.el('statusFilter').value = 'all';
   ui.el('filters').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
   await settle(() => requests.includes('/api/v1/anomalies?limit=50&offset=0'));
   assert.match(ui.window.location.search, /status=all/);
+});
+
+test('a tile counts each status and lists it, and the filter shown marks its tiles', async (t) => {
+  const { ui, tiles } = await anomalies(t);
+  // The open filter lists both open statuses, so both of their tiles are marked.
+  assert.deepEqual(tiles(), [
+    ['Ongoing1Its change continues', '/anomalies.html?status=open-continuing&framework=A', 'true'],
+    [
+      'Awaiting review3Its change has ended',
+      '/anomalies.html?status=open-ended&framework=A',
+      'true',
+    ],
+    [
+      'Dismissed12A false positive, or expected',
+      '/anomalies.html?status=dismissed&framework=A',
+      null,
+    ],
+    [
+      'Made into a record0A story or an incident',
+      '/anomalies.html?status=promoted&framework=A',
+      null,
+    ],
+  ]);
+  assert.deepEqual(
+    [...ui.el('stateTiles').children].map((group) => group.firstChild.textContent),
+    ['Open', 'Settled'],
+  );
+  assert.deepEqual(
+    [...ui.el('stateTiles').querySelectorAll('a')].map((a) => [a.dataset.state, a.dataset.tone]),
+    [
+      ['ongoing', 'warning'],
+      ['awaiting_review', 'warning'],
+      ['dismissed', 'secondary'],
+      ['promoted', 'success'],
+    ],
+  );
+  const current = async (query) =>
+    (await anomalies(t, { query })).tiles().map(([, , marked]) => marked === 'true');
+  assert.deepEqual(await current('&status=open-ended'), [false, true, false, false]);
+  assert.deepEqual(await current('&status=open-continuing'), [true, false, false, false]);
+  assert.deepEqual(await current('&status=promoted'), [false, false, false, true]);
+  assert.deepEqual(await current('&status=all'), [true, true, true, true]);
+  // A register that cannot be read counts nothing.
+  const failed = await anomalies(t, { failList: true });
+  assert.deepEqual(
+    failed.tiles().map(([text]) => text),
+    [
+      'Ongoing-Its change continues',
+      'Awaiting review-Its change has ended',
+      'Dismissed-A false positive, or expected',
+      'Made into a record-A story or an incident',
+    ],
+  );
 });
 
 test('an unknown filter reads as open, paging moves through the register, and failures are reported', async (t) => {
@@ -208,22 +288,28 @@ test('an unknown filter reads as open, paging moves through the register, and fa
   );
 });
 
-test('open anomalies are listed as still going or ended, with how long each lasted', async (t) => {
+test('open anomalies are listed as ongoing or awaiting review, with how long each lasted', async (t) => {
   const going = await anomalies(t, { query: '&status=open-continuing', items: [OPEN] });
   assert.equal(going.ui.el('statusFilter').value, 'open-continuing');
   assert.ok(going.requests.includes('/api/v1/anomalies?status=open&ended=false&limit=50&offset=0'));
   assert.equal(going.ui.el('dismissEndedForm').hidden, true);
-  const ended = await anomalies(t, {
-    query: '&status=open-ended',
-    items: [ENDED],
-    endedCount: 3,
-  });
+  assert.deepEqual(going.rows()[0].slice(3), ['Continuing', '2026-10-10T11:20:00', 'Ongoing']);
+  const ended = await anomalies(t, { query: '&status=open-ended', items: [ENDED] });
   assert.ok(ended.requests.includes('/api/v1/anomalies?status=open&ended=true&limit=50&offset=0'));
-  assert.equal(ended.ui.el('meta').textContent, '1-1 of 1 · 1 open · 3 ended, awaiting review');
-  assert.deepEqual(ended.rows()[0].slice(3, 4), ['2 h 30 min']);
+  assert.equal(ended.ui.el('meta').textContent, '1-1 of 1');
+  assert.deepEqual(ended.rows()[0].slice(3), [
+    '2 h 30 min',
+    '2026-10-10T11:20:00',
+    'Awaiting review',
+  ]);
+  const badge = ended.ui.el('rows').querySelector('.badge');
+  assert.deepEqual(
+    [badge.className, badge.title, badge.querySelector('i').className],
+    ['badge text-bg-warning', 'Open, and its change has ended', 'bi bi-flag-fill me-1'],
+  );
 });
 
-test('managers dismiss the ended anomalies listed together, or none of them', async (t) => {
+test('managers dismiss the anomalies awaiting review together, or none of them', async (t) => {
   const posted = [];
   let fail = false;
   const { ui, requests } = await anomalies(t, {
@@ -237,7 +323,8 @@ test('managers dismiss the ended anomalies listed together, or none of them', as
     },
   });
   assert.equal(ui.el('dismissEndedForm').hidden, false);
-  assert.equal(ui.el('dismissEnded').textContent, 'Dismiss these 2 anomalies');
+  // The button says what it does; the confirmation counts what it dismisses.
+  assert.equal(ui.el('dismissEnded').textContent, 'Dismiss');
   ui.el('endedDismissal').value = 'expected';
   ui.el('endedNote').value = '  Planned <b>maintenance</b> ';
   ui.el('dismissEndedForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
@@ -284,7 +371,6 @@ test('managers dismiss the ended anomalies listed together, or none of them', as
     },
     post: async () => assert.fail('Nothing is dismissed'),
   });
-  assert.equal(declined.ui.el('dismissEnded').textContent, 'Dismiss these 1 anomaly');
   declined.ui
     .el('dismissEndedForm')
     .dispatchEvent(new declined.ui.window.Event('submit', { cancelable: true }));
