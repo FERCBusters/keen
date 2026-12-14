@@ -27,10 +27,10 @@ from .access import meeting_ids_for
 from .legal_register import owned_items as owned_legal_items
 from .serializers import (
     OBJECTIVE_PLAN,
-    _asset_out,
     _meeting_out,
     _objective_out,
     _org_node_out,
+    asset_list_out,
 )
 
 
@@ -147,14 +147,12 @@ def my_isms_assets(*, framework: str, user: User, db: Session):
         .order_by(func.lower(RiskAsset.name).asc())
         .all()
     )
-    items = []
     node_id_set = {str(nid) for nid in node_ids}
     reader = Reader(db, user)
-    for row in rows:
-        out = _asset_out(db, row, fw, reader=reader)
+    items = asset_list_out(db, rows, fw, reader=reader)
+    for row, out in zip(rows, items):
         owner_id = str(row.owner_org_node_id) if row.owner_org_node_id else None
         out["is_owner"] = owner_id in node_id_set
-        items.append(out)
     return {"framework": fw, "items": items}
 
 

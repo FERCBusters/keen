@@ -7,8 +7,8 @@ from typing import Any, overload
 
 from mosp.core.datetime_utils import iso_or_none
 from mosp.services.errors import DomainError
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy import event, func
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.record_reference import reference
 from app.core.references import ref_sort_key as _ref_sort_key
@@ -28,10 +28,14 @@ from app.db.models import (
     IsmsMeeting,
     IsmsMeetingPerson,
     IsmsObjective,
+    IsmsObjectiveResourceUser,
     IsmsOrgNode,
+    IsmsOrgNodeUser,
     IsmsPerson,
     IsmsPersonAsset,
+    IsmsVendor,
     Quiz,
+    Risk,
     RiskAsset,
     RiskAssetSubcategory,
     RiskCategory,
@@ -40,6 +44,7 @@ from app.db.models import (
 from app.services import record_types
 from app.services.control_refs import control_reference
 from app.services.disclosure import EVERYTHING, Reader, plan, shown
+from app.services.list_loading import load_references
 from app.services.outside_links import links_of
 from app.services.schedules import today_for_schedule
 
@@ -99,45 +104,132 @@ def _org_node_out(row: IsmsOrgNode, *, include_people: bool = True) -> dict[str,
     }
 
 
-def _linked_controls(
-    db: Session, entity_type: str, entity_id: uuid.UUID, framework: str
-) -> list[dict[str, Any]]:
-    rows = (
-        db.query(ControlItem)
+def _controls_query(db: Session, entity_type: str, framework: str):
+    return (
+        db.query(IsmsEntityControlLink.entity_id, ControlItem)
         .join(
             IsmsEntityControlLink,
             IsmsEntityControlLink.control_item_id == ControlItem.id,
         )
         .filter(
             IsmsEntityControlLink.entity_type == entity_type,
-            IsmsEntityControlLink.entity_id == entity_id,
             IsmsEntityControlLink.framework_slug == framework,
             ControlItem.framework_slug == framework,
         )
-        .all()
     )
-    rows.sort(key=lambda c: (c.type, _ref_sort_key(c.ref)))
-    return [control_reference(c) for c in rows]
 
 
-def _linked_clauses(
-    db: Session, entity_type: str, entity_id: uuid.UUID, framework: str
-) -> list[dict[str, Any]]:
-    rows = (
-        db.query(FrameworkClause)
+def _clauses_query(db: Session, entity_type: str, framework: str):
+    return (
+        db.query(IsmsEntityClauseLink.entity_id, FrameworkClause)
         .join(
             IsmsEntityClauseLink, IsmsEntityClauseLink.clause_id == FrameworkClause.id
         )
         .filter(
             IsmsEntityClauseLink.entity_type == entity_type,
-            IsmsEntityClauseLink.entity_id == entity_id,
             IsmsEntityClauseLink.framework_slug == framework,
             FrameworkClause.framework_slug == framework,
         )
-        .all()
     )
-    rows.sort(key=lambda c: (int(c.sort_order or 0), _ref_sort_key(c.ref)))
+
+
+def _control_list(rows) -> list[dict[str, Any]]:
+    rows = sorted(rows, key=lambda c: (c.type, _ref_sort_key(c.ref)))
+    return [control_reference(c) for c in rows]
+
+
+def _clause_list(rows) -> list[dict[str, Any]]:
+    rows = sorted(rows, key=lambda c: (int(c.sort_order or 0), _ref_sort_key(c.ref)))
     return [_clause_out(c) for c in rows]
+
+
+def _linked_controls(
+    db: Session, entity_type: str, entity_id: uuid.UUID, framework: str
+) -> list[dict[str, Any]]:
+    query = _controls_query(db, entity_type, framework)
+    rows = query.filter(IsmsEntityControlLink.entity_id == entity_id).all()
+    return _control_list(control for _, control in rows)
+
+
+def _linked_clauses(
+    db: Session, entity_type: str, entity_id: uuid.UUID, framework: str
+) -> list[dict[str, Any]]:
+    query = _clauses_query(db, entity_type, framework)
+    rows = query.filter(IsmsEntityClauseLink.entity_id == entity_id).all()
+    return _clause_list(clause for _, clause in rows)
+
+
+# What objective and organisation lists show of each record's people, read
+# with the list.
+OBJECTIVE_LIST_LOADS = (
+    selectinload(IsmsObjective.owner),
+    selectinload(IsmsObjective.resource_users).selectinload(
+        IsmsObjectiveResourceUser.user
+    ),
+)
+ORG_NODE_LIST_LOADS = (
+    selectinload(IsmsOrgNode.users).selectinload(IsmsOrgNodeUser.user),
+)
+
+
+# Framework links a list read for all its records at once, by (entity type,
+# record id, framework). Each record takes its own entry once; a change to any
+# link, a commit or a rollback drops what is left, so a record serialised
+# later reads its links as they are.
+_PREFETCHED_LINKS = "keen_prefetched_isms_links"
+
+
+def prefetch_links(db: Session, entity_type: str, entity_ids, framework: str) -> None:
+    """Read the framework links of many records in two queries."""
+    ids = list(entity_ids)
+    if not ids:
+        return
+    controls: dict[uuid.UUID, list] = {entity_id: [] for entity_id in ids}
+    clauses: dict[uuid.UUID, list] = {entity_id: [] for entity_id in ids}
+    query = _controls_query(db, entity_type, framework)
+    for entity_id, control in query.filter(IsmsEntityControlLink.entity_id.in_(ids)):
+        controls[entity_id].append(control)
+    query = _clauses_query(db, entity_type, framework)
+    for entity_id, clause in query.filter(IsmsEntityClauseLink.entity_id.in_(ids)):
+        clauses[entity_id].append(clause)
+    store = db.info.setdefault(_PREFETCHED_LINKS, {})
+    for entity_id in ids:
+        store[(entity_type, entity_id, framework)] = (
+            controls[entity_id],
+            clauses[entity_id],
+        )
+
+
+_LINK_MODELS = (IsmsEntityControlLink, IsmsEntityClauseLink)
+
+
+def with_links(db: Session, entity_type: str, rows, framework: str) -> list:
+    """``rows``, their framework links read for all of them at once."""
+    rows = list(rows)
+    prefetch_links(db, entity_type, [row.id for row in rows], framework)
+    return rows
+
+
+@event.listens_for(Session, "after_flush")
+def _drop_prefetched_links_on_change(session, flush_context) -> None:
+    changed = session.new | session.dirty | session.deleted
+    if any(isinstance(row, _LINK_MODELS) for row in changed):
+        session.info.pop(_PREFETCHED_LINKS, None)
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _drop_prefetched_links_on_bulk_change(state) -> None:
+    # Links are replaced with a bulk delete before the new ones are added.
+    if (state.is_insert or state.is_update or state.is_delete) and any(
+        mapper.class_ in _LINK_MODELS for mapper in state.all_mappers
+    ):
+        _drop_prefetched_links(state.session)
+
+
+@event.listens_for(Session, "after_commit")
+@event.listens_for(Session, "after_rollback")
+def _drop_prefetched_links(session) -> None:
+    session.info.pop(_PREFETCHED_LINKS, None)
 
 
 def _attach_links(
@@ -149,8 +241,14 @@ def _attach_links(
     include_links: bool,
 ) -> dict[str, Any]:
     if include_links:
-        out["controls"] = _linked_controls(db, entity_type, entity_id, framework)
-        out["clauses"] = _linked_clauses(db, entity_type, entity_id, framework)
+        store = db.info.get(_PREFETCHED_LINKS, {})
+        found = store.pop((entity_type, entity_id, framework), None)
+        if found is None:
+            out["controls"] = _linked_controls(db, entity_type, entity_id, framework)
+            out["clauses"] = _linked_clauses(db, entity_type, entity_id, framework)
+        else:
+            out["controls"] = _control_list(found[0])
+            out["clauses"] = _clause_list(found[1])
         out["control_count"] = len(out["controls"])
         out["clause_count"] = len(out["clauses"])
     return out
@@ -264,7 +362,12 @@ def _asset_subcategory_out(row: RiskAssetSubcategory | None) -> dict[str, Any] |
 
 
 def _asset_categories_out(db: Session) -> list[dict[str, Any]]:
-    rows = db.query(RiskCategory).order_by(func.lower(RiskCategory.name).asc()).all()
+    rows = (
+        db.query(RiskCategory)
+        .options(selectinload(RiskCategory.asset_subcategories))
+        .order_by(func.lower(RiskCategory.name).asc())
+        .all()
+    )
     return [
         {
             "id": str(row.id),
@@ -421,10 +524,11 @@ def _asset_out(
     reader: Reader,
     include_links: bool = True,
     assigned: int | None = None,
+    risk_count: int | None = None,
 ) -> dict[str, Any]:
     """An asset as lists and pages show it. ``assigned``, the units assigned
-    to people, is read for an asset counted in stock unless a list read it
-    for all its assets at once."""
+    to people, is read for an asset counted in stock, and ``risk_count`` from
+    its risks, unless a list read them for all its assets at once."""
     category = row.category
     subcategory = row.subcategory
     today = today_for_schedule()
@@ -481,7 +585,7 @@ def _asset_out(
         "stock": level.out() if level else None,
         "license_term": licence,
         "attention": attention(row.status, level, licence, warranty),
-        "risk_count": len(row.risks or []),
+        "risk_count": len(row.risks or []) if risk_count is None else risk_count,
         "created_at": iso_or_none(row.created_at),
         "updated_at": iso_or_none(row.updated_at),
         "display": row.name,
@@ -491,6 +595,64 @@ def _asset_out(
         _attach_links(db, out, "asset", row.id, framework, include_links),
         reader,
     )
+
+
+# The records an asset names by a single reference. Reading each kind for a
+# whole list at once lets every asset find its own in the session.
+_ASSET_REFERENCES = (
+    (RiskCategory, "category_id"),
+    (RiskAssetSubcategory, "subcategory_id"),
+    (IsmsLicense, "license_id"),
+    (IsmsVendor, "vendor_id"),
+    (IsmsAssetLocation, "location_id"),
+    (IsmsOrgNode, "owner_org_node_id"),
+)
+
+
+def asset_list_out(
+    db: Session,
+    rows,
+    framework: str,
+    *,
+    reader: Reader,
+    include_links: bool = True,
+) -> list[dict[str, Any]]:
+    """Assets as a list shows them, what each names read for the whole list.
+
+    The same answer ``_asset_out`` gives each asset, from a fixed number of
+    queries however long the list.
+    """
+    rows = list(rows)
+    ids = [row.id for row in rows]
+    # Held until the list is written out.
+    named = load_references(db, rows, _ASSET_REFERENCES)
+    if include_links:
+        prefetch_links(db, "asset", ids, framework)
+    assigned = assigned_units(db, ids)
+    risks: dict[Any, int] = (
+        {
+            asset_id: count
+            for asset_id, count in db.query(Risk.asset_id, func.count(Risk.id))
+            .filter(Risk.asset_id.in_(ids))
+            .group_by(Risk.asset_id)
+        }
+        if ids
+        else {}
+    )
+    items = [
+        _asset_out(
+            db,
+            row,
+            framework,
+            reader=reader,
+            include_links=include_links,
+            assigned=assigned.get(row.id, 0),
+            risk_count=risks.get(row.id, 0),
+        )
+        for row in rows
+    ]
+    del named
+    return items
 
 
 def asset_assignments(db: Session, asset_id: uuid.UUID) -> list[dict[str, Any]]:

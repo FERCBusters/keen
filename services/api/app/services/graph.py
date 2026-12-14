@@ -10,7 +10,7 @@ from mosp.security.permissions import has_permission, permission_refused
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from mosp.services.features import state as feature_state
-from sqlalchemy import func
+from sqlalchemy import false, func
 from sqlalchemy.orm import Session
 
 from app.core.cache import cached_json, user_cache_scope
@@ -33,7 +33,7 @@ from app.db.models import (
 )
 from app.security.diary_visibility import diary_filter_condition
 from app.security.permissions import can_read_events
-from app.services.control_inheritance import evidence_pairs
+from app.services.control_inheritance import evidence_pairs, framework_event_ids
 from app.services.event_filters import (
     EventFilters,
     event_predicates,
@@ -221,13 +221,17 @@ def graph_control_source(
         width = len(group)
         scan_budget(db, scope, within_ms=within_ms)
 
+        # The pairs hold each (control, event) once and the grouping reads
+        # only the event's own columns, so each event is one row of a group:
+        # a plain count is its distinct count, without sorting every pair.
+        edge_count = func.count(Event.id)
         edges = (
             db.query(
                 *group,
                 ControlItem.id,
                 ControlItem.ref,
                 ControlItem.title,
-                func.count(func.distinct(Event.id)).label("n"),
+                edge_count.label("n"),
             )
             .join(pairs, pairs.c.event_id == Event.id)
             .join(ControlItem, ControlItem.id == pairs.c.control_id)
@@ -238,19 +242,23 @@ def graph_control_source(
         if only_control:
             edges = edges.filter(ControlItem.id == only_control)
         if max_links is not None:
-            edges = edges.order_by(
-                func.count(func.distinct(Event.id)).desc(), ControlItem.id
-            ).limit(max_links + 1)
+            edges = edges.order_by(edge_count.desc(), ControlItem.id).limit(
+                max_links + 1
+            )
         edge_rows = run_scan(db, scope, edges.all)
         cut = max_links is not None and len(edge_rows) > max_links
         if cut:
             edge_rows = edge_rows[:max_links]
 
+        # A source's total asks only whether each event evidences the
+        # framework, so the events are found by a semi-join on the mappings
+        # rather than by expanding every (control, event) pair.
+        evidenced = framework_event_ids(db, framework)
         src_totals_rows = run_scan(
             db,
             scope,
-            db.query(*group, func.count(func.distinct(Event.id)).label("n"))
-            .join(pairs, pairs.c.event_id == Event.id)
+            db.query(*group, func.count(Event.id).label("n"))
+            .filter(Event.id.in_(evidenced) if evidenced is not None else false())
             .filter(diary_filter_condition(db, user))
             .filter(*event_filters)
             .group_by(*group)

@@ -7,7 +7,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.models import ControlItem, Framework, FrameworkClause, ManagedConfiguration
+from app.core.managed_configuration import stored_configuration
+from app.db.models import ControlItem, Framework, FrameworkClause
 
 
 class FrameworkListItem(BaseModel):
@@ -88,7 +89,7 @@ def _framework_selection(db):
         slug.strip() for slug in settings.enabled_frameworks.split(",") if slug.strip()
     }
     eligible = known & permitted if permitted else known
-    row = db.get(ManagedConfiguration, "organisation-frameworks")
+    row = stored_configuration(db, "organisation-frameworks")
     configured = row.document.get("enabled") if row else None
     enabled = eligible & set(configured) if configured is not None else eligible
     if not enabled:

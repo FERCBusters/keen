@@ -22,9 +22,9 @@ from typing import Any
 from mosp.core.datetime_utils import iso_or_none, utc_now_naive
 from mosp.security.regex import scan_pattern, validate_pattern
 from mosp.services.errors import DomainError
-from sqlalchemy import BigInteger, cast, extract, func, text
+from sqlalchemy import BigInteger, cast, extract, func, select, text
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from app.core.cache import cached_json
 from app.db.models import Event, Mapping
@@ -211,6 +211,27 @@ def _pairs(ids: list[str]):
 # --- Activity ----------------------------------------------------------------------
 
 
+def _rule_matches(start, clock):
+    """Each event in the window once for each rule and framework that mapped it.
+
+    A rule maps an event to several controls of a framework, all with the same
+    rationale. Collapsing those first lets the insights count rows instead of
+    sorting every mapping to count distinct events.
+    """
+    return (
+        select(Mapping.rationale, Mapping.event_id, Event.timestamp)
+        .join(Event, Event.id == Mapping.event_id)
+        .where(
+            Mapping.method == "rule",
+            Mapping.mapped_by == "system",
+            Event.timestamp >= start,
+            Event.timestamp <= clock,
+        )
+        .distinct()
+        .cte("rule_matches")
+    )
+
+
 def _rule_activity(db: Session, ids: set[str], start, clock) -> dict[str, dict]:
     """Matched events per hour and the latest match, for each rule.
 
@@ -218,22 +239,15 @@ def _rule_activity(db: Session, ids: set[str], start, clock) -> dict[str, dict]:
     framework it targets, so each hour counts the events of the rule's busiest
     framework in that hour.
     """
-    hour = cast(extract("epoch", Event.timestamp), BigInteger) // 3600
-    rows = (
-        db.query(
-            Mapping.rationale,
+    matches = _rule_matches(start, clock)
+    hour = cast(extract("epoch", matches.c.timestamp), BigInteger) // 3600
+    rows = db.execute(
+        select(
+            matches.c.rationale,
             hour,
-            func.count(func.distinct(Mapping.event_id)),
-            func.max(Event.timestamp),
-        )
-        .join(Event, Event.id == Mapping.event_id)
-        .filter(
-            Mapping.method == "rule",
-            Mapping.mapped_by == "system",
-            Event.timestamp >= start,
-            Event.timestamp <= clock,
-        )
-        .group_by(Mapping.rationale, hour)
+            func.count(),
+            func.max(matches.c.timestamp),
+        ).group_by(matches.c.rationale, hour)
     )
     activity: dict[str, dict] = {}
     for rationale, bucket, count, last in rows:
@@ -658,27 +672,19 @@ def _overlaps(db, rules, activity, start, clock, paired, window_days) -> list[di
     if len(active) < 2:
         return []
     name = _names(rules)
-    first, second = aliased(Mapping), aliased(Mapping)
-    rows = (
-        db.query(
-            first.rationale,
-            second.rationale,
-            func.count(func.distinct(first.event_id)),
-        )
+    matches = _rule_matches(start, clock)
+    first, second = matches.alias("first_match"), matches.alias("second_match")
+    # Each event appears once per rationale, so each event both rationales
+    # matched is one joined row.
+    rows = db.execute(
+        select(first.c.rationale, second.c.rationale, func.count())
+        .select_from(first)
         .join(
             second,
-            (second.event_id == first.event_id) & (first.rationale < second.rationale),
+            (second.c.event_id == first.c.event_id)
+            & (first.c.rationale < second.c.rationale),
         )
-        .join(Event, Event.id == first.event_id)
-        .filter(
-            first.method == "rule",
-            first.mapped_by == "system",
-            second.method == "rule",
-            second.mapped_by == "system",
-            Event.timestamp >= start,
-            Event.timestamp <= clock,
-        )
-        .group_by(first.rationale, second.rationale)
+        .group_by(first.c.rationale, second.c.rationale)
     )
     shared: dict[tuple[str, str], int] = {}
     for one, other, count in rows:

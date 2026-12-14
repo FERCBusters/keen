@@ -41,20 +41,23 @@ from app.services.isms.access import can_read_isms
 from app.services.isms.legal_register import mapped_count as legal_mapped_count
 from app.services.isms.legal_register import mapped_items as legal_mapped_items
 from app.services.isms.serializers import (
-    _asset_out,
+    OBJECTIVE_LIST_LOADS,
+    ORG_NODE_LIST_LOADS,
     _attach_links,
     _document_out,
     _effectiveness_measure_out,
     _entity_out,
     _meeting_out,
     _objective_out,
+    asset_list_out,
+    with_links,
 )
 from app.services.isms.swot import summary as swot_summary
 from app.services.pestle import can_read_pestle, rated_links, relevance_summary
 from app.services.risks import (
-    _risk_clauses,
-    _risk_controls,
     can_read_risks,
+    load_risk_references,
+    risk_links,
     risk_method,
     risk_owner_out,
 )
@@ -117,7 +120,9 @@ def _pestle_summary(item: PestleItem, *, reader: Reader) -> dict[str, Any]:
     return shown(PESTLE_SUMMARY_PLAN, out, reader)
 
 
-def _risk_summary(db: Session, risk: Risk, framework: str) -> dict[str, Any]:
+def _risk_summary(risk: Risk, links: tuple[list, list]) -> dict[str, Any]:
+    """A risk as the statement lists it, with its controls and clauses as
+    ``risk_links`` read them for every risk at once."""
     asset = risk.asset
     category = asset.category if asset else None
     subcategory = asset.subcategory if asset else None
@@ -139,10 +144,8 @@ def _risk_summary(db: Session, risk: Risk, framework: str) -> dict[str, Any]:
         "threat_summary": risk.threat_summary or "",
         "risk_score": int(risk.risk_score or 0),
         "residual_risk_score": int(risk.residual_risk_score or 0),
-        "controls": [
-            control_reference(c) for c in _risk_controls(db, risk.id, framework)
-        ],
-        "clauses": [clause_summary(c) for c in _risk_clauses(db, risk.id, framework)],
+        "controls": [control_reference(c) for c in links[0]],
+        "clauses": [clause_summary(c) for c in links[1]],
     }
 
 
@@ -209,7 +212,11 @@ def statement_of_applicability(
             )
             .all()
         )
-        risk_rows = [_risk_summary(db, risk, fw) for risk in risks]
+        # What each risk names, and its links, read for every risk at once.
+        named = load_risk_references(db, risks)
+        links = risk_links(db, [risk.id for risk in risks], fw)
+        risk_rows = [_risk_summary(risk, links[risk.id]) for risk in risks]
+        del named
 
     pestle_rows: list[dict[str, Any]] = []
     if can_view_pestle:
@@ -247,7 +254,7 @@ def statement_of_applicability(
         )
         swot_rows = [
             _attach_links(db, swot_summary(row), "swot", row.id, fw, True)
-            for row in rows
+            for row in with_links(db, "swot", rows, fw)
         ]
 
     can_view_legal = can_view_isms and state(db).enabled("legal_register")
@@ -261,34 +268,40 @@ def statement_of_applicability(
     isms_effectiveness_measures: list[dict[str, Any]] = []
     isms_meetings: list[dict[str, Any]] = []
     if can_view_isms:
-        isms_objectives = [
-            _objective_out(db, row, fw)
-            for row in db.query(IsmsObjective)
+        objectives = (
+            db.query(IsmsObjective)
+            .options(*OBJECTIVE_LIST_LOADS)
             .order_by(IsmsObjective.updated_at.desc())
             .limit(500)
             .all()
+        )
+        isms_objectives = [
+            _objective_out(db, row, fw)
+            for row in with_links(db, "objective", objectives, fw)
         ]
+        documents = (
+            db.query(IsmsDocument).order_by(IsmsDocument.updated_at.desc()).limit(500)
+        )
         isms_documents = [
             _document_out(db, row, fw)
-            for row in db.query(IsmsDocument)
-            .order_by(IsmsDocument.updated_at.desc())
-            .limit(500)
-            .all()
+            for row in with_links(db, "document", documents, fw)
         ]
-        isms_org_nodes = [
-            _entity_out(db, "org_node", row, fw, reader=reader)
-            for row in db.query(IsmsOrgNode)
+        org_nodes = (
+            db.query(IsmsOrgNode)
+            .options(*ORG_NODE_LIST_LOADS)
             .order_by(IsmsOrgNode.sort_order.asc(), IsmsOrgNode.name.asc())
             .limit(1000)
-            .all()
+        )
+        isms_org_nodes = [
+            _entity_out(db, "org_node", row, fw, reader=reader)
+            for row in with_links(db, "org_node", org_nodes, fw)
         ]
-        isms_assets = [
-            _asset_out(db, row, fw, reader=reader)
-            for row in db.query(RiskAsset)
-            .order_by(RiskAsset.name.asc())
-            .limit(1000)
-            .all()
-        ]
+        isms_assets = asset_list_out(
+            db,
+            db.query(RiskAsset).order_by(RiskAsset.name.asc()).limit(1000).all(),
+            fw,
+            reader=reader,
+        )
         isms_effectiveness_measures = [
             _effectiveness_measure_out(db, row, fw, include_entries=False)
             for row in db.query(IsmsEffectivenessMeasure)
@@ -297,12 +310,14 @@ def statement_of_applicability(
             .limit(1000)
             .all()
         ]
-        isms_meetings = [
-            _meeting_out(db, row, fw, reader=reader)
-            for row in db.query(IsmsMeeting)
+        meetings = (
+            db.query(IsmsMeeting)
             .order_by(IsmsMeeting.date.desc(), IsmsMeeting.start_time.desc())
             .limit(500)
-            .all()
+        )
+        isms_meetings = [
+            _meeting_out(db, row, fw, reader=reader)
+            for row in with_links(db, "meeting", meetings, fw)
         ]
 
     return {

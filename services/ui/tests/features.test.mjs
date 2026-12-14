@@ -147,3 +147,24 @@ test('disabled visualisation tabs hide their panes and reject saved-link activat
     ui.close();
   }
 });
+
+test('a page can hide the switched-off features and their pages before its first paint', async () => {
+  const ui = await loadUi('pages/feature-availability.js', {
+    url: 'https://keen.example/controls.html',
+  });
+  try {
+    const hidden = ui.api.hiddenBeforeNavigation({
+      features: { enabled: { swot: false, audits: false, comments: true } },
+    });
+    assert.deepEqual(JSON.parse(JSON.stringify(hidden)), {
+      features: ['audits', 'swot'],
+      paths: ['/swot.html', '/audits.html', '/audit-wizard.html', '/audit.html'],
+    });
+    assert.deepEqual(JSON.parse(JSON.stringify(ui.api.hiddenBeforeNavigation({}))), {
+      features: [],
+      paths: [],
+    });
+  } finally {
+    ui.close();
+  }
+});

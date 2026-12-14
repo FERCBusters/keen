@@ -62,6 +62,21 @@ export const sectionFeatures = {
 export function featureEnabled(me, key) {
   return me?.features?.enabled?.[key] !== false;
 }
+// What a page this account opens next can hide before its first paint, while
+// its navigation is the one this tab kept: elements of the switched-off
+// features, and links to the pages that belong to them. applyFeatures hides
+// the rest once the page runs.
+export function hiddenBeforeNavigation(me) {
+  const off = new Set(
+    Object.entries(me?.features?.enabled || {})
+      .filter(([, enabled]) => enabled === false)
+      .map(([key]) => key),
+  );
+  return {
+    features: [...off].sort(),
+    paths: Object.keys(pages).filter((path) => off.has(pages[path])),
+  };
+}
 export function hrefFeature(href) {
   let url;
   try {

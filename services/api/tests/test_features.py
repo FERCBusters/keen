@@ -416,6 +416,8 @@ def test_every_router_has_an_availability_decision():
         "chat",
         "me",
         "mfa",
+        # nginx's checks before serving a page, which read only the account.
+        "page_gate",
         "source_connections",
         "sso_emails",
         "users",

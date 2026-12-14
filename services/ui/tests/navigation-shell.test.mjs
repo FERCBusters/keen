@@ -711,3 +711,127 @@ test('a hostile framework in the address stays a value in the menu links', async
     assert.equal(target.searchParams.get('framework'), hostile);
   }
 });
+
+// The design system's kept page shell, as a stand-in: what the tab kept, by
+// version, and what the page keeps, applies and forgets.
+function keptShells({ version = '', kept = null } = {}) {
+  const calls = { kept: [], applied: 0, forgotten: 0 };
+  return {
+    calls,
+    vendor: {
+      shellVersion: () => version,
+      keptShell: (asked) => (asked && kept?.version === asked ? kept : null),
+      keepShell: (shell) => calls.kept.push(JSON.parse(JSON.stringify(shell))),
+      shellApplied: () => {
+        calls.applied += 1;
+      },
+      forgetShell: () => {
+        calls.forgotten += 1;
+      },
+    },
+  };
+}
+
+const SHELL_ME = {
+  is_admin: true,
+  user: 'admin',
+  features: { enabled: { comments: false, swot: true } },
+};
+const PAGE_SHELL = {
+  version: 'b'.repeat(32),
+  me: SHELL_ME,
+  frameworks: CATALOG,
+  saved_searches: [{ name: 'Mine', url: '/events.html?q=mine' }],
+  bell: { '/api/v1/me/inbox/summary': { unread_count: 2 } },
+};
+
+test('a kept navigation of the version the page names is drawn at once, before the shell answers', async (t) => {
+  let answer;
+  const answered = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const kept = {
+    version: 'a'.repeat(32),
+    me: { is_admin: true, user: 'admin' },
+    frameworks: CATALOG,
+  };
+  const shells = keptShells({ version: kept.version, kept });
+  const ui = await shell(t, {
+    vendor: shells.vendor,
+    catalogRequest: (path) => {
+      assert.equal(path, '/api/v1/me/shell');
+      return answered;
+    },
+  });
+  const boot = ui.seen.config.boot;
+  assert.equal(JSON.stringify(boot.me), JSON.stringify(kept.me));
+  assert.equal(boot.frameworks, CATALOG);
+  // The navbar is drawn and the page goes on while saved searches and counts are on their way.
+  assert.equal(ui.seen.catalogRequests.length, 1);
+  assert.equal(shells.calls.applied, 1);
+  assert.deepEqual(shells.calls.kept, []);
+  answer(PAGE_SHELL);
+  assert.equal(JSON.stringify(await boot.savedSearches), JSON.stringify(PAGE_SHELL.saved_searches));
+  assert.equal(JSON.stringify(await boot.bell), JSON.stringify(PAGE_SHELL.bell));
+  // The answer is kept for the next page, with what that page can hide before its first paint.
+  assert.deepEqual(shells.calls.kept, [
+    {
+      version: PAGE_SHELL.version,
+      me: SHELL_ME,
+      frameworks: CATALOG,
+      hide: { features: ['comments'], paths: ['/comments.html'] },
+    },
+  ]);
+});
+
+test('a page whose version the tab has not kept draws its navigation from the shell it asks for', async (t) => {
+  const kept = { version: 'a'.repeat(32), me: { user: 'earlier' }, frameworks: CATALOG };
+  const shells = keptShells({ version: PAGE_SHELL.version, kept });
+  const ui = await shell(t, { vendor: shells.vendor, catalogRequest: async () => PAGE_SHELL });
+  const boot = ui.seen.config.boot;
+  assert.equal(JSON.stringify(boot.me), JSON.stringify(SHELL_ME));
+  assert.equal(JSON.stringify(boot.savedSearches), JSON.stringify(PAGE_SHELL.saved_searches));
+  assert.equal(JSON.stringify(boot.bell), JSON.stringify(PAGE_SHELL.bell));
+  assert.deepEqual(ui.seen.catalogRequests, ['/api/v1/me/shell']);
+  assert.equal(shells.calls.kept.length, 1);
+});
+
+test('without the shell the design system asks for each part as before', async (t) => {
+  const shells = keptShells({ version: 'a'.repeat(32) });
+  const ui = await shell(t, {
+    vendor: shells.vendor,
+    catalogRequest: async () => {
+      throw new Error('Shell unavailable');
+    },
+  });
+  assert.equal(Object.hasOwn(ui.seen.config, 'boot'), false);
+  assert.deepEqual(shells.calls.kept, []);
+  assert.equal(shells.calls.applied, 1);
+});
+
+test('a design system without kept shells is not given one', async (t) => {
+  const ui = await shell(t);
+  assert.equal(Object.hasOwn(ui.seen.config, 'boot'), false);
+  assert.deepEqual(ui.seen.catalogRequests, []);
+});
+
+test('a switched-off page still gives way to what its account allows', async (t) => {
+  const shells = keptShells();
+  await assert.rejects(
+    shell(t, {
+      vendor: shells.vendor,
+      url: 'https://keen.example/comments.html',
+      catalogRequest: async () => ({ ...PAGE_SHELL, me: SHELL_ME }),
+      me: SHELL_ME,
+    }),
+    /Feature disabled/,
+  );
+  assert.equal(shells.calls.applied, 1);
+});
+
+test('signing out forgets the navigation the tab kept', async (t) => {
+  const shells = keptShells();
+  const ui = await shell(t, { vendor: shells.vendor, catalogRequest: async () => PAGE_SHELL });
+  ui.api.forgetAccountStorage();
+  assert.equal(shells.calls.forgotten, 1);
+});

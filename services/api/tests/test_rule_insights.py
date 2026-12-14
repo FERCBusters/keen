@@ -797,6 +797,23 @@ def test_rules_matching_mostly_the_same_events_are_paired(db):
     ]
 
 
+def test_rules_mapping_several_controls_share_each_event_once(db):
+    save(
+        db,
+        rule("by-action", refs=("A.1",), action="deploy"),
+        rule("by-system", refs=("A.2",), system="build"),
+    )
+    rows = events(db, hourly(12, end=NOW - timedelta(minutes=5)))
+    # Each rule maps every event to several controls, one mapping apiece.
+    matched(db, rows, "by-action", refs=REFS)
+    matched(db, rows, "by-system", refs=REFS, framework=OTHER_FW)
+
+    [overlap] = run(db)["overlaps"]
+
+    assert overlap["shared_events"] == 12
+    assert overlap["events"] == {"by-action": 12, "by-system": 12}
+
+
 def test_an_overlap_covers_most_of_the_less_active_rules_matches(db):
     save(
         db,

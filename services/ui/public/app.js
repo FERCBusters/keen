@@ -1,4 +1,9 @@
-import { applyFeatures, featureEnabled, hrefFeature } from '/pages/feature-availability.js';
+import {
+  applyFeatures,
+  featureEnabled,
+  hiddenBeforeNavigation,
+  hrefFeature,
+} from '/pages/feature-availability.js';
 // Re-export the MOSP design-system helpers.
 export * from '/vendor/mosp-design-system/app.js';
 export { confirmAction } from './pages/confirm-modal.js';
@@ -491,6 +496,55 @@ export function forgetAccountStorage() {
   } catch {
     // Storage that cannot be read holds nothing to remove.
   }
+  // The navigation the tab kept is the account's too.
+  mosp.forgetShell?.();
+}
+
+// The account's page shell: its navigation (account and frameworks) with that
+// navigation's version, saved searches and the bell's counts, in one request.
+const PAGE_SHELL = '/api/v1/me/shell';
+
+// What the design system draws the navigation from. nginx writes the version
+// of the account's navigation into the page; when the shell this tab kept from
+// an earlier page is that version, the navigation is drawn from it at once,
+// in the page's first paint. Otherwise it is drawn from the account's shell
+// when that arrives, and elements of features not yet known to be on stay
+// hidden until then (styles.css), so nothing appears and then vanishes. Saved
+// searches and counts are never kept: each page asks for its own. A design
+// system without kept shells is given nothing and asks for each part itself.
+async function _pageShell() {
+  if (typeof mosp.keepShell !== 'function') return undefined;
+  const kept = mosp.keptShell(mosp.shellVersion());
+  const fresh = apiGet(PAGE_SHELL).then((shell) => {
+    mosp.keepShell({
+      version: shell.version,
+      me: shell.me,
+      frameworks: shell.frameworks,
+      hide: hiddenBeforeNavigation(shell.me),
+    });
+    return shell;
+  });
+  // Unanswered, a part comes from its own request instead.
+  fresh.catch(() => {});
+  if (kept?.me && kept.frameworks) {
+    return {
+      me: kept.me,
+      frameworks: kept.frameworks,
+      savedSearches: fresh.then((shell) => shell.saved_searches),
+      bell: fresh.then((shell) => shell.bell),
+    };
+  }
+  try {
+    const shell = await fresh;
+    return {
+      me: shell.me,
+      frameworks: shell.frameworks,
+      savedSearches: shell.saved_searches,
+      bell: shell.bell,
+    };
+  } catch {
+    return undefined;
+  }
 }
 
 // Present the multiple selects a page built after it loaded as pickers too.
@@ -697,8 +751,10 @@ async function initialiseNavbar(...args) {
   // older one keeps the single comments bell that summaryEndpoint describes.
   const menus = Object.prototype.hasOwnProperty.call(cfg.bell || {}, 'items');
   const shaping = _shapeNavbarOnRender();
+  const boot = await _pageShell();
   const me = await _mospInitNavbar({
     ...cfg,
+    ...(boot ? { boot } : {}),
     links: withSearchWords(
       withChatLink(
         withMapLink(
@@ -751,16 +807,22 @@ async function initialiseNavbar(...args) {
   // A design system that renders the navbar without publishing its account
   // first leaves the navbar to be shaped here.
   shaping?.disconnect();
-  _shapeNavbar(me);
   try {
-    await refreshFrameworkNavigation(getLoadedFrameworkCatalog(), cfg);
-  } catch {
-    // Optional navigation stays hidden when the catalogue cannot be checked:
-    // refreshFrameworkNavigation hides the Clauses links before it reads it.
+    _shapeNavbar(me);
+    try {
+      await refreshFrameworkNavigation(getLoadedFrameworkCatalog(), cfg);
+    } catch {
+      // Optional navigation stays hidden when the catalogue cannot be checked:
+      // refreshFrameworkNavigation hides the Clauses links before it reads it.
+    }
+    _collapseFilterSectionsByDefault();
+    setTimeout(_collapseFilterSectionsByDefault, 0);
+    applyFeatures(me);
+  } finally {
+    // The page shows what its own account allows from here on, a page whose
+    // feature is switched off included.
+    mosp.shellApplied?.();
   }
-  _collapseFilterSectionsByDefault();
-  setTimeout(_collapseFilterSectionsByDefault, 0);
-  applyFeatures(me);
   return me;
 }
 

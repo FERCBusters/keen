@@ -28,6 +28,9 @@ def demo_metadata():
     }
 
 
+PAGE_CHECKS = ("/v1/auth/check", "/v1/auth/page", "/v1/auth/page-admin")
+
+
 class DemoExpiryMiddleware:
     def __init__(self, app):
         self.app = app
@@ -44,6 +47,8 @@ class DemoExpiryMiddleware:
                     "detail": "This Keen demo has ended.",
                     "consultation_url": settings.demo_consultation_url,
                 },
-                status_code=401 if scope["path"] == "/v1/auth/check" else 410,
+                # The checks nginx makes before serving a page send the
+                # browser to sign in.
+                status_code=401 if scope["path"] in PAGE_CHECKS else 410,
             )(scope, receive, send)
         return await self.app(scope, receive, send)

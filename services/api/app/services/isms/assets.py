@@ -45,7 +45,6 @@ from app.services.frameworks import framework_parameter
 from app.services.schedules import today_for_schedule
 
 from . import licenses
-from .asset_alerts import assigned_units
 from .asset_stock import require_quantity, require_units, review
 from .common import _list_response
 from .mutations import (
@@ -73,6 +72,7 @@ from .serializers import (
     _asset_out,
     _location_out,
     asset_assignments,
+    asset_list_out,
 )
 
 # The files one asset keeps; each request adds at most MAX_ATTACHMENTS.
@@ -443,13 +443,9 @@ def list_assets(
     rows = (
         qry.order_by(func.lower(RiskAsset.name).asc()).offset(offset).limit(limit).all()
     )
-    assigned = assigned_units(db, [r.id for r in rows])
     reader = Reader(db, user)
     return _list_response(
-        [
-            _asset_out(db, r, fw, reader=reader, assigned=assigned.get(r.id, 0))
-            for r in rows
-        ],
+        asset_list_out(db, rows, fw, reader=reader),
         total,
         limit,
         offset,

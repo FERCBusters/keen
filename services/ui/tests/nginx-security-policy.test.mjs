@@ -103,3 +103,50 @@ test('a path beginning with // is sent home, or refused for the API, before any 
   assert.doesNotMatch(conf, /merge_slashes\s+off/);
   assert.doesNotMatch(conf, /\$uri ~ "\^\/\/"/);
 });
+
+test('a signed-in page carries only a well-formed navigation version, from its own check', async () => {
+  const conf = (await readFile(new URL('../nginx/default.conf', import.meta.url), 'utf8')).replace(
+    /#.*$/gm,
+    '',
+  );
+  // Only the digest's own form passes into a page.
+  assert.match(
+    conf,
+    /map \$keen_shell_header \$keen_shell \{\s*default "";\s*"~\^\[0-9a-f\]\{32\}\$" \$keen_shell_header;\s*\}/,
+  );
+  const server = conf.slice(conf.indexOf('server {'));
+  const serverLevel = server.slice(0, server.indexOf('location '));
+  assert.match(serverLevel, /set \$keen_shell_header "";/);
+  assert.doesNotMatch(serverLevel, /sub_filter/);
+  // The page checks are the API's page gates, which name the version.
+  for (const [check, gate] of [
+    ['_auth_check', 'page'],
+    ['_auth_check_admin', 'page-admin'],
+  ]) {
+    const location = server.slice(server.indexOf(`location = /${check} {`));
+    assert.match(
+      location.slice(0, location.indexOf('}')),
+      new RegExp(`proxy_pass \\$keen_api/v1/auth/${gate};`),
+    );
+  }
+  // Every gated location writes the version its own check gave, and only those.
+  const blocks = [...server.matchAll(/location [^{]+\{[^}]*\}/g)].map(([block]) => block);
+  const gated = blocks.filter((block) => /auth_request \//.test(block));
+  assert.equal(gated.length, 4);
+  for (const block of gated) {
+    assert.match(block, /auth_request_set \$keen_shell_header \$upstream_http_x_keen_shell;/);
+    assert.match(
+      block,
+      /sub_filter '<head>' '<head><meta name="mosp-shell" content="\$keen_shell">';/,
+    );
+  }
+  for (const block of blocks.filter((block) => !gated.includes(block)))
+    assert.doesNotMatch(block, /sub_filter|keen_shell/);
+});
+
+test('pages are not precompressed, so nginx can write their version in', async () => {
+  const build = await readFile(new URL('../scripts/build-public.mjs', import.meta.url), 'utf8');
+  const compressible = build.match(/const COMPRESSIBLE = (\/.*\/);/);
+  assert.ok(compressible, 'the build names the files it compresses');
+  assert.doesNotMatch(compressible[1], /html/);
+});

@@ -33,6 +33,7 @@ from .managed_configurations import router as managed_configurations_router
 from .map import router as map_router
 from .mcp import router as mcp_router
 from .me import router as me_router
+from .page_gate import router as page_gate_router
 from .pestle import router as pestle_router
 from .quizzes import router as quizzes_router
 from .risk_register import router as risk_register_router
@@ -139,6 +140,7 @@ router = Router()
 router.include_router(auth_router, tags=["Auth"])
 router.include_router(audits_router, tags=["Audits"])
 router.include_router(me_router, tags=["Me"])
+router.include_router(page_gate_router, tags=["Auth"])
 router.include_router(inbox_router, tags=["Me"])
 router.include_router(users_router, tags=["Users"])
 router.include_router(admin_router, tags=["Admin"])

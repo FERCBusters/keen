@@ -11,11 +11,18 @@
 //
 // Text files are also written gzip-compressed (<file>.gz) for nginx's
 // gzip_static, so they are compressed once here rather than on every request.
+// Pages are not: nginx writes the account's navigation version into each page
+// as it sends it, then compresses it.
 //
 // Each page names the modules it ran as module scripts, in document order, on
 // the bundle's <script data-keen-entries> tag. Every module in the bundle is
 // initialised lazily, so a page runs only its own modules and what they import,
 // once each, as the separate module scripts did.
+//
+// On the signed-in pages that tag is in <head> and blocks rendering: like any
+// module script it runs once the page is parsed, and the browser waits for it
+// before the first paint. A page whose navigation this tab already drew
+// (the design system's kept page shell) is then first painted with it.
 //
 // Help pages keep their own scripts and stylesheets, minified file by file:
 // they are a standalone site that keen.cloud mirrors.
@@ -44,7 +51,7 @@ const CLASSIC_ENTRIES = ['demo-notice.js'];
 const SIGN_IN_PAGES = ['login.html', 'mfa.html', 'sso-email.html'];
 const BUNDLE_NAME = /^keen-(?:sign-in-)?[0-9a-f]{16}\.(?:js|css)$/;
 // Compressed copies are kept only for text files worth compressing.
-const COMPRESSIBLE = /\.(?:html|js|css|svg|json|txt)$/;
+const COMPRESSIBLE = /\.(?:js|css|svg|json|txt)$/;
 const MIN_COMPRESS_BYTES = 1024;
 
 function fail(message) {
@@ -118,7 +125,7 @@ const pages = fs
       const ordered = module || attrs.has('defer') || attrs.has('async');
       if (isVendor(src)) {
         // A vendored script that waits for the document would change its order
-        // against the bundle, which runs where the first module script did.
+        // against the bundle, which runs once the page is parsed.
         if (ordered) fail(`${f}: vendored script ${src} is deferred, async or a module`);
         continue;
       }
@@ -252,22 +259,23 @@ fs.writeFileSync(path.join(distDir, cssName), css);
 for (const page of pages) {
   const edits = [];
   if (page.scripts.length) {
-    // The single module script runs where the first of the page's own did. A
-    // sign-in page also fetches the app bundle at low priority for the page
-    // that follows signing in.
+    // A sign-in page's single module script runs where the first of the
+    // page's own did, and the page also fetches the app bundle at low priority
+    // for the page that follows signing in. A signed-in page's is the last
+    // element of <head>, render-blocking.
+    const signInPage = isSignIn(page);
     const first = page.scripts.find((s) => s.module) || page.scripts[0];
-    const own = isSignIn(page) ? signIn : app;
+    const own = signInPage ? signIn : app;
     // Module scripts are fetched in CORS mode; the prefetch matches, so the
     // browser can use its copy.
-    const prefetch = isSignIn(page) ? `<link rel="prefetch" href="/${app.name}" crossorigin/>` : '';
-    for (const s of page.scripts)
-      edits.push({
-        ...s,
-        text:
-          s === first
-            ? `<script type="module" src="/${own.name}" data-keen-entries="${page.entries.join(' ')}"></script>${prefetch}`
-            : '',
-      });
+    const prefetch = signInPage ? `<link rel="prefetch" href="/${app.name}" crossorigin/>` : '';
+    const tag = `<script type="module" src="/${own.name}" data-keen-entries="${page.entries.join(' ')}"${signInPage ? '' : ' blocking="render"'}></script>${prefetch}`;
+    for (const s of page.scripts) edits.push({ ...s, text: s === first && signInPage ? tag : '' });
+    if (!signInPage) {
+      const headEnd = page.html.indexOf('</head>');
+      if (headEnd < 0) fail(`${page.f} has no </head> for its script`);
+      edits.push({ start: headEnd, end: headEnd, text: tag });
+    }
   }
   page.styles.forEach((s, i) =>
     edits.push({
