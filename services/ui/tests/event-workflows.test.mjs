@@ -351,15 +351,15 @@ test('audits that sampled the event are listed and the event can be sampled into
   assert.match(samples.textContent, /Sampled into this audit/);
   assert.match(samples.textContent, /in progress/);
   ui.el('btnSampleAudit').click();
-  await settle(() => ui.el('auditSampleSelect').options.length === 2);
+  await settle(() => ui.el('entityAuditSampleSelect').options.length === 2);
   assert.match(
-    ui.el('auditSampleSelect').options[0].textContent,
+    ui.el('entityAuditSampleSelect').options[0].textContent,
     /Annual · 2026-01-01 → 2026-12-31 · Open/,
   );
-  assert.match(ui.el('auditSampleSelect').options[1].textContent, /Spring · In progress/);
-  ui.el('auditSampleSelect').value = 'a2';
-  ui.el('auditSampleNotes').value = 'Reviewed';
-  ui.el('auditSampleSubmit').click();
+  assert.match(ui.el('entityAuditSampleSelect').options[1].textContent, /Spring · In progress/);
+  ui.el('entityAuditSampleSelect').value = 'a2';
+  ui.el('entityAuditSampleNotes').value = 'Reviewed';
+  ui.el('entityAuditSampleSubmit').click();
   await settle(() => ui.el('status').textContent === 'Evidence sampled into audit');
   assert.deepEqual(state.posted.at(-1), {
     path: '/api/v1/audits/a2/evidence',
@@ -370,30 +370,36 @@ test('audits that sampled the event are listed and the event can be sampled into
       title: 'diary: Quarterly <b>review</b>',
     },
   });
-  assert.equal(ui.el('auditSampleModal').dataset.shown, '0');
+  assert.equal(ui.el('entityAuditSampleModal').dataset.shown, '0');
 });
 
 test('sampling explains missing or unavailable audits', async (t) => {
   const none = await eventPage(t, { audits: [] });
   none.ui.el('btnSampleAudit').click();
   await settle(() =>
-    /No open or in-progress audits are available/.test(none.ui.el('auditSampleStatus').textContent),
+    /No open or in-progress audits are available/.test(
+      none.ui.el('entityAuditSampleStatus').textContent,
+    ),
   );
-  assert.equal(none.ui.el('auditSampleSubmit').disabled, true);
-  none.ui.el('auditSampleSubmit').disabled = false;
-  none.ui.el('auditSampleSubmit').click();
-  assert.match(none.ui.el('auditSampleStatus').textContent, /Start an Audit first/);
+  assert.equal(none.ui.el('entityAuditSampleSubmit').disabled, true);
+  none.ui.el('entityAuditSampleSubmit').disabled = false;
+  none.ui.el('entityAuditSampleSubmit').click();
+  assert.match(none.ui.el('entityAuditSampleStatus').textContent, /Start an Audit first/);
   const failed = await eventPage(t, { auditsFail: true, samplesFail: true });
   assert.equal(failed.ui.el('auditSamplesCard').style.display, 'none');
   failed.ui.el('btnSampleAudit').click();
   await settle(() =>
-    /Failed to load audits: Audits offline/.test(failed.ui.el('auditSampleStatus').textContent),
+    /Failed to load audits: Audits offline/.test(
+      failed.ui.el('entityAuditSampleStatus').textContent,
+    ),
   );
   const rejected = await eventPage(t, { postFail: true });
   rejected.ui.el('btnSampleAudit').click();
-  await settle(() => rejected.ui.el('auditSampleSelect').value === 'a1');
-  rejected.ui.el('auditSampleSubmit').click();
-  await settle(() => /Failed: Post refused/.test(rejected.ui.el('auditSampleStatus').textContent));
+  await settle(() => rejected.ui.el('entityAuditSampleSelect').value === 'a1');
+  rejected.ui.el('entityAuditSampleSubmit').click();
+  await settle(() =>
+    /Failed: Post refused/.test(rejected.ui.el('entityAuditSampleStatus').textContent),
+  );
   const noSamples = await eventPage(t, { samples: [] });
   assert.equal(noSamples.ui.el('auditSamplesCard').style.display, 'none');
 });
@@ -543,7 +549,10 @@ test('an event without a source or a framework in the address still links its re
   assert.equal(ui.el('bySource').getAttribute('href'), '/events.html?framework=A');
   // The framework comes from the mapped control when the address has none.
   ui.el('btnSampleAudit').click();
-  assert.equal(ui.el('auditSampleCreate').getAttribute('href'), '/audit-wizard.html?framework=B');
+  assert.equal(
+    ui.el('entityAuditSampleCreate').getAttribute('href'),
+    '/audit-wizard.html?framework=B',
+  );
   assert.equal(ui.el('openSource').getAttribute('href'), 'https://upstream.example/items/1');
   assert.equal(ui.el('openSource').style.display, '');
 

@@ -230,8 +230,11 @@ def test_the_task_sends_an_anomaly_with_its_link(sent, monkeypatch):
     assert payload["links"]["record"].endswith(f"/anomaly.html?id={sent.anomaly.id}")
     tasks.send_anomaly_webhooks_task(str(sent.anomaly.id), "opened")
     assert sent.delivered[-1]["type"] == "keen.anomaly.opened"
+    sent.anomaly.ended_at = datetime(2026, 10, 10, 12)
+    sent.db.commit()
     tasks.send_anomaly_webhooks_task(str(sent.anomaly.id), "ended")
     assert sent.delivered[-1]["type"] == "keen.anomaly.ended"
+    assert sent.delivered[-1]["anomaly"]["ended_at"]
     # A removed anomaly sends nothing.
     assert tasks.send_anomaly_webhooks_task(str(uuid.uuid4()), "opened") == {
         "enabled": False,
@@ -247,6 +250,23 @@ def test_the_task_sends_an_anomaly_with_its_link(sent, monkeypatch):
         "enabled": True,
         "error": "Webhook delivery failed; check connectivity and configuration",
     }
+
+
+def test_a_delivery_queued_before_the_anomaly_changed_sends_nothing(sent):
+    # Its end was announced, then a source rejoined before the worker ran:
+    # the anomaly is going again.
+    changed = {"enabled": False, "error": "anomaly changed since announced"}
+    assert tasks.send_anomaly_webhooks_task(str(sent.anomaly.id), "ended") == changed
+    # Settled by a person before the worker ran: no announcement is true now.
+    sent.anomaly.ended_at = datetime(2026, 10, 10, 12)
+    for status in ("dismissed", "promoted"):
+        sent.anomaly.status = status
+        sent.db.commit()
+        for event in ("opened", "correlated", "ended"):
+            assert tasks.send_anomaly_webhooks_task(str(sent.anomaly.id), event) == (
+                changed
+            )
+    assert sent.delivered == []
 
 
 def test_nothing_is_sent_without_destinations_or_while_switched_off(sent, monkeypatch):

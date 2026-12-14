@@ -424,6 +424,11 @@ def send_anomaly_webhooks_task(anomaly_id: str, event: str) -> dict:
         row = db.get(Anomaly, uuid.UUID(str(anomaly_id)))
         if row is None:
             return {"enabled": False, "error": "anomaly not found"}
+        # Settled since it was announced, or going again after an announced
+        # end: the message would no longer be true, as when detection records
+        # an announcement it tells nobody.
+        if row.status != "open" or (event == "ended" and row.ended_at is None):
+            return {"enabled": False, "error": "anomaly changed since announced"}
         payload = build_anomaly_payload(
             event_type=ANOMALY_EVENTS.get(event, ANOMALY_OPENED),
             anomaly=anomaly_summary(row, members_of(db, [row.id])[row.id]),

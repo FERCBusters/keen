@@ -23,6 +23,7 @@ import {
   esc,
   fmtTs,
   getUiConfig,
+  shorten,
   toast,
   initNavbar as _mospInitNavbar,
   initCollapsibleFilterSections as _mospInitCollapsibleFilterSections,
@@ -1441,7 +1442,7 @@ function _ensureEntityAuditSampleModal() {
             </div>
             <div class="form-check">
               <input id="entityAuditSampleUseCurrentUrl" class="form-check-input" type="checkbox" checked>
-              <label class="form-check-label" for="entityAuditSampleUseCurrentUrl">Store the current page URL as the evidence reference</label>
+              <label class="form-check-label" id="entityAuditSampleUseCurrentUrlLabel" for="entityAuditSampleUseCurrentUrl">Store the current page URL as the evidence reference</label>
             </div>
           </div>
           <div class="modal-footer">
@@ -1464,6 +1465,7 @@ function _entityAuditSampleEls() {
     select: document.getElementById('entityAuditSampleSelect'),
     notes: document.getElementById('entityAuditSampleNotes'),
     useUrl: document.getElementById('entityAuditSampleUseCurrentUrl'),
+    useUrlLabel: document.getElementById('entityAuditSampleUseCurrentUrlLabel'),
     create: document.getElementById('entityAuditSampleCreate'),
     submit: document.getElementById('entityAuditSampleSubmit'),
   };
@@ -1489,6 +1491,9 @@ function _sampleCreateAuditUrl(framework = '') {
   return url.pathname + url.search;
 }
 
+// The one dialog that samples a record into an audit. An event is sampled by
+// its id, as the audit keeps events apart from the other records it samples;
+// every other record by its type and id.
 export async function openAuditSampleModal({
   me = null,
   entityType = '',
@@ -1510,21 +1515,30 @@ export async function openAuditSampleModal({
     toast(statusEl, 'Save this item before sampling it into an audit.', 'warning');
     return;
   }
+  const isEvent = cleanEntityType === 'event';
+  const noun = isEvent ? 'event' : 'item';
 
   const els = _entityAuditSampleEls();
   if (els.title)
-    els.title.textContent = title ? `Sample “${title}” into audit` : 'Sample item into audit';
+    els.title.textContent = title
+      ? `Sample “${shorten(title, 120)}” into audit`
+      : `Sample ${noun} into audit`;
   if (els.status) els.status.style.display = 'none';
   if (els.notes) {
     els.notes.value = '';
     els.notes.disabled = false;
     els.notes.placeholder =
-      notesPlaceholder || 'Why this item was sampled, what was verified, screenshots taken, etc.';
+      notesPlaceholder ||
+      `Why this ${noun} was sampled, what was verified, screenshots taken, etc.`;
   }
   if (els.useUrl) {
     els.useUrl.checked = true;
     els.useUrl.disabled = false;
   }
+  if (els.useUrlLabel)
+    els.useUrlLabel.textContent = isEvent
+      ? 'Store the event URL as the evidence reference'
+      : 'Store the current page URL as the evidence reference';
   if (els.create) els.create.href = _sampleCreateAuditUrl(framework);
   if (els.submit) els.submit.disabled = false;
   if (els.select) {
@@ -1550,7 +1564,7 @@ export async function openAuditSampleModal({
       if (disabled)
         toast(
           els.status,
-          'No open or in-progress audits are available. Start an Audit first, then sample this item into it.',
+          `No open or in-progress audits are available. Start an Audit first, then sample this ${noun} into it.`,
           'warning',
         );
     } catch (e) {
@@ -1565,7 +1579,7 @@ export async function openAuditSampleModal({
   const submitHandler = async () => {
     const auditId = (els.select?.value || '').trim();
     if (!auditId) {
-      toast(els.status, 'Start an Audit first, then sample this item into it.', 'warning');
+      toast(els.status, `Start an Audit first, then sample this ${noun} into it.`, 'warning');
       return;
     }
     const btn = document.getElementById('entityAuditSampleSubmit');
@@ -1576,15 +1590,20 @@ export async function openAuditSampleModal({
     }
     try {
       const body = {
-        entity_type: cleanEntityType,
-        entity_id: cleanEntityId,
+        ...(isEvent
+          ? { event_id: cleanEntityId }
+          : { entity_type: cleanEntityType, entity_id: cleanEntityId }),
         evidence_url: els.useUrl?.checked ? evidenceUrl || _sampleCurrentRelativeUrl() : null,
-        title: title || 'Keen item',
+        title: title || (isEvent ? 'Keen event evidence' : 'Keen item'),
         notes: els.notes?.value || '',
       };
       await apiPost(`/api/v1/audits/${encodeURIComponent(auditId)}/evidence`, body);
       rememberSamplingAudit(auditId);
-      toast(statusEl, 'Item sampled into audit', 'success');
+      toast(
+        statusEl,
+        isEvent ? 'Evidence sampled into audit' : 'Item sampled into audit',
+        'success',
+      );
       if (window.bootstrap?.Modal && els.modal) {
         window.bootstrap.Modal.getOrCreateInstance(els.modal).hide();
       }

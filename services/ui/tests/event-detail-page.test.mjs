@@ -120,9 +120,9 @@ test('event sampling offers only audits the auditor may edit', async (t) => {
     ],
   });
   ui.el('btnSampleAudit').click();
-  await settle(() => ui.el('auditSampleSelect').textContent.includes('Own audit'));
-  assert.equal(ui.el('auditSampleSelect').querySelectorAll('option').length, 1);
-  assert.equal(ui.el('auditSampleSelect').value, 'own');
+  await settle(() => ui.el('entityAuditSampleSelect').textContent.includes('Own audit'));
+  assert.equal(ui.el('entityAuditSampleSelect').querySelectorAll('option').length, 1);
+  assert.equal(ui.el('entityAuditSampleSelect').value, 'own');
 });
 
 test('audit management alone does not expose event sampling', async (t) => {

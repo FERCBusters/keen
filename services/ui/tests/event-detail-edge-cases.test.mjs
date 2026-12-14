@@ -170,8 +170,8 @@ test('an event without a summary, or with an unnamed connection, is described pl
   assert.equal(connection.title, 'Connection: conn-<9>');
   // Sampling titles the evidence generically.
   ui.el('btnSampleAudit').click();
-  await settle(() => ui.el('auditSampleSelect').value === 'a1');
-  ui.el('auditSampleSubmit').click();
+  await settle(() => ui.el('entityAuditSampleSelect').value === 'a1');
+  ui.el('entityAuditSampleSubmit').click();
   await settle(() => state.posted.length === 1);
   assert.equal(state.posted[0].body.title, 'Keen event evidence');
 });
@@ -179,9 +179,9 @@ test('an event without a summary, or with an unnamed connection, is described pl
 test('sampling without the page address sends no evidence link', async (t) => {
   const { ui, state } = await eventPage(t);
   ui.el('btnSampleAudit').click();
-  await settle(() => ui.el('auditSampleSelect').value === 'a1');
-  ui.el('auditSampleUseCurrentUrl').checked = false;
-  ui.el('auditSampleSubmit').click();
+  await settle(() => ui.el('entityAuditSampleSelect').value === 'a1');
+  ui.el('entityAuditSampleUseCurrentUrl').checked = false;
+  ui.el('entityAuditSampleSubmit').click();
   await settle(() => state.posted.length === 1);
   assert.deepEqual(state.posted[0], {
     path: '/api/v1/audits/a1/evidence',
@@ -206,10 +206,13 @@ test('an address with an empty framework uses the current framework for links an
   });
   assert.equal(ui.el('auditSamples').textContent, '-');
   ui.el('btnSampleAudit').click();
-  await settle(() => ui.el('auditSampleSelect').value === 'a1');
-  assert.equal(ui.el('auditSampleCreate').getAttribute('href'), '/audit-wizard.html?framework=A');
+  await settle(() => ui.el('entityAuditSampleSelect').value === 'a1');
+  assert.equal(
+    ui.el('entityAuditSampleCreate').getAttribute('href'),
+    '/audit-wizard.html?framework=A',
+  );
   assert.ok(state.gets.includes('/api/v1/audits?framework=A&limit=500'));
-  ui.el('auditSampleSubmit').click();
+  ui.el('entityAuditSampleSubmit').click();
   await settle(() => state.posted.length === 1);
   assert.equal(state.posted[0].body.evidence_url, '/event.html?id=e1&framework=A');
   // The stories listing the event open in that framework.
