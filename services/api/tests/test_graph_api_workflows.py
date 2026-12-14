@@ -388,6 +388,22 @@ def test_source_control_graph_includes_crosswalk_evidence(graph):
     assert disabled["links"] == [] and disabled["nodes"] == []
 
 
+def test_evidence_reaching_a_control_twice_counts_once(graph):
+    # Mapped to B.1 itself and to A.1, whose evidence B.1 inherits.
+    _event(graph.db, "jenkins", graph.logging, graph.inherited)
+    graph.db.commit()
+    client = graph.keen.client(graph.keen.user("events.read"))
+    payload = client.get("/v1/graph/control_source", params={"framework": "B"}).json()
+    inherited = f"control:{graph.inherited.id}"
+    assert _links(payload) == {
+        ("source:jenkins", inherited): 4,
+        ("source:diary", inherited): 1,
+    }
+    nodes = _nodes(payload)
+    assert nodes[inherited]["mapped_events"] == 5
+    assert nodes["source:jenkins"]["mapped_events"] == 4
+
+
 def test_source_colours_follow_the_viewers_preferences(graph):
     user = graph.keen.user("events.read")
     user.pref_source_colors = {"jenkins": "#123456", "github": "not-a-colour"}
