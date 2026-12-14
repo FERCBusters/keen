@@ -2180,6 +2180,33 @@ button.keen-filter-pill-chip:focus-visible {
   display: none !important;
 }
 
+/* A page whose navigation is not the one this tab kept (the design system
+   marks it pending before the first paint) does not yet know which features
+   are on: their elements keep their place but are not shown until it does, so
+   none appears and then vanishes. */
+html[data-mosp-shell='pending'] [data-feature] {
+  visibility: hidden;
+}
+
+/* Moving between Keen's pages crossfades briefly, and the navigation, drawn
+   the same on both, stays where it is. A page whose navigation is not ready
+   skips it (the design system's boot script), and so does everyone who asks
+   for less motion. */
+@view-transition {
+  navigation: auto;
+}
+#navbar > nav.navbar {
+  view-transition-name: keen-navbar;
+}
+::view-transition-group(root) {
+  animation-duration: 0.15s;
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
 /* Event rows open a details panel. */
 .event-row {
   cursor: pointer;

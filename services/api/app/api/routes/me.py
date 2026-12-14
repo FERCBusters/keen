@@ -13,7 +13,7 @@ from app.schemas import (
     SavedSearchCreatePayload,
     SavedSearchOut,
 )
-from app.services import control_owners
+from app.services import control_owners, shell
 from app.services import me as service
 
 router = Router()
@@ -33,6 +33,12 @@ router = Router()
 @router.get("/v1/me")
 def me(request: Request, db: Session = Depends(get_db)) -> dict:
     return service.me(context=change_context(request), db=db)
+
+
+@router.get("/v1/me/shell")
+def page_shell(request: Request, db: Session = Depends(get_db)) -> dict:
+    """What every signed-in page needs before its own content, in one request."""
+    return shell.shell(context=change_context(request), db=db)
 
 
 @router.get("/v1/me/preferences", response_model=PreferencesOut)

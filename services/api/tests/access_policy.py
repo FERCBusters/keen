@@ -395,6 +395,8 @@ POLICY = {
     # --- Session checks used by nginx before serving pages -------------------------
     "GET /v1/auth/check": SIGNED_IN,
     "GET /v1/auth/check-admin": ADMIN,
+    "GET /v1/auth/page": SIGNED_IN,
+    "GET /v1/auth/page-admin": ADMIN,
     # --- Administration ------------------------------------------------------------
     "GET /v1/admin/adapter-settings/{adapter}": ADMIN,
     "PUT /v1/admin/adapter-settings/{adapter}": ADMIN,
@@ -857,6 +859,7 @@ POLICY = {
     "GET /v1/me/saved-searches": SIGNED_IN,
     "POST /v1/me/saved-searches": SIGNED_IN,
     "DELETE /v1/me/saved-searches/{saved_search_id}": SIGNED_IN,
+    "GET /v1/me/shell": SIGNED_IN,
     "GET /v1/me/sso-emails": SIGNED_IN,
     "POST /v1/me/sso-emails/confirm": SIGNED_IN,
     "POST /v1/me/sso-emails/remove": SIGNED_IN,

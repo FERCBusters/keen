@@ -27,7 +27,11 @@ from sqlalchemy.orm import Session
 
 from app.agents.credentials import LOCK_WAIT_SECONDS, bounded_lock_wait
 from app.core.config import settings
-from app.core.managed_configuration import load_document
+from app.core.managed_configuration import (
+    load_document,
+    read_stored_configurations,
+    stored_configuration,
+)
 from app.core.source_meta import get_source_meta
 from app.db.models import (
     CloudPostureScope,
@@ -301,7 +305,7 @@ def _connector_document(name: str, db: Session) -> dict:
 
 
 def _version(db: Session, name: str) -> int:
-    row = db.get(ManagedConfiguration, name)
+    row = stored_configuration(db, name)
     return row.version if row else 0
 
 
@@ -488,6 +492,7 @@ def _validate_connector(name: str, document: dict):
 
 
 def list_configurations(*, db: Session):
+    read_stored_configurations(db, connectors())
     return {
         "items": [
             {
@@ -706,6 +711,7 @@ def get_evidence_definitions(*, db: Session):
     items = []
     warnings = []
     sections = {name: spec.definition_sections for name, spec in connectors().items()}
+    read_stored_configurations(db, [*sections, "rules"])
     for adapter, groups in sections.items():
         doc = _connector_document(adapter, db)
         try:
@@ -792,6 +798,7 @@ def _reads_type(rule: dict, name: str) -> bool:
 
 def source_catalogue(*, db: Session):
     """Show supported adapters, collection setup and observed evidence."""
+    read_stored_configurations(db, [*connectors(), "imap", "rules"])
     definition_data = get_evidence_definitions(db=db)
     collectors = definition_data["collectors"]
     rules = definition_data["rules"]

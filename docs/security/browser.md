@@ -16,6 +16,8 @@ The navigation bar's search dialog runs in the browser and sends no request of i
 
 The supplied nginx policy restricts scripts to the installation's own origin and blocks inline scripts, string evaluation and embedded objects. Inline styles remain allowed for the UI.
 
+Each signed-in page carries the version of the account's navigation: a digest of the account (`/me`, which includes its permissions and the switched-on features) and the framework list, from the API's page check (`/v1/auth/page`), which nginx writes into the page only in the digest's own form. The digest reaches only the signed-in person, who can read what it is a digest of. A browser tab keeps the navigation it last drew, with that version, in sessionStorage, and a page draws it at once only when the versions match; otherwise it waits for the account's shell (`/v1/me/shell`) and keeps feature-dependent elements hidden until it knows them. A permission or feature change therefore reaches the next page served, and the API checks every request whatever the navigation shows. Counts and saved searches are never kept. Signing out, and any page for the signed out, forgets the kept navigation.
+
 ## Request paths through the proxy
 
 The supplied nginx redirects a request whose path begins with `//` to `/` before choosing a location, since nginx merges such a path into one it serves while the browser keeps `//host` as the page's path. A request whose path begins with `//api/` gets 404, so an API client whose base URL ends in `/` sees an error and keeps its request method. A front proxy that rewrites the path hands nginx the merged path instead, so every Keen page outside Help replaces itself with `/` when its path begins with `//`, and the front proxy forwards the request URI unchanged.

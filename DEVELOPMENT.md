@@ -121,7 +121,7 @@ PostgreSQL holds the records. Valkey holds sessions, rate-limit counters, caches
 
 Every feature follows the same seven steps from the browser to the database. Learn this path once and most of the backend reads the same way.
 
-1. **nginx receives the request.** For an HTML page it first makes an `auth_request` subrequest to `/v1/auth/check` (or `/v1/auth/check-admin` for admin pages), so a signed-out visitor never receives page markup.
+1. **nginx receives the request.** For an HTML page it first makes an `auth_request` subrequest to `/v1/auth/page` (or `/v1/auth/page-admin` for admin pages), so a signed-out visitor never receives page markup. The answer also names the version of the account's navigation, which nginx writes into the page's head (`<meta name="mosp-shell">`): a page whose version this browser tab already drew shows its navigation in its first paint (`app/services/shell.py`).
 2. **nginx forwards `/api/...`.** It strips the `/api` prefix and passes the rest exactly as sent. The browser calls `/api/v1/risks`; FastAPI sees `/v1/risks`.
 3. **Middleware runs in `app/main.py`.** From the outside in: security response headers, body size limits, demo expiry, the audit trail, authentication (session cookie, trusted proxy header or MCP token), then CSRF and Origin checks.
 4. **Policy checks run before the handler.** `security/route_policy.py` decides whether the route is public. `security/feature_policy.py` names the features each route needs, and mosp's feature check (`mosp.api.features`) refuses a route whose feature an administrator has switched off.

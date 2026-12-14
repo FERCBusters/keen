@@ -31,16 +31,17 @@ from app.services.frameworks import framework_parameter
 from app.services.schedules import today_for_schedule
 
 from .access import can_manage_isms, can_read_isms
-from .asset_alerts import assigned_units, needing_attention
+from .asset_alerts import needing_attention
 from .assets import locations_out
 from .common import _clean_isms_section
 from .constants import APP_SOURCE_TYPES, DOCUMENT_TYPES, OBJECTIVE_STATUSES
 from .licenses import licenses_out
 from .metric_values import _effectiveness_metric_sources_out
 from .serializers import (
+    OBJECTIVE_LIST_LOADS,
+    ORG_NODE_LIST_LOADS,
     _access_control_matrix_out,
     _asset_categories_out,
-    _asset_out,
     _clause_out,
     _document_out,
     _effectiveness_measure_out,
@@ -49,6 +50,8 @@ from .serializers import (
     _objective_out,
     _org_node_out,
     _user_summary,
+    asset_list_out,
+    with_links,
 )
 
 
@@ -119,9 +122,9 @@ def isms_meta(*, framework: str, section: str | None, user: User, db: Session):
     if wants("access"):
         assets = db.query(RiskAsset).order_by(func.lower(RiskAsset.name).asc()).all()
         reader = Reader(db, user)
-        payload["assets"] = [
-            _asset_out(db, a, fw, reader=reader, include_links=False) for a in assets
-        ]
+        payload["assets"] = asset_list_out(
+            db, assets, fw, reader=reader, include_links=False
+        )
 
     if wants("assets"):
         licenses = (
@@ -229,11 +232,15 @@ def isms_summary(*, framework: str, section: str | None, user: User, db: Session
     if wants("objectives"):
         objectives = (
             db.query(IsmsObjective)
+            .options(*OBJECTIVE_LIST_LOADS)
             .order_by(IsmsObjective.updated_at.desc())
             .limit(500)
             .all()
         )
-        payload["objectives"] = [_objective_out(db, row, fw) for row in objectives]
+        payload["objectives"] = [
+            _objective_out(db, row, fw)
+            for row in with_links(db, "objective", objectives, fw)
+        ]
 
     if wants("documents"):
         documents = (
@@ -242,17 +249,22 @@ def isms_summary(*, framework: str, section: str | None, user: User, db: Session
             .limit(500)
             .all()
         )
-        payload["documents"] = [_document_out(db, row, fw) for row in documents]
+        payload["documents"] = [
+            _document_out(db, row, fw)
+            for row in with_links(db, "document", documents, fw)
+        ]
 
     if wants("org"):
         org_nodes = (
             db.query(IsmsOrgNode)
+            .options(*ORG_NODE_LIST_LOADS)
             .order_by(IsmsOrgNode.sort_order.asc(), IsmsOrgNode.name.asc())
             .limit(1000)
             .all()
         )
         payload["org_nodes"] = [
-            _entity_out(db, "org_node", row, fw, reader=reader) for row in org_nodes
+            _entity_out(db, "org_node", row, fw, reader=reader)
+            for row in with_links(db, "org_node", org_nodes, fw)
         ]
 
     if wants("assets"):
@@ -262,11 +274,7 @@ def isms_summary(*, framework: str, section: str | None, user: User, db: Session
             .limit(1000)
             .all()
         )
-        assigned = assigned_units(db, [row.id for row in assets])
-        payload["assets"] = [
-            _asset_out(db, row, fw, reader=reader, assigned=assigned.get(row.id, 0))
-            for row in assets
-        ]
+        payload["assets"] = asset_list_out(db, assets, fw, reader=reader)
 
     if wants("access"):
         access_control_matrix = (
@@ -299,7 +307,8 @@ def isms_summary(*, framework: str, section: str | None, user: User, db: Session
             .all()
         )
         payload["meetings"] = [
-            _meeting_out(db, row, fw, reader=reader) for row in meetings
+            _meeting_out(db, row, fw, reader=reader)
+            for row in with_links(db, "meeting", meetings, fw)
         ]
 
     hidden = {

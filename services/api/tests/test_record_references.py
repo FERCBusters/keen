@@ -77,7 +77,9 @@ REVIEWED_EMBEDS = {
     "services/isms/overview.py:isms_summary -> _objective_out": "section rows",
     "services/isms/overview.py:isms_summary -> _document_out": "section rows",
     "services/isms/overview.py:isms_summary -> _entity_out": "section rows",
-    "services/isms/overview.py:isms_summary -> _asset_out": "section rows",
+    "services/isms/serializers.py:asset_list_out -> _asset_out": (
+        "the assets listed are the answer's own rows"
+    ),
     "services/isms/overview.py:isms_summary -> _access_control_matrix_out": (
         "section rows"
     ),

@@ -16,7 +16,7 @@ from mosp.services.errors import DomainError
 from mosp.services.text import clean_text, split_filter_values, uuid_filter_values
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.record_reference import reference
@@ -66,6 +66,7 @@ from app.services.isms.mutations import (
     asset_category_by_id,
     asset_or_404,
 )
+from app.services.list_loading import load_references
 from app.services.record_imports import IMPORT_ROWS, import_rows, row_payload
 from app.services.risk_mitigator import (
     RISK_TYPES,
@@ -666,12 +667,115 @@ RISK_PLAN = plan(
 )
 
 
+def _link_counts(db: Session, risk_ids, fw: str) -> tuple[dict, dict]:
+    """Each risk's control and clause links in ``fw``, for many risks at once."""
+    ids = list(risk_ids)
+    if not ids:
+        return {}, {}
+    counts: list[dict[Any, int]] = []
+    for link, target in (
+        (RiskControlLink, RiskControlLink.control_item_id),
+        (RiskClauseLink, RiskClauseLink.clause_id),
+    ):
+        counts.append(
+            {
+                risk_id: count
+                for risk_id, count in db.query(link.risk_id, func.count(target))
+                .filter(link.risk_id.in_(ids), link.framework_slug == fw)
+                .group_by(link.risk_id)
+            }
+        )
+    return counts[0], counts[1]
+
+
+# The records a risk names by a single reference, and those its asset names.
+_RISK_REFERENCES = (
+    (User, "risk_owner_user_id"),
+    (IsmsOrgNode, "risk_owner_role_id"),
+    (User, "created_by_user_id"),
+)
+_RISK_ASSET_REFERENCES = (
+    (RiskCategory, "category_id"),
+    (RiskAssetSubcategory, "subcategory_id"),
+)
+
+
+def load_risk_references(db: Session, rows) -> list:
+    """Read what a list of risks names, for all of them at once; keep the
+    result while the risks are written out."""
+    rows = list(rows)
+    assets = [
+        found
+        for kind in load_references(db, rows, ((RiskAsset, "asset_id"),))
+        for found in kind
+    ]
+    return [
+        assets,
+        *load_references(db, rows, _RISK_REFERENCES),
+        *load_references(db, assets, _RISK_ASSET_REFERENCES),
+    ]
+
+
+def risk_links(
+    db: Session, risk_ids, framework: str
+) -> dict[uuid.UUID, tuple[list[ControlItem], list[FrameworkClause]]]:
+    """Each risk's controls and clauses in ``framework``, for many risks at once,
+    in the order ``_risk_controls`` and ``_risk_clauses`` give them."""
+    ids = list(risk_ids)
+    found: dict[uuid.UUID, tuple[list, list]] = {rid: ([], []) for rid in ids}
+    if not ids:
+        return found
+    for risk_id, control in (
+        db.query(RiskControlLink.risk_id, ControlItem)
+        .join(ControlItem, ControlItem.id == RiskControlLink.control_item_id)
+        .filter(
+            RiskControlLink.risk_id.in_(ids),
+            RiskControlLink.framework_slug == framework,
+            ControlItem.framework_slug == framework,
+        )
+    ):
+        found[risk_id][0].append(control)
+    for risk_id, clause in (
+        db.query(RiskClauseLink.risk_id, FrameworkClause)
+        .join(FrameworkClause, FrameworkClause.id == RiskClauseLink.clause_id)
+        .filter(
+            RiskClauseLink.risk_id.in_(ids),
+            RiskClauseLink.framework_slug == framework,
+        )
+    ):
+        found[risk_id][1].append(clause)
+    for controls, clauses in found.values():
+        controls.sort(key=lambda c: (c.type, _ref_sort_key(c.ref)))
+        clauses.sort(key=lambda c: (int(c.sort_order or 0), _ref_sort_key(c.ref)))
+    return found
+
+
+def _risk_list(db: Session, rows, *, reader: Reader, framework: str) -> list[dict]:
+    """Risks as a list shows them, what each names read for the whole list."""
+    rows = list(rows)
+    named = load_risk_references(db, rows)
+    controls, clauses = _link_counts(db, (r.id for r in rows), framework)
+    items = [
+        _risk_out(
+            db,
+            r,
+            reader=reader,
+            framework=framework,
+            link_counts=(controls.get(r.id, 0), clauses.get(r.id, 0)),
+        )
+        for r in rows
+    ]
+    del named
+    return items
+
+
 def _risk_out(
     db: Session,
     risk: Risk,
     *,
     framework: str | None = None,
     include_controls: bool = False,
+    link_counts: tuple[int, int] | None = None,
     reader: Reader,
 ) -> dict[str, Any]:
     fw = (
@@ -680,31 +784,14 @@ def _risk_out(
         else settings.default_framework_slug
     )
     controls = _risk_controls(db, risk.id, fw) if include_controls else []
-    if include_controls:
-        control_count = len(controls)
-    else:
-        control_count = int(
-            db.query(func.count(RiskControlLink.control_item_id))
-            .filter(
-                RiskControlLink.risk_id == risk.id,
-                RiskControlLink.framework_slug == fw,
-            )
-            .scalar()
-            or 0
-        )
     clauses = _risk_clauses(db, risk.id, fw) if include_controls else []
     if include_controls:
-        clause_count = len(clauses)
+        control_count, clause_count = len(controls), len(clauses)
+    elif link_counts is not None:
+        control_count, clause_count = link_counts
     else:
-        clause_count = int(
-            db.query(func.count(RiskClauseLink.clause_id))
-            .filter(
-                RiskClauseLink.risk_id == risk.id,
-                RiskClauseLink.framework_slug == fw,
-            )
-            .scalar()
-            or 0
-        )
+        found = _link_counts(db, [risk.id], fw)
+        control_count, clause_count = (part.get(risk.id, 0) for part in found)
     asset = risk.asset
     category = asset.category if asset else None
     subcategory = asset.subcategory if asset else None
@@ -861,7 +948,12 @@ def _apply_payload(
 
 
 def list_risk_categories(*, user, db: Session):
-    rows = db.query(RiskCategory).order_by(func.lower(RiskCategory.name).asc()).all()
+    rows = (
+        db.query(RiskCategory)
+        .options(selectinload(RiskCategory.asset_subcategories))
+        .order_by(func.lower(RiskCategory.name).asc())
+        .all()
+    )
     return {
         "items": [
             {
@@ -971,7 +1063,8 @@ def list_my_owned_risks(
 
     total = int(qry.count() or 0)
     rows = (
-        qry.order_by(
+        qry.options(affected_loads(Risk.affected_links))
+        .order_by(
             Risk.risk_score.desc(),
             Risk.updated_at.desc(),
             RiskAsset.name.asc(),
@@ -988,16 +1081,7 @@ def list_my_owned_risks(
         "total": total,
         "limit": limit,
         "offset": offset,
-        "items": [
-            _risk_out(
-                db,
-                r,
-                reader=reader,
-                framework=fw,
-                include_controls=False,
-            )
-            for r in rows
-        ],
+        "items": _risk_list(db, rows, reader=reader, framework=fw),
     }
 
 
@@ -1090,16 +1174,7 @@ def list_risks(
         "total": total,
         "limit": limit,
         "offset": offset,
-        "items": [
-            _risk_out(
-                db,
-                r,
-                reader=reader,
-                framework=fw,
-                include_controls=False,
-            )
-            for r in rows
-        ],
+        "items": _risk_list(db, rows, reader=reader, framework=fw),
     }
 
 
@@ -1550,6 +1625,7 @@ def control_risks(
             RiskControlLink.control_item_id == control.id,
             RiskControlLink.framework_slug == fw,
         )
+        .options(affected_loads(Risk.affected_links))
         .order_by(
             Risk.risk_score.desc(), RiskAsset.name.asc(), Risk.threat_summary.asc()
         )
@@ -1559,16 +1635,7 @@ def control_risks(
     return {
         "control": control_summary(control),
         "framework": fw,
-        "items": [
-            _risk_out(
-                db,
-                r,
-                reader=reader,
-                framework=fw,
-                include_controls=False,
-            )
-            for r in rows
-        ],
+        "items": _risk_list(db, rows, reader=reader, framework=fw),
     }
 
 
@@ -1589,6 +1656,7 @@ def clause_risks(*, clause_id: str, user, db: Session):
             RiskClauseLink.clause_id == clause.id,
             RiskClauseLink.framework_slug == fw,
         )
+        .options(affected_loads(Risk.affected_links))
         .order_by(
             Risk.risk_score.desc(), RiskAsset.name.asc(), Risk.threat_summary.asc()
         )
@@ -1598,14 +1666,5 @@ def clause_risks(*, clause_id: str, user, db: Session):
     return {
         "clause": clause_summary(clause),
         "framework": fw,
-        "items": [
-            _risk_out(
-                db,
-                r,
-                reader=reader,
-                framework=fw,
-                include_controls=False,
-            )
-            for r in rows
-        ],
+        "items": _risk_list(db, rows, reader=reader, framework=fw),
     }

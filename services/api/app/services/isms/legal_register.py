@@ -63,7 +63,7 @@ from .related_records import (
 )
 from .related_records import resolve_target as _target
 from .schemas import IsmsLinksPayload
-from .serializers import _attach_links, _user_summary
+from .serializers import _attach_links, _user_summary, prefetch_links
 
 ENTITY = "legal_item"
 # An assessment's outcome; an item shows the outcome of its newest assessment
@@ -603,6 +603,7 @@ def mapped_items(db: Session, framework: str) -> list[dict[str, Any]]:
         .limit(MAX_MAPPED)
         .all()
     )
+    prefetch_links(db, ENTITY, [row.id for row in rows], framework)
     return [
         _attach_links(
             db,

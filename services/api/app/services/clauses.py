@@ -6,7 +6,7 @@ from mosp.core.identifiers import try_uuid
 from mosp.core.identifiers import try_uuid as _try_uuid
 from mosp.services.errors import DomainError
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.references import control_justification as _control_justification
@@ -109,6 +109,8 @@ def list_clauses(
         )
         .outerjoin(ControlClauseLink, ControlClauseLink.clause_id == FrameworkClause.id)
         .filter(FrameworkClause.framework_slug == framework)
+        # Each clause counts its children; read them for every clause at once.
+        .options(selectinload(FrameworkClause.children))
         .group_by(FrameworkClause.id)
         .order_by(FrameworkClause.sort_order.asc(), FrameworkClause.ref.asc())
         .all()
