@@ -3848,6 +3848,9 @@ class StoryClauseLink(Base):
 # --- Incidents ---------------------------------------------------------------------
 
 INCIDENT_STATUSES = ("new", "in_progress", "pending_review", "waiting", "resolved")
+# An incident's phase is a whole number from 0, as its team numbers them.
+INCIDENT_MIN_PHASE = 0
+INCIDENT_MAX_PHASE = 99
 INCIDENT_ROLES = ("coordinator", "sme", "other")
 INCIDENT_LINK_TYPES = ("document", "asset", "risk")
 
@@ -3863,6 +3866,7 @@ class Incident(Base):
     status: Mapped[str] = mapped_column(
         String(24), nullable=False, default="new", index=True
     )
+    phase: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     # The version of the notes, raised by each save that changes them; each
     # version is kept in incident_revisions. ``version`` is the incident's.
@@ -3880,6 +3884,10 @@ class Incident(Base):
     __table_args__ = (
         CheckConstraint(
             f"status in ({_sql_values(INCIDENT_STATUSES)})", name="ck_incidents_status"
+        ),
+        CheckConstraint(
+            f"phase BETWEEN {INCIDENT_MIN_PHASE} AND {INCIDENT_MAX_PHASE}",
+            name="ck_incidents_phase",
         ),
     )
 

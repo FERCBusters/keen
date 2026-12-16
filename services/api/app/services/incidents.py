@@ -1,6 +1,7 @@
 """Incidents: the working record of an incident, from detection to resolution.
 
-An incident has a title, a status, rich-text notes kept as it unfolds, with
+An incident has a title, a status, the phase it is in, rich-text notes kept
+as it unfolds, with
 every version of them (``app.services.text_revisions``), the Keen accounts
 working on it (one incident coordinator, subject-matter experts
 and others), the events and stories it gathers, the documents, assets and
@@ -57,6 +58,8 @@ from sqlalchemy.orm import QueryableAttribute, Session, contains_eager
 from app.core.record_reference import reference
 from app.db.models import (
     INCIDENT_LINK_TYPES,
+    INCIDENT_MAX_PHASE,
+    INCIDENT_MIN_PHASE,
     INCIDENT_ROLES,
     INCIDENT_STATUSES,
     ControlItem,
@@ -115,6 +118,8 @@ ROLE_LABELS = {
     "other": "Other",
 }
 LINK_TYPES = INCIDENT_LINK_TYPES
+MIN_PHASE = INCIDENT_MIN_PHASE
+MAX_PHASE = INCIDENT_MAX_PHASE
 # Records an incident gathers, as opposed to the records it relates to.
 RECORD_KINDS = ("event", "story")
 # The kinds of record whose own page lists the incidents that include it.
@@ -186,6 +191,7 @@ class IncidentPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str | None = Field(None, min_length=1, max_length=256)
     status: Status | None = None
+    phase: int | None = Field(None, ge=MIN_PHASE, le=MAX_PHASE)
     notes: str | None = Field(None, max_length=NOTES_MAX)
     coordinator_user_id: uuid.UUID | None = None
     sme_user_ids: list[uuid.UUID] | None = Field(None, max_length=MAX_PEOPLE)
@@ -557,6 +563,7 @@ def summary(row: Incident, people: dict[str, list[User]]) -> dict[str, Any]:
         "title": row.title,
         "status": row.status,
         "status_label": STATUS_LABELS[row.status],
+        "phase": row.phase,
         "version": row.version,
         "coordinator": _user_ref(coordinator[0]) if coordinator else None,
         "smes": [_user_ref(user) for user in people["sme"]],
@@ -620,6 +627,7 @@ def _history(db: Session, row: Incident, framework: str) -> dict[str, Any]:
     return {
         "title": row.title,
         "status": row.status,
+        "phase": row.phase,
         "version": row.version,
         "notes_characters": len(row.notes),
         "notes_version": row.notes_version,
@@ -645,7 +653,8 @@ def _history(db: Session, row: Incident, framework: str) -> dict[str, Any]:
 
 
 def meta(*, user: User, db: Session):
-    """What the incident form offers: statuses, roles and active accounts."""
+    """What the incident form offers: statuses, the lowest and highest phase,
+    roles and active accounts."""
     require_manage(db, user)
     users = (
         db.query(User)
@@ -655,6 +664,8 @@ def meta(*, user: User, db: Session):
     )
     return {
         "statuses": [{"code": s, "label": STATUS_LABELS[s]} for s in STATUSES],
+        "min_phase": MIN_PHASE,
+        "max_phase": MAX_PHASE,
         "roles": [{"code": r, "label": ROLE_LABELS[r]} for r in ROLES],
         "link_types": list(LINK_TYPES),
         "users": [_user_ref(u) for u in users],
@@ -853,6 +864,8 @@ def _apply(
         )
     if payload.status is not None:
         row.status = payload.status
+    if payload.phase is not None:
+        row.phase = payload.phase
     notes = _clean_notes(payload.notes or "") if "notes" in fields else None
     db.add(row)
     db.flush()
@@ -914,6 +927,7 @@ def build_incident(
     row = Incident(
         title="",
         status=payload.status or "new",
+        phase=0,
         notes="",
         notes_version=0,
         version=1,

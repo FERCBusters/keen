@@ -39,7 +39,13 @@ from app.api.mcp import tools
 from app.api.mcp.shaping import compact, fit
 from app.security.request_policy import MCP_WRITE_BODY
 from app.services.assurance import PersonInput, VendorInput
-from app.services.incidents import MAX_EVENTS, DraftRecord, IncidentPayload
+from app.services.incidents import (
+    MAX_EVENTS,
+    MAX_PHASE,
+    MIN_PHASE,
+    DraftRecord,
+    IncidentPayload,
+)
 from app.services.isms.legal_register import LegalItemPayload
 from app.services.isms.schemas import (
     AccessControlMatrixPayload,
@@ -281,7 +287,9 @@ KINDS: dict[str, Kind] = {
         IncidentPayload,
         "An incident: Keen's working record of one, from detection to "
         "resolution. title: what is happening; status: new, in_progress, "
-        "pending_review, waiting or resolved; notes: what happened and what "
+        "pending_review, waiting or resolved; phase: the phase it is in, a "
+        f"whole number from {MIN_PHASE} to {MAX_PHASE} (0 unless given); notes: "
+        "what happened and what "
         "was done, as simple HTML, replacing the notes, so include what to "
         "keep, as get_incident shows it. coordinator_user_id, "
         "sme_user_ids (subject-matter experts) and other_user_ids: Keen "

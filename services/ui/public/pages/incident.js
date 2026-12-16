@@ -23,7 +23,7 @@ import {
   renderRichTextContent,
 } from '/app.js';
 import { chosenIds, controlsOnly, fillCatalogueSelect } from '/pages/catalogue-options.js';
-import { statusBadge } from '/pages/incident-related.js';
+import { phaseBadge, statusBadge } from '/pages/incident-related.js';
 import { addLinkRow, editLinks, formLinks, linkList } from '/pages/outside-links.js';
 import { chosenFiles, renderFiles } from '/pages/record-files.js';
 import { mountTextRevisions } from '/pages/text-revisions.js';
@@ -60,6 +60,7 @@ function renderDetails() {
   document.title = `Keen - ${incident.title}`;
   $('incidentTitle').textContent = incident.title;
   $('incidentStatus').replaceChildren(statusBadge(incident));
+  $('incidentPhase').replaceChildren(phaseBadge(incident));
   $('incidentMeta').textContent =
     `opened by ${incident.created_by || 'a removed account'} · updated ${fmtTs(incident.updated_at)}`;
   $('notesView').innerHTML = renderRichTextContent(
@@ -375,6 +376,10 @@ async function openForm() {
     meta.statuses.map((s) => ({ id: s.code, label: s.label })),
     { chosen: [incident.status] },
   );
+  // The arrows step through whole phases, within those the server takes.
+  $('phase').min = String(meta.min_phase);
+  $('phase').max = String(meta.max_phase);
+  $('phase').value = String(incident.phase);
   options($('coordinator'), users, {
     blank: 'No coordinator',
     chosen: incident.coordinator ? [incident.coordinator.id] : [],
@@ -406,6 +411,7 @@ $('incidentForm').addEventListener('submit', async (ev) => {
     {
       title: $('title').value.trim(),
       status: $('statusSelect').value,
+      phase: $('phase').valueAsNumber,
       coordinator_user_id: $('coordinator').value || null,
       sme_user_ids: chosenIds($('smes')),
       other_user_ids: chosenIds($('others')),

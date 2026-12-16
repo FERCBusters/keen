@@ -14,6 +14,7 @@ function incident(overrides = {}) {
     title: `Mailbox ${HOSTILE}`,
     status: 'in_progress',
     status_label: 'In progress',
+    phase: 2,
     version: 4,
     notes: '<p>Contained</p><script>alert(1)</script>',
     notes_version: 2,
@@ -45,6 +46,8 @@ function incident(overrides = {}) {
 }
 
 const META = {
+  min_phase: 0,
+  max_phase: 99,
   statuses: [
     { code: 'new', label: 'New' },
     { code: 'in_progress', label: 'In progress' },
@@ -172,6 +175,9 @@ test('the incident shows its notes, people and links as text', async (t) => {
   assert.equal(ui.document.title, `Keen - Mailbox ${HOSTILE}`);
   assert.equal(ui.document.querySelector('main img'), null);
   assert.equal(ui.el('incidentStatus').textContent, 'In progress');
+  // The phase the incident is in is a badge beside its status.
+  assert.equal(ui.el('incidentPhase').textContent, 'Phase 2');
+  assert.equal(ui.el('incidentPhase').firstChild.className, 'badge text-bg-info');
   assert.equal(ui.el('incidentMeta').textContent, 'opened by alice · updated 2026-06-01');
   assert.equal(ui.el('notesView').querySelector('script'), null);
   assert.match(ui.el('notesView').innerHTML, /<p>Contained<\/p>/);
@@ -409,6 +415,19 @@ test('the edit form is filled from the incident and saves what it shows', async 
   await settle(() => !ui.el('incidentForm').hidden);
   assert.equal(ui.el('title').value, `Mailbox ${HOSTILE}`);
   assert.equal(ui.el('statusSelect').value, 'in_progress');
+  // The phase is a whole number stepped with the input's arrows, within the
+  // phases the server takes, 0 among them.
+  const phase = ui.el('phase');
+  assert.deepEqual(
+    [phase.type, phase.value, phase.min, phase.max, phase.step, phase.required],
+    ['number', '2', '0', '99', '1', true],
+  );
+  phase.stepDown(2);
+  assert.equal(phase.value, '0');
+  phase.stepDown();
+  assert.equal(phase.value, '0');
+  phase.stepUp(3);
+  assert.equal(phase.value, '3');
   assert.deepEqual(
     [...ui.el('coordinator').options].map((o) => [o.value, o.textContent, o.selected]),
     [
@@ -453,6 +472,7 @@ test('the edit form is filled from the incident and saves what it shows', async 
   assert.deepEqual(state.patched[0].body, {
     title: 'Renamed',
     status: 'resolved',
+    phase: 3,
     coordinator_user_id: null,
     sme_user_ids: ['u2'],
     other_user_ids: ['u3'],

@@ -56,6 +56,11 @@ export function statusBadge(incident) {
   );
 }
 
+// The phase an incident is in, beside its status.
+export function phaseBadge(incident) {
+  return node('span', { class: 'badge text-bg-info' }, `Phase ${incident.phase}`);
+}
+
 // "Coordinator alice · updated …", for one line under an incident's title.
 export function incidentDetail(incident) {
   const coordinator = incident.coordinator
