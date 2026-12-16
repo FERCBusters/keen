@@ -257,6 +257,8 @@ OBJECT_RULES = {
         "incident.read or incident.manage, or being named on the incident."
     ),
     "GET /v1/incidents/{incident_id}/changelog": "As reading the incident.",
+    "GET /v1/incidents/{incident_id}/revisions": "As reading the incident.",
+    "GET /v1/incidents/{incident_id}/revisions/{version}": "As reading the incident.",
     "PATCH /v1/incidents/{incident_id}": (
         "Each event, story or record linked needs read access to it."
     ),
@@ -593,6 +595,9 @@ POLICY = {
     "PATCH /v1/incidents/{incident_id}": INCIDENT_MANAGE,
     "DELETE /v1/incidents/{incident_id}": INCIDENT_DELETE,
     "GET /v1/incidents/{incident_id}/changelog": SIGNED_IN,
+    "GET /v1/incidents/{incident_id}/revisions": SIGNED_IN,
+    "GET /v1/incidents/{incident_id}/revisions/{version}": SIGNED_IN,
+    "POST /v1/incidents/{incident_id}/revisions/{version}/restore": INCIDENT_MANAGE,
     "POST /v1/incidents/{incident_id}/records": INCIDENT_MANAGE,
     "POST /v1/incidents/{incident_id}/attachments": INCIDENT_MANAGE,
     "GET /v1/incidents/{incident_id}/attachments/{attachment_id}/download": SIGNED_IN,
@@ -703,6 +708,9 @@ POLICY = {
     "DELETE /v1/isms/meetings/{meeting_id}": ISMS_MANAGE,
     "GET /v1/isms/meetings/{meeting_id}": ISMS_READ,
     "PATCH /v1/isms/meetings/{meeting_id}": ISMS_MANAGE,
+    "GET /v1/isms/meetings/{meeting_id}/revisions": ISMS_READ,
+    "GET /v1/isms/meetings/{meeting_id}/revisions/{version}": ISMS_READ,
+    "POST /v1/isms/meetings/{meeting_id}/revisions/{version}/restore": ISMS_MANAGE,
     "GET /v1/isms/meta": ISMS_READ,
     "GET /v1/isms/legal-register": ISMS_READ,
     "POST /v1/isms/legal-register": ISMS_MANAGE,

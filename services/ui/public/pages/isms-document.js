@@ -3,8 +3,6 @@ import {
   safeExternalHref,
   initNavbar,
   apiGet,
-  apiPost,
-  confirmAction,
   esc,
   fmtTs,
   getCurrentFramework,
@@ -18,8 +16,6 @@ import {
   openAuditSampleModal,
   loadEntityChangelog,
   renderRichTextContent,
-  renderTextDiff,
-  richTextDiffText,
 } from '/app.js';
 
 import {
@@ -29,6 +25,7 @@ import {
 } from '/pages/isms-detail-common.js';
 import { mountCommentThreads } from '/pages/comment-threads.js';
 import { mountDocumentDiagrams } from '/pages/document-diagrams.js';
+import { mountTextRevisions } from '/pages/text-revisions.js';
 
 const me = await initNavbar();
 const framework = getCurrentFramework();
@@ -39,8 +36,6 @@ const $ = (id) => document.getElementById(id);
 const canManageIsms = !!(me?.is_admin || me?.can_manage_isms || me?.can_manage_risks);
 const canSampleAudits = canSampleIntoAudit(me, 'isms');
 let documentRow = null;
-// Each revision's text once read, by version.
-const revisionTexts = new Map();
 
 function documentHref(id = documentId) {
   return withFramework(`/isms-document.html?id=${encodeURIComponent(id)}`, framework);
@@ -152,10 +147,6 @@ async function loadChangelog() {
   );
 }
 
-function documentApi(path) {
-  return `/api/v1/isms/documents/${encodeURIComponent(documentId)}/${path}`;
-}
-
 function element(tag, className, text = '') {
   const el = document.createElement(tag);
   el.className = className;
@@ -163,137 +154,24 @@ function element(tag, className, text = '') {
   return el;
 }
 
-// A revision as its button and the comparison's choices name it.
-function revisionLabel(revision) {
-  const restored = revision.restored_from_version
-    ? ` · restored from version ${revision.restored_from_version}`
-    : '';
-  const current = revision.version === documentRow.content_version ? ' · current' : '';
-  return `Version ${revision.version} · ${fmtTs(revision.created_at)}${restored}${current}`;
-}
-
-// Saved versions of the text written in Keen, newest first.
-async function loadRevisions() {
-  const revisions = await apiGet(documentApi('revisions'));
-  const list = $('revisionList');
-  $('revisionCompare').hidden = revisions.length < 2;
-  if (!revisions.length) {
-    list.textContent = 'No text written in Keen has been saved yet.';
-    return;
-  }
-  list.className = 'd-flex flex-wrap gap-2';
-  list.replaceChildren(
-    ...revisions.map((revision) => {
-      const button = element('button', 'btn btn-outline-secondary btn-sm', revisionLabel(revision));
-      button.type = 'button';
-      button.dataset.revision = String(revision.version);
-      button.setAttribute('aria-pressed', 'false');
-      return button;
-    }),
-  );
-  // The comparison starts from the revision before the newest.
-  for (const [id, chosen] of [
-    ['revisionFrom', revisions[1]],
-    ['revisionTo', revisions[0]],
-  ]) {
-    const select = $(id);
-    select.replaceChildren(
-      ...revisions.map((revision) => new Option(revisionLabel(revision), revision.version)),
-    );
-    if (chosen) select.value = String(chosen.version);
-  }
-}
-
-async function revisionText(version) {
-  const key = Number(version);
-  if (!revisionTexts.has(key))
-    revisionTexts.set(key, await apiGet(documentApi(`revisions/${encodeURIComponent(key)}`)));
-  return revisionTexts.get(key);
-}
-
-async function showRevision(button) {
-  const revision = await revisionText(button.dataset.revision);
-  for (const other of $('revisionList').querySelectorAll('[data-revision]'))
-    other.setAttribute('aria-pressed', String(other === button));
-  const heading = element('div', 'fw-semibold', `Version ${revision.version}`);
-  const checksum = element('div', 'small-muted text-break', 'SHA-256 ');
-  checksum.append(element('code', '', revision.sha256));
-  const preview = element('div', 'alert alert-secondary mb-0');
-  preview.append(heading, checksum);
-  if (revision.version !== documentRow.content_version) {
-    const actions = element('div', 'd-flex flex-wrap gap-2 mt-2 no-print');
-    const compare = element(
-      'button',
-      'btn btn-sm btn-outline-secondary',
-      'Compare with the current text',
-    );
-    compare.type = 'button';
-    compare.dataset.compareWithCurrent = String(revision.version);
-    actions.append(compare);
-    if (canManageIsms) {
-      const restore = element(
-        'button',
-        'btn btn-sm btn-outline-danger',
-        `Restore version ${revision.version}`,
-      );
-      restore.type = 'button';
-      restore.dataset.restoreRevision = String(revision.version);
-      actions.append(restore);
-    }
-    preview.append(actions);
-  }
-  const content = element('div', 'mt-2');
-  content.innerHTML = renderRichTextContent(revision.content_html);
-  preview.append(content);
-  $('revisionPreview').replaceChildren(preview);
-}
-
-// The two chosen revisions' text, line by line, as git shows a change.
-async function compareRevisions() {
-  const from = Number($('revisionFrom').value);
-  const to = Number($('revisionTo').value);
-  const host = $('revisionDiff');
-  if (from === to) {
-    host.textContent = 'Choose two different versions to compare.';
-    return;
-  }
-  const [before, after] = await Promise.all([revisionText(from), revisionText(to)]);
-  renderTextDiff(
-    host,
-    richTextDiffText(before.content_html),
-    richTextDiffText(after.content_html),
-    { labels: { before: `version ${from}`, after: `version ${to}` } },
-  );
-}
-
-// An earlier revision's text saved as a new revision, after asking.
-async function restoreRevision(version) {
-  const current = documentRow.content_version;
-  const confirmed = await confirmAction({
-    title: `Restore version ${version}?`,
-    message: `Version ${version}’s text becomes the document’s text again, saved as version ${current + 1}. The text it replaces stays in the history as version ${current}.`,
-    confirmLabel: `Restore version ${version}`,
-  });
-  if (!confirmed) return;
-  const saved = await apiPost(documentApi(`revisions/${encodeURIComponent(version)}/restore`), {
-    expected_content_version: current,
-  });
-  renderDocument(saved);
-  $('revisionPreview').replaceChildren();
-  $('revisionDiff').replaceChildren();
-  toast(status, `Version ${version} restored as version ${saved.content_version}.`, 'success');
-  await Promise.all([loadHistory(), loadChangelog()]);
-}
-
-// Revisions report their own failure, so the rest of the page stays readable.
-async function loadHistory() {
-  try {
-    await loadRevisions();
-  } catch (err) {
-    $('revisionList').textContent = 'Revisions could not be loaded.';
-    toast(status, `Could not load revisions: ${errorText(err)}`, 'warning');
-  }
-}
+// The text written in Keen keeps every revision, shown by the shared panel.
+const revisions = mountTextRevisions({
+  host: $('documentRevisions'),
+  api: `/api/v1/isms/documents/${encodeURIComponent(documentId)}/revisions`,
+  query: `?framework=${encodeURIComponent(framework)}`,
+  status,
+  intro:
+    'Each save that changes the text written in Keen is a numbered revision. Choose one to read it with its SHA-256 checksum, or compare two revisions line by line. Restoring an earlier revision saves its text as a new revision, so nothing is lost.',
+  empty: 'No text written in Keen has been saved yet.',
+  text: 'the document’s text',
+  current: () => documentRow.content_version,
+  canRestore: () => canManageIsms,
+  savedVersion: (saved) => saved.content_version,
+  async onRestored(saved) {
+    renderDocument(saved);
+    await loadChangelog();
+  },
+});
 
 // The comment panel loads when its tab opens and reports its own failure in
 // place.
@@ -323,7 +201,7 @@ async function load() {
     renderDocument(row);
     await Promise.all([
       loadChangelog(),
-      loadHistory(),
+      revisions.refresh(),
       mountDocumentDiagrams({
         documentId,
         row,
@@ -351,49 +229,6 @@ $('sampleDocumentAudit')?.addEventListener('click', () => {
     framework,
     statusEl: status,
   });
-});
-
-$('revisionList').addEventListener('click', async (ev) => {
-  const button = ev.target.closest('[data-revision]');
-  if (!button) return;
-  try {
-    await showRevision(button);
-  } catch (err) {
-    toast(status, `Could not open the revision: ${errorText(err)}`, 'danger');
-  }
-});
-
-$('revisionCompare').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  try {
-    await compareRevisions();
-  } catch (err) {
-    toast(status, `Could not compare the revisions: ${errorText(err)}`, 'danger');
-  }
-});
-
-$('revisionSwap').addEventListener('click', () => {
-  const from = $('revisionFrom').value;
-  $('revisionFrom').value = $('revisionTo').value;
-  $('revisionTo').value = from;
-  $('revisionCompare').requestSubmit();
-});
-
-$('revisionPreview').addEventListener('click', async (ev) => {
-  const compare = ev.target.closest('[data-compare-with-current]');
-  const restore = ev.target.closest('[data-restore-revision]');
-  if (compare) {
-    $('revisionFrom').value = compare.dataset.compareWithCurrent;
-    $('revisionTo').value = String(documentRow.content_version);
-    $('revisionCompare').requestSubmit();
-  } else if (restore) {
-    const version = Number(restore.dataset.restoreRevision);
-    try {
-      await restoreRevision(version);
-    } catch (err) {
-      toast(status, `Could not restore version ${version}: ${errorText(err)}`, 'danger');
-    }
-  }
 });
 
 window.addEventListener('hashchange', () => activateTabFromHashOrQuery(params, TABS));

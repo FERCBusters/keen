@@ -215,6 +215,9 @@ KINDS: dict[str, Kind] = {
         "and apologies as Keen accounts (attendee_user_ids, apology_user_ids) or "
         "People (attendee_person_ids, apology_person_ids), the agenda, minutes "
         "and decisions (agenda_minutes_notes, simple HTML) and links. " + _LINKS,
+        # A save from Keen's own form names the version of the minutes it
+        # opened; no tool reads a meeting to learn it.
+        hidden=frozenset({"expected_minutes_version"}),
     ),
     "person": Kind(
         "isms.manage",

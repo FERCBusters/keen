@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.config import settings
 from app.db.session import get_db
 from app.services import incidents as service
+from app.services.text_revisions import RestorePayload
 from app.storage.filenames import attachment_media_type
 
 router = Router()
@@ -138,6 +139,46 @@ def incident_changelog(
 ):
     return service.changelog(
         incident_id=incident_id, limit=limit, offset=offset, user=user, db=db
+    )
+
+
+@router.get("/v1/incidents/{incident_id}/revisions")
+def incident_revisions(
+    incident_id: str,
+    user=Depends(require_authenticated),
+    db: Session = Depends(get_db),
+):
+    return service.revisions(incident_id=incident_id, user=user, db=db)
+
+
+@router.get("/v1/incidents/{incident_id}/revisions/{version}")
+def incident_revision(
+    incident_id: str,
+    version: int,
+    user=Depends(require_authenticated),
+    db: Session = Depends(get_db),
+):
+    return service.revision(incident_id=incident_id, version=version, user=user, db=db)
+
+
+@router.post("/v1/incidents/{incident_id}/revisions/{version}/restore")
+def restore_incident_revision(
+    incident_id: str,
+    version: int,
+    payload: RestorePayload,
+    request: Request,
+    framework: str = settings.default_framework_slug,
+    user=Depends(require_authenticated),
+    db: Session = Depends(get_db),
+):
+    return service.restore_revision(
+        incident_id=incident_id,
+        version=version,
+        payload=payload,
+        framework=framework,
+        user=user,
+        db=db,
+        context=change_context(request),
     )
 
 

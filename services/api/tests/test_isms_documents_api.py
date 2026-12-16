@@ -577,6 +577,7 @@ def test_unknown_documents_have_no_revisions(docs):
 
     for method, path, kwargs in (
         ("GET", unknown + "/revisions", {}),
+        ("GET", unknown + "/revisions/1", {}),
         ("GET", unknown, {}),
         ("PATCH", unknown, {"json": {"title": "Renamed"}}),
         ("DELETE", unknown, {}),
@@ -586,7 +587,9 @@ def test_unknown_documents_have_no_revisions(docs):
         assert refused["detail"] == "Document not found", (method, path)
     malformed = docs.call(docs.manager, "GET", f"{DOCS}/policy-1", 400)
     assert malformed["detail"] == "Document id must be a UUID"
-    assert docs.call(docs.manager, "GET", unknown + "/revisions/1", 404)["detail"] == (
+    # A version the document never had is its own refusal.
+    known = f"{DOCS}/{docs.create()['id']}"
+    assert docs.call(docs.manager, "GET", known + "/revisions/1", 404)["detail"] == (
         "Revision not found"
     )
 

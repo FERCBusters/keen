@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.services.isms import meetings as service
 from app.services.isms.schemas import MeetingPayload
+from app.services.text_revisions import RestorePayload
 
 router = Router()
 
@@ -67,6 +68,49 @@ def update_meeting(
 ):
     return service.update_meeting(
         meeting_id=meeting_id,
+        payload=payload,
+        context=ChangeContext(method=request.method, path=request.url.path),
+        framework=framework,
+        user=user,
+        db=db,
+    )
+
+
+@router.get("/v1/isms/meetings/{meeting_id}/revisions")
+def list_meeting_revisions(
+    meeting_id: str,
+    # ISMS readers, who read the meeting's change history.
+    user=Depends(require_isms_read),
+    db: Session = Depends(get_db),
+):
+    return service.list_meeting_revisions(meeting_id=meeting_id, user=user, db=db)
+
+
+@router.get("/v1/isms/meetings/{meeting_id}/revisions/{version}")
+def get_meeting_revision(
+    meeting_id: str,
+    version: int,
+    user=Depends(require_isms_read),
+    db: Session = Depends(get_db),
+):
+    return service.get_meeting_revision(
+        meeting_id=meeting_id, version=version, user=user, db=db
+    )
+
+
+@router.post("/v1/isms/meetings/{meeting_id}/revisions/{version}/restore")
+def restore_meeting_revision(
+    meeting_id: str,
+    version: int,
+    payload: RestorePayload,
+    request: Request,
+    framework: str = settings.default_framework_slug,
+    user=Depends(require_isms_manage),
+    db: Session = Depends(get_db),
+):
+    return service.restore_meeting_revision(
+        meeting_id=meeting_id,
+        version=version,
         payload=payload,
         context=ChangeContext(method=request.method, path=request.url.path),
         framework=framework,

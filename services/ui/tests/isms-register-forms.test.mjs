@@ -268,6 +268,8 @@ test('new minutes without a title or times send the defaults, and only filled li
   assert.deepEqual(saved.body.links, [
     { link_type: 'external_url', title: null, url: 'https://docs.example/agenda' },
   ]);
+  // New minutes have no version to name yet.
+  assert.equal('expected_minutes_version' in saved.body, false);
 });
 
 test('editing minutes without times after minutes with times leaves Start and End empty', async (t) => {

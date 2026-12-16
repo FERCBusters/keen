@@ -306,6 +306,7 @@ test('meeting minutes offer to join a story from their own page', async (t) => {
       if (u.pathname === '/api/v1/isms/meetings/m1')
         return { id: 'm1', title: 'Monthly review', date: '2026-05-01', links: [] };
       if (u.pathname.endsWith('/changelog')) return { items: [] };
+      if (u.pathname.endsWith('/revisions')) return [];
       if (u.pathname === '/api/v1/stories/related/meeting/m1') return { items: included };
       if (u.pathname === '/api/v1/stories') return { items: [OPEN[1]] };
       throw new Error('Unexpected GET ' + u);
@@ -325,7 +326,13 @@ test('meeting minutes offer to join a story from their own page', async (t) => {
   assert.equal(tab.textContent, 'Related items');
   assert.deepEqual(
     [...ui.el('meetingTabs').querySelectorAll('button')].map((button) => button.id),
-    ['meetingDetailsTab', 'meetingCommentsTab', 'relatedItemsTab', 'meetingChangelogTab'],
+    [
+      'meetingDetailsTab',
+      'meetingRevisionsTab',
+      'meetingCommentsTab',
+      'relatedItemsTab',
+      'meetingChangelogTab',
+    ],
   );
   const card = ui.el('relatedStoriesCard');
   assert.equal(card.closest('#relatedItemsPane') !== null, true);

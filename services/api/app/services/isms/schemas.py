@@ -50,12 +50,6 @@ class DocumentPayload(IsmsLinksPayload):
     _validate_url = field_validator("external_url")(validate_external_url)
 
 
-class RevisionRestorePayload(BaseModel):
-    # The text version the restoring editor opened, so a restore made from a
-    # page another save has moved on from is refused.
-    expected_content_version: int
-
-
 class OrgNodePayload(IsmsLinksPayload):
     parent_id: uuid.UUID | None = None
     name: str | None = Field(default=None, max_length=256)
@@ -207,6 +201,10 @@ class MeetingPayload(IsmsLinksPayload):
         default=None, max_length=MEETING_LINKS
     )
     agenda_minutes_notes: str | None = Field(default=None, max_length=50000)
+    # The minutes_version the editor opened; when given, a save of the
+    # agenda, minutes and notes made from a version another save has moved
+    # on from is refused.
+    expected_minutes_version: int | None = None
 
 
 class DocumentFolderPayload(BaseModel):

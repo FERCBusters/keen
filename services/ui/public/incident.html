@@ -53,6 +53,7 @@
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#recordsPane" type="button" role="tab" id="incidentRecordsTab">Linked records <span id="recordCount" class="badge text-bg-light"></span></button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#attachmentsPane" type="button" role="tab" id="incidentAttachmentsTab">Attachments <span id="attachmentCount" class="badge text-bg-light"></span></button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#frameworkPane" type="button" role="tab" id="incidentFrameworkTab">Controls and clauses <span id="frameworkCount" class="badge text-bg-light"></span></button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#revisionsPane" type="button" role="tab" id="incidentRevisionsTab">Revisions</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#changelogPane" type="button" role="tab" id="incidentChangelogTab">Changelog</button></li>
     </ul>
     <div class="tab-content">
@@ -113,6 +114,7 @@
           <button class="btn btn-primary mt-3" type="submit" id="saveFramework" disabled>Save controls and clauses</button>
         </form>
       </section>
+      <section class="tab-pane fade" id="revisionsPane" role="tabpanel"><div class="card"><div class="card-body"><div id="incidentRevisions"></div></div></div></section>
       <section class="tab-pane fade" id="changelogPane" role="tabpanel"><div id="changelog"></div></section>
     </div>
   </main>

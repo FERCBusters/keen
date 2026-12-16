@@ -915,7 +915,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Run an incident',
     book: 'Using Keen',
     url: 'using-incidents.html#incidents-workflow',
-    text: "Open Activity → Incidents in the navigation to list incidents by status, or search them by title. Tick Only mine for those you are working on. Each incident has a title, a status, notes, its people, the records it gathers, and links to outside pages. The statuses are New , In progress , Pending review , Waiting and Resolved . Start it. Choose New incident on the Incidents page. Or choose Start an incident on an event's Incidents tab, a story's Incidents tab, or the Incidents card on the Related items tab of a risk, document or asset. Starting from a record links it to the new incident. Name the people. Choose Edit , and pick the Incident coordinator , the Subject-matter experts and anyone else working on it from the Keen accounts. Each person holds one role on an incident. Keep notes. Write what happened, when, and what was done, in the rich-text Notes , with headings, lists and links. Add Links to outside pages, such as a supplier's status page or a ticket. Gather the records. See Gather records and files . Say what it bears on. On Controls and clauses , choose the controls and clauses of the framework selected in the navigation bar, as for a story. Then choose Save controls and clauses . Move it on. Change the status as the incident progresses. Set it to Resolved when it is closed. The Changelog records who changed what, and when.",
+    text: "Open Activity → Incidents in the navigation to list incidents by status, or search them by title. Tick Only mine for those you are working on. Each incident has a title, a status, notes, its people, the records it gathers, and links to outside pages. The statuses are New , In progress , Pending review , Waiting and Resolved . Start it. Choose New incident on the Incidents page. Or choose Start an incident on an event's Incidents tab, a story's Incidents tab, or the Incidents card on the Related items tab of a risk, document or asset. Starting from a record links it to the new incident. Name the people. Choose Edit , and pick the Incident coordinator , the Subject-matter experts and anyone else working on it from the Keen accounts. Each person holds one role on an incident. Keep notes. Write what happened, when, and what was done, in the rich-text Notes , with headings, lists and links. Each save that changes them is a revision you can compare and restore: see Revisions of the notes . Add Links to outside pages, such as a supplier's status page or a ticket. Gather the records. See Gather records and files . Say what it bears on. On Controls and clauses , choose the controls and clauses of the framework selected in the navigation bar, as for a story. Then choose Save controls and clauses . Move it on. Change the status as the incident progresses. Set it to Resolved when it is closed. The Changelog records who changed what, and when.",
   },
   {
     title: 'Gather records and files',
@@ -942,6 +942,12 @@ window.KEEN_DOC_INDEX = [
     text: "On the incident's Attachments tab, choose files such as screenshots, exported logs or a supplier's report, and choose Attach . Up to 10 at a time, each up to 40 MiB, as for comments on evidence. Accepted: PDF, PNG, JPEG and GIF images, Word, Excel and PowerPoint documents, ZIP archives, and text, CSV, JSON, XML, YAML and HTML files. A file whose content does not match its type is refused. An incident keeps up to 100 files. Everyone who can open the incident downloads them. Remove deletes one.",
   },
   {
+    title: 'Revisions of the notes',
+    book: 'Using Keen',
+    url: 'using-incidents.html#incident-revisions',
+    text: "Each save that changes an incident's notes is a numbered revision. On the incident's Revisions tab, open a version to read its notes and SHA-256 checksum, or compare any two line by line, as for a policy's text . Anyone who manages incidents can put earlier notes back: Open the version on the Revisions tab. Choose Restore version … , and confirm. Keen saves the old notes as a new revision, which names the version it restored, so the notes it replaces stay in the history. The Changelog records each restore. If someone saved the notes since you opened the incident, Keen refuses the restore. An edit you opened before a restore is refused too, so it cannot undo it. Reload the page and try again.",
+  },
+  {
     title: 'Where incidents are listed',
     book: 'Using Keen',
     url: 'using-incidents.html#incident-where-listed',
@@ -957,7 +963,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Who can see what in an incident',
     book: 'Using Keen',
     url: 'using-incidents-access.html#incident-permissions',
-    text: 'Permission Allows incident.read Reading every incident. incident.manage Also creating incidents, and editing any of them, including who works on each. incident.delete Deleting incidents, held with either of the others. The people named on an incident read that incident from the Incidents page, whatever their permissions. They no longer can once they are taken off it.',
+    text: 'Permission Allows incident.read Reading every incident. incident.manage Also creating incidents, and editing any of them, including who works on each and restoring earlier notes. incident.delete Deleting incidents, held with either of the others. The people named on an incident read that incident from the Incidents page, with its changelog and every revision of its notes, whatever their permissions. They no longer can once they are taken off it.',
   },
   {
     title: 'Records you cannot open',
@@ -1257,7 +1263,13 @@ window.KEEN_DOC_INDEX = [
     title: 'Record decisions in meeting minutes',
     book: 'Using Keen',
     url: 'using-isms-meetings.html#meetings',
-    text: 'In ISMS → Minutes of meetings , set the title, date, and optional start and end times. Select the people attending and apologising. If someone is missing, enter their name and optional e-mail. Use the offered action to create a Person for next time. Select supporting ISMS documents. Add external links with meaningful titles. Write the agenda, minutes and decisions in the editor. Name the responsible people and follow-up dates. Link the relevant controls and clauses. Save, and check the detail page and changelog. Minutes of meetings: date, agenda summary, time, attendees and the records each meeting links to.',
+    text: 'In ISMS → Minutes of meetings , set the title, date, and optional start and end times. Select the people attending and apologising. If someone is missing, enter their name and optional e-mail. Use the offered action to create a Person for next time. Select supporting ISMS documents. Add external links with meaningful titles. Write the agenda, minutes and decisions in the editor. Name the responsible people and follow-up dates. Link the relevant controls and clauses. Save, and check the detail page and changelog.',
+  },
+  {
+    title: 'Revisions of the minutes',
+    book: 'Using Keen',
+    url: 'using-isms-meetings.html#meeting-revisions',
+    text: "Each save that changes the agenda, minutes and notes is a numbered revision. On the meeting's Revisions tab, open a version to read it with its SHA-256 checksum, or compare any two line by line, as for a policy's text . Anyone who manages the ISMS can put earlier minutes back: open the version, choose Restore version … , and confirm. Keen saves the old text as a new revision, which names the version it restored, so the text it replaces stays in the history. The changelog records each restore. Minutes that a restore brings back after they were cleared are news to the attendees, who are told as they are when minutes are first written. Revisions are for ISMS readers, as the changelog is. Attendees without ISMS access read the current minutes alone. If someone saved the minutes since you opened them, Keen refuses your save or restore. Reload the page and try again. Minutes of meetings: date, agenda summary, time, attendees and the records each meeting links to.",
   },
   {
     title: 'Management review',
@@ -1479,7 +1491,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Revisions',
     book: 'Using Keen',
     url: 'using-documents-write.html#native-revisions',
-    text: "Each save that changes the text written in Keen is a numbered revision. Open a version on the document's Revisions tab to read its saved content and SHA-256 checksum. Choosing an old version shows a preview. The current document stays unchanged.",
+    text: "Each save that changes the text written in Keen is a numbered revision. An incident's notes and a meeting's minutes keep their revisions the same way, on their own Revisions tab. Open a version on the document's Revisions tab to read its saved content and SHA-256 checksum. Choosing an old version shows a preview. The current document stays unchanged.",
   },
   {
     title: 'Compare two revisions',

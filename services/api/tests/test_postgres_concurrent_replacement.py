@@ -1,10 +1,13 @@
-"""Overlapping changes to one document or audit queue behind its row lock.
+"""Overlapping changes to one document, meeting, incident or audit queue
+behind its row lock.
 
 A second text save, a second file upload, or a deletion that overlaps an
 upload waits for the first change to commit and then works from what it
 saved. A stale text save is refused with the usual conflict, and every stored
-file that no record references any more is queued for deletion. The changes
-run on separate PostgreSQL connections.
+file that no record references any more is queued for deletion. Overlapping
+saves of a meeting's minutes number each version once, and a restore of
+earlier text that overlaps a save is refused as stale. The changes run on
+separate PostgreSQL connections.
 """
 
 import io
@@ -16,12 +19,13 @@ from types import SimpleNamespace
 
 import pytest
 from app.core.config import settings
-from app.db.models import Audit, IsmsDocument, User
-from app.services import evidence_retention
+from app.db.models import Audit, IsmsDocument, IsmsMeeting, IsmsMeetingRevision, User
+from app.services import evidence_retention, incidents
 from app.services.audits import operations as audit_operations
 from app.services.audits import reports
-from app.services.isms import documents
-from app.services.isms.schemas import DocumentPayload
+from app.services.isms import documents, meetings
+from app.services.isms.schemas import DocumentPayload, MeetingPayload
+from app.services.text_revisions import RestorePayload
 from mosp.services.context import ChangeContext
 from mosp.services.errors import DomainError
 from sqlalchemy import text
@@ -188,6 +192,150 @@ def delete(document_id):
 def document(race, document_id):
     with race.session() as db:
         return db.get(IsmsDocument, uuid.UUID(document_id))
+
+
+# --- Revisions of a meeting's minutes and an incident's notes -----------------------
+
+
+def new_meeting(race):
+    with race.session() as db:
+        created = meetings.create_meeting(
+            payload=MeetingPayload(
+                title="Review", date="2026-12-01", agenda_minutes_notes="<p>One</p>"
+            ),
+            context=CONTEXT,
+            framework="iso27001",
+            user=db.get(User, race.user_id),
+            db=db,
+        )
+    return created["id"]
+
+
+def save_minutes(meeting_id, html, expected=None):
+    def change(db, user):
+        meetings.update_meeting(
+            meeting_id=meeting_id,
+            payload=MeetingPayload(
+                agenda_minutes_notes=html, expected_minutes_version=expected
+            ),
+            context=CONTEXT,
+            framework="iso27001",
+            user=user,
+            db=db,
+        )
+
+    return change
+
+
+def restore_minutes(meeting_id, version, expected):
+    def change(db, user):
+        meetings.restore_meeting_revision(
+            meeting_id=meeting_id,
+            version=version,
+            payload=RestorePayload(expected_content_version=expected),
+            context=CONTEXT,
+            framework="iso27001",
+            user=user,
+            db=db,
+        )
+
+    return change
+
+
+def test_overlapping_minute_saves_number_each_version_once(race):
+    meeting_id = new_meeting(race)
+
+    # Neither save names a version, so both are kept, one after the other.
+    outcome = race.run(
+        save_minutes(meeting_id, "<p>First</p>"),
+        save_minutes(meeting_id, "<p>Second</p>"),
+        pause_at=(meetings, "_clean_minutes"),
+    )
+
+    assert outcome == ("done", "done")
+    with race.session() as db:
+        saved = db.get(IsmsMeeting, uuid.UUID(meeting_id))
+        assert (saved.agenda_minutes_notes, saved.minutes_version) == (
+            "<p>Second</p>",
+            3,
+        )
+        kept = (
+            db.query(IsmsMeetingRevision.version, IsmsMeetingRevision.content_html)
+            .filter_by(meeting_id=saved.id)
+            .order_by(IsmsMeetingRevision.version)
+            .all()
+        )
+    assert [tuple(row) for row in kept] == [
+        (1, "<p>One</p>"),
+        (2, "<p>First</p>"),
+        (3, "<p>Second</p>"),
+    ]
+
+
+def test_a_restore_overlapping_a_minutes_save_is_refused_as_stale(race):
+    meeting_id = new_meeting(race)
+
+    outcome = race.run(
+        save_minutes(meeting_id, "<p>First</p>", expected=1),
+        restore_minutes(meeting_id, 1, expected=1),
+        pause_at=(meetings, "_clean_minutes"),
+    )
+
+    assert outcome == ("done", (409, "This meeting changed. Reload before saving."))
+    with race.session() as db:
+        saved = db.get(IsmsMeeting, uuid.UUID(meeting_id))
+        assert (saved.agenda_minutes_notes, saved.minutes_version) == (
+            "<p>First</p>",
+            2,
+        )
+
+
+def test_a_restore_overlapping_a_notes_save_is_refused_as_stale(race):
+    with race.session() as db:
+        created = incidents.create_incident(
+            payload=incidents.IncidentPayload(title="Outage", notes="<p>One</p>"),
+            framework="iso27001",
+            user=db.get(User, race.user_id),
+            db=db,
+            context=CONTEXT,
+        )
+
+    def save(db, user):
+        incidents.update_incident(
+            incident_id=created["id"],
+            payload=incidents.IncidentPayload(notes="<p>First</p>", expected_version=1),
+            framework="iso27001",
+            user=user,
+            db=db,
+            context=CONTEXT,
+        )
+
+    def restore(db, user):
+        incidents.restore_revision(
+            incident_id=created["id"],
+            version=1,
+            payload=RestorePayload(expected_content_version=1),
+            framework="iso27001",
+            user=user,
+            db=db,
+            context=CONTEXT,
+        )
+
+    outcome = race.run(save, restore, pause_at=(incidents, "_clean_notes"))
+
+    assert outcome == ("done", (409, "This incident changed. Reload before saving."))
+    with race.session() as db:
+        answer = incidents.get_incident(
+            incident_id=created["id"],
+            framework="iso27001",
+            user=db.get(User, race.user_id),
+            db=db,
+        )
+    assert (answer["notes"], answer["notes_version"], answer["version"]) == (
+        "<p>First</p>",
+        2,
+        2,
+    )
 
 
 def test_a_text_save_overlapping_another_is_refused_as_stale(race):
