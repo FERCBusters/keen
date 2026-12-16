@@ -14,8 +14,10 @@ function incident(overrides = {}) {
     title: `Mailbox ${HOSTILE}`,
     status: 'in_progress',
     status_label: 'In progress',
+    phase: 2,
     version: 4,
     notes: '<p>Contained</p><script>alert(1)</script>',
+    notes_version: 2,
     created_by: 'alice',
     updated_at: '2026-06-01',
     coordinator: { id: 'u1', username: 'alice' },
@@ -44,6 +46,8 @@ function incident(overrides = {}) {
 }
 
 const META = {
+  min_phase: 0,
+  max_phase: 99,
   statuses: [
     { code: 'new', label: 'New' },
     { code: 'in_progress', label: 'In progress' },
@@ -57,7 +61,15 @@ const META = {
 };
 
 async function incidentPage(t, options = {}) {
-  const state = { patched: [], posted: [], removed: [], current: options.incident ?? incident() };
+  const state = {
+    patched: [],
+    posted: [],
+    removed: [],
+    restored: [],
+    revisionLists: 0,
+    revisions: options.revisions ?? [],
+    current: options.incident ?? incident(),
+  };
   const fail = options.fail || {};
   const ui = await page(t, 'incident', {
     query: options.query ?? '&id=i1',
@@ -71,6 +83,19 @@ async function incidentPage(t, options = {}) {
         return structuredClone(state.current);
       }
       if (p === '/api/v1/incidents/i1/changelog') return { items: [] };
+      if (p === '/api/v1/incidents/i1/revisions') {
+        state.revisionLists += 1;
+        return structuredClone(state.revisions);
+      }
+      if (p.startsWith('/api/v1/incidents/i1/revisions/')) {
+        const version = Number(p.split('/').pop());
+        return {
+          version,
+          sha256: `sha-${version}`,
+          content_html: options.texts?.[version] ?? `<p>Notes ${version}</p>`,
+          created_at: '2026-06-01T00:00:00',
+        };
+      }
       if (p === '/api/v1/incidents/') throw new Error('Incident not found');
       if (p === '/api/v1/incidents/meta') {
         if (fail.meta) throw new Error('Meta refused');
@@ -95,10 +120,33 @@ async function incidentPage(t, options = {}) {
     patch: async (u, body) => {
       state.patched.push({ path: u.pathname + u.search, body: plain(body) });
       if (fail.save) throw new Error('Save refused');
-      state.current = { ...state.current, version: state.current.version + 1 };
+      // Notes that change take a new version of their own.
+      const notes = 'notes' in body && body.notes !== state.current.notes;
+      state.current = {
+        ...state.current,
+        ...(notes ? { notes: body.notes, notes_version: state.current.notes_version + 1 } : {}),
+        version: state.current.version + 1,
+      };
       return structuredClone(state.current);
     },
     post: async (u, body) => {
+      if (u.pathname.endsWith('/restore')) {
+        state.restored.push({ path: u.pathname + u.search, body: plain(body) });
+        if (fail.restore) throw new Error('This incident changed. Reload before saving.');
+        const from = Number(u.pathname.split('/').at(-2));
+        const next = body.expected_content_version + 1;
+        state.revisions = [
+          { version: next, created_at: '2026-06-03T00:00:00', restored_from_version: from },
+          ...state.revisions,
+        ];
+        state.current = {
+          ...state.current,
+          notes: `<p>Notes ${from}</p>`,
+          notes_version: next,
+          version: state.current.version + 1,
+        };
+        return structuredClone(state.current);
+      }
       // A form carries files: record their names.
       const sent =
         body instanceof FormData ? { files: body.getAll('attachments').map((f) => f.name) } : body;
@@ -127,6 +175,9 @@ test('the incident shows its notes, people and links as text', async (t) => {
   assert.equal(ui.document.title, `Keen - Mailbox ${HOSTILE}`);
   assert.equal(ui.document.querySelector('main img'), null);
   assert.equal(ui.el('incidentStatus').textContent, 'In progress');
+  // The phase the incident is in is a badge beside its status.
+  assert.equal(ui.el('incidentPhase').textContent, 'Phase 2');
+  assert.equal(ui.el('incidentPhase').firstChild.className, 'badge text-bg-info');
   assert.equal(ui.el('incidentMeta').textContent, 'opened by alice · updated 2026-06-01');
   assert.equal(ui.el('notesView').querySelector('script'), null);
   assert.match(ui.el('notesView').innerHTML, /<p>Contained<\/p>/);
@@ -364,6 +415,19 @@ test('the edit form is filled from the incident and saves what it shows', async 
   await settle(() => !ui.el('incidentForm').hidden);
   assert.equal(ui.el('title').value, `Mailbox ${HOSTILE}`);
   assert.equal(ui.el('statusSelect').value, 'in_progress');
+  // The phase is a whole number stepped with the input's arrows, within the
+  // phases the server takes, 0 among them.
+  const phase = ui.el('phase');
+  assert.deepEqual(
+    [phase.type, phase.value, phase.min, phase.max, phase.step, phase.required],
+    ['number', '2', '0', '99', '1', true],
+  );
+  phase.stepDown(2);
+  assert.equal(phase.value, '0');
+  phase.stepDown();
+  assert.equal(phase.value, '0');
+  phase.stepUp(3);
+  assert.equal(phase.value, '3');
   assert.deepEqual(
     [...ui.el('coordinator').options].map((o) => [o.value, o.textContent, o.selected]),
     [
@@ -408,6 +472,7 @@ test('the edit form is filled from the incident and saves what it shows', async 
   assert.deepEqual(state.patched[0].body, {
     title: 'Renamed',
     status: 'resolved',
+    phase: 3,
     coordinator_user_id: null,
     sme_user_ids: ['u2'],
     other_user_ids: ['u3'],
@@ -645,4 +710,117 @@ test('a refused removal is reported', async (t) => {
   ui.el('attachmentList').querySelector('[data-remove-attachment="f3"]').click();
   await settle(() => ui.el('status').textContent === 'Delete refused');
   assert.deepEqual(state.removed, ['/api/v1/incidents/i1/attachments/f3?framework=A']);
+});
+
+// --- Revisions of the notes ------------------------------------------------------
+
+const NOTE_REVISIONS = [
+  { version: 2, created_at: '2026-06-02T00:00:00' },
+  { version: 1, created_at: '2026-06-01T00:00:00' },
+];
+
+test('the notes’ revisions are listed and compared, newest first', async (t) => {
+  const { ui, state } = await incidentPage(t, {
+    revisions: NOTE_REVISIONS,
+    // The hostile text is written as text, as the editor stores it.
+    texts: {
+      1: '<p>Seen at 09:00</p>',
+      2: '<p>Contained at 09:10</p><p>&lt;img src=x onerror=alert(1)&gt;</p>',
+    },
+  });
+  await settle(() => ui.el('revisionList').querySelector('[data-revision]'));
+  assert.equal(state.revisionLists, 1);
+  assert.match(ui.el('incidentRevisions').textContent, /Each save that changes the notes/);
+  assert.deepEqual(
+    [...ui.el('revisionList').querySelectorAll('[data-revision]')].map((b) => b.textContent),
+    ['Version 2 · 2026-06-02T00:00:00 · current', 'Version 1 · 2026-06-01T00:00:00'],
+  );
+  ui.el('revisionCompare').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
+  await settle(() => ui.window.mospTextDiffs.length === 1);
+  const [diff] = ui.window.mospTextDiffs;
+  assert.equal(diff.before, 'Seen at 09:00');
+  assert.equal(diff.after, `Contained at 09:10\n${HOSTILE}`);
+  assert.equal(ui.el('revisionDiff').querySelector('img'), null);
+});
+
+test('restoring notes asks first, then shows them as a new revision', async (t) => {
+  const { ui, state } = await incidentPage(t, { revisions: NOTE_REVISIONS });
+  await settle(() => ui.el('revisionList').querySelector('[data-revision="1"]'));
+  ui.el('revisionList').querySelector('[data-revision="1"]').click();
+  await settle(() => ui.el('revisionPreview').querySelector('[data-restore-revision]'));
+  ui.el('revisionPreview').querySelector('[data-restore-revision]').click();
+  await settle(() => ui.el('status').textContent === 'Version 1 restored as version 3.');
+  assert.deepEqual(plain(ui.confirmations), [
+    {
+      title: 'Restore version 1?',
+      message:
+        'Version 1’s text becomes the incident’s notes again, saved as version 3. The text it replaces stays in the history as version 2.',
+      confirmLabel: 'Restore version 1',
+    },
+  ]);
+  // The restore answers with the incident, in the selected framework.
+  assert.deepEqual(state.restored, [
+    {
+      path: '/api/v1/incidents/i1/revisions/1/restore?framework=A',
+      body: { expected_content_version: 2 },
+    },
+  ]);
+  assert.equal(ui.el('notesView').textContent, 'Notes 1');
+  await settle(() => ui.el('revisionList').querySelector('[data-revision="3"]'));
+  // The list is read once more, for the restore, however many ask for it.
+  assert.equal(state.revisionLists, 2);
+  assert.equal(
+    ui.el('revisionList').querySelector('[data-revision="3"]').textContent,
+    'Version 3 · 2026-06-03T00:00:00 · restored from version 1 · current',
+  );
+  // A later edit is made from the incident the restore answered with.
+  ui.el('edit').click();
+  await settle(() => !ui.el('incidentForm').hidden);
+  submit(ui, 'incidentForm');
+  await settle(() => state.patched.length === 1);
+  assert.equal(state.patched[0].body.expected_version, 5);
+});
+
+test('readers compare the notes’ revisions and are offered no restore', async (t) => {
+  const { ui } = await incidentPage(t, {
+    me: {},
+    incident: incident({ can_edit: false, can_delete: false }),
+    revisions: NOTE_REVISIONS,
+  });
+  await settle(() => ui.el('revisionList').querySelector('[data-revision="1"]'));
+  ui.el('revisionList').querySelector('[data-revision="1"]').click();
+  await settle(() => ui.el('revisionPreview').querySelector('[data-compare-with-current]'));
+  assert.equal(ui.el('revisionPreview').querySelector('[data-restore-revision]'), null);
+});
+
+test('a save lists the revisions again only when the notes changed', async (t) => {
+  const { ui, state } = await incidentPage(t, { revisions: NOTE_REVISIONS });
+  await settle(() => state.revisionLists === 1);
+  // Linking a record leaves the notes as they were.
+  ui.el('recordLists').querySelector('[data-remove-kind="story"]').click();
+  await settle(() => state.patched.length === 1);
+  await settle(() => ui.idle());
+  assert.equal(state.revisionLists, 1);
+  // An edit of the notes is a new revision, listed at once.
+  ui.el('edit').click();
+  await settle(() => !ui.el('incidentForm').hidden);
+  ui.window.document.getElementById('notes').value = '<p>Eradicated</p>';
+  ui.el('notes').dispatchEvent(new ui.window.Event('input'));
+  submit(ui, 'incidentForm');
+  await settle(() => state.revisionLists === 2);
+});
+
+test('a refused restore is said and leaves the notes as they were', async (t) => {
+  const { ui } = await incidentPage(t, { revisions: NOTE_REVISIONS, fail: { restore: true } });
+  const before = ui.el('notesView').innerHTML;
+  await settle(() => ui.el('revisionList').querySelector('[data-revision="1"]'));
+  ui.el('revisionList').querySelector('[data-revision="1"]').click();
+  await settle(() => ui.el('revisionPreview').querySelector('[data-restore-revision]'));
+  ui.el('revisionPreview').querySelector('[data-restore-revision]').click();
+  await settle(() => ui.el('status').textContent.startsWith('Could not restore'));
+  assert.equal(
+    ui.el('status').textContent,
+    'Could not restore version 1: This incident changed. Reload before saving.',
+  );
+  assert.equal(ui.el('notesView').innerHTML, before);
 });

@@ -79,6 +79,7 @@ _CHANGE_FIELD_LABELS = {
     "owner_org_node": "Owner",
     "owner_org_node_id": "Owner",
     "people": "People",
+    "phase": "Phase",
     "purchase_cost": "Purchase cost",
     "purchase_currency": "Purchase currency",
     "purchase_date": "Purchase date",

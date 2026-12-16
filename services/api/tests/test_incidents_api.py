@@ -303,6 +303,45 @@ def test_a_save_changes_only_what_it_names(world):
     assert (cleared["controls"], cleared["links"]) == ([], [])
 
 
+def test_an_incident_is_in_a_numbered_phase(world):
+    manager = world.client(*MANAGER)
+    # An incident starts in phase 0 unless it is opened in another.
+    assert world.create(manager)["phase"] == 0
+    incident = world.create(manager, phase=3)
+    assert incident["phase"] == 3
+    moved = world.patch(manager, incident, phase=4).json()
+    assert (moved["phase"], moved["version"]) == (4, 2)
+    # A save that names no phase leaves it as it is.
+    kept = world.patch(manager, moved, status="in_progress").json()
+    assert (kept["phase"], kept["status"]) == (4, "in_progress")
+    listed = manager.get("/v1/incidents").json()["items"]
+    assert sorted(item["phase"] for item in listed) == [0, 4]
+    # The form is told the lowest and highest phase it may offer.
+    meta = manager.get("/v1/incidents/meta").json()
+    assert (meta["min_phase"], meta["max_phase"]) == (0, 99)
+    assert (service.MIN_PHASE, service.MAX_PHASE) == (0, 99)
+
+    # A phase is a whole number from 0 to 99.
+    for phase in (-1, 100, 2.5, "two", None):
+        refused = world.patch(manager, kept, phase=phase)
+        assert refused.status_code == (200 if phase is None else 422), phase
+    assert manager.get(f"/v1/incidents/{incident['id']}").json()["phase"] == 4
+    zero = world.create(manager, phase=0)
+    assert zero["phase"] == 0
+    assert world.patch(manager, zero, phase=99).json()["phase"] == 99
+
+    # The changelog records each move from one phase to another.
+    log = manager.get(f"/v1/incidents/{incident['id']}/changelog").json()["items"]
+    moves = [
+        (entry["action"], change["label"], change["before"], change["after"])
+        for entry in log
+        for change in entry["changes"]
+        if change["field"] == "phase"
+    ]
+    assert moves == [("updated", "Phase", 3, 4), ("created", "Phase", None, 3)]
+    assert _states(world, incident["id"])[-1]["phase"] == 3
+
+
 def test_people_hold_one_role_and_are_active_accounts(world):
     manager = world.client(*MANAGER)
     person = world.keen.user()

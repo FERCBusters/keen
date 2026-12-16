@@ -1,7 +1,9 @@
 """Incidents: the working record of an incident, from detection to resolution.
 
-An incident has a title, a status, rich-text notes kept as it unfolds, the
-Keen accounts working on it (one incident coordinator, subject-matter experts
+An incident has a title, a status, the phase it is in, rich-text notes kept
+as it unfolds, with
+every version of them (``app.services.text_revisions``), the Keen accounts
+working on it (one incident coordinator, subject-matter experts
 and others), the events and stories it gathers, the documents, assets and
 risks it relates to, the controls and clauses of each framework it bears on,
 and links to outside pages such as a supplier's status page or a ticket.
@@ -9,11 +11,13 @@ and links to outside pages such as a supplier's status page or a ticket.
 Permissions:
 
 - ``incident.read`` views every incident.
-- ``incident.manage`` views, creates and edits every incident.
+- ``incident.manage`` views, creates and edits every incident, and restores
+  an earlier version of its notes.
 - ``incident.delete`` deletes the incidents its holder can read.
 
-The people named on an incident read that incident, from the Incidents page,
-whatever their permissions; only ``incident.manage`` names them, and it
+The people named on an incident read that incident, with its change history
+and the versions of its notes, from the Incidents page, whatever their
+permissions; only ``incident.manage`` names them, and it
 reads every incident already. That access stays with the signed-in account:
 an MCP connection reads incidents with the ``incident.read`` scope alone.
 
@@ -54,6 +58,8 @@ from sqlalchemy.orm import QueryableAttribute, Session, contains_eager
 from app.core.record_reference import reference
 from app.db.models import (
     INCIDENT_LINK_TYPES,
+    INCIDENT_MAX_PHASE,
+    INCIDENT_MIN_PHASE,
     INCIDENT_ROLES,
     INCIDENT_STATUSES,
     ControlItem,
@@ -65,12 +71,13 @@ from app.db.models import (
     IncidentEvent,
     IncidentLink,
     IncidentPerson,
+    IncidentRevision,
     IncidentStory,
     IncidentUrl,
     Story,
     User,
 )
-from app.services import outside_links, record_files, record_types
+from app.services import outside_links, record_files, record_types, text_revisions
 from app.services.disclosure import Reader
 from app.services.entity_changelog import (
     list_entity_changelogs,
@@ -111,6 +118,8 @@ ROLE_LABELS = {
     "other": "Other",
 }
 LINK_TYPES = INCIDENT_LINK_TYPES
+MIN_PHASE = INCIDENT_MIN_PHASE
+MAX_PHASE = INCIDENT_MAX_PHASE
 # Records an incident gathers, as opposed to the records it relates to.
 RECORD_KINDS = ("event", "story")
 # The kinds of record whose own page lists the incidents that include it.
@@ -148,6 +157,21 @@ FILES = record_files.Shelf(
     ),
 )
 
+
+def _clean_notes(html: str) -> str:
+    return clean_rich_text(html, max_len=NOTES_MAX, label="notes")
+
+
+# The notes keep every version (services/text_revisions.py).
+NOTES = text_revisions.Kept(
+    revision=IncidentRevision,
+    owner="incident_id",
+    text="notes",
+    version="notes_version",
+    clean=_clean_notes,
+    noun="incident",
+)
+
 Status = Literal["new", "in_progress", "pending_review", "waiting", "resolved"]
 LinkType = Literal["document", "asset", "risk"]
 RecordKind = Literal["event", "story", "document", "asset", "risk"]
@@ -167,6 +191,7 @@ class IncidentPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str | None = Field(None, min_length=1, max_length=256)
     status: Status | None = None
+    phase: int | None = Field(None, ge=MIN_PHASE, le=MAX_PHASE)
     notes: str | None = Field(None, max_length=NOTES_MAX)
     coordinator_user_id: uuid.UUID | None = None
     sme_user_ids: list[uuid.UUID] | None = Field(None, max_length=MAX_PEOPLE)
@@ -538,6 +563,7 @@ def summary(row: Incident, people: dict[str, list[User]]) -> dict[str, Any]:
         "title": row.title,
         "status": row.status,
         "status_label": STATUS_LABELS[row.status],
+        "phase": row.phase,
         "version": row.version,
         "coordinator": _user_ref(coordinator[0]) if coordinator else None,
         "smes": [_user_ref(user) for user in people["sme"]],
@@ -559,6 +585,7 @@ def _username(db: Session, user_id) -> str | None:
 def output(db: Session, user: User, row: Incident, framework: str) -> dict[str, Any]:
     out = summary(row, _people(db, row.id))
     out["notes"] = row.notes
+    out["notes_version"] = row.notes_version
     out["created_by"] = _username(db, row.created_by_user_id)
     out["framework"] = framework
     out["can_edit"] = can_manage(db, user)
@@ -600,8 +627,10 @@ def _history(db: Session, row: Incident, framework: str) -> dict[str, Any]:
     return {
         "title": row.title,
         "status": row.status,
+        "phase": row.phase,
         "version": row.version,
         "notes_characters": len(row.notes),
+        "notes_version": row.notes_version,
         "coordinator": [user.username for user in people["coordinator"]],
         "smes": [user.username for user in people["sme"]],
         "others": [user.username for user in people["other"]],
@@ -624,7 +653,8 @@ def _history(db: Session, row: Incident, framework: str) -> dict[str, Any]:
 
 
 def meta(*, user: User, db: Session):
-    """What the incident form offers: statuses, roles and active accounts."""
+    """What the incident form offers: statuses, the lowest and highest phase,
+    roles and active accounts."""
     require_manage(db, user)
     users = (
         db.query(User)
@@ -634,6 +664,8 @@ def meta(*, user: User, db: Session):
     )
     return {
         "statuses": [{"code": s, "label": STATUS_LABELS[s]} for s in STATUSES],
+        "min_phase": MIN_PHASE,
+        "max_phase": MAX_PHASE,
         "roles": [{"code": r, "label": ROLE_LABELS[r]} for r in ROLES],
         "link_types": list(LINK_TYPES),
         "users": [_user_ref(u) for u in users],
@@ -732,6 +764,17 @@ def changelog(*, incident_id, limit: int, offset: int, user: User, db: Session):
     )
 
 
+def revisions(*, incident_id, user: User, db: Session):
+    """The versions of the incident's notes, for whoever reads it."""
+    row = _readable(db, user, incident_id)
+    return text_revisions.listing(db, NOTES, row.id)
+
+
+def revision(*, incident_id, version: int, user: User, db: Session):
+    row = _readable(db, user, incident_id)
+    return text_revisions.one(db, NOTES, row.id, version)
+
+
 def _record_exists(db: Session, user: User, kind: str, entity_id) -> uuid.UUID:
     """The id of a record the caller can read, refused alike when it is
     missing or withheld, so the list never confirms a record they cannot see."""
@@ -821,10 +864,13 @@ def _apply(
         )
     if payload.status is not None:
         row.status = payload.status
-    if "notes" in fields:
-        row.notes = clean_rich_text(payload.notes, max_len=NOTES_MAX, label="notes")
+    if payload.phase is not None:
+        row.phase = payload.phase
+    notes = _clean_notes(payload.notes or "") if "notes" in fields else None
     db.add(row)
     db.flush()
+    if notes is not None:
+        text_revisions.write(db, NOTES, row, notes, user)
     changed = []
     if _replace_people(db, row, _wanted_people(payload, _people(db, row.id))):
         changed.append("people")
@@ -881,7 +927,9 @@ def build_incident(
     row = Incident(
         title="",
         status=payload.status or "new",
+        phase=0,
         notes="",
+        notes_version=0,
         version=1,
         created_by_user_id=user.id,
         created_at=now,
@@ -973,6 +1021,37 @@ def add_records(
     return output(db, user, row, fw)
 
 
+def restore_revision(
+    *,
+    incident_id,
+    version: int,
+    payload: text_revisions.RestorePayload,
+    framework: str,
+    user: User,
+    db: Session,
+    context,
+):
+    """Make an earlier version of the notes the incident's notes again, as a
+    new version, so the notes it replaces stay in the history. The incident's
+    own version rises too, so an edit opened before the restore is refused."""
+    require_manage(db, user)
+    fw = framework_parameter(framework)
+    # Locked as a save is, so the version checked is the one replaced.
+    row = _incident(db, incident_id, lock=True)
+    html = text_revisions.restorable(
+        db, NOTES, row, version, payload.expected_content_version
+    )
+    before = _history(db, row, fw)
+    text_revisions.write(db, NOTES, row, html, user, restored_from=version)
+    row.version += 1
+    row.updated_at = _utcnow()
+    db.flush()
+    after = {**_history(db, row, fw), "restored_from_version": version}
+    record_change(db, ENTITY, row.id, "restored", before, after, user, context)
+    db.commit()
+    return output(db, user, row, fw)
+
+
 def delete_incident(
     *, incident_id, expected_version: int, user: User, db: Session, context
 ):
@@ -996,8 +1075,9 @@ def delete_incident(
         context,
     )
 
-    # People, records, links, controls, clauses and attachments cascade with
-    # the incident; the attachments' stored objects are queued for deletion.
+    # People, records, links, controls, clauses, attachments and the versions
+    # of the notes cascade with the incident; the attachments' stored objects
+    # are queued for deletion.
     record_files.remove_all(db, FILES, row.id)
     db.delete(row)
     db.commit()

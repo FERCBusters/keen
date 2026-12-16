@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import os
 import uuid
 from typing import BinaryIO
@@ -27,7 +26,7 @@ from app.db.models import (
 )
 from app.db.session import track_unpublished_object
 from app.security.request_policy import MAX_FILE_UPLOAD
-from app.services import evidence_retention, inbox, review_dates
+from app.services import evidence_retention, inbox, review_dates, text_revisions
 from app.services.entity_changelog import record_change
 from app.services.frameworks import framework_parameter
 from app.services.schedules import today_for_schedule
@@ -37,7 +36,7 @@ from app.storage.s3 import put_file
 from .common import _by_id_or_404, _list_response, require_active_user
 from .constants import DOCUMENT_TYPES
 from .mutations import _apply_links, _delete_entity_links
-from .schemas import DocumentFolderPayload, DocumentPayload, RevisionRestorePayload
+from .schemas import DocumentFolderPayload, DocumentPayload
 from .serializers import _document_out
 
 MAX_DOCUMENT_BYTES = MAX_FILE_UPLOAD
@@ -53,6 +52,21 @@ REVIEW = review_dates.Dated(
     notice=IsmsDocument.review_notice_days,
     told_for=IsmsDocument.review_notified_for,
     owners=review_dates.owned_by(IsmsDocument.owner_user_id),
+)
+
+
+def _clean_text(html: str) -> str:
+    return sanitize_rich_text_html(html)
+
+
+# The text written in Keen keeps every version (services/text_revisions.py).
+TEXT = text_revisions.Kept(
+    revision=IsmsDocumentRevision,
+    owner="document_id",
+    text="content_html",
+    version="content_version",
+    clean=_clean_text,
+    noun="document",
 )
 
 
@@ -89,22 +103,6 @@ def _document_tags(tags: list[str] | None) -> list[str]:
             status_code=400, detail="Use at most 30 tags, each under 65 characters"
         )
     return cleaned
-
-
-def _save_document_revision(
-    db: Session, row: IsmsDocument, user: User, *, restored_from: int | None = None
-) -> None:
-    db.add(
-        IsmsDocumentRevision(
-            document_id=row.id,
-            version=row.content_version,
-            content_html=row.content_html,
-            sha256=hashlib.sha256(row.content_html.encode("utf-8")).hexdigest(),
-            restored_from_version=restored_from,
-            created_by_user_id=user.id,
-            created_at=_utcnow(),
-        )
-    )
 
 
 def _folder_out(row: IsmsDocumentFolder, document_count: int = 0) -> dict:
@@ -194,49 +192,22 @@ def delete_document_folder(*, folder_id: uuid.UUID, user: User, db: Session):
 
 
 def list_document_revisions(*, document_id: uuid.UUID, user: User, db: Session):
-    if db.get(IsmsDocument, document_id) is None:
-        raise DomainError(status_code=404, detail="Document not found")
-    return [
-        {
-            "version": row.version,
-            "sha256": row.sha256,
-            "created_at": row.created_at.isoformat(),
-            "created_by_user_id": str(row.created_by_user_id)
-            if row.created_by_user_id
-            else None,
-            "restored_from_version": row.restored_from_version,
-        }
-        for row in db.query(IsmsDocumentRevision)
-        .filter_by(document_id=document_id)
-        .order_by(IsmsDocumentRevision.version.desc())
-        .all()
-    ]
+    row = _by_id_or_404(db, IsmsDocument, str(document_id), "Document")
+    return text_revisions.listing(db, TEXT, row.id)
 
 
 def get_document_revision(
     *, document_id: uuid.UUID, version: int, user: User, db: Session
 ):
-    row = (
-        db.query(IsmsDocumentRevision)
-        .filter_by(document_id=document_id, version=version)
-        .first()
-    )
-    if row is None:
-        raise DomainError(status_code=404, detail="Revision not found")
-    return {
-        "version": row.version,
-        "sha256": row.sha256,
-        "content_html": row.content_html,
-        "created_at": row.created_at.isoformat(),
-        "restored_from_version": row.restored_from_version,
-    }
+    row = _by_id_or_404(db, IsmsDocument, str(document_id), "Document")
+    return text_revisions.one(db, TEXT, row.id, version)
 
 
 def restore_document_revision(
     *,
     document_id: uuid.UUID,
     version: int,
-    payload: RevisionRestorePayload,
+    payload: text_revisions.RestorePayload,
     context: ChangeContext,
     framework: str,
     user: User,
@@ -247,25 +218,12 @@ def restore_document_revision(
     fw = framework_parameter(framework)
     # Locked as a text save is, so the version checked is the one replaced.
     row = _by_id_or_404(db, IsmsDocument, str(document_id), "Document", lock=True)
-    require_version(row.content_version, payload.expected_content_version, "document")
-    revision = (
-        db.query(IsmsDocumentRevision)
-        .filter_by(document_id=row.id, version=version)
-        .first()
+    html = text_revisions.restorable(
+        db, TEXT, row, version, payload.expected_content_version
     )
-    if revision is None:
-        raise DomainError(status_code=404, detail="Revision not found")
-    # Stored text passes the sanitiser again, as any text saved now does.
-    html = sanitize_rich_text_html(revision.content_html)
-    if html == row.content_html:
-        raise DomainError(
-            status_code=409, detail=f"Version {version} matches the current text"
-        )
     before = _document_out(db, row, fw)
-    row.content_html = html
-    row.content_version += 1
+    text_revisions.write(db, TEXT, row, html, user, restored_from=version)
     row.updated_at = _utcnow()
-    _save_document_revision(db, row, user, restored_from=version)
     db.flush()
     after = {**_document_out(db, row, fw), "restored_from_version": version}
     record_change(db, "document", row.id, "restored", before, after, user, context)
@@ -293,10 +251,8 @@ def create_document(
         external_url=clean_text(payload.external_url, max_len=2048) or None,
         folder_id=_document_folder(db, payload.folder_id),
         tags=_document_tags(payload.tags),
-        content_html=sanitize_rich_text_html(payload.content_html or "")
-        if payload.content_html
-        else "",
-        content_version=1 if payload.content_html else 0,
+        content_html="",
+        content_version=0,
         owner_user_id=_owner(db, payload.owner_user_id),
         review_due_on=payload.review_due_on,
         review_notice_days=payload.review_notice_days,
@@ -306,8 +262,7 @@ def create_document(
     )
     db.add(row)
     db.flush()
-    if row.content_version:
-        _save_document_revision(db, row, user)
+    text_revisions.write(db, TEXT, row, _clean_text(payload.content_html or ""), user)
     _apply_links(db, "document", row.id, fw, payload, user)
     after = _document_out(db, row, fw)
     record_change(db, "document", row.id, "created", None, after, user, context)
@@ -401,11 +356,9 @@ def update_document(
         require_version(
             row.content_version, payload.expected_content_version, "document"
         )
-        html = sanitize_rich_text_html(payload.content_html or "")
-        if html != (row.content_html or ""):
-            row.content_html = html
-            row.content_version += 1
-            _save_document_revision(db, row, user)
+        text_revisions.write(
+            db, TEXT, row, _clean_text(payload.content_html or ""), user
+        )
     row.updated_at = _utcnow()
     db.add(row)
     db.flush()

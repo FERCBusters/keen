@@ -2787,6 +2787,7 @@ $('meetingCreatePerson')?.addEventListener('click', async () => {
 });
 onIsmsSubmit('meetingForm', async (ev) => {
   const editingId = ev.target.dataset.editingId || null;
+  const existing = editingId ? findItem('meeting', editingId) : null;
   await saveIsms(
     'meeting',
     {
@@ -2800,6 +2801,9 @@ onIsmsSubmit('meetingForm', async (ev) => {
       apology_person_ids: selectedValues($('meetingPersonApologies')),
       links: selectedMeetingLinks(),
       agenda_minutes_notes: getMeetingNotesValue(),
+      // The version of the minutes the form opened, so a save over minutes
+      // another save or a restore has changed since is refused.
+      ...(existing ? { expected_minutes_version: existing.minutes_version } : {}),
       ...selectedLinkPayload('meeting'),
     },
     editingId,

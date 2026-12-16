@@ -60,6 +60,7 @@
 <a href="#incident-events">Events</a>
 <a href="#incident-linked-records">Other records</a>
 <a href="#incident-attachments">Files</a>
+<a href="#incident-revisions">Revisions of the notes</a>
 <a href="#incident-where-listed">Where incidents are listed</a>
 </nav>
 </aside>
@@ -70,14 +71,14 @@
 <!-- content -->
 <h2 id="incidents-workflow">Run an incident</h2>
 <p>Open <strong>Activity → Incidents</strong> in the navigation to list incidents by status, or search them by title. Tick <strong>Only mine</strong> for those you are working on.</p>
-<p>Each incident has a title, a status, notes, its people, the records it gathers, and links to outside pages. The statuses are <em>New</em>, <em>In progress</em>, <em>Pending review</em>, <em>Waiting</em> and <em>Resolved</em>.</p>
+<p>Each incident has a title, a status, a phase, notes, its people, the records it gathers, and links to outside pages. The statuses are <em>New</em>, <em>In progress</em>, <em>Pending review</em>, <em>Waiting</em> and <em>Resolved</em>.</p>
 <ol class="steps">
 <li><strong>Start it.</strong> Choose <strong>New incident</strong> on the Incidents page. Or choose <strong>Start an incident</strong> on an event's <strong>Incidents</strong> tab, a story's <strong>Incidents</strong> tab, or the <strong>Incidents</strong> card on the <strong>Related items</strong> tab of a risk, document or asset. Starting from a record links it to the new incident.</li>
 <li><strong>Name the people.</strong> Choose <strong>Edit</strong>, and pick the <strong>Incident coordinator</strong>, the <strong>Subject-matter experts</strong> and anyone else working on it from the Keen accounts. Each person holds one role on an incident.</li>
-<li><strong>Keep notes.</strong> Write what happened, when, and what was done, in the rich-text <strong>Notes</strong>, with headings, lists and links. Add <strong>Links</strong> to outside pages, such as a supplier's status page or a ticket.</li>
+<li><strong>Keep notes.</strong> Write what happened, when, and what was done, in the rich-text <strong>Notes</strong>, with headings, lists and links. Each save that changes them is a revision you can compare and restore: see <a href="#incident-revisions">Revisions of the notes</a>. Add <strong>Links</strong> to outside pages, such as a supplier's status page or a ticket.</li>
 <li><strong>Gather the records.</strong> See <a href="#incident-records">Gather records and files</a>.</li>
 <li><strong>Say what it bears on.</strong> On <strong>Controls and clauses</strong>, choose the controls and clauses of the framework selected in the navigation bar, as for a story. Then choose <strong>Save controls and clauses</strong>.</li>
-<li><strong>Move it on.</strong> Change the status as the incident progresses. Set it to <em>Resolved</em> when it is closed. The <strong>Changelog</strong> records who changed what, and when.</li>
+<li><strong>Move it on.</strong> Change the status as the incident progresses. Set it to <em>Resolved</em> when it is closed. The <strong>Phase</strong> says which phase of your response the incident is in, numbered from 0 to 99 as your incident response plan numbers them: choose <strong>Edit</strong> and use the field's arrows to move it to the next phase. A new incident starts in phase 0, and the incident's page shows its phase as a badge beside its status. The <strong>Changelog</strong> records who changed what, and when.</li>
 </ol>
 <h2 id="incident-records">Gather records and files</h2>
 <h3 id="incident-events">Events</h3>
@@ -98,6 +99,15 @@
 <li>An incident keeps up to 100 files.</li>
 </ul>
 <p>Everyone who can open the incident downloads them. <strong>Remove</strong> deletes one.</p>
+<h2 id="incident-revisions">Revisions of the notes</h2>
+<p>Each save that changes an incident's notes is a numbered revision. On the incident's <strong>Revisions</strong> tab, open a version to read its notes and SHA-256 checksum, or compare any two line by line, as for <a href="using-documents-write.html#native-compare">a policy's text</a>.</p>
+<p>Anyone who manages incidents can put earlier notes back:</p>
+<ol class="steps">
+<li>Open the version on the <strong>Revisions</strong> tab.</li>
+<li>Choose <strong>Restore version …</strong>, and confirm.</li>
+</ol>
+<p>Keen saves the old notes as a new revision, which names the version it restored, so the notes it replaces stay in the history. The <strong>Changelog</strong> records each restore.</p>
+<div class="callout callout-note">If someone saved the notes since you opened the incident, Keen refuses the restore. An edit you opened before a restore is refused too, so it cannot undo it. Reload the page and try again.</div>
 <h2 id="incident-where-listed">Where incidents are listed</h2>
 <p>Each record lists the incidents that include it:</p>
 <ul>

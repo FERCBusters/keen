@@ -56,6 +56,7 @@
 <nav aria-label="On this page">
 <a href="#meetings-and-decisions">Meetings and decisions</a>
 <a href="#meetings">Record decisions in meeting minutes</a>
+<a href="#meeting-revisions">Revisions of the minutes</a>
 <a href="#management-review">Management review</a>
 </nav>
 </aside>
@@ -74,6 +75,11 @@
 <li>Write the agenda, minutes and decisions in the editor. Name the responsible people and follow-up dates.</li>
 <li>Link the relevant controls and clauses. Save, and check the detail page and changelog.</li>
 </ol>
+<h2 id="meeting-revisions">Revisions of the minutes</h2>
+<p>Each save that changes the agenda, minutes and notes is a numbered revision. On the meeting's <strong>Revisions</strong> tab, open a version to read it with its SHA-256 checksum, or compare any two line by line, as for <a href="using-documents-write.html#native-compare">a policy's text</a>.</p>
+<p>Anyone who manages the ISMS can put earlier minutes back: open the version, choose <strong>Restore version …</strong>, and confirm. Keen saves the old text as a new revision, which names the version it restored, so the text it replaces stays in the history. The changelog records each restore. Minutes that a restore brings back after they were cleared are news to the attendees, who are told as they are when minutes are first written.</p>
+<p>Revisions are for ISMS readers, as the changelog is. Attendees without ISMS access read the current minutes alone.</p>
+<div class="callout callout-note">If someone saved the minutes since you opened them, Keen refuses your save or restore. Reload the page and try again.</div>
 <figure><a href="images/meetings.jpg"><img alt="Minutes of meetings: date, agenda summary, time, attendees and the records each meeting links to." loading="lazy" src="images/meetings.jpg"/></a><figcaption>Minutes of meetings: date, agenda summary, time, attendees and the records each meeting links to.</figcaption></figure>
 <h2 id="management-review">Management review</h2>
 <p>Useful inputs for a management review:</p>

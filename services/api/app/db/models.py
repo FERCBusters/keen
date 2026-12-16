@@ -100,6 +100,33 @@ def schedule_constraints(table: str) -> tuple[CheckConstraint, ...]:
     )
 
 
+class TextRevision(Base):
+    """One numbered revision of the rich text a record keeps; every revision
+    table has these columns, and app.services.text_revisions reads and writes
+    them. Each table adds the column naming its record, unique with
+    ``version``.
+
+    ``restored_from_version`` is the earlier version whose text this one
+    restored, when it was a restore.
+    """
+
+    __abstract__ = True
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    content_html: Mapped[str] = mapped_column(Text, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    restored_from_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False
+    )
+
+
 class Framework(Base):
     __tablename__ = "frameworks"
     id: Mapped[uuid.UUID] = mapped_column(
@@ -1940,27 +1967,15 @@ class IsmsDocumentFolder(Base):
     parent = relationship("IsmsDocumentFolder", remote_side=[id])
 
 
-class IsmsDocumentRevision(Base):
+class IsmsDocumentRevision(TextRevision):
+    """A revision of the text a document keeps written in Keen."""
+
     __tablename__ = "isms_document_revisions"
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
     document_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("isms_documents.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
-    )
-    version: Mapped[int] = mapped_column(Integer, nullable=False)
-    content_html: Mapped[str] = mapped_column(Text, nullable=False)
-    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
-    # The earlier version whose text this one restored, if it was a restore.
-    restored_from_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False
     )
     __table_args__ = (
         UniqueConstraint("document_id", "version", name="uq_isms_document_revision"),
@@ -2394,6 +2409,9 @@ class IsmsMeeting(Base):
     start_time: Mapped[dtime | None] = mapped_column(Time, nullable=True)
     end_time: Mapped[dtime | None] = mapped_column(Time, nullable=True)
     agenda_minutes_notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # The version of agenda_minutes_notes, raised by each save that changes
+    # it; each version is kept in isms_meeting_revisions.
+    minutes_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -2410,6 +2428,21 @@ class IsmsMeeting(Base):
     )
     links = relationship(
         "IsmsMeetingLink", back_populates="meeting", cascade="all, delete-orphan"
+    )
+
+
+class IsmsMeetingRevision(TextRevision):
+    """A revision of a meeting's agenda, minutes and notes."""
+
+    __tablename__ = "isms_meeting_revisions"
+    meeting_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("isms_meetings.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    __table_args__ = (
+        UniqueConstraint("meeting_id", "version", name="uq_isms_meeting_revision"),
     )
 
 
@@ -3815,6 +3848,9 @@ class StoryClauseLink(Base):
 # --- Incidents ---------------------------------------------------------------------
 
 INCIDENT_STATUSES = ("new", "in_progress", "pending_review", "waiting", "resolved")
+# An incident's phase is a whole number from 0, as its team numbers them.
+INCIDENT_MIN_PHASE = 0
+INCIDENT_MAX_PHASE = 99
 INCIDENT_ROLES = ("coordinator", "sme", "other")
 INCIDENT_LINK_TYPES = ("document", "asset", "risk")
 
@@ -3830,7 +3866,11 @@ class Incident(Base):
     status: Mapped[str] = mapped_column(
         String(24), nullable=False, default="new", index=True
     )
+    phase: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # The version of the notes, raised by each save that changes them; each
+    # version is kept in incident_revisions. ``version`` is the incident's.
+    notes_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
@@ -3845,6 +3885,25 @@ class Incident(Base):
         CheckConstraint(
             f"status in ({_sql_values(INCIDENT_STATUSES)})", name="ck_incidents_status"
         ),
+        CheckConstraint(
+            f"phase BETWEEN {INCIDENT_MIN_PHASE} AND {INCIDENT_MAX_PHASE}",
+            name="ck_incidents_phase",
+        ),
+    )
+
+
+class IncidentRevision(TextRevision):
+    """A revision of an incident's notes."""
+
+    __tablename__ = "incident_revisions"
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    __table_args__ = (
+        UniqueConstraint("incident_id", "version", name="uq_incident_revision"),
     )
 
 

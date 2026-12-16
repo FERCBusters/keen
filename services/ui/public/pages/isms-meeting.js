@@ -21,6 +21,7 @@ import {
   controlBadges,
 } from '/pages/isms-detail-common.js';
 import { mountCommentThreads } from '/pages/comment-threads.js';
+import { mountTextRevisions } from '/pages/text-revisions.js';
 
 const me = await initNavbar();
 const canManageIsms = !!(me?.is_admin || me?.can_manage_isms || me?.can_manage_risks);
@@ -32,6 +33,7 @@ const params = new URLSearchParams(window.location.search);
 const meetingId = params.get('id') || '';
 const status = document.getElementById('status');
 const $ = (id) => document.getElementById(id);
+let meetingRow = null;
 
 function personBadges(list) {
   return userPillsHtml(list);
@@ -56,6 +58,7 @@ function renderMeetingNotes(text) {
 }
 
 function renderMeeting(meeting) {
+  meetingRow = meeting;
   const title = meeting.title || 'Meeting minutes';
   document.title = `Keen - ${title}`;
   $('meetingTitle').textContent = title;
@@ -91,6 +94,28 @@ async function loadChangelog() {
   );
 }
 
+// ISMS readers read every version of the agenda, minutes and notes, as they
+// read the change history; managers restore an earlier one.
+const revisions = canReadIsms
+  ? mountTextRevisions({
+      host: $('meetingRevisions'),
+      api: `/api/v1/isms/meetings/${encodeURIComponent(meetingId)}/revisions`,
+      query: `?framework=${encodeURIComponent(framework)}`,
+      status,
+      intro:
+        'Each save that changes the agenda, minutes and notes is a numbered revision. Choose one to read it with its SHA-256 checksum, or compare two revisions line by line. Restoring an earlier revision saves its text as a new revision, so nothing is lost.',
+      empty: 'No agenda, minutes or notes have been saved yet.',
+      text: 'the meeting’s agenda, minutes and notes',
+      current: () => meetingRow.minutes_version,
+      canRestore: () => canManageIsms,
+      savedVersion: (saved) => saved.minutes_version,
+      async onRestored(saved) {
+        renderMeeting(saved);
+        await loadChangelog();
+      },
+    })
+  : null;
+
 // The threads load when the Comments tab opens.
 mountCommentThreads({
   panel: $('meetingComments'),
@@ -100,16 +125,19 @@ mountCommentThreads({
   entity: () => ({ type: 'isms_meeting', id: meetingId }),
 });
 
-// Attendees read and discuss the minutes; the change history is for ISMS readers.
+// Attendees read and discuss the minutes; the change history and the
+// revisions are for ISMS readers.
 function activateMeetingTab() {
   activateTabFromHashOrQuery(params, {
     comments: $('meetingCommentsTab'),
-    ...(canReadIsms ? { changelog: $('meetingChangelogTab') } : {}),
+    ...(canReadIsms
+      ? { revisions: $('meetingRevisionsTab'), changelog: $('meetingChangelogTab') }
+      : {}),
   });
 }
 
-// Without ISMS access the way back is My meetings, and the change history,
-// kept for ISMS readers, is left out.
+// Without ISMS access the way back is My meetings, and the change history
+// and revisions, kept for ISMS readers, are left out.
 function showAsAttendee() {
   for (const link of [$('meetingBackLink'), $('meetingBackButton')]) {
     link.href = '/account.html#my-meetings';
@@ -118,6 +146,7 @@ function showAsAttendee() {
   $('meetingBackLink').textContent = '← My meetings';
   $('meetingBackButton').textContent = 'Back to my meetings';
   $('meetingChangelogItem').hidden = true;
+  $('meetingRevisionsItem').hidden = true;
 }
 
 async function load() {
@@ -131,7 +160,7 @@ async function load() {
     );
     renderMeeting(meeting);
     markRecordNotificationsRead('meeting', meeting.id);
-    if (canReadIsms) await loadChangelog();
+    if (canReadIsms) await Promise.all([loadChangelog(), revisions.refresh()]);
     activateMeetingTab();
   } catch (e) {
     toast(status, `Failed to load meeting minutes: ${errorText(e)}`, 'danger');

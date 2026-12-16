@@ -1,5 +1,6 @@
 // One incident: its notes, people and links, the records it gathers and
-// relates to, its attachments, its controls and clauses, and its changelog.
+// relates to, its attachments, its controls and clauses, the revisions of its
+// notes, and its changelog.
 import {
   errorText,
   initNavbar,
@@ -22,9 +23,10 @@ import {
   renderRichTextContent,
 } from '/app.js';
 import { chosenIds, controlsOnly, fillCatalogueSelect } from '/pages/catalogue-options.js';
-import { statusBadge } from '/pages/incident-related.js';
+import { phaseBadge, statusBadge } from '/pages/incident-related.js';
 import { addLinkRow, editLinks, formLinks, linkList } from '/pages/outside-links.js';
 import { chosenFiles, renderFiles } from '/pages/record-files.js';
+import { mountTextRevisions } from '/pages/text-revisions.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -58,6 +60,7 @@ function renderDetails() {
   document.title = `Keen - ${incident.title}`;
   $('incidentTitle').textContent = incident.title;
   $('incidentStatus').replaceChildren(statusBadge(incident));
+  $('incidentPhase').replaceChildren(phaseBadge(incident));
   $('incidentMeta').textContent =
     `opened by ${incident.created_by || 'a removed account'} · updated ${fmtTs(incident.updated_at)}`;
   $('notesView').innerHTML = renderRichTextContent(
@@ -373,6 +376,10 @@ async function openForm() {
     meta.statuses.map((s) => ({ id: s.code, label: s.label })),
     { chosen: [incident.status] },
   );
+  // The arrows step through whole phases, within those the server takes.
+  $('phase').min = String(meta.min_phase);
+  $('phase').max = String(meta.max_phase);
+  $('phase').value = String(incident.phase);
   options($('coordinator'), users, {
     blank: 'No coordinator',
     chosen: incident.coordinator ? [incident.coordinator.id] : [],
@@ -404,6 +411,7 @@ $('incidentForm').addEventListener('submit', async (ev) => {
     {
       title: $('title').value.trim(),
       status: $('statusSelect').value,
+      phase: $('phase').valueAsNumber,
       coordinator_user_id: $('coordinator').value || null,
       sme_user_ids: chosenIds($('smes')),
       other_user_ids: chosenIds($('others')),
@@ -433,8 +441,27 @@ $('deleteIncident').addEventListener('click', async () => {
   }
 });
 
+// --- Revisions of the notes ----------------------------------------------------
+
+const revisions = mountTextRevisions({
+  host: $('incidentRevisions'),
+  api: `${base}/revisions`,
+  query: `?${fw}`,
+  status: $('status'),
+  intro:
+    'Each save that changes the notes is a numbered revision. Choose one to read it with its SHA-256 checksum, or compare two revisions line by line. Restoring an earlier revision saves its notes as a new revision, so nothing is lost.',
+  empty: 'No notes have been saved yet.',
+  text: 'the incident’s notes',
+  current: () => incident.notes_version,
+  canRestore: () => incident.can_edit,
+  savedVersion: (saved) => saved.notes_version,
+  onRestored: (saved) => apply(saved),
+});
+
 // --- Loading -------------------------------------------------------------------
 
+// Show the incident as a read or a save answered it; its revisions are listed
+// again when its notes have a new version.
 function apply(next) {
   incident = next;
   renderDetails();
@@ -444,6 +471,7 @@ function apply(next) {
   loadEntityChangelog($('changelog'), `${base}/changelog?limit=100`, {
     empty: 'No changes have been recorded yet.',
   });
+  revisions.refresh();
 }
 
 try {

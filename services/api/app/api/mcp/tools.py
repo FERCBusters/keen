@@ -593,6 +593,7 @@ _INCIDENT_FIELDS = (
     "id",
     "title",
     "status",
+    "phase",
     "version",
     "coordinator",
     "smes",

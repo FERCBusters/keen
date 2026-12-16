@@ -198,6 +198,7 @@ const records = () => ({
         { link_type: 'external_url', title: 'Minutes', url: 'https://docs.example/minutes' },
       ],
       agenda_minutes_notes: '<p>Agenda</p>',
+      minutes_version: 3,
       controls: [],
       clauses: [],
     },
@@ -1150,6 +1151,8 @@ test('meeting minutes keep documents and external links, and add a missing perso
   assert.deepEqual(saved.body.attendee_user_ids, ['u1']);
   assert.deepEqual(saved.body.apology_user_ids, ['u2']);
   assert.equal(saved.body.agenda_minutes_notes, '<p>Agenda</p>');
+  // The save names the version of the minutes the form opened.
+  assert.equal(saved.body.expected_minutes_version, 3);
   assert.deepEqual(ui.writes()[0], {
     method: 'POST',
     url: '/api/v1/isms/people',

@@ -22,7 +22,7 @@
       <div>
         <a href="/incidents.html" data-nav-fw="1">← Incidents</a>
         <h1 id="incidentTitle" class="h3 mt-2 mb-1">Loading</h1>
-        <div class="small-muted"><span id="incidentStatus"></span> <span id="incidentMeta"></span></div>
+        <div class="small-muted"><span id="incidentStatus"></span> <span id="incidentPhase"></span> <span id="incidentMeta"></span></div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         <button id="edit" class="btn btn-outline-primary" type="button" hidden><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
@@ -32,8 +32,9 @@
 
     <form id="incidentForm" class="card card-body mb-3" hidden>
       <div class="row g-3">
-        <div class="col-md-8"><label for="title" class="form-label">Title</label><input id="title" class="form-control" maxlength="256" required></div>
-        <div class="col-md-4"><label for="statusSelect" class="form-label">Status</label><select id="statusSelect" class="form-select"></select></div>
+        <div class="col-md-6"><label for="title" class="form-label">Title</label><input id="title" class="form-control" maxlength="256" required></div>
+        <div class="col-md-3"><label for="statusSelect" class="form-label">Status</label><select id="statusSelect" class="form-select"></select></div>
+        <div class="col-md-3"><label for="phase" class="form-label">Phase</label><input id="phase" class="form-control" type="number" min="0" step="1" inputmode="numeric" required aria-describedby="phaseHelp"><div id="phaseHelp" class="form-text">The phase of the response the incident is in, numbered from 0.</div></div>
         <div class="col-md-4"><label for="coordinator" class="form-label">Incident coordinator</label><select id="coordinator" class="form-select"></select></div>
         <div class="col-md-4"><label for="smes" class="form-label">Subject-matter experts</label><select id="smes" class="form-select" multiple size="5"></select></div>
         <div class="col-md-4"><label for="others" class="form-label">Others</label><select id="others" class="form-select" multiple size="5"></select></div>
@@ -53,6 +54,7 @@
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#recordsPane" type="button" role="tab" id="incidentRecordsTab">Linked records <span id="recordCount" class="badge text-bg-light"></span></button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#attachmentsPane" type="button" role="tab" id="incidentAttachmentsTab">Attachments <span id="attachmentCount" class="badge text-bg-light"></span></button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#frameworkPane" type="button" role="tab" id="incidentFrameworkTab">Controls and clauses <span id="frameworkCount" class="badge text-bg-light"></span></button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#revisionsPane" type="button" role="tab" id="incidentRevisionsTab">Revisions</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#changelogPane" type="button" role="tab" id="incidentChangelogTab">Changelog</button></li>
     </ul>
     <div class="tab-content">
@@ -113,6 +115,7 @@
           <button class="btn btn-primary mt-3" type="submit" id="saveFramework" disabled>Save controls and clauses</button>
         </form>
       </section>
+      <section class="tab-pane fade" id="revisionsPane" role="tabpanel"><div class="card"><div class="card-body"><div id="incidentRevisions"></div></div></div></section>
       <section class="tab-pane fade" id="changelogPane" role="tabpanel"><div id="changelog"></div></section>
     </div>
   </main>
