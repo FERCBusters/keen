@@ -1,29 +1,73 @@
 # Evidence storage, supply chain and deployment: design notes
 
-These design notes describe how Keen implements the guarantees in [SECURITY.md](../../SECURITY.md#evidence-storage-and-integrity) for evidence storage, images and deployment. They explain mechanisms, current defaults and the reasons behind them, so that reviewers can find the enforcing code. They are not promises of their own: SECURITY.md states what Keen guarantees, what it does on a best-effort basis and what it accepts. Numbers given here are current defaults or limits, which may change without a change to those guarantees.
+How Keen implements the [evidence storage guarantees in SECURITY.md](../../SECURITY.md#evidence-storage-and-integrity), and those for images and deployment.
+
+These notes explain mechanisms, current defaults and their reasons, so reviewers can find the enforcing code. They are not promises. SECURITY.md states what Keen guarantees, does on a best-effort basis, and accepts. Numbers here are current defaults or limits, and may change without changing a guarantee.
 
 ## Evidence storage and integrity
 
-Artifacts have recorded SHA-256 checksums and backend-specific storage controls. Each attempt to store an object writes under its own key, and local and hosted storage refuse to replace an existing object. Objects written by a transaction that does not commit are queued for the retention worker, which waits an hour and then deletes an object only when no record references it. An object can remain unreferenced until an operator removes it when its process is killed after storing it, or when the database is unavailable as its transaction ends.
+### Objects and checksums
 
-Files attached to comments stay with their comment threads, and only comments on evidence take attachments; files kept with an incident, an asset or a licence stay with that record, in a table of its own, stored, listed, downloaded and removed through one module (`app/services/record_files.py`); event views and evidence exports present only collected evidence artifacts. Every kind of attachment passes one set of checks (`app/services/attachments.py`): at most 10 files a request, each up to 40 MiB, each read one byte past the limit at most, and each refused unless its leading bytes, or for text its encoding or extension, match the type it declares; every file of a request is checked before any is stored. `tests/test_attachment_checks.py` refuses a module that reads uploads or keeps file signatures of its own. Removing an incident's, an asset's or a licence's file, or the record, queues its object for the retention worker, and the worker's reference check covers every table that names stored objects, incident, asset and licence attachments included; `tests/test_stored_object_references.py` refuses a column that names stored objects without joining that check. Checksums support integrity verification. Immutability and retention guarantees depend on storage permissions, versioning and retention configuration. Someone controlling both records and storage can alter the evidence and its recorded checksum.
+Artifacts have recorded SHA-256 checksums and backend-specific storage controls.
+
+- Each attempt to store an object writes under its own key. Local and hosted storage refuse to replace an existing object.
+- Objects written by a transaction that does not commit are queued for the retention worker. It waits an hour, then deletes an object only when no record references it.
+- An object can remain unreferenced, until an operator removes it, when its process is killed after storing it, or when the database is unavailable as its transaction ends.
+
+Checksums support integrity verification. Immutability and retention guarantees depend on storage permissions, versioning and retention configuration. Someone controlling both records and storage can alter the evidence and its recorded checksum.
+
+### Where files live
+
+- Files attached to comments stay with their comment threads. Only comments on evidence take attachments.
+- Files kept with an incident, an asset or a licence stay with that record, in a table of its own. They are stored, listed, downloaded and removed through one module (`app/services/record_files.py`).
+- Event views and evidence exports present only collected evidence artifacts.
+
+### Attachment checks
+
+Every kind of attachment passes one set of checks (`app/services/attachments.py`):
+
+- at most 10 files a request, each up to 40 MiB,
+- each read at most one byte past the limit,
+- each refused unless its leading bytes (or, for text, its encoding or extension) match the type it declares, and
+- every file of a request checked before any is stored.
+
+`tests/test_attachment_checks.py` refuses a module that reads uploads, or keeps file signatures, of its own.
+
+### Removal
+
+Removing an incident's, an asset's or a licence's file, or the record itself, queues its object for the retention worker. The worker's reference check covers every table that names stored objects, incident, asset and licence attachments included. `tests/test_stored_object_references.py` refuses a column that names stored objects without joining that check.
 
 ## Images and build supply chain
 
-The Dockerfiles, the Compose file and the CI and release workflows pin third-party images by multi-platform index digest, including the BuildKit and emulator images that build releases. A moved or replaced upstream tag therefore changes what Keen builds, tests or deploys only when a commit changes the digest.
+### Pinned images
 
-A scheduled workflow proposes those commits as pull requests through a GitHub App after checking that each new index matches its digest and serves the release platforms; it never approves or merges them. It cannot judge whether upstream content is trustworthy: a maintainer checks the version change and upstream release notes before merging, and a branch rule requiring an approving review keeps that decision with a person. The workflow parses registry responses before the App token exists and accepts only well-formed digests, versions and dates from them. CI for an update branch runs the proposed CI images before review, with the secrets available to CI.
+The Dockerfiles, the Compose file, and the CI and release workflows pin third-party images by multi-platform index digest. This includes the BuildKit and emulator images that build releases. A moved or replaced upstream tag therefore changes what Keen builds, tests or deploys only when a commit changes the digest.
 
-Workflows pin third-party Actions by commit. Python and npm dependencies follow their lock files. npm skips the lockfile's integrity check for a dependency fetched from a git host (today the MOSP design system and the Wysi editor), and fetches it as a tarball nothing checks against its pinned commit. So the UI image installs without running any dependency's install scripts. It then compares each such package's fetched tree with the commit and SHA-256 tree digest recorded when it was reviewed (`services/ui/scripts/reviewed-git-packages.json`) before running its code, and does so again before copying its files. It stops on any difference, on a git dependency never reviewed, on a new pin not yet recorded, or without the lockfile. After reviewing a new pin, `npm run vendor:record` in `services/ui` records it. Distribution packages installed during image builds come from the distribution's signed repositories at build time and follow those repositories' updates. The Compose file names Keen's own images by release tag; operators can pin them by digest through `KEEN_API_IMAGE` and `KEEN_UI_IMAGE`.
+The Compose file names Keen's own images by release tag. Operators can pin them by digest through `KEEN_API_IMAGE` and `KEEN_UI_IMAGE`.
 
-## Deployment responsibilities
+### Digest updates
 
-Use HTTPS for browser, agent and credential-bearing traffic; configure `KEEN_PUBLIC_BASE_URL`, Secure cookies and trusted proxies correctly. The supplied settings enable Secure cookies, which only a plain-HTTP local test should turn off. Production cookies must be Secure and scoped to the installation's host. Keep unrelated or untrusted applications off the same origin, and avoid sharing session cookies across sibling domains.
+A scheduled workflow proposes digest commits as pull requests through a GitHub App. It first checks that each new index matches its digest and serves the release platforms. It never approves or merges them.
 
-The provided Compose port bindings are local to the host, and Compose refuses to start until `POSTGRES_PASSWORD` and `KEEN_REDIS_PASSWORD` are set. The example environment file ships every credential empty: an empty installation does not start without a bootstrap password that meets the rules for new passwords, and Keen refuses a placeholder as a bootstrap password or webhook secret. The supplied Compose file gives Valkey its password in a configuration file written inside the container as it starts, so the password stays out of process arguments, which every account on the Docker host can list. Keep PostgreSQL, Valkey, worker control interfaces and artifact storage inaccessible to untrusted clients. Use separate strong secrets, restrict upstream account permissions, preserve encryption keys securely, and test backup restoration.
+- It cannot judge whether upstream content is trustworthy. A maintainer checks the version change and upstream release notes before merging.
+- A branch rule requiring an approving review keeps that decision with a person.
+- The workflow parses registry responses before the App token exists, and accepts only well-formed digests, versions and dates from them.
+- CI for an update branch runs the proposed CI images before review, with the secrets available to CI.
 
-Keep Keen, locked dependencies, container images, the TLS proxy and native tools maintained. Disable unused source types and authentication methods, restrict private-network egress, and monitor authentication failures, ingestion errors, disk use and resource pressure. Validate configuration changes with the documented test workflow and operational checks appropriate to the installation.
+### Actions and dependencies
 
-## Diagnostic tracing
+Workflows pin third-party Actions by commit. Python and npm dependencies follow their lock files.
 
-`KEEN_SQL_TRACE` and `tools/keen-perf-trace.sh` are diagnostics. While tracing, PostgreSQL logs every statement with its values, and statement comments and the service logs carry each request's method, path (with numeric and UUID segments replaced) and referring page path, without query strings. Trace only where that data may appear in the PostgreSQL and container logs, and delete captures once they have served their purpose.
+**Git-hosted npm dependencies.** npm skips the lockfile's integrity check for a dependency fetched from a git host (today, the MOSP design system and the Wysi editor). It fetches such a dependency as a tarball that nothing checks against its pinned commit. So the UI image:
+
+- installs without running any dependency's install scripts,
+- compares each such package's fetched tree with the commit and SHA-256 tree digest recorded when it was reviewed (`services/ui/scripts/reviewed-git-packages.json`), before running its code, and again before copying its files, and
+- stops on any difference, on a git dependency never reviewed, on a new pin not yet recorded, or without the lockfile.
+
+After reviewing a new pin, run `npm run vendor:record` in `services/ui` to record it.
+
+**Distribution packages** installed during image builds come from the distribution's signed repositories at build time, and follow those repositories' updates.
+
+## Deployment responsibilities and diagnostic tracing
+
+These are stated once, in SECURITY.md's [Deployment responsibilities](../../SECURITY.md#deployment-responsibilities) section, including its diagnostic tracing subsection. They cover HTTPS and cookie settings, required Compose secrets, keeping backing services private, maintenance, and the data that `KEEN_SQL_TRACE` and `tools/keen-perf-trace.sh` expose.
