@@ -103,6 +103,7 @@ async function controlPage(t, options = {}) {
               id: 'x1',
               source_control_id: 'b7',
               source_framework: 'B',
+              source_framework_name: 'Beta',
               source_ref: 'B7',
               source_title: 'Linked',
               rationale: 'Overlap',
@@ -1519,7 +1520,7 @@ test('source choices use display names, ordered by count and then by name', asyn
   assert.equal(ui.el('sourceFilter').value, 'jira');
 });
 
-test('related controls stay browsable by framework slug when the catalogue cannot load', async (t) => {
+test('related controls name each framework from its links, whether the organisation uses it or not', async (t) => {
   const requested = [];
   const ui = await page(t, 'control', {
     query: '&id=c1&tab=related',
@@ -1527,7 +1528,6 @@ test('related controls stay browsable by framework slug when the catalogue canno
       apiGet: async (url) => {
         requested.push(url);
         const path = new URL(url, 'https://keen.example').pathname;
-        if (path === '/api/v1/frameworks') throw new Error('Catalogue offline');
         if (path === '/api/v1/controls/c1') return baseControl();
         if (path === '/api/v1/controls/c1/risks') return { items: [] };
         if (path === '/api/v1/controls/c1/cross-framework')
@@ -1537,9 +1537,20 @@ test('related controls stay browsable by framework slug when the catalogue canno
                 id: 'x1',
                 source_control_id: 'b7',
                 source_framework: 'B',
+                source_framework_name: 'Beta',
                 source_ref: 'B7',
                 source_title: 'Linked',
                 rationale: 'Overlap',
+              },
+              {
+                id: 'x2',
+                source_control_id: 'n3',
+                source_framework: 'nist_csf_2',
+                source_framework_name: 'NIST <b>CSF</b> 2.0',
+                source_ref: 'PR.AA-01',
+                source_title: 'Identities',
+                rationale: 'Overlap',
+                derived: true,
               },
             ],
           };
@@ -1547,15 +1558,24 @@ test('related controls stay browsable by framework slug when the catalogue canno
       },
     },
   });
-  await settle(() => ui.el('crossFrameworkView').options.length === 2);
+  await settle(() => ui.el('crossFrameworkView').options.length === 3);
+  // The names come with the links: only the navigation asks for the framework list.
   assert.deepEqual(
-    [...ui.el('crossFrameworkView').options].map((o) => o.textContent),
-    ['Choose framework', 'B (1)'],
+    [...ui.el('crossFrameworkView').options].map((o) => [o.value, o.textContent, o.title]),
+    [
+      ['', 'Choose framework', ''],
+      ['B', 'Beta (1)', 'Beta (B)'],
+      ['nist_csf_2', 'NIST <b>CSF</b> 2.0 (1)', 'NIST <b>CSF</b> 2.0 (nist_csf_2)'],
+    ],
   );
+  assert.equal(ui.el('crossFrameworkView').querySelector('b'), null);
   assert.equal(ui.el('crossFrameworkBrowser').hidden, false);
-  assert.match(ui.el('crossFrameworkSummary').textContent, /1 related control across 1 framework/);
+  assert.match(
+    ui.el('crossFrameworkSummary').textContent,
+    /2 related controls across 2 frameworks/,
+  );
   assert.equal(ui.el('status').textContent, '');
-  assert.ok(requested.includes('/api/v1/frameworks'));
+  assert.equal(requested.filter((url) => url === '/api/v1/frameworks').length, 1);
 });
 
 test('an uploaded policy without a file name and an unnamed measure are still listed', async (t) => {

@@ -78,26 +78,29 @@ export function createRelatedControlsBrowser(
   });
 
   return {
-    update(links, frameworks = []) {
+    // Each link names its framework, enabled for the organisation or not.
+    update(links) {
       items = links;
       const selected = select.value;
-      const names = new Map(frameworks.map((f) => [f.slug, f.name]));
-      const counts = new Map();
-      items.forEach((link) =>
-        counts.set(link.source_framework, (counts.get(link.source_framework) || 0) + 1),
-      );
-      const groups = [...counts].sort(([a], [b]) =>
-        (names.get(a) || a).localeCompare(names.get(b) || b),
-      );
+      const groups = new Map();
+      for (const link of items) {
+        const group = groups.get(link.source_framework) || {
+          name: link.source_framework_name,
+          count: 0,
+        };
+        group.count += 1;
+        groups.set(link.source_framework, group);
+      }
       select.innerHTML =
         '<option value="">Choose framework</option>' +
-        groups
+        [...groups]
+          .sort(([, a], [, b]) => a.name.localeCompare(b.name))
           .map(
-            ([slug, count]) =>
-              `<option value="${esc(slug)}">${esc(names.get(slug) || slug)} (${count})</option>`,
+            ([slug, group]) =>
+              `<option value="${esc(slug)}" title="${esc(`${group.name} (${slug})`)}">${esc(group.name)} (${group.count})</option>`,
           )
           .join('');
-      select.value = counts.has(selected) ? selected : '';
+      select.value = groups.has(selected) ? selected : '';
       browser.hidden = !items.length;
       render();
     },

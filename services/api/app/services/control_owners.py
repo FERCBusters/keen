@@ -16,12 +16,13 @@ from mosp.services.features import state
 from sqlalchemy.orm import Session
 
 from app.core.references import ref_sort_key
-from app.db.models import ControlItem, ControlOwner, Framework, FrameworkClause, User
+from app.db.models import ControlItem, ControlOwner, FrameworkClause, User
 from app.services.entity_changelog import (
     clause_changelog_state,
     control_changelog_state,
     record_change,
 )
+from app.services.framework_catalogue import framework_names
 
 # A control or clause names at most this many owners.
 MAX_OWNERS = 20
@@ -91,9 +92,6 @@ def set_owners(
 def my_controls(*, user: User, db: Session) -> dict[str, Any]:
     """The controls and clauses the signed-in person owns, by framework."""
     features = state(db)
-    names: dict[str, str | None] = {
-        slug: name for slug, name in db.query(Framework.slug, Framework.name)
-    }
     items: list[dict[str, Any]] = []
     if features.enabled("controls"):
         for control in (
@@ -127,8 +125,9 @@ def my_controls(*, user: User, db: Session) -> dict[str, Any]:
                     "in_scope": None,
                 }
             )
+    names = framework_names(db, (item["framework"] for item in items))
     for item in items:
-        item["framework_name"] = names.get(item["framework"]) or item["framework"]
+        item["framework_name"] = names[item["framework"]]
     items.sort(
         key=lambda i: (i["framework_name"], i["kind"], ref_sort_key(i["ref"] or ""))
     )

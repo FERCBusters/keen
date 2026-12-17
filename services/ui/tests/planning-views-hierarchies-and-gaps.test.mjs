@@ -1,6 +1,6 @@
 // The planning views shared by SWOT and ISMS objectives: objectives named by
 // their requirement, quadrant trees that stay complete and bounded, timelines
-// with nothing dated, nested hierarchies and graph nodes without titles.
+// with nothing dated and nested hierarchies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as d3 from 'd3';
@@ -96,24 +96,4 @@ test('the hierarchy nests children under their parents, to a bounded depth', asy
   ui.api.renderHierarchy(host, [], 'F1');
   assert.equal(host.querySelectorAll('ul.planning-tree').length, 1);
   assert.equal(host.querySelector('li'), null);
-});
-
-test('a graph node for a control without a title is named by its reference', async (t) => {
-  const { host, ui } = await views(t, { withD3: true });
-  ui.api.renderGraph(
-    host,
-    {
-      title: 'Supplier outage',
-      significance: 2,
-      controls: [{ id: 'c1', ref: 'A.5.30', title: null }],
-    },
-    'F1',
-  );
-  const node = host.querySelector('a[aria-label^="Control"]');
-  assert.equal(node.getAttribute('aria-label'), 'Control: A.5.30 ');
-  assert.deepEqual(
-    [...node.querySelectorAll('tspan')].map((line) => line.textContent),
-    ['Control: A.5.30'],
-  );
-  assert.equal(node.getAttribute('href'), '/control.html?id=c1');
 });

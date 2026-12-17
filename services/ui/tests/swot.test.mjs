@@ -1,8 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import * as d3 from 'd3';
 import { loadUi } from './support/load-ui.mjs';
 import { page, settle } from './support/page-fixture.mjs';
+
+// The page's vendored D3, loaded in the page as its script tag loads it.
+const D3 = [
+  await readFile(new URL('./node_modules/d3/dist/d3.min.js', import.meta.url), 'utf8'),
+  'window.d3 = d3;',
+];
+// The text of every label in a graph, and the nodes whose labels open a record.
+const graphText = (graph) => [...graph.querySelectorAll('text')].map((text) => text.textContent);
+const openable = (graph) =>
+  [...graph.querySelectorAll('.bipartite-node')]
+    .filter((node) => node.style.cursor === 'pointer')
+    .map((node) => node.querySelector('text').textContent);
 
 test('planning boards escape hostile text and offer keyboard status controls', async () => {
   const ui = await loadUi('pages/planning-views.js', {
@@ -217,39 +230,6 @@ for (const kind of ['strength', 'weakness', 'opportunity', 'threat', '<img src=x
   });
 }
 
-test('graph wraps complete labels as text and allocates space for every line', async (t) => {
-  const ui = await loadUi('pages/planning-views.js', {
-    vendor: { withFramework: (url) => url },
-    html: '<main id="host"></main>',
-    setup(window) {
-      window.d3 = d3;
-    },
-  });
-  t.after(ui.close);
-  const title = 'Well established, financially stable and independent';
-  const target = '<img src=x onerror=alert(1)> ' + 'Long label '.repeat(30);
-  ui.api.renderGraph(
-    ui.document.getElementById('host'),
-    {
-      title,
-      significance: 3,
-      links: [{ title: target, target_type: 'document', url: '/isms-document.html?id=d1' }],
-    },
-    'A',
-  );
-  const labels = ui.document.querySelectorAll('svg text');
-  assert.equal([...labels[0].querySelectorAll('tspan')].map((x) => x.textContent).join(' '), title);
-  assert.equal(
-    [...labels[1].querySelectorAll('tspan')].map((x) => x.textContent).join(' '),
-    'Document: ' + target.trim(),
-  );
-  assert.equal(ui.document.querySelectorAll('img, [onerror]').length, 0);
-  const height = Number(ui.document.querySelector('svg').getAttribute('viewBox').split(' ')[3]);
-  for (const text of labels) {
-    assert.ok(Number(text.getAttribute('y')) + (text.children.length - 1) * 19 < height);
-  }
-});
-
 test('SWOT filters default to collapsed and comment composers share consistent sizing', async (t) => {
   const ui = await page(t, 'swot', {
     query: '&id=s1',
@@ -263,6 +243,8 @@ test('SWOT filters default to collapsed and comment composers share consistent s
           significance: 3,
           version: 1,
           links: [],
+          controls: [],
+          clauses: [],
         };
       if (url.pathname === '/api/v1/isms/meta') return { users: [] };
       if (url.pathname === '/api/v1/isms/swot') return { items: [], total: 0 };
@@ -541,6 +523,8 @@ test('SWOT comment threads offer the replies the API allows', async (t) => {
           significance: 3,
           version: 1,
           links: [],
+          controls: [],
+          clauses: [],
         };
       if (url.pathname === '/api/v1/isms/meta') return { users: [] };
       if (url.pathname === '/api/v1/isms/swot') return { items: [], total: 0 };
@@ -688,42 +672,6 @@ test('the timeline needs D3, and plots target-only items as diamonds', async (t)
   assert.match(host.textContent, /2 items with target dates are plotted; 0 without/);
 });
 
-test('the graph lists controls and clauses as records and breaks unbroken words', async (t) => {
-  const ui = await loadUi('pages/planning-views.js', {
-    vendor: { withFramework: (url, fw) => `${url}&framework=${fw}` },
-    html: '<main id="host"></main>',
-    setup(window) {
-      window.d3 = d3;
-    },
-  });
-  t.after(ui.close);
-  const host = ui.document.getElementById('host');
-  const long = 'x'.repeat(120);
-  ui.api.renderGraph(
-    host,
-    {
-      title: long,
-      significance: 2,
-      controls: [{ id: 'c 1', ref: 'A.5.1', title: 'Policies' }],
-      clauses: [{ id: 'k1', ref: '4.1' }],
-    },
-    'A',
-  );
-  const links = [...host.querySelectorAll('svg a')].map((a) => [
-    a.getAttribute('aria-label'),
-    a.getAttribute('href'),
-  ]);
-  assert.deepEqual(links, [
-    ['Control: A.5.1 Policies', '/control.html?id=c%201&framework=A'],
-    ['Clause: 4.1 ', '/clause.html?id=k1&framework=A'],
-  ]);
-  // A word longer than the column is split so every character stays visible.
-  const rootLines = [...host.querySelectorAll('svg text')[0].querySelectorAll('tspan')].map(
-    (x) => x.textContent,
-  );
-  assert.deepEqual(rootLines, ['x'.repeat(38), 'x'.repeat(38), 'x'.repeat(38), 'x'.repeat(6)]);
-});
-
 test('a second status change while one is saving is ignored, and a failed refresh is reported', async (t) => {
   let release;
   let listFails = false;
@@ -773,21 +721,10 @@ test('a second status change while one is saving is ignored, and a failed refres
   assert.equal(doc.querySelector('[data-status-id="s1"]').value, 'defined');
 });
 
-// The design system writes a framework link out again as a path, as the page fixture does,
-// so a link whose dot segments resolve to "//host" comes back protocol-relative.
-const reserialise = (url, fw) => {
-  const u = new URL(url, 'https://keen.example');
-  u.searchParams.set('framework', fw);
-  return u.pathname + u.search + u.hash;
-};
-
-test('planning cards escape their significance and graphs never link to another host', async (t) => {
+test('planning cards escape their significance', async (t) => {
   const ui = await loadUi('pages/planning-views.js', {
-    vendor: { withFramework: reserialise },
+    vendor: { withFramework: (url) => url },
     html: '<main id="host"></main>',
-    setup(window) {
-      window.d3 = d3;
-    },
   });
   t.after(ui.close);
   const host = ui.document.getElementById('host');
@@ -799,32 +736,6 @@ test('planning cards escape their significance and graphs never link to another 
   );
   assert.equal(host.querySelectorAll('img').length, 0);
   assert.match(host.textContent, /· <img src=x onerror=alert\(1\)>\/5/);
-  ui.api.renderGraph(
-    host,
-    {
-      title: 'Root',
-      significance: 3,
-      links: [
-        { title: 'Dots', target_type: 'document', url: '/.//evil.example/phish' },
-        { title: 'Parent', target_type: 'document', url: '/x/..//evil.example/phish' },
-        { title: 'Script', target_type: 'document', url: 'javascript:alert(1)' },
-        { title: 'Policy', target_type: 'document', url: '/isms-document.html?id=d1' },
-      ],
-    },
-    'A',
-  );
-  assert.deepEqual(
-    [...host.querySelectorAll('svg a')].map((a) => [
-      a.getAttribute('aria-label'),
-      a.getAttribute('href'),
-    ]),
-    [
-      ['Document: Dots', null],
-      ['Document: Parent', null],
-      ['Document: Script', null],
-      ['Document: Policy', '/isms-document.html?id=d1&framework=A'],
-    ],
-  );
 });
 
 test('SWOT relationships that resolve to another host link nowhere', async (t) => {
@@ -847,6 +758,7 @@ test('SWOT relationships that resolve to another host link nowhere', async (t) =
   };
   const ui = await page(t, 'swot', {
     query: '&id=s1',
+    scripts: D3,
     get(url) {
       if (url.pathname === '/api/v1/isms/swot/s1') return item;
       if (url.pathname === '/api/v1/isms/meta') return { users: [] };
@@ -871,6 +783,171 @@ test('SWOT relationships that resolve to another host link nowhere', async (t) =
       ['Policy', '/isms-document.html?id=d4&framework=A'],
     ],
   );
+  // The graph opens only the record that stays on Keen.
+  assert.deepEqual(openable(ui.el('graph')), ['Policy']);
+});
+
+test('a SWOT item is drawn as every record graph is, with its controls, clauses and related records', async (t) => {
+  const hostile = '<img src=x onerror=alert(1)>';
+  const item = {
+    id: 's1',
+    title: 'Supplier <b>outage</b>',
+    kind: 'threat',
+    significance: 4,
+    status: 'planned',
+    version: 2,
+    links: [
+      {
+        target_type: 'document',
+        target_id: 'd1',
+        title: 'Continuity plan',
+        url: '/isms-document.html?id=d1',
+      },
+      {
+        target_type: 'document',
+        target_id: 'd2',
+        title: 'Recovery runbook',
+        url: '/isms-document.html?id=d2',
+      },
+      { target_type: 'risk', target_id: 'r1', title: hostile, url: '/risk.html?id=r1' },
+    ],
+    controls: [{ id: 'c 1', ref: 'A.5.30', title: 'ICT readiness' }],
+    clauses: [{ id: 'k1', ref: '4.1', title: null }],
+  };
+  const ui = await page(t, 'swot', {
+    query: '&id=s1&tab=visualisation',
+    scripts: D3,
+    get(url) {
+      if (url.pathname === '/api/v1/isms/swot/s1') return item;
+      if (url.pathname === '/api/v1/isms/meta') return { users: [] };
+      if (url.pathname === '/api/v1/isms/swot') return { items: [item], total: 1 };
+      if (url.pathname.includes('/changelog')) return { items: [] };
+      if (url.pathname.startsWith('/api/v1/isms/swot-choices/')) return { items: [] };
+      if (url.pathname.startsWith('/api/v1/comments/entities/')) return { threads: [] };
+      throw Error('Unexpected GET ' + url);
+    },
+  });
+  await settle(() => ui.el('graph').querySelector('svg'));
+  const graph = ui.el('graph');
+  // The shared bipartite drawing, with its zoom controls.
+  assert.ok(graph.classList.contains('bipartite-viz'));
+  assert.deepEqual(
+    [...graph.querySelectorAll('.viz-zoom-controls button')].map((b) =>
+      b.getAttribute('aria-label'),
+    ),
+    ['Zoom in', 'Zoom out', 'Reset zoom to fit'],
+  );
+  assert.equal(
+    graph.querySelector('svg').getAttribute('aria-label'),
+    'Supplier <b>outage</b> and what it is linked to',
+  );
+  const labels = graphText(graph);
+  for (const expected of [
+    'Supplier <b>outage</b>',
+    'Threat · significance 4/5',
+    'Controls (1)',
+    'A.5.30',
+    'ICT readiness',
+    'Clauses (1)',
+    '4.1',
+    'Document (2)',
+    'Continuity plan',
+    'Risk (1)',
+    hostile,
+  ])
+    assert.ok(labels.includes(expected), expected);
+  // Kinds with nothing linked have no heading.
+  assert.ok(!labels.some((text) => text.startsWith('Objective')));
+  assert.equal(graph.querySelector('b, img'), null);
+  // Every linked record opens its page; the item itself is the page already open.
+  assert.deepEqual(openable(graph), [
+    'A.5.30',
+    '4.1',
+    'Continuity plan',
+    'Recovery runbook',
+    hostile,
+  ]);
+  // Opening the tab draws the graph again, at the width the tab gives it.
+  const before = graph.querySelector('svg');
+  ui.el('visualisationTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
+  assert.notEqual(graph.querySelector('svg'), before);
+  assert.equal(graph.querySelectorAll('.viz-zoom-controls').length, 1);
+});
+
+test('a draft SWOT item is drawn from the form as it stands, and says when nothing is linked', async (t) => {
+  const target = {
+    target_type: 'objective',
+    target_id: 'o1',
+    title: 'Resilience target',
+    url: '/isms-objective.html?id=o1',
+  };
+  const ui = await page(t, 'swot', {
+    query: '&new=1&kind=opportunity',
+    scripts: D3,
+    get(url) {
+      if (url.pathname === '/api/v1/isms/meta') return { users: [], controls: [], clauses: [] };
+      if (url.pathname === '/api/v1/isms/swot') return { items: [], total: 0 };
+      if (url.pathname === '/api/v1/isms/swot-choices/objective') return { items: [target] };
+      throw Error('Unexpected GET ' + url);
+    },
+  });
+  await settle(() => ui.el('linkItem').options.length === 2);
+  ui.el('visualisationTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
+  assert.equal(
+    ui.el('graph').textContent,
+    'This SWOT item is not linked to any control, clause or related record yet.',
+  );
+  ui.el('linkItem').value = 'o1';
+  ui.el('linkForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
+  ui.el('title').value = 'Grant funding';
+  ui.el('significance').value = '5';
+  ui.el('visualisationTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
+  const labels = graphText(ui.el('graph'));
+  for (const expected of [
+    'Grant funding',
+    'Opportunity · significance 5/5',
+    'Objective (1)',
+    'Resilience target',
+  ])
+    assert.ok(labels.includes(expected), expected);
+});
+
+test('without D3 the SWOT graph says it cannot be drawn, and a failed load draws nothing', async (t) => {
+  const item = {
+    id: 's1',
+    title: 'Team',
+    kind: 'strength',
+    significance: 2,
+    status: 'planned',
+    version: 1,
+    links: [],
+    controls: [{ id: 'c1', ref: 'A.6.3', title: 'Awareness' }],
+    clauses: [],
+  };
+  let fails = false;
+  const open = (query) =>
+    page(t, 'swot', {
+      query,
+      get(url) {
+        if (url.pathname === '/api/v1/isms/swot/s1') {
+          if (fails) throw new Error('SWOT offline');
+          return item;
+        }
+        if (url.pathname === '/api/v1/isms/meta') return { users: [] };
+        if (url.pathname === '/api/v1/isms/swot') return { items: [item], total: 1 };
+        if (url.pathname.includes('/changelog')) return { items: [] };
+        if (url.pathname.startsWith('/api/v1/isms/swot-choices/')) return { items: [] };
+        if (url.pathname.startsWith('/api/v1/comments/entities/')) return { threads: [] };
+        throw Error('Unexpected GET ' + url);
+      },
+    });
+  const ui = await open('&id=s1');
+  await settle(() => ui.el('graph').textContent === 'D3 is not available.');
+  fails = true;
+  const failed = await open('&id=s1');
+  await settle(() => failed.el('status').textContent.includes('SWOT offline'));
+  failed.el('visualisationTab').dispatchEvent(new failed.window.Event('shown.bs.tab'));
+  assert.equal(failed.el('graph').textContent, 'Loading visualisation');
 });
 
 test('a SWOT item relates to legal register items among its other relationships', async (t) => {

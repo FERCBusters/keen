@@ -23,10 +23,12 @@ async function fixture(t, canRemove = false, { page = 'control', prefix } = {}) 
     },
   };
 }
+const NAMES = { A: 'Alpha', B: 'Beta' };
 const link = (i, framework = 'A', derived = false) => ({
   id: `link-${i}`,
   source_control_id: `control-${i}`,
   source_framework: framework,
+  source_framework_name: NAMES[framework] || framework,
   source_ref: `${framework}${i}`,
   source_title: `Control ${i}`,
   rationale: 'Evidence overlap',
@@ -35,14 +37,7 @@ const link = (i, framework = 'A', derived = false) => ({
 
 test('initial view stays compact and selects only frameworks with links', async (t) => {
   const ui = await fixture(t);
-  ui.browser.update(
-    [link(1), link(2), link(3, 'B')],
-    [
-      { slug: 'A', name: 'Alpha' },
-      { slug: 'B', name: 'Beta' },
-      { slug: 'C', name: 'Unrelated' },
-    ],
-  );
+  ui.browser.update([link(1), link(2), link(3, 'B')]);
   assert.equal(ui.el('crossFrameworkLinks').querySelectorAll('a').length, 0);
   assert.deepEqual(
     [...ui.el('crossFrameworkView').options].map((o) => o.textContent),
@@ -94,16 +89,26 @@ test('only direct links can be removed, when allowed, and untrusted text is esca
   assert.match(ui.el('crossFrameworkLinks').textContent, /No related controls/);
 });
 
-test('frameworks missing from the catalogue are named and ordered by slug', async (t) => {
+test('frameworks are listed by the name each link gives, ordered by name, with the slug as a hint', async (t) => {
   const ui = await fixture(t);
-  ui.browser.update(
-    [link(1, 'ZETA'), link(2, 'BETA'), link(3, 'A')],
-    [{ slug: 'A', name: 'Delta' }],
-  );
+  ui.browser.update([
+    { ...link(1, 'iso_27001_2022'), source_framework_name: 'ISO 27001:2022' },
+    { ...link(2, 'cis_v8'), source_framework_name: 'CIS Controls v8' },
+    { ...link(3, 'iso_27001_2022'), source_framework_name: 'ISO 27001:2022' },
+    { ...link(4, 'x'), source_framework_name: '<img src=x onerror=alert(1)>' },
+  ]);
   assert.deepEqual(
-    [...ui.el('crossFrameworkView').options].map((o) => o.textContent),
-    ['Choose framework', 'BETA (1)', 'Delta (1)', 'ZETA (1)'],
+    [...ui.el('crossFrameworkView').options].map((o) => [o.value, o.textContent, o.title]),
+    [
+      ['', 'Choose framework', ''],
+      ['x', '<img src=x onerror=alert(1)> (1)', '<img src=x onerror=alert(1)> (x)'],
+      ['cis_v8', 'CIS Controls v8 (1)', 'CIS Controls v8 (cis_v8)'],
+      ['iso_27001_2022', 'ISO 27001:2022 (2)', 'ISO 27001:2022 (iso_27001_2022)'],
+    ],
   );
+  assert.equal(ui.el('crossFrameworkView').querySelector('img'), null);
+  ui.choose('iso_27001_2022');
+  assert.match(ui.el('crossFrameworkSummary').textContent, /1-2 of 2/);
 });
 
 test('Previous returns to the earlier page of related controls', async (t) => {
@@ -122,7 +127,7 @@ test('Previous returns to the earlier page of related controls', async (t) => {
 
 test("the framework editor's copy finds its own elements by their prefix", async (t) => {
   const ui = await fixture(t, true, { page: 'admin', prefix: 'feCrossFramework' });
-  ui.browser.update([link(1), link(2, 'B', true)], [{ slug: 'A', name: 'Alpha' }]);
+  ui.browser.update([link(1), link(2, 'B', true)]);
   assert.equal(ui.el('feCrossFrameworkBrowser').hidden, false);
   const select = ui.el('feCrossFrameworkView');
   select.value = 'A';

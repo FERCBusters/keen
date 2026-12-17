@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.cache import cache_delete_prefix
 from app.db.models import ControlItem, CrossFrameworkControlLink, User
 from app.services.control_inheritance import crosswalk_links
+from app.services.framework_catalogue import framework_names
 
 
 class LinkInput(BaseModel):
@@ -25,7 +26,7 @@ def _control(db, cid):
     return row
 
 
-def _out(link, source, target, *, derived=False):
+def _out(link, source, target, framework_name, *, derived=False):
     rationale = link.rationale
     if derived:
         shared = sorted(
@@ -38,6 +39,8 @@ def _out(link, source, target, *, derived=False):
         "id": str(link.id),
         "source_control_id": str(source.id),
         "source_framework": source.framework_slug,
+        # Named whether or not the organisation uses the framework.
+        "source_framework_name": framework_name,
         "source_ref": source.ref,
         "source_title": source.title,
         "target_control_id": str(link.target_control_id),
@@ -69,12 +72,14 @@ def list_control_links(*, target_id: uuid.UUID, db: Session):
 
     # A control removed meanwhile by another transaction is left out.
     links = [link for link in links if link.source_control_id in sources]
-    return {
-        "items": [
-            _out(link, sources[link.source_control_id], target, derived=link.derived)
-            for link in sorted(links, key=order)
-        ]
-    }
+    names = framework_names(db, (row.framework_slug for row in sources.values()))
+
+    def item(link):
+        source = sources[link.source_control_id]
+        framework_name = names[source.framework_slug]
+        return _out(link, source, target, framework_name, derived=link.derived)
+
+    return {"items": [item(link) for link in sorted(links, key=order)]}
 
 
 def create_control_link(
@@ -102,7 +107,8 @@ def create_control_link(
     db.commit()
     db.refresh(row)
     cache_delete_prefix()
-    return _out(row, source, target)
+    names = framework_names(db, [source.framework_slug])
+    return _out(row, source, target, names[source.framework_slug])
 
 
 def remove_control_link(*, target_id: uuid.UUID, link_id: uuid.UUID, user, db: Session):
