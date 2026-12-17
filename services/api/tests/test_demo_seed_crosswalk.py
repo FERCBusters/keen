@@ -24,7 +24,6 @@ import pytest
 from app.core.config import settings
 from app.db.models import (
     Audit,
-    Base,
     CloudPostureScope,
     CloudProvider,
     CommentThread,
@@ -37,6 +36,7 @@ from app.db.models import (
     Risk,
     User,
 )
+from app.db.session import Base
 from app.services.control_inheritance import evidence_pairs
 from demo_pestle import CONTROLS
 from seed_demo_data import DemoConfig, DemoSeeder, seed

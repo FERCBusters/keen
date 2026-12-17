@@ -5,13 +5,14 @@ from typing import Any, cast
 
 import httpx2 as httpx
 from mosp.core.datetime_utils import iso_or_none, to_utc_naive, utc_from_timestamp_naive
+from mosp.core.datetime_utils import utc_now_naive as utcnow
 from mosp.security.errors import collection_error
 from mosp.security.json_shape import decode_json
 from sqlalchemy import Table
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.db.models import IngestionCursor, utcnow
+from app.db.models import IngestionCursor
 from app.ingest.common import (
     RecordReader,
     fingerprint,

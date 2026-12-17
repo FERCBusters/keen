@@ -57,7 +57,7 @@
 <table><thead><tr><th>Where</th><th>What lives there</th></tr></thead><tbody>
 <tr><td><code>services/api/app/main.py</code></td><td>Application construction, middleware and startup hooks.</td></tr>
 <tr><td><code>api/routes/</code></td><td>HTTP adapters. <code>__init__.py</code> assembles the domain routers.</td></tr>
-<tr><td><code>db/models.py</code>, <code>db/session.py</code></td><td>ORM models. Engine, SessionLocal and the request database dependency. Schema history is in <code>services/api/alembic/versions</code>.</td></tr>
+<tr><td><code>db/models/</code>, <code>db/session.py</code></td><td>ORM models, one module per area of Keen, imported from the package. Engine, SessionLocal and the request database dependency. Schema history is in <code>services/api/alembic/versions</code>.</td></tr>
 <tr><td><code>core/config.py</code>, <code>core/managed_configuration.py</code></td><td>Environment settings. Database-managed configuration.</td></tr>
 <tr><td><code>security/</code></td><td>Authentication, sessions, OIDC, roles, permissions, CSRF, rich-text sanitisation and redaction.</td></tr>
 <tr><td><code>ingest/</code>, <code>mapping/</code></td><td>Source adapters, with shared persistence and SSRF helpers. Collection identity and rule evaluation.</td></tr>

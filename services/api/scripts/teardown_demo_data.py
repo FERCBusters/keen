@@ -33,7 +33,7 @@ from typing import Any, Iterable
 SCRIPT_DIR = Path(__file__).resolve().parent
 API_ROOT = SCRIPT_DIR.parent if SCRIPT_DIR.name == "scripts" else SCRIPT_DIR
 for candidate in (API_ROOT, Path.cwd()):
-    if (candidate / "app" / "db" / "models.py").exists():
+    if (candidate / "app" / "db" / "models" / "__init__.py").exists():
         if str(candidate) not in sys.path:
             sys.path.insert(0, str(candidate))
 
@@ -49,7 +49,6 @@ from app.db.models import (  # noqa: E402
     AuditScopedControl,
     AuditScopedIsmsDocument,
     AuditSwotScope,
-    Base,
     BookStackSectionEvidence,
     Event,
     IncidentEvent,
@@ -90,7 +89,7 @@ from app.db.models import (  # noqa: E402
     StoryItem,
     StoryLink,
 )
-from app.db.session import SessionLocal  # noqa: E402
+from app.db.session import Base, SessionLocal  # noqa: E402
 from app.security.diary_visibility import (  # noqa: E402
     DIARY_SOURCE,
     link_entry_external_id,

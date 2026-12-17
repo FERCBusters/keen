@@ -43,7 +43,7 @@ from mosp.core.datetime_utils import utc_now_naive
 SCRIPT_DIR = Path(__file__).resolve().parent
 API_ROOT = SCRIPT_DIR.parent if SCRIPT_DIR.name == "scripts" else SCRIPT_DIR
 for candidate in (API_ROOT, Path.cwd()):
-    if (candidate / "app" / "db" / "models.py").exists():
+    if (candidate / "app" / "db" / "models" / "__init__.py").exists():
         if str(candidate) not in sys.path:
             sys.path.insert(0, str(candidate))
 

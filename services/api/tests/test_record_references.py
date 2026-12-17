@@ -23,7 +23,8 @@ from types import SimpleNamespace
 
 import pytest
 from app.core.record_reference import _short_column, reference
-from app.db.models import Audit, Base, ControlItem, IsmsDocument, User
+from app.db.models import Audit, ControlItem, IsmsDocument, User
+from app.db.session import Base
 
 from tests.source_tree import SOURCES, name_in
 

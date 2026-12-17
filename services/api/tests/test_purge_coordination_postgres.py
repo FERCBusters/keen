@@ -7,7 +7,8 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
-from app.db.models import Base, Event, SourceIngestionState
+from app.db.models import Event, SourceIngestionState
+from app.db.session import Base
 from app.services import evidence_retention as retention
 from app.services.ingestion_pause import is_paused, require_receiving
 from mosp.core.datetime_utils import utc_now_naive

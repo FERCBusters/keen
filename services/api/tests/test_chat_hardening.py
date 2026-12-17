@@ -1003,7 +1003,7 @@ def _unlabelled(labelled: set[str]) -> set[str]:
     """Each id field a change tool sets whose record kind has no label, as
     "field -> table"."""
     from app.api.mcp.changes import KINDS
-    from app.db.models import Base
+    from app.db.session import Base
 
     missing = set()
     for kind in KINDS.values():
