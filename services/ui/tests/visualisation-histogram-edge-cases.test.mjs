@@ -222,7 +222,7 @@ test('only Shift turns the brush on, and Zoom mode away from the histogram says 
   assert.equal(overlay(), 'none');
 
   ui.choose('graph');
-  await settle(() => ui.document.querySelectorAll('#viz g.node-source').length === 2);
+  await settle(() => ui.document.querySelectorAll('#viz g.bipartite-left').length === 2);
   ui.el('histZoomMode').click();
   assert.equal(ui.el('histZoomMode').textContent, 'Zoom mode: on');
   assert.ok(ui.el('histZoomMode').classList.contains('active'));

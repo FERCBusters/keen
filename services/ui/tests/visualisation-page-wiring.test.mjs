@@ -222,7 +222,7 @@ test('two resizes within one frame redraw the chart once', async (t) => {
   let draws = 0;
   new ui.window.MutationObserver((records) => {
     for (const r of records)
-      for (const n of r.addedNodes) if (n.classList?.contains('links')) draws += 1;
+      for (const n of r.addedNodes) if (n.classList?.contains('bipartite-scene')) draws += 1;
   }).observe(ui.el('viz'), { childList: true });
   ui.window.dispatchEvent(new ui.window.Event('resize'));
   ui.window.dispatchEvent(new ui.window.Event('resize'));

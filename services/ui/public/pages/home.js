@@ -8,6 +8,7 @@ import {
   progressRing,
   withFramework,
   localPath,
+  openLink,
 } from '/app.js';
 
 // HTML and unversioned modules must come from the same UI release. A browser
@@ -389,9 +390,7 @@ if (ensureHomeLayout()) {
         dragged = false;
       }, 0);
       const [first, last] = span(finished);
-      const href = homePath(eventsDaysPath(days[first], days[last]));
-      if (ev.metaKey || ev.ctrlKey) window.open(href, '_blank', 'noopener');
-      else location.href = href;
+      openLink(homePath(eventsDaysPath(days[first], days[last])), ev);
     }
 
     link.addEventListener('pointerdown', (ev) => {

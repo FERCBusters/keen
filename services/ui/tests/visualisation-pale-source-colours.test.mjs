@@ -1,6 +1,6 @@
 // Pale source colours, such as a yellow badge or a light grey one, stay legible
-// in every chart: graph tiles and sunburst wedges are darkened further under
-// white labels, and heatmap shading keeps more of the colour at both ends.
+// in every chart: graph nodes and edges and sunburst wedges are darkened
+// further, and heatmap shading keeps more of the colour at both ends.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { charts, graph } from './support/visualisation-charts.mjs';
@@ -11,16 +11,28 @@ const pale = graph([
   { key: 'fog', label: 'Fog', color: '#e0e0e0', controls: { A1: 100, A2: 1 } },
 ]);
 
-test('graph tiles darken a yellow badge by half and a light grey one by two fifths', async (t) => {
+test('graph nodes and edges darken a yellow badge by half and a light grey one by two fifths', async (t) => {
   const ui = await charts(t, { mode: 'graph', graph: pale });
   const fills = Object.fromEntries(
-    [...ui.document.querySelectorAll('#viz g.node-source')].map((g) => [
+    [...ui.document.querySelectorAll('#viz g.bipartite-left')].map((g) => [
       g.querySelector(':scope > title').textContent.split('\n')[0],
-      g.querySelector('rect').style.fill,
+      g.querySelector('circle').getAttribute('fill'),
     ]),
   );
   // 255 × 0.48 = 122 (#7a); 224 × 0.6 = 134 (#86).
   assert.deepEqual(fills, { Pollen: '#7a7a00', Fog: '#868686' });
+  const edges = Object.fromEntries(
+    [...ui.document.querySelectorAll('#viz path.bipartite-link')].map((edge) => [
+      edge.querySelector('title').textContent.split('\n')[0],
+      edge.getAttribute('stroke'),
+    ]),
+  );
+  assert.deepEqual(edges, {
+    'Pollen × A1': '#7a7a00',
+    'Pollen × A2': '#7a7a00',
+    'Fog × A1': '#868686',
+    'Fog × A2': '#868686',
+  });
 });
 
 test('heatmap cells of pale sources keep their colour at the faintest and strongest', async (t) => {

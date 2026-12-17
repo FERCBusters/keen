@@ -20,7 +20,7 @@ import {
   sliceCanvasToA4JpegPages,
   waitForImages,
 } from '/pages/evidence-export/pdf.js';
-import { renderWrappedNodeLabel } from '/pages/visualisation/labels.js';
+import { drawBipartiteGraph } from '/pages/bipartite-graph.js';
 import { isoYearMonth, scheduleDateFields } from '/pages/schedule-fields.js';
 import { createEvidenceSelection } from '/pages/evidence-selection.js';
 let selectedSwotIds = new Set(),
@@ -60,6 +60,7 @@ import {
   safeExternalHref,
   canViewAudits,
   markRecordNotificationsRead,
+  openLink,
 } from '/app.js';
 
 const me = await initNavbar();
@@ -1147,14 +1148,6 @@ function _scopeApplicabilityColor(value) {
   return base;
 }
 
-function _openScopeHref(href, ev) {
-  if (ev && (ev.metaKey || ev.ctrlKey)) {
-    window.open(href, '_blank', 'noopener');
-    return;
-  }
-  location.href = href;
-}
-
 function _scopeClauseHref(clause) {
   return withFramework(`/clause.html?id=${encodeURIComponent(clause.id)}`, audit?.framework_slug);
 }
@@ -1169,6 +1162,7 @@ function renderScopeBipartiteGraph(data) {
   const { clauses, controls, links } = data;
   const stats = data?.summary || {};
   wrap.innerHTML = '';
+  document.getElementById('scopeLegend').replaceChildren();
 
   if (summary) {
     summary.textContent = `${stats.clause_count ?? clauses.length} clause(s), ${stats.control_count ?? controls.length} control(s), ${stats.relationship_count ?? links.length} clause/control relationship(s) in this audit scope.`;
@@ -1211,20 +1205,6 @@ function renderScopeBipartiteGraph(data) {
     return String(a.ref).localeCompare(String(b.ref), undefined, { numeric: true });
   });
 
-  const rowPx = Math.max(
-    34,
-    Math.min(46, orderedClauses.length > 60 || orderedControls.length > 60 ? 34 : 42),
-  );
-  const rows = Math.max(orderedClauses.length, orderedControls.length, 6);
-  const width = Math.max(760, (wrap.clientWidth || 900) - 18);
-  const height = Math.max(340, rows * rowPx + 96);
-  const margin = { top: 48, right: 18, bottom: 48, left: 18 };
-  const leftW = Math.min(280, Math.max(190, Math.floor(width * 0.28)));
-  const rightW = Math.min(280, Math.max(190, Math.floor(width * 0.28)));
-  const xL = margin.left;
-  const xR = width - margin.right - rightW;
-  const linkGap = Math.max(80, xR - (xL + leftW));
-
   if (summary) {
     const orphanControls =
       stats.controls_in_scope_without_selected_clause_link ??
@@ -1239,267 +1219,95 @@ function renderScopeBipartiteGraph(data) {
     if (extras.length) summary.textContent += ` ${extras.join('; ')}.`;
   }
 
-  const yClauses = d3
-    .scaleBand()
-    .domain(orderedClauses.map((c) => String(c.id)))
-    .range([margin.top, height - margin.bottom])
-    .padding(0.22);
-  const yControls = d3
-    .scaleBand()
-    .domain(orderedControls.map((c) => String(c.id)))
-    .range([margin.top, height - margin.bottom])
-    .padding(0.22);
-
-  const svg = d3
-    .select(wrap)
-    .append('svg')
-    .attr('width', width)
-    .attr('height', height)
-    .attr('role', 'img')
-    .attr('aria-label', 'Audit clause and control scope bipartite graph')
-    .style('display', 'block')
-    .style('min-width', `${width}px`);
-
-  svg
-    .append('text')
-    .attr('x', margin.left)
-    .attr('y', 20)
-    .attr('class', 'small-muted')
-    .style('font-size', '12px')
-    .text(
-      'Clauses are on the left; controls are on the right. Click a clause or control to open its detail page.',
-    );
-
-  svg
-    .append('text')
-    .attr('x', xL)
-    .attr('y', margin.top - 10)
-    .attr('class', 'small-muted')
-    .style('font-size', '12px')
-    .text('Clauses in scope');
-  svg
-    .append('text')
-    .attr('x', xR)
-    .attr('y', margin.top - 10)
-    .attr('class', 'small-muted')
-    .style('font-size', '12px')
-    .text('Controls in scope');
-
-  const defs = svg.append('defs');
-  const grad = defs
-    .append('linearGradient')
-    .attr('id', 'auditScopeLinkGradient')
-    .attr('x1', '0%')
-    .attr('y1', '0%')
-    .attr('x2', '100%')
-    .attr('y2', '0%');
-  grad
-    .append('stop')
-    .attr('offset', '0%')
-    .attr('stop-color', _scopeApplicabilityColor('applicable'))
-    .attr('stop-opacity', 0.62);
-  grad
-    .append('stop')
-    .attr('offset', '100%')
-    .attr('stop-color', _scopeApplicabilityColor('applicable'))
-    .attr('stop-opacity', 0.3);
-
-  const gLinks = svg.append('g').attr('class', 'audit-scope-links');
-  const linkSel = gLinks
-    .selectAll('path')
-    .data(validLinks)
-    .enter()
-    .append('path')
-    .attr('fill', 'none')
-    .attr('stroke-width', (d) => (d.applicability === 'partially_applicable' ? 1.7 : 2.8))
-    .attr('stroke-dasharray', (d) => (d.applicability === 'partially_applicable' ? '5 5' : null))
-    .style('stroke', (d) =>
-      d.applicability === 'partially_applicable'
-        ? _scopeApplicabilityColor(d.applicability)
-        : 'url(#auditScopeLinkGradient)',
-    )
-    .style('stroke-opacity', (d) => (d.applicability === 'partially_applicable' ? 0.6 : 0.76))
-    .style('stroke-linecap', 'round')
-    .attr('d', (d) => {
-      const y1 = yClauses(d.clause_id) + yClauses.bandwidth() / 2;
-      const y2 = yControls(d.control_id) + yControls.bandwidth() / 2;
-      const x1 = xL + leftW;
-      const x2 = xR;
-      const xm = x1 + linkGap / 2;
-      return `M ${x1} ${y1} C ${xm} ${y1}, ${xm} ${y2}, ${x2} ${y2}`;
-    });
-
-  linkSel.append('title').text((d) => {
-    const clause = clauseById.get(d.clause_id);
-    const control = controlById.get(d.control_id);
-    return `${clause.ref} × ${control.ref}\n${_scopeApplicabilityLabel(d.applicability)}`;
+  // Linked records take the scope's colours; a record with no selected
+  // relationship is grey.
+  const UNLINKED = '#adb5bd';
+  const node = (record, counts, colour, href, other) => {
+    const id = String(record.id);
+    const label = `${record.ref}${record.title ? ` - ${record.title}` : ''}`;
+    return {
+      id,
+      label: record.ref,
+      detail: record.title || '',
+      colour: counts.has(id) ? colour : UNLINKED,
+      title: `${label}\n${counts.get(id) || 0} linked ${other}(s) in this audit scope`,
+      open: (ev) => openLink(href(record), ev),
+    };
+  };
+  drawBipartiteGraph(wrap, {
+    svg: null,
+    ariaLabel: 'Audit clause and control scope bipartite graph',
+    sceneClass: 'audit-scope-scene',
+    titles: ['Clauses in scope', 'Controls in scope'],
+    summary: `${clauses.length} clause(s), ${controls.length} control(s), ${validLinks.length} relationship(s)`,
+    left: orderedClauses.map((clause) =>
+      node(
+        clause,
+        linkedClauseCounts,
+        _scopeApplicabilityColor('applicable'),
+        _scopeClauseHref,
+        'control',
+      ),
+    ),
+    right: orderedControls.map((control) =>
+      node(control, linkedControlCounts, '#475569', _scopeControlHref, 'clause'),
+    ),
+    links: validLinks.map((link) => {
+      const partial = link.applicability === 'partially_applicable';
+      return {
+        source: link.clause_id,
+        target: link.control_id,
+        colour: _scopeApplicabilityColor(link.applicability),
+        width: partial ? 1.7 : 2.8,
+        opacity: partial ? 0.6 : 0.5,
+        dashed: partial,
+        title: `${clauseById.get(link.clause_id).ref} × ${controlById.get(link.control_id).ref}\n${_scopeApplicabilityLabel(link.applicability)}`,
+      };
+    }),
   });
+  renderScopeLegend();
+}
 
-  const gNodes = svg.append('g').attr('class', 'audit-scope-nodes');
-
-  gNodes
-    .selectAll('a.scope-clause')
-    .data(orderedClauses)
-    .enter()
-    .append('a')
-    .attr('class', 'scope-clause')
-    .attr('href', (d) => _scopeClauseHref(d))
-    .each(function (d) {
-      const y = yClauses(String(d.id));
-      const group = d3
-        .select(this)
-        .append('g')
-        .attr('class', 'node node-source audit-scope-node audit-scope-clause')
-        .attr('transform', `translate(${xL}, ${y})`)
-        .style('cursor', 'pointer')
-        .on('click', (ev) => {
-          ev.preventDefault();
-          _openScopeHref(_scopeClauseHref(d), ev);
-        });
-      group
-        .append('rect')
-        .attr('rx', 8)
-        .attr('ry', 8)
-        .attr('width', leftW)
-        .attr('height', yClauses.bandwidth())
-        .style(
-          'fill',
-          linkedClauseCounts.has(String(d.id))
-            ? 'rgba(var(--keen-accent-rgb),0.86)'
-            : 'rgba(108,117,125,0.72)',
-        )
-        .style('stroke', 'rgba(255,255,255,0.20)')
-        .style('stroke-width', 1);
-      const label = `${d.ref}${d.title ? ` - ${d.title}` : ''}`;
-      group
-        .append('text')
-        .attr('x', leftW / 2)
-        .attr('y', yClauses.bandwidth() / 2)
-        .attr('text-anchor', 'middle')
-        .style('font-size', orderedClauses.length > 50 ? '10px' : '12px')
-        .style('font-weight', 700)
-        .style('fill', 'rgba(255,255,255,0.94)')
-        .style('pointer-events', 'none')
-        .each(function () {
-          // Scope labels sit a pixel above the middle of their tile.
-          renderWrappedNodeLabel(d3.select(this), label, {
-            width: leftW,
-            height: yClauses.bandwidth(),
-            x: leftW / 2,
-            y: yClauses.bandwidth() / 2 - 1,
-            linePx: orderedClauses.length > 50 ? 11 : 13,
-            charPx: 6.8,
-            maxLines: 3,
-          });
-        });
-      group
-        .append('title')
-        .text(
-          `${label}\n${linkedClauseCounts.get(String(d.id)) || 0} linked control(s) in this audit scope`,
-        );
-    });
-
-  gNodes
-    .selectAll('a.scope-control')
-    .data(orderedControls)
-    .enter()
-    .append('a')
-    .attr('class', 'scope-control')
-    .attr('href', (d) => _scopeControlHref(d))
-    .each(function (d) {
-      const y = yControls(String(d.id));
-      const group = d3
-        .select(this)
-        .append('g')
-        .attr('class', 'node node-control audit-scope-node audit-scope-control')
-        .attr('transform', `translate(${xR}, ${y})`)
-        .style('cursor', 'pointer')
-        .on('click', (ev) => {
-          ev.preventDefault();
-          _openScopeHref(_scopeControlHref(d), ev);
-        });
-      group
-        .append('rect')
-        .attr('rx', 8)
-        .attr('ry', 8)
-        .attr('width', rightW)
-        .attr('height', yControls.bandwidth())
-        .style(
-          'fill',
-          linkedControlCounts.has(String(d.id)) ? 'rgba(31,31,42,0.84)' : 'rgba(108,117,125,0.72)',
-        )
-        .style('stroke', 'rgba(255,255,255,0.18)')
-        .style('stroke-width', 1);
-      const label = `${d.ref}${d.title ? ` - ${d.title}` : ''}`;
-      group
-        .append('text')
-        .attr('x', 10)
-        .attr('y', yControls.bandwidth() / 2)
-        .attr('text-anchor', 'start')
-        .style('font-size', orderedControls.length > 50 ? '10px' : '12px')
-        .style('font-weight', 700)
-        .style('fill', 'rgba(255,255,255,0.94)')
-        .style('pointer-events', 'none')
-        .each(function () {
-          renderWrappedNodeLabel(d3.select(this), label, {
-            width: rightW - 18,
-            height: yControls.bandwidth(),
-            x: 10,
-            y: yControls.bandwidth() / 2 - 1,
-            linePx: orderedControls.length > 50 ? 11 : 13,
-            charPx: 6.4,
-            maxLines: 3,
-          });
-        });
-      group
-        .append('title')
-        .text(
-          `${label}\n${linkedControlCounts.get(String(d.id)) || 0} linked clause(s) in this audit scope`,
-        );
-    });
-
-  const legend = svg.append('g').attr('transform', `translate(${margin.left}, ${height - 26})`);
-  const legendItems = [
-    { label: 'Applicable relationship', applicability: 'applicable', dashed: false },
-    {
-      label: 'Partially applicable relationship',
-      applicability: 'partially_applicable',
-      dashed: true,
-    },
-    { label: 'Grey node = in scope, no selected relationship', applicability: '', grey: true },
-  ];
-  const legendG = legend
-    .selectAll('g')
-    .data(legendItems)
-    .enter()
-    .append('g')
-    .attr('transform', (_, i) => `translate(${i * 235},0)`);
-  legendG.each(function (d) {
-    const g = d3.select(this);
+// The legend under the graph: how each kind of relationship and an unlinked
+// record are drawn. Its entries wrap in a narrow pane.
+function renderScopeLegend() {
+  const entries = d3
+    .select(document.getElementById('scopeLegend'))
+    .selectAll('span')
+    .data([
+      { label: 'Applicable relationship', applicability: 'applicable', dashed: false },
+      {
+        label: 'Partially applicable relationship',
+        applicability: 'partially_applicable',
+        dashed: true,
+      },
+      { label: 'Grey node = in scope, no selected relationship', grey: true },
+    ])
+    .join('span')
+    .attr('class', 'd-inline-flex align-items-center gap-2 me-4');
+  entries.each(function (d) {
+    const swatch = d3
+      .select(this)
+      .append('svg')
+      .attr('width', 28)
+      .attr('height', 12)
+      .attr('aria-hidden', 'true');
     if (d.grey) {
-      g.append('rect')
-        .attr('width', 28)
-        .attr('height', 10)
-        .attr('rx', 3)
-        .attr('fill', 'rgba(108,117,125,0.72)');
+      swatch.append('circle').attr('cx', 14).attr('cy', 6).attr('r', 6).attr('fill', '#adb5bd');
     } else {
-      g.append('line')
+      swatch
+        .append('line')
         .attr('x1', 0)
         .attr('x2', 28)
-        .attr('y1', 5)
-        .attr('y2', 5)
+        .attr('y1', 6)
+        .attr('y2', 6)
         .attr('stroke-width', d.dashed ? 2 : 3)
         .attr('stroke-dasharray', d.dashed ? '5 5' : null)
         .attr('stroke', _scopeApplicabilityColor(d.applicability))
         .attr('stroke-linecap', 'round');
     }
-    g.append('text')
-      .attr('x', 36)
-      .attr('y', 9)
-      .style('font-size', '12px')
-      .attr('class', 'small-muted')
-      .text(d.label);
   });
+  entries.append('span').text((d) => d.label);
 }
 
 async function loadScopeVisualisation() {

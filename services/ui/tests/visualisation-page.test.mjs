@@ -80,7 +80,7 @@ test('visualisation graph threshold hides weak links without re-fetching', async
   const before = ui.calls.length;
   ui.el('graphMinEdge').value = '6';
   ui.el('graphApply').click();
-  assert.equal(ui.el('viz').querySelectorAll('.links path').length, 0);
+  assert.equal(ui.el('viz').querySelectorAll('path.bipartite-link').length, 0);
   assert.equal(ui.calls.length, before);
 });
 test('switching graph to heatmap reuses the existing dataset', async (t) => {

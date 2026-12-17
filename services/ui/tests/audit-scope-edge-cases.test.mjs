@@ -106,28 +106,26 @@ test('the scope graph lists linked items first, then by reference, and greys unl
     },
   });
   const svg = ui.el('scopeHeatmap').querySelector('svg');
-  const labels = (sel) =>
-    [...svg.querySelectorAll(`${sel} text`)].map((x) =>
-      [...x.querySelectorAll('tspan')].map((s) => s.textContent).join(' '),
-    );
-  assert.deepEqual(labels('.audit-scope-clause'), [
-    '5 - Leadership',
-    '2 - References',
-    '10 - Improvement',
+  const nodes = (side) => [...svg.querySelectorAll(`g.bipartite-${side}`)];
+  const names = (side) =>
+    nodes(side).map((g) => [...g.querySelectorAll('text')].map((x) => x.textContent));
+  assert.deepEqual(names('left'), [
+    ['5', 'Leadership'],
+    ['2', 'References'],
+    ['10', 'Improvement'],
   ]);
-  // An untitled control is labelled by its reference alone.
-  assert.deepEqual(labels('.audit-scope-control'), ['A9', 'A1 - Access', 'A3 - Crypto']);
-  const controls = [...svg.querySelectorAll('.audit-scope-control')];
+  // An untitled control is named by its reference alone.
+  assert.deepEqual(names('right'), [['A9'], ['A1', 'Access'], ['A3', 'Crypto']]);
   assert.deepEqual(
-    controls.map((g) => g.querySelector('rect').style.fill),
-    ['rgba(31,31,42,0.84)', 'rgba(108,117,125,0.72)', 'rgba(108,117,125,0.72)'],
+    nodes('right').map((g) => g.querySelector('circle').getAttribute('fill')),
+    ['#475569', '#adb5bd', '#adb5bd'],
   );
   assert.deepEqual(
-    controls.map((g) => g.querySelector('title').textContent.split('\n')[1]),
+    nodes('right').map((g) => g.querySelector(':scope > title').textContent),
     [
-      '1 linked clause(s) in this audit scope',
-      '0 linked clause(s) in this audit scope',
-      '0 linked clause(s) in this audit scope',
+      'A9\n1 linked clause(s) in this audit scope',
+      'A1 - Access\n0 linked clause(s) in this audit scope',
+      'A3 - Crypto\n0 linked clause(s) in this audit scope',
     ],
   );
   assert.equal(
@@ -140,42 +138,15 @@ const many = (n, prefix, extra = {}) =>
   Array.from({ length: n }, (_, i) => ({
     id: `${prefix}${i}`,
     ref: `${prefix.toUpperCase()}${i}`,
-    title: i === 0 ? 'Information security roles and responsibilities' : '',
+    title: i === 0 ? 'Information security roles and responsibilities for every team' : '',
     ...extra,
   }));
 
-test('a scope of over fifty items draws smaller labels on tighter lines', async (t) => {
+test('a scope of over twenty-four items packs its rows and names each item on one line', async (t) => {
   const { ui } = await auditPage(t, {
     responses: {
       '/api/v1/audits/a1/scope-map': {
         clauses: many(55, 'k'),
-        controls: many(55, 'c', { type: 'annex_control' }),
-        links: [],
-        summary: {},
-      },
-    },
-  });
-  const svg = ui.el('scopeHeatmap').querySelector('svg');
-  assert.equal(svg.getAttribute('height'), String(55 * 42 + 96));
-  for (const side of ['clause', 'control']) {
-    const texts = [...svg.querySelectorAll(`.audit-scope-${side} text`)];
-    assert.ok(
-      texts.every((x) => x.style.fontSize === '10px'),
-      side,
-    );
-    // The long first label wraps onto two lines 11px apart.
-    const first = svg.querySelector(`.audit-scope-${side}`);
-    const ys = [...first.querySelectorAll('tspan')].map((s) => Number(s.getAttribute('y')));
-    assert.equal(ys.length, 2, side);
-    assert.equal(ys[1] - ys[0], 11, side);
-  }
-});
-
-test('a scope of over sixty items draws shorter rows', async (t) => {
-  const { ui } = await auditPage(t, {
-    responses: {
-      '/api/v1/audits/a1/scope-map': {
-        clauses: many(61, 'k'),
         controls: many(2, 'c', { type: 'annex_control' }),
         links: [],
         summary: {},
@@ -183,9 +154,17 @@ test('a scope of over sixty items draws shorter rows', async (t) => {
     },
   });
   const svg = ui.el('scopeHeatmap').querySelector('svg');
-  assert.equal(svg.getAttribute('height'), String(61 * 34 + 96));
-  // Only the side with over fifty items uses the smaller labels.
-  assert.equal(svg.querySelector('.audit-scope-control text').style.fontSize, '12px');
+  // 55 rows 24px apart, with room for the headings.
+  assert.equal(svg.getAttribute('height'), String(55 * 24 + 116));
+  // The first item's title follows its reference on the one line, cut at a word.
+  const first = svg.querySelector('g.bipartite-left');
+  assert.deepEqual(
+    [...first.querySelectorAll('text')].map((x) => x.textContent),
+    ['K0 · Information security roles and…'],
+  );
+  // An item without a title is named by its reference alone.
+  assert.equal(svg.querySelectorAll('g.bipartite-left')[1].textContent.startsWith('K1'), true);
+  assert.equal(svg.querySelectorAll('g.bipartite-left')[1].querySelector('text').textContent, 'K1');
 });
 
 test('with documents switched off, the documents already in scope are listed and can be ticked', async (t) => {

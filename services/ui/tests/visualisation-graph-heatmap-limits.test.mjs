@@ -13,10 +13,10 @@ import {
   weekAgo,
 } from './support/visualisation-charts.mjs';
 
-const edges = (ui) => ui.document.querySelectorAll('#viz .links path').length;
+const edges = (ui) => ui.document.querySelectorAll('#viz path.bipartite-link').length;
 const caption = (ui) => ui.el('vizCaption').textContent;
 const sourceTiles = (ui) =>
-  [...ui.document.querySelectorAll('#viz g.node-source > title')].map((n) => n.textContent);
+  [...ui.document.querySelectorAll('#viz g.bipartite-left > title')].map((n) => n.textContent);
 const heatRows = (ui) =>
   new Set(
     [...ui.document.querySelectorAll('#viz rect.heat-cell > title')].map(
@@ -202,4 +202,46 @@ test('an SVG export from a page without a background has no backdrop', async (t)
   assert.match(svg, /^<svg[^>]*xmlns="http:\/\/www.w3.org\/2000\/svg"/);
   assert.ok(svg.includes('GitHub'));
   assert.ok(!svg.includes('data-export-backdrop'));
+});
+
+test('the graph is drawn as the shared bipartite graphs are, and exported whole', async (t) => {
+  const ui = await charts(t, { mode: 'graph', graph: twoSources });
+  const wrap = ui.el('vizWrap');
+  assert.ok(wrap.classList.contains('bipartite-viz'));
+  assert.equal(wrap.querySelectorAll('.viz-zoom-controls').length, 1);
+  const svg = ui.el('viz');
+  assert.equal(svg.getAttribute('aria-label'), 'Sources to controls graph');
+  const text = [...svg.querySelectorAll('text')].map((x) => x.textContent);
+  for (const expected of [
+    'Sources',
+    'Controls',
+    '2 sources, 2 controls, 3 edges',
+    'GitHub',
+    'Mapped events: 8',
+    'A1',
+    'Control A1',
+  ])
+    assert.ok(text.includes(expected), expected);
+
+  // The file holds the whole drawing, whatever part of it the zoom shows.
+  ui.el('vizExportSvg').click();
+  const drawing = await ui.files.at(-1).blob.text();
+  // The drawing is 1095 wide in a 980-wide view, and 372 high.
+  assert.match(drawing, /^<svg[^>]* viewBox="0 0 1095 372" width="1095" height="372"/);
+  assert.match(drawing, /<g class="bipartite-scene viz-graph-scene">/);
+  assert.match(
+    svg.querySelector('.bipartite-scene').getAttribute('transform'),
+    /scale\(0\.876\d+\)$/,
+  );
+
+  // Another chart takes the shared drawing area back without the graph's zoom.
+  ui.el('vizSelect').value = 'heatmap';
+  ui.el('vizSelect').dispatchEvent(new ui.window.Event('change'));
+  await settle(() => svg.querySelector('rect.heat-cell'));
+  assert.equal(wrap.querySelector('.viz-zoom-controls'), null);
+  assert.equal(wrap.classList.contains('bipartite-viz'), false);
+  assert.equal(svg.hasAttribute('aria-label'), false);
+  ui.el('vizExportSvg').click();
+  const heatmap = await ui.files.at(-1).blob.text();
+  assert.doesNotMatch(heatmap, /bipartite-scene/);
 });

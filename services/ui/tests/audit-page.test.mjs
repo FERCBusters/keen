@@ -382,23 +382,56 @@ test('choosing a parent clause chooses its children, and Deselect all clears one
     assert.equal(ui.el(id), null, id);
 });
 
-test('audit scope graph renders a bipartite SVG and reports unlinked items', async (t) => {
+test('audit scope graph is drawn as the shared bipartite graphs are, with its legend', async (t) => {
   const { ui } = await auditPage(t);
-  const svg = ui.el('scopeHeatmap').querySelector('svg');
-  assert.ok(svg);
-  assert.equal(svg.querySelectorAll('.audit-scope-links path').length, 2);
-  assert.equal(svg.querySelectorAll('path[stroke-dasharray="5 5"]').length, 1);
-  assert.equal(svg.querySelectorAll('a.scope-clause').length, 2);
-  assert.match(
-    svg.querySelector('a.scope-clause').getAttribute('href'),
-    /clause\.html\?id=cl41&framework=A/,
+  const wrap = ui.el('scopeHeatmap');
+  const svg = wrap.querySelector('svg');
+  assert.ok(wrap.classList.contains('bipartite-viz'));
+  assert.deepEqual(
+    [...wrap.querySelectorAll('.viz-zoom-controls button')].map((b) =>
+      b.getAttribute('aria-label'),
+    ),
+    ['Zoom in', 'Zoom out', 'Reset zoom to fit'],
   );
-  assert.match(svg.querySelector('a.scope-control').getAttribute('href'), /control\.html\?id=c/);
-  // Long labels are wrapped and ellipsised to fit.
-  const tspans = [...svg.querySelectorAll('.audit-scope-clause text tspan')].map(
-    (x) => x.textContent,
+  assert.equal(svg.getAttribute('aria-label'), 'Audit clause and control scope bipartite graph');
+  // The link to a clause outside the scope is left out.
+  const edges = [...svg.querySelectorAll('path.bipartite-link')];
+  assert.deepEqual(
+    edges.map((edge) => [
+      edge.querySelector('title').textContent,
+      edge.getAttribute('stroke-dasharray'),
+      edge.getAttribute('stroke-width'),
+    ]),
+    [
+      ['4.1 × A2\nApplicable', null, '2.8'],
+      ['4.1 × A1\nPartially Applicable', '5 5', '1.7'],
+    ],
   );
-  assert.ok(tspans.some((x) => x.endsWith('…')));
+  const text = [...svg.querySelectorAll('text')].map((x) => x.textContent);
+  for (const expected of [
+    'Clauses in scope',
+    'Controls in scope',
+    '2 clause(s), 2 control(s), 2 relationship(s)',
+    '4.1',
+    'A1',
+    'Access',
+  ])
+    assert.ok(text.includes(expected), expected);
+  // A long title is cut to one line and marked as cut.
+  const clause = svg.querySelector('g.bipartite-left');
+  assert.match(clause.querySelectorAll('text')[1].textContent, /^Organisation and its context.*…$/);
+  assert.deepEqual(
+    [...ui.el('scopeLegend').querySelectorAll(':scope > span > span')].map((x) => x.textContent),
+    [
+      'Applicable relationship',
+      'Partially applicable relationship',
+      'Grey node = in scope, no selected relationship',
+    ],
+  );
+  assert.deepEqual(
+    [...ui.el('scopeLegend').querySelectorAll('svg')].map((x) => x.firstChild.tagName),
+    ['line', 'line', 'circle'],
+  );
   assert.match(
     ui.el('scopeHeatmapSummary').textContent,
     /2 clause\(s\), 2 control\(s\), 3 clause\/control relationship\(s\)/,
@@ -419,26 +452,23 @@ test('scope graph nodes open their clause or control; Ctrl or Cmd opens a new ta
     },
   });
   const svg = ui.el('scopeHeatmap').querySelector('svg');
-  const click = (link, init = {}) => {
-    const event = new ui.window.MouseEvent('click', { bubbles: true, cancelable: true, ...init });
-    link.querySelector('g').dispatchEvent(event);
-    return event;
-  };
-  const clause = svg.querySelector('a.scope-clause');
-  const [control, other] = svg.querySelectorAll('a.scope-control');
+  const click = (node, init = {}) =>
+    node.dispatchEvent(new ui.window.MouseEvent('click', { bubbles: true, ...init }));
+  const [clause, unlinked] = svg.querySelectorAll('g.bipartite-left');
+  // Controls with as many links are in reference order.
+  const [control, other] = svg.querySelectorAll('g.bipartite-right');
+  // Every node opens its record, linked or not.
+  for (const node of [clause, unlinked, control, other]) assert.equal(node.style.cursor, 'pointer');
 
-  // The page navigates itself, so the link's own navigation is cancelled.
-  assert.equal(click(clause).defaultPrevented, true);
-  assert.equal(location.href, clause.getAttribute('href'));
+  click(clause);
+  assert.equal(location.href, '/clause.html?id=cl41&framework=A');
   click(control, { ctrlKey: true });
   click(other, { metaKey: true });
-
   assert.deepEqual(opened, [
-    [control.getAttribute('href'), '_blank', 'noopener'],
-    [other.getAttribute('href'), '_blank', 'noopener'],
+    ['/control.html?id=c1&framework=A', '_blank', 'noopener'],
+    ['/control.html?id=c2&framework=A', '_blank', 'noopener'],
   ]);
-  assert.match(control.getAttribute('href'), /^\/control\.html\?id=c\d&framework=A$/);
-  assert.equal(location.href, clause.getAttribute('href'));
+  assert.equal(location.href, '/clause.html?id=cl41&framework=A');
 });
 
 test('audit scope graph shows guidance for empty scope and escapes load failures', async (t) => {

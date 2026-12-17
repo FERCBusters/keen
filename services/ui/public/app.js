@@ -441,6 +441,13 @@ export async function refreshFrameworkNavigation(savedCatalog = null, cfgOverrid
   return catalog;
 }
 
+// Opens a Keen address from a click that is not on a link, as a link opens:
+// in a new tab when Ctrl or Cmd is held.
+export function openLink(href, ev) {
+  if (ev.metaKey || ev.ctrlKey) window.open(href, '_blank', 'noopener');
+  else location.href = href;
+}
+
 // A framework as the top navigation names it, followed by its slug, or the
 // slug alone when the picker does not list it.
 export function frameworkLabel(slug) {

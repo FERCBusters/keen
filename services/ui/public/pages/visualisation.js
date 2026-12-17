@@ -14,7 +14,8 @@ import {
   isoAddDays,
   diffDaysInclusive,
 } from './visualisation/dates.js';
-import { truncateMiddleText, renderWrappedNodeLabel } from './visualisation/labels.js';
+import { truncateMiddleText } from './visualisation/labels.js';
+import { drawBipartiteGraph } from './bipartite-graph.js';
 import {
   dateFormatPlaceholder,
   isoDateToDisplay,
@@ -30,6 +31,7 @@ import {
   wireIsoDateTextField,
   getCurrentFramework,
   withFramework,
+  openLink,
   showInlineLoading,
   showTableLoading,
   initCollapsibleFilterSections,
@@ -482,6 +484,8 @@ let sunburstFocus =
 
 // Captures the data currently being shown (used by Export).
 let lastView = { mode: null, payload: null, range: null };
+// The graph's own size while a graph is drawn, so an export holds all of it.
+let graphExtent = null;
 
 const VIZ_META = {
   graph: {
@@ -835,29 +839,20 @@ function buildEventsHref(sourceKey, controlIdOrRef, rangeOverride = null, opts =
   return u.pathname + u.search;
 }
 
-function openEventsForLink(sourceKey, controlIdOrRef, ev = null, rangeOverride = null, opts = {}) {
-  const href = buildEventsHref(sourceKey, controlIdOrRef, rangeOverride, opts);
-  // Support cmd/ctrl-click semantics for D3 click handlers.
-  if (ev && (ev.metaKey || ev.ctrlKey)) {
-    window.open(href, '_blank', 'noopener');
-    return;
-  }
-  location.href = href;
+function openEventsForLink(sourceKey, controlIdOrRef, ev, rangeOverride = null, opts = {}) {
+  openLink(buildEventsHref(sourceKey, controlIdOrRef, rangeOverride, opts), ev);
 }
 
-function openControl(controlId) {
-  location.href = withFramework(`/control.html?id=${encodeURIComponent(controlId)}`, framework);
-}
-
-function openGraphNode(node, ev = null) {
+function openGraphNode(node, ev) {
   if (node.node_kind === 'clause' || node.type === 'clause') {
-    const href = withFramework(`/clause.html?id=${encodeURIComponent(node.clause_id)}`, framework);
-    if (ev && (ev.metaKey || ev.ctrlKey)) window.open(href, '_blank', 'noopener');
-    else location.href = href;
+    openLink(withFramework(`/clause.html?id=${encodeURIComponent(node.clause_id)}`, framework), ev);
     return;
   }
   if (node.node_kind === 'control' || node.type === 'control') {
-    openControl(node.control_id);
+    openLink(
+      withFramework(`/control.html?id=${encodeURIComponent(node.control_id)}`, framework),
+      ev,
+    );
     return;
   }
   if (node.type === 'source') {
@@ -866,9 +861,10 @@ function openGraphNode(node, ev = null) {
       openEventsForLink(node, '', ev);
       return;
     }
-    const href = withFramework(`/source.html?source=${encodeURIComponent(node.source)}`, framework);
-    if (ev && (ev.metaKey || ev.ctrlKey)) window.open(href, '_blank', 'noopener');
-    else location.href = href;
+    openLink(
+      withFramework(`/source.html?source=${encodeURIComponent(node.source)}`, framework),
+      ev,
+    );
   }
 }
 
@@ -1158,6 +1154,14 @@ function downloadCurrentSvg(filename) {
   // Ensure xmlns so the downloaded SVG opens cleanly.
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   inlineSvgStyles(el, clone);
+  // A graph is exported whole, not as the part the zoom shows.
+  if (graphExtent) {
+    const { contentWidth, contentHeight } = graphExtent;
+    clone.querySelector('.bipartite-scene').removeAttribute('transform');
+    clone.setAttribute('viewBox', `0 0 ${contentWidth} ${contentHeight}`);
+    clone.setAttribute('width', contentWidth);
+    clone.setAttribute('height', contentHeight);
+  }
   svgExportBackdrop(clone, el.ownerDocument?.defaultView);
   const svgText = new XMLSerializer().serializeToString(clone);
   downloadBlob(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), filename);
@@ -1297,6 +1301,16 @@ function applyQueryOverrides() {
 
 function clearSvg() {
   svg.selectAll('*').remove();
+  // What a graph adds beside its drawing: the zoom controls and handlers, and
+  // the names it gives the SVG.
+  wrap.querySelector('.viz-zoom-controls')?.remove();
+  wrap.classList.remove('bipartite-viz');
+  svg
+    .on('.zoom', null)
+    .attr('role', null)
+    .attr('aria-label', null)
+    .attr('preserveAspectRatio', null);
+  graphExtent = null;
 }
 
 function showVizLoading(message = 'Loading visualisation data') {
@@ -1394,62 +1408,21 @@ function selectGraphEdges(minW, topS, topC) {
   return { links, sources, controls, totalById };
 }
 
-// Tile colours for each source and a gradient for its edges, both from the
-// source's badge colour.
-function appendSourceGradients(sources) {
-  const defs = svg.append('defs');
-
-  const _safeBaseColor = (hex) => {
-    const c = typeof hex === 'string' ? d3.color(hex.trim()) : null;
-    return c || d3.rgb(124, 58, 237);
-  };
-
-  const _idSafe = (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, '_');
-
-  const sourceStyleById = new Map();
-  const sourceGradById = new Map();
+// Each source's colour in the graph, for its node and its edges: its badge
+// colour, darkened as far as a pale colour needs to show on the page.
+function sourceColours(sources) {
+  const colours = new Map();
   for (const s of sources) {
-    const base = _safeBaseColor(s.color);
+    const parsed = typeof s.color === 'string' ? d3.color(s.color.trim()) : null;
+    const base = parsed || d3.rgb(124, 58, 237);
     const lum = relativeLuminance(base);
-
-    // Dark tile fill with white labels: keep the source hue but add depth.
-    // We darken more for very light colours so white text stays readable.
     let darken = 0.28;
     if (lum > 0.78) darken = 0.52;
     else if (lum > 0.62) darken = 0.4;
     else if (lum < 0.25) darken = 0.18;
-
-    const fill = _mixRgb(base, d3.rgb(0, 0, 0), darken).formatHex();
-    // Border: a subtle lighter rim, still tied to the source hue.
-    const stroke = _mixRgb(base, d3.rgb(255, 255, 255), 0.16).formatHex();
-
-    sourceStyleById.set(s.id, { fill, stroke, base: base.formatHex() });
-
-    // Gradient for edges from this source → controls.
-    const gradId = `srcgrad_${_idSafe(s.id)}`;
-    const darker = _mixRgb(base, d3.rgb(0, 0, 0), 0.3);
-    const lighter = _mixRgb(base, d3.rgb(255, 255, 255), 0.52);
-
-    const g = defs
-      .append('linearGradient')
-      .attr('id', gradId)
-      .attr('x1', '0%')
-      .attr('y1', '0%')
-      .attr('x2', '100%')
-      .attr('y2', '0%');
-
-    g.append('stop')
-      .attr('offset', '0%')
-      .attr('stop-color', darker.formatHex())
-      .attr('stop-opacity', 0.62);
-    g.append('stop')
-      .attr('offset', '100%')
-      .attr('stop-color', lighter.formatHex())
-      .attr('stop-opacity', 0.52);
-
-    sourceGradById.set(s.id, `url(#${gradId})`);
+    colours.set(s.id, _mixRgb(base, d3.rgb(0, 0, 0), darken).formatHex());
   }
-  return { sourceStyleById, sourceGradById };
+  return colours;
 }
 
 function drawGraph(minW, topS = null, topC = null) {
@@ -1471,203 +1444,63 @@ function drawGraph(minW, topS = null, topC = null) {
     return;
   }
 
-  const width = getWrapWidth(680);
   const graphLabels = vizRelationshipLabels(vizMode);
   const linkMetricLabel =
     graphKind() === 'clause_control_relationship' ? 'Link count' : 'Mapped events';
-
-  // Make the chart comfortably tall. We use a row-based height heuristic so
-  // the diagram expands when there are many sources/controls.
-  const rowPx = 30;
-  const rows = Math.max(sources.length, controls.length, 10);
-  const height = Math.max(820, rows * rowPx + 140);
-
-  const margin = { top: 24, right: 18, bottom: 24, left: 18 };
-  const sourceNodeW = 170;
-  const controlNodeW = 170;
-
-  const xL = margin.left;
-  const xR = width - margin.right - controlNodeW;
-
-  const yS = d3
-    .scaleBand()
-    .domain(sources.map((s) => s.id))
-    .range([margin.top, height - margin.bottom])
-    .padding(0.2);
-
-  const yC = d3
-    .scaleBand()
-    .domain(controls.map((c) => c.id))
-    .range([margin.top, height - margin.bottom])
-    .padding(0.2);
-
-  sizeSvg(width, height);
-
-  // Build per-source colour styling (respecting user overrides).
-  // Note: SVG presentation attributes are overridden by CSS rules in styles.css,
-  // so we use inline styles (.style) to ensure the per-source colours show.
-  const { sourceStyleById, sourceGradById } = appendSourceGradients(sources);
-
+  const colours = sourceColours(sources);
+  const metric = (d) => Number(d.mapped_events || 0) || totalById.get(d.id);
   // Edge values are at least the minimum edge, which is at least one.
-  const vals = links.map((l) => l.value);
-  const vMin = d3.min(vals);
-  const vMax = d3.max(vals);
-  const wScale = d3.scaleSqrt().domain([vMin, vMax]).range([1.25, 10]);
+  const edgeWidth = d3
+    .scaleSqrt()
+    .domain(d3.extent(links, (l) => l.value))
+    .range([1.5, 6.5]);
+  const open = (d) => (ev) => openGraphNode(d, ev);
+  const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-  const gLinks = svg.append('g').attr('class', 'links');
-  const link = gLinks
-    .selectAll('path')
-    .data(links)
-    .enter()
-    .append('path')
-    .attr('class', 'link')
-    .attr('fill', 'none')
-    .attr('stroke-width', (d) => wScale(d.value))
-    .style('stroke', (d) => sourceGradById.get(d.source))
-    .style('stroke-linecap', 'round')
-    .attr('d', (d) => {
-      const y1 = yS(d.source) + yS.bandwidth() / 2;
-      const y2 = yC(d.target) + yC.bandwidth() / 2;
-      const x1 = xL + sourceNodeW;
-      const x2 = xR;
-      const xm = (x1 + x2) / 2;
-      return `M ${x1} ${y1} C ${xm} ${y1}, ${xm} ${y2}, ${x2} ${y2}`;
-    })
-    .on('click', (ev, d) => {
-      ev.preventDefault();
-      if (d.link_kind === 'relationship' || isRelationshipGraph()) {
-        openGraphNode(d.targetNode, ev);
-        return;
-      }
-      const target = d.targetNode;
-      if (target.node_kind === 'clause') {
-        openEventsForLink(d.sourceNode, '', ev, null, { clause: target.label });
-        return;
-      }
-      // Use human-friendly control refs (e.g. A.8.6) for the Events page filter.
-      openEventsForLink(d.sourceNode, target.label, ev);
-    });
-
-  link.append('title').text((d) => {
-    const s = d.sourceNode.label;
-    const c = d.targetNode.label;
-    return `${s} × ${c}\n${linkMetricLabel}: ${d.value}`;
+  graphExtent = drawBipartiteGraph(wrap, {
+    svg,
+    ariaLabel: `${capital(graphLabels.leftPlural)} to ${graphLabels.rightPlural} graph`,
+    sceneClass: 'viz-graph-scene',
+    titles: [capital(graphLabels.leftPlural), capital(graphLabels.rightPlural)],
+    summary: `${sources.length} ${graphLabels.leftPlural}, ${controls.length} ${graphLabels.rightPlural}, ${links.length} edge${links.length === 1 ? '' : 's'}`,
+    left: sources.map((d) => ({
+      id: d.id,
+      label: d.label,
+      detail: `${graphLabels.leftMetric}: ${metric(d)}`,
+      colour: colours.get(d.id),
+      title: `${d.label}\n${graphLabels.leftMetric}: ${metric(d)}`,
+      open: open(d),
+    })),
+    right: controls.map((d) => ({
+      id: d.id,
+      label: d.label,
+      detail: d.title || '',
+      colour: '#475569',
+      title: `${d.label} - ${d.title || ''}\n${graphLabels.rightMetric}: ${metric(d)}`,
+      open: open(d),
+    })),
+    links: links.map((l) => ({
+      source: l.source,
+      target: l.target,
+      colour: colours.get(l.source),
+      width: edgeWidth(l.value),
+      opacity: 0.32,
+      title: `${l.sourceNode.label} × ${l.targetNode.label}\n${linkMetricLabel}: ${l.value}`,
+      open: (ev) => {
+        if (l.link_kind === 'relationship' || isRelationshipGraph()) {
+          openGraphNode(l.targetNode, ev);
+          return;
+        }
+        const target = l.targetNode;
+        if (target.node_kind === 'clause') {
+          openEventsForLink(l.sourceNode, '', ev, null, { clause: target.label });
+          return;
+        }
+        // Use human-friendly control refs (e.g. A.8.6) for the Events page filter.
+        openEventsForLink(l.sourceNode, target.label, ev);
+      },
+    })),
   });
-
-  const gNodes = svg.append('g').attr('class', 'nodes');
-
-  const srcG = gNodes
-    .selectAll('g.source')
-    .data(sources)
-    .enter()
-    .append('g')
-    .attr('class', 'node node-source')
-    .attr('transform', (d) => `translate(${xL}, ${yS(d.id)})`)
-    .on('click', (ev, d) => {
-      ev.preventDefault();
-      openGraphNode(d, ev);
-    });
-
-  srcG
-    .append('rect')
-    .attr('rx', 8)
-    .attr('ry', 8)
-    .attr('width', sourceNodeW)
-    .attr('height', () => yS.bandwidth());
-
-  // Apply per-source fill/stroke colours to the left nodes.
-  srcG
-    .selectAll('rect')
-    .style('fill', (d) => sourceStyleById.get(d.id).fill)
-    .style('stroke', (d) => sourceStyleById.get(d.id).stroke)
-    .style('stroke-width', 1);
-
-  srcG
-    .append('text')
-    .attr('x', sourceNodeW / 2)
-    .attr('y', () => yS.bandwidth() / 2)
-    .attr('text-anchor', 'middle')
-    .each(function (d) {
-      renderWrappedNodeLabel(d3.select(this), d.label, {
-        width: sourceNodeW,
-        height: yS.bandwidth(),
-        x: sourceNodeW / 2,
-        y: yS.bandwidth() / 2,
-        linePx: 17,
-        charPx: 7.8,
-        maxLines: 3,
-      });
-    });
-
-  srcG
-    .append('title')
-    .text(
-      (d) =>
-        `${d.label}\n${graphLabels.leftMetric}: ${
-          Number(d.mapped_events || 0) || totalById.get(d.id)
-        }`,
-    );
-
-  const ctrlG = gNodes
-    .selectAll('g.control')
-    .data(controls)
-    .enter()
-    .append('g')
-    .attr('class', 'node node-control')
-    .attr('transform', (d) => `translate(${xR}, ${yC(d.id)})`)
-    .on('click', (ev, d) => {
-      ev.preventDefault();
-      openGraphNode(d, ev);
-    });
-
-  ctrlG
-    .append('rect')
-    .attr('rx', 8)
-    .attr('ry', 8)
-    .attr('width', controlNodeW)
-    .attr('height', () => yC.bandwidth());
-
-  // Controls don't have per-control colours; render them as dark neutral tiles
-  // so the graph reads as a two-column matrix with white labels.
-  ctrlG
-    .selectAll('rect')
-    .style('fill', 'rgba(31,31,42,0.82)')
-    .style('stroke', 'rgba(255,255,255,0.18)')
-    .style('stroke-width', 1);
-
-  ctrlG
-    .append('text')
-    .attr('x', 10)
-    .attr('y', () => yC.bandwidth() / 2)
-    .attr('text-anchor', 'start')
-    .each(function (d) {
-      renderWrappedNodeLabel(d3.select(this), d.label, {
-        width: controlNodeW - 18,
-        height: yC.bandwidth(),
-        x: 10,
-        y: yC.bandwidth() / 2,
-        linePx: 13,
-        charPx: 6.2,
-        maxLines: 2,
-      });
-    });
-
-  ctrlG
-    .append('title')
-    .text(
-      (d) =>
-        `${d.label} - ${d.title || ''}\n${graphLabels.rightMetric}: ${
-          Number(d.mapped_events || 0) || totalById.get(d.id)
-        }`,
-    );
-
-  // A tiny caption with counts
-  svg
-    .append('text')
-    .attr('x', margin.left)
-    .attr('y', 14)
-    .attr('class', 'small-muted')
-    .text(`Edges shown: ${links.length}`);
 
   // Update caption + export payload.
   {
