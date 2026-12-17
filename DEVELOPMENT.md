@@ -79,7 +79,7 @@ The repository holds two deployable services and their tests. Paths below are re
 | `services/api/app/api/dependencies/` | Route guards such as `require_risk_read`, used through `Depends(...)`. |
 | `services/api/app/api/mcp/` | The MCP server for AI agents. Its tools call ordinary routes. |
 | `services/api/app/services/` | The domain logic. One module per feature, or a package (`isms/`, `audits/`, `quizzes/`) for large ones. |
-| `services/api/app/db/models.py` | Every SQLAlchemy model, in one file. |
+| `services/api/app/db/models/` | Every SQLAlchemy model, one module per area of Keen (`risks.py`, `audits.py`, `accounts.py` and so on). Import models from the package: `from app.db.models import Risk`. |
 | `services/api/alembic/versions/` | Migrations. `0001` loads the 1.0 schema; later ones are incremental. |
 | `services/api/app/security/` | KEEN's own security policy: its permission catalogue, request size classes, redaction specifics, MCP tokens, hosted and demo rules. |
 | `services/api/app/mosp_hooks.py` | KEEN's part in MOSP's sign-in, session and routing flows. |
@@ -213,7 +213,7 @@ Search for a helper before writing one. The usual homes:
 
 ## Data model and migrations
 
-Every table is a SQLAlchemy model in the single file `app/db/models.py`, and every schema change is an Alembic migration in `alembic/versions/`.
+Every table is a SQLAlchemy model in the `app/db/models/` package, one module per area of Keen, and every schema change is an Alembic migration in `alembic/versions/`. The package imports every module, so every mapper is registered before any is configured; code imports models from the package, `from app.db.models import Risk`, not from a module in it. A new model goes in the module of its area, or a new module that the package's `__init__.py` imports. Models refer to each other by name in `relationship("Risk")` and by table in `ForeignKey("risks.id")`, so a module imports from the others only the shared helpers in `common.py` and `history.py`; `retention.py` also imports the models whose stored-object columns it indexes.
 
 ### The models you will meet first
 
@@ -239,7 +239,7 @@ Timestamps are stored as naive UTC. Use `utc_now_naive()` from `mosp.core.dateti
 
 ### Recipe: change the schema
 
-1. Edit the model in `models.py`.
+1. Edit the model in its module under `app/db/models/`.
 2. Add `alembic/versions/00NN_short_name.py`. The revision id must be 32 characters or fewer, because that is the width of Alembic's version column here.
 3. Write `upgrade()` and a real `downgrade()`. If the downgrade cannot restore data, say so in its docstring.
 4. Add the revision to the ordered list in `tests/test_release_baseline.py::test_release_revision_chain_contains_no_catalogue_transformations`.

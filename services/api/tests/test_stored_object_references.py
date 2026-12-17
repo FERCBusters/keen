@@ -10,7 +10,7 @@ checked here, and the check is shown to find a column left out.
 
 import inspect
 
-from app.db.models import Base
+from app.db.session import Base
 from app.services import evidence_retention
 
 # The cleanup queue names the objects it deletes.

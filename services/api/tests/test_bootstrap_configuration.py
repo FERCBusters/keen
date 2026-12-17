@@ -11,7 +11,8 @@ from unittest.mock import Mock
 
 import pytest
 from app.core.config import Settings, settings
-from app.db.models import Base, User
+from app.db.models import User
+from app.db.session import Base
 from mosp import middleware as mosp_middleware
 from mosp.security.passwords import hash_password, verify_password
 from mosp.security.placeholders import is_placeholder
