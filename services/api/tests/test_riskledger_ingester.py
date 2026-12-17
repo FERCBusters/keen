@@ -5,7 +5,6 @@ import hashlib
 import json
 from types import SimpleNamespace
 
-import app.services.managed_configurations as managed_configurations_operations
 import httpx2 as httpx
 import pytest
 from app.core.config import settings
@@ -29,6 +28,7 @@ from app.mapping.collector import (
     collector_pointer_filter,
     event_collector,
 )
+from app.services.managed_configurations import connectors
 from sqlalchemy.orm import Session
 
 ORG, SUP, RID, CTL, DOM, LEVEL = [
@@ -277,18 +277,9 @@ def test_same_vendor_name_does_not_merge_local_entities(db, records):
 
 
 def test_collector_identity_and_registration(db, records):
-    managed_configurations_operations._validate_connector(
-        "riskledger", {"organizations": [{"org": "*"}]}
-    )
-    assert managed_configurations_operations._editable_collector(
-        "riskledger", "organizations"
-    )
-    assert (
-        managed_configurations_operations._collector_key(
-            "riskledger", "organizations", {"org": "*"}
-        )
-        == "*"
-    )
+    connectors._validate_connector("riskledger", {"organizations": [{"org": "*"}]})
+    assert connectors._editable_collector("riskledger", "organizations")
+    assert connectors._collector_key("riskledger", "organizations", {"org": "*"}) == "*"
     rl._collect(db, FakeAPI(records), {"organizations": [{"org": "*"}]})
     event = db.query(Event).filter_by(action="risk.snapshot").one()
     assert event_collector(

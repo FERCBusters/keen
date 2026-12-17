@@ -15,12 +15,11 @@ from app.mapping.collector import (
     event_collector,
 )
 from app.mapping.rules import evaluate_by_framework, parse_rules
-from app.services.managed_configurations import (
-    _safe_document,
-    _save,
+from app.services.managed_configurations.connectors import (
     _validate_connector,
     _validate_regex,
 )
+from app.services.managed_configurations.store import _safe_document, _save
 from mosp.services.errors import DomainError
 
 

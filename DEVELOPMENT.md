@@ -50,7 +50,7 @@ The database must be disposable: the suite creates and drops schemas in it.
 | Everything, as CI runs it | `bash tests.sh` | Backend with coverage, then UI with coverage, then a syntax check of every UI script. About 35 minutes. |
 | Backend only, one file | `poetry run pytest tests/test_features.py -q` from `services/api` | Needs the five `KEEN_*_TEST_DATABASE_URL` variables. `TESTING.md` has the full line. |
 | UI only | `bash tests-ui.sh` | About 8 minutes, with coverage. |
-| UI, one file | `node --experimental-vm-modules --test services/ui/tests/risk-page.test.mjs` | Seconds. Use this while working. |
+| UI, one file | `node --experimental-vm-modules --disable-warning=ExperimentalWarning --test services/ui/tests/risk-page.test.mjs` | Seconds. Use this while working. |
 | Python lint and format | `poetry run ruff check ../..` and `poetry run ruff format ../..` | Run from `services/api`. |
 | Python types | `poetry run mypy` | Checks `app/`. |
 | UI format | `bash format-ui.sh --write` | Prettier. |
@@ -82,8 +82,8 @@ The repository holds two deployable services and their tests. Paths below are re
 | `services/api/app/db/models/` | Every SQLAlchemy model, one module per area of Keen (`risks.py`, `audits.py`, `accounts.py` and so on). Import models from the package: `from app.db.models import Risk`. |
 | `services/api/alembic/versions/` | Migrations. `0001` loads the 1.0 schema. Later ones are incremental. |
 | `services/api/app/security/` | KEEN's own security policy: its permission catalogue, request size classes, redaction specifics, MCP tokens, hosted and demo rules. |
+| [MOSP](https://github.com/FERCBusters/mosp) (dependency) | Authentication, sessions, single sign-on, second factors, CSRF, permissions mechanism, rate limits, redaction, safe regular expressions, encoding helpers. Shared with OSPMAE and MIDENA. |
 | `services/api/app/mosp_hooks.py` | KEEN's part in MOSP's sign-in, session and routing flows. |
-| MOSP (dependency) | Authentication, sessions, single sign-on, second factors, CSRF, permissions mechanism, rate limits, redaction, safe regular expressions, encoding helpers. Shared with OSPMAE and MIDENA. |
 | `services/api/app/ingest/` | One module per evidence source, plus `registry.py`, `common.py` (event storage) and `connections.py`. |
 | `services/api/app/ingest/cloud/` | Cloud posture providers, one module each. |
 | `services/api/app/integrations/` | Custom API ingesters that administrators define without code. |
@@ -354,8 +354,8 @@ Everything below is computed from the registry, and none of it needs editing whe
 - The one manual-run route, `POST /v1/admin/ingest/{source}/run`.
 - The set of sources an administrator can pause (`ingestion_pause.pausable_sources()`).
 - Connection field validation and the connection form (`ingest/connections.py`, `services/source_connections.py`).
-- Configuration documents and evidence definitions (`services/managed_configurations.py`).
-- The enabled flags the Admin page and the source catalogue show (`services/admin.py`, `services/managed_configurations.py`).
+- Configuration documents and evidence definitions (`services/managed_configurations/connectors.py`, `evidence_definitions.py`).
+- The enabled flags the Admin page and the source catalogue show (`services/admin/ingestion.py`, `services/managed_configurations/source_catalogue.py`).
 
 `tests/test_source_registry.py` holds the contract: every module with an `ingest_<name>_all` function is registered, every registered source has the settings its kind needs, and the worker routes, limits and schedules every polled source.
 
@@ -423,9 +423,9 @@ A mapping rule says "an event that looks like this is evidence for these control
 | Collector identity | `app/mapping/collector.py` | Works out which collection item produced an event, so a rule can target one repository or one job |
 | Field conditions | `app/mapping/fields.py` | Conditions on payload fields, and the fields the rule editor offers |
 | Shipped rules | `config/rules.yml` | Defaults. Administrators edit a managed copy in the database |
-| Remapping | `services/admin.py::admin_remap_run` | Re-applies the rules to stored events after an edit |
+| Remapping | `services/admin/ingestion.py::admin_remap_run` | Re-applies the rules to stored events after an edit |
 
-Rules are a managed configuration: the YAML file in `config/` is the shipped default, and an administrator's edits are stored as versions in `managed_configurations`. Code reads the effective document through `services/managed_configurations.py`, never the file directly.
+Rules are a managed configuration: the YAML file in `config/` is the shipped default, and an administrator's edits are stored as versions in `managed_configurations`. Code reads the effective document through `services/managed_configurations/store.py`, never the file directly.
 
 Two things to know before changing a matcher:
 
@@ -449,7 +449,7 @@ Each row is a feature area, the service that owns it and its pages. Routes live 
 | People, vendors, quizzes | `services/people.py`, `assurance.py`, `services/quizzes/` | `assurance.html`, `person.html`, `vendor.html`, `quizzes.html` |
 | Comments and stories | `services/comments/`, `stories.py` | `comments.html`, `pages/comment-threads.js`, `stories.html`, `story.html` |
 | Graphs | `services/graph.py`, `stats.py` | The Visualisations tab of several pages |
-| Administration | `services/admin.py`, `managed_configurations.py`, `users.py` | `admin.html` |
+| Administration | `services/admin/`, `services/managed_configurations/`, `users.py` | `admin.html` |
 | Accounts and sign-in | `services/me.py`, with `mosp.services.login` and `mosp.services.mfa_management` | `login.html`, `mfa.html`, `account.html` |
 
 ### Comments on records

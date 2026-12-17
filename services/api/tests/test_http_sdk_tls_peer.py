@@ -3,6 +3,7 @@
 import json
 import re
 import ssl
+import sys
 import threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -59,9 +60,12 @@ def test_sdk_tls_rejects_before_authentication(tmp_path, monkeypatch, provider, 
             serialization.NoEncryption(),
         )
     )
-    received = []
+    received, dropped = [], []
 
     class Handler(BaseHTTPRequestHandler):
+        # A handler waiting on a client that never writes gives up.
+        timeout = 5
+
         def do_GET(self):
             self.rfile.read(int(self.headers.get("Content-Length", "0")))
             received.append(self.headers.get("Authorization"))
@@ -77,7 +81,15 @@ def test_sdk_tls_rejects_before_authentication(tmp_path, monkeypatch, provider, 
         def log_message(self, *args):
             pass
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    class Server(ThreadingHTTPServer):
+        # server_close waits for every handler, so none outlives the test and
+        # prints into another test's output.
+        daemon_threads = False
+
+        def handle_error(self, request, client_address):
+            dropped.append(sys.exc_info()[1])
+
+    server = Server(("127.0.0.1", 0), Handler)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(certfile, keyfile)
@@ -134,3 +146,9 @@ def test_sdk_tls_rejects_before_authentication(tmp_path, monkeypatch, provider, 
         server.shutdown()
         server.server_close()
         thread.join(2)
+    if (case, provider) == ("wrong-name", "aws"):
+        # urllib3 matches the name itself once the handshake is done, so the
+        # server has accepted the connection the SDK then drops unused.
+        assert all(isinstance(error, ConnectionError) for error in dropped)
+    else:
+        assert dropped == []

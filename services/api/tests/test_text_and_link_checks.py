@@ -12,7 +12,8 @@ import ast
 
 import pytest
 from app.schemas import ClauseEvidenceUrlsPayload
-from app.services import admin, frameworks, presentation
+from app.services import frameworks, presentation
+from app.services.admin import framework_records
 from app.services.audits.validation import clean_url
 from mosp.security import urls
 from mosp.services.errors import DomainError
@@ -27,7 +28,7 @@ APP = API / "app"
 # given.
 REWRITTEN = {
     ("services/presentation.py", "local_link"),
-    ("services/managed_configurations.py", "export_rules"),
+    ("services/managed_configurations/rules.py", "export_rules"),
 }
 # Metric keys share the slug's characters, with a longer limit.
 SLUG_LIKE = {"core/references.py", "services/isms/metric_values.py"}
@@ -152,7 +153,7 @@ def test_a_local_link_drops_blank_values_and_the_offset():
 
 def _clause_evidence(url):
     payload = ClauseEvidenceUrlsPayload(evidence_mappings=[{"url": url}])
-    (kept,) = admin._validate_clause_evidence_mappings(payload)
+    (kept,) = framework_records._validate_clause_evidence_mappings(payload)
     return kept["url"]
 
 

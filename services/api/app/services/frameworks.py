@@ -33,7 +33,7 @@ from app.services.entity_changelog import (
     record_change,
 )
 from app.services.framework_catalogue import _framework_selection
-from app.services.managed_configurations import _save
+from app.services.managed_configurations.store import _save
 from app.services.presentation import validate_control_justification
 
 

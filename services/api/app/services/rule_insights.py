@@ -39,7 +39,7 @@ from app.services.activity_baseline import (
     nearby_weeks,
 )
 from app.services.event_filters import statement_cancelled
-from app.services.managed_configurations import get_rules
+from app.services.managed_configurations.rules import get_rules
 from app.services.mapping_provenance import rule_of_rationale
 from app.services.rule_sources import MAX_SOURCES, distinct_sources, reads_source
 from app.services.source_insights import (

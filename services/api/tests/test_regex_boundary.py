@@ -16,7 +16,7 @@ import pytest
 import regex
 from app.mapping import rules as mapping_rules
 from app.mapping.rules import evaluate_by_framework, parse_rules
-from app.services.managed_configurations import _validate_regex
+from app.services.managed_configurations.connectors import _validate_regex
 from app.services.rule_sources import reads_source
 from mosp.security.redaction import mask_event_data_str, redact_bytes, redact_str
 from mosp.security.regex import (
@@ -406,6 +406,12 @@ def _reads(compile_with, pattern):
     return True
 
 
+# CPython's parser warns that the nested set, set difference and set
+# intersection probes may read differently in a future Python. That reading is
+# what the probes test, so the warnings are expected.
+@pytest.mark.filterwarnings(
+    r"ignore:Possible (nested set|set [a-z ]+) at position:FutureWarning"
+)
 def test_every_match_pattern_the_checks_accept_compiles_in_the_matching_engine():
     """A pattern the rule editor saves must compile where it is matched.
 

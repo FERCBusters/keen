@@ -15,7 +15,8 @@ from app.core.config import settings
 from app.core.source_meta import SOURCE_LABELS
 from app.db.models import IntegrationCollector, SourceConnection
 from app.services import evidence_retention as retention
-from app.services import ingestion_pause, managed_configurations
+from app.services import ingestion_pause
+from app.services.managed_configurations import store as configuration_store
 
 
 class PolicyPayload(BaseModel):
@@ -89,7 +90,7 @@ def override_choices(db: Session):
             sources["webhook:" + provider] = "Webhook: " + provider
     for collector in db.query(IntegrationCollector):
         sources["integration:" + collector.id] = collector.name
-    rules = managed_configurations._normalized_rules(db)
+    rules = configuration_store._normalized_rules(db)
     return {
         "source": [
             {"key": key, "label": label} for key, label in sorted(sources.items())

@@ -614,10 +614,10 @@ def test_rule_facets_name_the_rules_behind_the_filtered_events(events):
 
 
 def test_rule_facets_describe_saved_rules(events, monkeypatch):
-    from app.services import managed_configurations
+    from app.services.managed_configurations import rules
 
     monkeypatch.setattr(
-        managed_configurations,
+        rules,
         "_normalized_rules",
         lambda db: [
             {

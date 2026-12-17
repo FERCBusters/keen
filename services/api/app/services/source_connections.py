@@ -24,10 +24,10 @@ from app.ingest.op_events import SERVERS
 from app.ingest.webhooks import PROVIDER_NAME, PROVIDER_NAME_HELP
 from app.integrations.errors import IntegrationError
 from app.integrations.transport import decrypt, encrypt
-from app.services.managed_configurations import (
+from app.services.managed_configurations.connectors import _validate_connector
+from app.services.managed_configurations.store import (
     WITHHELD,
     _safe_document,
-    _validate_connector,
     credential_name,
     withheld_inputs,
 )

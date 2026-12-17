@@ -12,7 +12,7 @@ from sqlalchemy import text
 @pytest.fixture
 def choices_db(contract_db, monkeypatch):
     from app.core import managed_configuration
-    from app.services import managed_configurations
+    from app.services.managed_configurations import store
 
     monkeypatch.setattr(
         managed_configuration,
@@ -20,7 +20,7 @@ def choices_db(contract_db, monkeypatch):
         lambda *a, **k: {"providers": {"configured": {}}},
     )
     monkeypatch.setattr(
-        managed_configurations,
+        store,
         "_normalized_rules",
         lambda db: [
             {"id": "existing", "description": "Existing rule"},

@@ -1,6 +1,5 @@
 from types import SimpleNamespace
 
-import app.services.managed_configurations as managed_configurations_operations
 import pytest
 from app.api.routes import managed_configurations as api
 from app.db.models import (
@@ -13,6 +12,7 @@ from app.db.models import (
     ManagedConfiguration,
     Mapping,
 )
+from app.services.managed_configurations import connections
 from fastapi import HTTPException
 from mosp.core.datetime_utils import utc_now_naive
 from mosp.services.errors import DomainError
@@ -304,7 +304,7 @@ def test_individual_removal_demo_guard(database, monkeypatch):
     db, _ = database
     seed_rules(db)
     plan = api.preview_connection_removal("collector:collector", db)
-    monkeypatch.setattr(managed_configurations_operations.settings, "demo_mode", True)
+    monkeypatch.setattr(connections.settings, "demo_mode", True)
     with pytest.raises((HTTPException, DomainError)) as error:
         api.remove_evidence_connection(
             "collector:collector",

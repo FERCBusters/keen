@@ -7,7 +7,7 @@ the deployment's connections file are listed the same way, since that file's
 inputs are not checked as saved ones are. Nobody else lists connections.
 """
 
-from app.services.managed_configurations import WITHHELD
+from app.services.managed_configurations.store import WITHHELD
 
 from tests.test_assembled_authority_regressions import keen as keen
 from tests.test_source_connection_admin_api import ROOT

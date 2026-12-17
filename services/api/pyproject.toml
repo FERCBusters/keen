@@ -47,6 +47,13 @@ pre-commit = "^4.6.2"
 ruff = "0.17.0"
 mypy = "2.4.1"
 
+[tool.pytest.ini_options]
+filterwarnings = [
+    # ldap3 2.9.1, its latest release, imports pyasn1's tagMap and typeMap by
+    # their old names; pyasn1 still provides them under a deprecation warning.
+    "ignore:(tag|type)Map is deprecated:DeprecationWarning:ldap3.utils.asn1",
+]
+
 [tool.mypy]
 plugins = ["pydantic.mypy"]
 python_version = "3.11"

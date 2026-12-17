@@ -55,7 +55,7 @@ from app.storage.s3 import put_bytes
 
 MANUAL_RATIONALE = "ISMS entity link"
 _CAPTURED_BY = "keen:isms"
-# The administrator diary editor (services/admin.py) records its revisions
+# The administrator diary editor (services/admin/diary.py) records its revisions
 # with this marker. Only those revisions hand the entry text to administrators.
 _ADMIN_CAPTURED_BY = "keen:diary"
 _ACTION = "isms_link"

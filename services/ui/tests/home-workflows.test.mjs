@@ -329,7 +329,10 @@ test('overview without coverage or structure points to the next step', async (t)
 
 test('a failed overview leaves workspace links and recovers on refresh', async (t) => {
   let fail = true;
+  // What the page leaves in the browser's debug log.
+  const logged = [];
   const ui = await home(t, {
+    globals: { console: { ...console, debug: (...args) => logged.push(args) } },
     routes: {
       '/api/v1/home': () => {
         if (fail) throw new Error('Offline');
@@ -342,6 +345,10 @@ test('a failed overview leaves workspace links and recovers on refresh', async (
   assert.ok(ui.el('homeTasks').querySelector('a'));
   // Without a loaded overview the activity band stays hidden.
   assert.equal(ui.el('homeActivity').hidden, true);
+  assert.deepEqual(
+    logged.map(([message, error]) => [message, error.message]),
+    [['Home load failed: /api/v1/home?framework=A', 'Offline']],
+  );
   fail = false;
   ui.el('homeRefresh').click();
   await settle(() => /5 unmapped events/.test(ui.el('homeAttention').textContent));
@@ -353,6 +360,8 @@ test('a failed overview leaves workspace links and recovers on refresh', async (
   await settle(() => ui.document.querySelectorAll('.home-task').length >= 3);
   // The recovered render keeps the fresh overview and activity band together.
   assert.equal(ui.el('homeActivity').hidden, false);
+  // The refresh that succeeded logged nothing more.
+  assert.equal(logged.length, 1);
 });
 
 const taskLabels = (scope) =>

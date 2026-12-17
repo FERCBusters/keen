@@ -294,7 +294,7 @@ class RedmineTests(unittest.TestCase):
         self.assertEqual(connection.execute.call_count, 1)
 
     def test_managed_collection_registration(self):
-        from app.services.managed_configurations import (
+        from app.services.managed_configurations.connectors import (
             _collector_key,
             _editable_collector,
             _validate_connector,

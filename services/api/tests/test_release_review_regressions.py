@@ -369,10 +369,11 @@ def test_replaced_and_deleted_files_are_queued_for_cleanup(
 
 
 def test_admin_removing_operations_take_the_lock_before_counting(monkeypatch):
-    from app.services import admin, users
+    from app.services import users
+    from app.services.admin import groups
 
     events = []
-    for module in (users, admin):
+    for module in (users, groups):
         monkeypatch.setattr(
             module, "lock_admin_changes", lambda db: events.append("lock")
         )
@@ -387,11 +388,11 @@ def test_admin_removing_operations_take_the_lock_before_counting(monkeypatch):
         users.update_user_admin,
         users.delete_user_admin,
         users.set_user_access_admin,
-        admin.admin_update_group,
-        admin.admin_delete_group,
-        admin.admin_set_group_members,
+        groups.admin_update_group,
+        groups.admin_delete_group,
+        groups.admin_set_group_members,
         # Permission replacement reads the members it invalidates under the lock.
-        admin.admin_set_group_permissions,
+        groups.admin_set_group_permissions,
     ):
         source = inspect.getsource(function)
         assert source.index("lock_admin_changes(db)") < min(
@@ -412,7 +413,7 @@ def test_a_group_permission_change_waits_for_a_membership_change(
 
     from app.db.models import Group, Permission, User, user_groups
     from app.schemas import GroupPermissionsPayload
-    from app.services import admin
+    from app.services.admin import groups
     from mosp.security.roles import lock_admin_changes
     from sqlalchemy import text
     from sqlalchemy.orm import Session
@@ -436,7 +437,7 @@ def test_a_group_permission_change_waits_for_a_membership_change(
             with Session(engine) as db:
                 db.execute(text("SET lock_timeout = '10s'"))
                 worker_pid.append(db.execute(text("SELECT pg_backend_pid()")).scalar())
-                admin.admin_set_group_permissions(
+                groups.admin_set_group_permissions(
                     group_id=str(group_id),
                     payload=GroupPermissionsPayload(permission_codes=["perm." + tag]),
                     user=db.get(User, actor_id),
