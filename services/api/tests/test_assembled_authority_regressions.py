@@ -954,7 +954,7 @@ def test_ipv6_refusals_share_one_audit_allowance_per_network(keen):
 )
 def test_evidence_paths_cannot_leave_the_origin(url):
     from app.schemas import ClauseEvidenceUrlsPayload
-    from app.services.admin import _validate_clause_evidence_mappings
+    from app.services.admin.framework_records import _validate_clause_evidence_mappings
     from app.services.audits.validation import clean_url
 
     def clause(link):

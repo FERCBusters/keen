@@ -15,7 +15,7 @@ import httpx2 as httpx
 import pytest
 from app.db.models import IngestionCursor
 from app.ingest import bookstack as bs
-from app.services.managed_configurations import _validate_connector
+from app.services.managed_configurations.connectors import _validate_connector
 from mosp.security.regex import compile_pattern
 from mosp.services.errors import DomainError
 

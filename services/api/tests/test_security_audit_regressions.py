@@ -249,7 +249,7 @@ def test_preview_cache_bounds_bytes_and_entries(monkeypatch):
 def test_admin_group_cannot_remove_all_inherited_admins(contract_db, operation):
     from app.db.models import Group, User, user_groups
     from app.schemas import GroupMembersPayload, GroupUpdatePayload
-    from app.services import admin
+    from app.services.admin import groups
     from mosp.security.roles import count_effective_admins
 
     db = contract_db
@@ -278,21 +278,21 @@ def test_admin_group_cannot_remove_all_inherited_admins(contract_db, operation):
     assert count_effective_admins(db) == 2
     with pytest.raises(DomainError, match="Cannot remove"):
         if operation == "clear-role":
-            admin.admin_update_group(
+            groups.admin_update_group(
                 group_id=str(group.id),
                 payload=GroupUpdatePayload(role=""),
                 user=users[0],
                 db=db,
             )
         elif operation == "delete":
-            admin.admin_delete_group(group_id=str(group.id), user=users[0], db=db)
+            groups.admin_delete_group(group_id=str(group.id), user=users[0], db=db)
         else:
             ids = (
                 []
                 if operation == "empty"
                 else [(normal if operation == "replace-normal" else inactive).id]
             )
-            admin.admin_set_group_members(
+            groups.admin_set_group_members(
                 group_id=str(group.id),
                 payload=GroupMembersPayload(user_ids=ids),
                 user=users[0],

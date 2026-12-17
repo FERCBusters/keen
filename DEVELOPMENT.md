@@ -354,8 +354,8 @@ Everything below is computed from the registry, and none of it needs editing whe
 - The one manual-run route, `POST /v1/admin/ingest/{source}/run`.
 - The set of sources an administrator can pause (`ingestion_pause.pausable_sources()`).
 - Connection field validation and the connection form (`ingest/connections.py`, `services/source_connections.py`).
-- Configuration documents and evidence definitions (`services/managed_configurations.py`).
-- The enabled flags the Admin page and the source catalogue show (`services/admin.py`, `services/managed_configurations.py`).
+- Configuration documents and evidence definitions (`services/managed_configurations/connectors.py`, `evidence_definitions.py`).
+- The enabled flags the Admin page and the source catalogue show (`services/admin/ingestion.py`, `services/managed_configurations/source_catalogue.py`).
 
 `tests/test_source_registry.py` holds the contract: every module with an `ingest_<name>_all` function is registered, every registered source has the settings its kind needs, and the worker routes, limits and schedules every polled source.
 
@@ -423,9 +423,9 @@ A mapping rule says "an event that looks like this is evidence for these control
 | Collector identity | `app/mapping/collector.py` | Works out which collection item produced an event, so a rule can target one repository or one job |
 | Field conditions | `app/mapping/fields.py` | Conditions on payload fields, and the fields the rule editor offers |
 | Shipped rules | `config/rules.yml` | Defaults. Administrators edit a managed copy in the database |
-| Remapping | `services/admin.py::admin_remap_run` | Re-applies the rules to stored events after an edit |
+| Remapping | `services/admin/ingestion.py::admin_remap_run` | Re-applies the rules to stored events after an edit |
 
-Rules are a managed configuration: the YAML file in `config/` is the shipped default, and an administrator's edits are stored as versions in `managed_configurations`. Code reads the effective document through `services/managed_configurations.py`, never the file directly.
+Rules are a managed configuration: the YAML file in `config/` is the shipped default, and an administrator's edits are stored as versions in `managed_configurations`. Code reads the effective document through `services/managed_configurations/store.py`, never the file directly.
 
 Two things to know before changing a matcher:
 
@@ -449,7 +449,7 @@ Each row is a feature area, the service that owns it and its pages. Routes live 
 | People, vendors, quizzes | `services/people.py`, `assurance.py`, `services/quizzes/` | `assurance.html`, `person.html`, `vendor.html`, `quizzes.html` |
 | Comments and stories | `services/comments/`, `stories.py` | `comments.html`, `pages/comment-threads.js`, `stories.html`, `story.html` |
 | Graphs | `services/graph.py`, `stats.py` | The Visualisations tab of several pages |
-| Administration | `services/admin.py`, `managed_configurations.py`, `users.py` | `admin.html` |
+| Administration | `services/admin/`, `services/managed_configurations/`, `users.py` | `admin.html` |
 | Accounts and sign-in | `services/me.py`, with `mosp.services.login` and `mosp.services.mfa_management` | `login.html`, `mfa.html`, `account.html` |
 
 ### Comments on records

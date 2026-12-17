@@ -225,7 +225,8 @@ def test_both_provider_editors_refuse_a_name_its_events_could_not_be_stored_unde
     """Deliveries are stored under ``webhook:<provider>``, which the events
     table's source column must hold, so both editors stop at that length."""
     from app.db.models import Event
-    from app.services import managed_configurations, source_connections
+    from app.services import source_connections
+    from app.services.managed_configurations import connectors
     from mosp.services.errors import DomainError
 
     room = Event.__table__.c.source.type.length - len("webhook:")
@@ -245,7 +246,7 @@ def test_both_provider_editors_refuse_a_name_its_events_could_not_be_stored_unde
             }
         )
     )
-    managed_configurations._validate_collection_entry(
+    connectors._validate_collection_entry(
         "webhooks", "providers", {"secret_header": "X-Secret"}, fits
     )
     for refuse in (
@@ -257,7 +258,7 @@ def test_both_provider_editors_refuse_a_name_its_events_could_not_be_stored_unde
                 }
             )
         ),
-        lambda name: managed_configurations._validate_collection_entry(
+        lambda name: connectors._validate_collection_entry(
             "webhooks", "providers", {"secret_header": "X-Secret"}, name
         ),
     ):

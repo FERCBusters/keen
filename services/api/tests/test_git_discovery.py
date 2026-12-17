@@ -10,7 +10,7 @@ from app.mapping.collector import (
     collector_pointer_filter,
     matches_collector,
 )
-from app.services.managed_configurations import (
+from app.services.managed_configurations.connectors import (
     _collector_key,
     _editable_collector,
     _validate_connector,

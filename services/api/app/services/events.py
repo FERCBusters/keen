@@ -51,7 +51,7 @@ from app.services.event_filters import (
 )
 from app.services.event_payloads import payloads, without_payloads
 from app.services.exports import Export
-from app.services.managed_configurations import rule_descriptions
+from app.services.managed_configurations.rules import rule_descriptions
 from app.services.mapping_provenance import rule_id_of
 from app.services.presentation import event_identifier as _event_identifier
 from app.services.presentation import extract_source_url as _extract_source_url

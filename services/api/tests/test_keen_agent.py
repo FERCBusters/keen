@@ -367,7 +367,7 @@ def test_malformed_otlp_rejected(setup, body):
 
 
 def test_plain_mapping_reasons_explain_exact_values():
-    from app.services.managed_configurations import _plain_mismatch_reasons
+    from app.services.managed_configurations.rules import _plain_mismatch_reasons
 
     event = SimpleNamespace(
         system="prod", actor=None, action="build", outcome="failed", severity=4

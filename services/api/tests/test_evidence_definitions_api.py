@@ -27,7 +27,7 @@ from app.db.models import (
 from app.ingest import bookstack
 from app.ingest import connections as source_connections
 from app.integrations.transport import encrypt
-from app.services.managed_configurations import credential_name
+from app.services.managed_configurations.store import credential_name
 from app.worker import tasks
 from cryptography.fernet import Fernet
 

@@ -22,7 +22,7 @@ from app.db.models import (
     Permission,
     User,
 )
-from app.services import admin as admin_service
+from app.services.admin import diary, ingestion
 from mosp.services.uploads import Upload
 from sqlalchemy import event as sql_event
 
@@ -187,10 +187,8 @@ def test_a_remap_without_filters_reaches_every_unmapped_event(admin, monkeypatch
             session.query(Event).filter(Event.id == removed.id).delete()
         seen.append(event.summary)
 
-    monkeypatch.setattr(admin_service, "apply_rules", apply_rules)
-    monkeypatch.setattr(
-        admin_service, "apply_bookstack_config_mappings", lambda _db, _e: 0
-    )
+    monkeypatch.setattr(ingestion, "apply_rules", apply_rules)
+    monkeypatch.setattr(ingestion, "apply_bookstack_config_mappings", lambda _db, _e: 0)
 
     result = admin.call(
         "POST",
@@ -241,7 +239,7 @@ def test_an_unreadable_diary_attachment_is_skipped_and_the_rest_kept(admin):  # 
     def unreadable():
         raise OSError("request body file lost")
 
-    result = admin_service.admin_diary(
+    result = diary.admin_diary(
         db=admin.db,
         author=admin.user.username,
         summary="Fire drill",
@@ -279,7 +277,7 @@ def test_a_diary_edit_is_saved_when_its_history_copy_cannot_be_stored(
     def unavailable(**kwargs):
         raise OSError("object storage unavailable")
 
-    monkeypatch.setattr(admin_service, "put_bytes", unavailable)
+    monkeypatch.setattr(diary, "put_bytes", unavailable)
     edited = admin.call("PATCH", f"/v1/admin/diary/{event_id}", {"summary": "Edited"})
 
     # Without controls in the edit, the entry keeps its mappings.

@@ -54,7 +54,7 @@ from app.services.control_inheritance import effective_framework_ids
 from app.services.control_suggestions import activity_words, rank_controls
 from app.services.event_filters import statement_cancelled
 from app.services.frameworks import list_frameworks
-from app.services.managed_configurations import RuleInput, get_rules, put_rule
+from app.services.managed_configurations.rules import RuleInput, get_rules, put_rule
 from app.services.rule_insights import combined_pattern
 from app.services.rule_sources import distinct_sources, reads_source
 from app.services.source_insights import summary_pattern

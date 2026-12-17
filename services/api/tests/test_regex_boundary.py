@@ -16,7 +16,7 @@ import pytest
 import regex
 from app.mapping import rules as mapping_rules
 from app.mapping.rules import evaluate_by_framework, parse_rules
-from app.services.managed_configurations import _validate_regex
+from app.services.managed_configurations.connectors import _validate_regex
 from app.services.rule_sources import reads_source
 from mosp.security.redaction import mask_event_data_str, redact_bytes, redact_str
 from mosp.security.regex import (

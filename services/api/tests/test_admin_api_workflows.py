@@ -32,7 +32,7 @@ from app.db.models import (
     user_groups,
 )
 from app.ingest import registry
-from app.services import admin as admin_service
+from app.services.admin import audit_trail, diary, ingestion
 from app.storage.s3 import get_object_stream, iter_stream, parse_s3_uri
 from mosp.core.datetime_utils import utc_now_naive
 
@@ -234,8 +234,8 @@ def test_audit_views_check_access_in_the_operation_itself(keen):  # noqa: F811
 
     for reader in (keen.user("isms.read"), keen.user("audittrail.read")):
         for operation in (
-            admin_service.admin_audit_trail,
-            admin_service.admin_entity_changelog,
+            audit_trail.admin_audit_trail,
+            audit_trail.admin_entity_changelog,
         ):
             with pytest.raises(DomainError) as refused:
                 operation(user=reader, db=keen.db)
@@ -245,7 +245,7 @@ def test_audit_views_check_access_in_the_operation_itself(keen):  # noqa: F811
             )
     administrator = keen.user(role="admin")
     assert (
-        admin_service.admin_entity_changelog(user=administrator, db=keen.db)["total"]
+        audit_trail.admin_entity_changelog(user=administrator, db=keen.db)["total"]
         == keen.db.query(EntityChangelog).count()
     )
 
@@ -778,7 +778,7 @@ def test_loki_cursor_reset_moves_checkpoints_forward(admin, monkeypatch):
         connection_module, "namespace", lambda name: f"loki-main:{name}"
     )
     monkeypatch.setattr(
-        admin_service,
+        ingestion,
         "load_loki_queries",
         lambda _path: {"queries": [{"name": "auth"}, {"title": "unnamed"}]},
     )
@@ -861,16 +861,14 @@ def test_remap_applies_rules_to_filtered_events(admin, monkeypatch):
             raise RuntimeError("bad rule")
         return 1
 
-    monkeypatch.setattr(admin_service, "apply_rules", rules)
+    monkeypatch.setattr(ingestion, "apply_rules", rules)
+    monkeypatch.setattr(ingestion, "apply_bookstack_config_mappings", lambda _db, _e: 0)
     monkeypatch.setattr(
-        admin_service, "apply_bookstack_config_mappings", lambda _db, _e: 0
-    )
-    monkeypatch.setattr(
-        admin_service,
+        ingestion,
         "rebuild_framework_event_stats",
         lambda _db, clear_cache: {"A": 1},
     )
-    monkeypatch.setattr(admin_service, "clear_stats_caches", lambda: 3)
+    monkeypatch.setattr(ingestion, "clear_stats_caches", lambda: 3)
 
     result = admin.call(
         "POST",
@@ -1011,8 +1009,8 @@ def test_files_stored_by_a_failed_diary_entry_are_queued_for_cleanup(
         stored.append(real_put_bytes(**kwargs).uri)
         return SimpleNamespace(uri=stored[-1], sha256="0" * 64, size_bytes=1)
 
-    real_put_bytes = admin_service.put_bytes
-    monkeypatch.setattr(admin_service, "put_bytes", store_then_fail)
+    real_put_bytes = diary.put_bytes
+    monkeypatch.setattr(diary, "put_bytes", store_then_fail)
     response = admin.client.post(
         "/v1/admin/diary",
         headers=unsafe(admin.client),

@@ -13,7 +13,7 @@ from app.db.models import (
     ManagedConfiguration,
     ManagedConfigurationRevision,
 )
-from app.services.managed_configurations import RestoreInput
+from app.services.managed_configurations.rule_history import RestoreInput
 from mosp.services.errors import DomainError
 from sqlalchemy.orm import Session
 

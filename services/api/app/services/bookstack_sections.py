@@ -25,7 +25,7 @@ from app.db.models import (
 from app.db.session import track_unpublished_object
 from app.ingest.bookstack import _client
 from app.services import ingestion_pause
-from app.services.managed_configurations import bookstack_catalog
+from app.services.managed_configurations.source_catalogue import bookstack_catalog
 from app.storage.s3 import put_bytes
 
 

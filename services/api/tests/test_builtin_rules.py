@@ -14,7 +14,7 @@ from app.db.models import (
     ManagedConfigurationRevision,
 )
 from app.mapping.rules import evaluate_by_framework, parse_rules
-from app.services.managed_configurations import _validate_rule
+from app.services.managed_configurations.rules import _validate_rule
 
 VERSIONS = Path(__file__).resolve().parents[1] / "alembic/versions"
 OWN = {"id": "keen-cloud-mfa", "when": {"source": "aws"}, "map_to": "IAC-203"}

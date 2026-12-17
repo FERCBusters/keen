@@ -9,19 +9,27 @@ from mosp.security.auth import require_admin
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.services import managed_configurations as service
 from app.services import rule_insights as insights
 from app.services import rule_suggestions as suggestions
-from app.services.managed_configurations import (
-    AdapterSettingsInput,
+from app.services.managed_configurations import connections, rules
+from app.services.managed_configurations import connectors as configs
+from app.services.managed_configurations import evidence_definitions as definitions
+from app.services.managed_configurations import rule_history as history
+from app.services.managed_configurations import source_catalogue as catalogue
+from app.services.managed_configurations.connections import (
     ConnectionRemovalInput,
-    ControlSuggestionInput,
-    DocumentInput,
-    EvidenceDefinitionInput,
-    RestoreInput,
-    RuleInput,
     SourcePauseInput,
 )
+from app.services.managed_configurations.connectors import (
+    AdapterSettingsInput,
+    DocumentInput,
+)
+from app.services.managed_configurations.evidence_definitions import (
+    ControlSuggestionInput,
+    EvidenceDefinitionInput,
+)
+from app.services.managed_configurations.rule_history import RestoreInput
+from app.services.managed_configurations.rules import RuleInput
 from app.services.rule_suggestions import SuggestionApplyInput, SuggestionStatusInput
 
 router = Router(dependencies=[Depends(require_admin)])
@@ -32,12 +40,12 @@ router = Router(dependencies=[Depends(require_admin)])
 @router.post("/v1/admin/control-suggestions")
 def suggest_controls(payload: ControlSuggestionInput, db: Session = Depends(get_db)):
     "Explainable catalogue and related-concept suggestions, for human review."
-    return service.suggest_controls(payload=payload, db=db)
+    return definitions.suggest_controls(payload=payload, db=db)
 
 
 @router.get("/v1/admin/adapter-settings/{adapter}")
 def get_adapter_settings(adapter: str, db: Session = Depends(get_db)):
-    return service.get_adapter_settings(adapter=adapter, db=db)
+    return configs.get_adapter_settings(adapter=adapter, db=db)
 
 
 @router.put("/v1/admin/adapter-settings/{adapter}")
@@ -47,19 +55,19 @@ def put_adapter_settings(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return service.put_adapter_settings(
+    return configs.put_adapter_settings(
         adapter=adapter, payload=payload, user=user, db=db
     )
 
 
 @router.get("/v1/admin/managed-configurations")
 def list_configurations(db: Session = Depends(get_db)):
-    return service.list_configurations(db=db)
+    return configs.list_configurations(db=db)
 
 
 @router.get("/v1/admin/managed-configurations/{name}")
 def get_configuration(name: str, db: Session = Depends(get_db)):
-    return service.get_configuration(name=name, db=db)
+    return configs.get_configuration(name=name, db=db)
 
 
 @router.put("/v1/admin/managed-configurations/{name}")
@@ -69,19 +77,19 @@ def put_configuration(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return service.put_configuration(name=name, payload=payload, user=user, db=db)
+    return configs.put_configuration(name=name, payload=payload, user=user, db=db)
 
 
 @router.get("/v1/admin/evidence-definitions")
 def get_evidence_definitions(db: Session = Depends(get_db)):
     "Show collection items alongside source-wide and item-specific definitions."
-    return service.get_evidence_definitions(db=db)
+    return definitions.get_evidence_definitions(db=db)
 
 
 @router.get("/v1/admin/source-catalogue")
 def source_catalogue(db: Session = Depends(get_db)):
     "Show supported adapters, collection setup and observed evidence."
-    return service.source_catalogue(db=db)
+    return catalogue.source_catalogue(db=db)
 
 
 @router.get("/v1/admin/bookstack/catalog")
@@ -93,7 +101,7 @@ def bookstack_catalog(
     db: Session = Depends(get_db),
 ):
     "Small, metadata-only BookStack pages; credentials remain on the server."
-    return service.bookstack_catalog(
+    return catalogue.bookstack_catalog(
         kind=kind, book_id=book_id, offset=offset, connection_id=connection_id, db=db
     )
 
@@ -106,7 +114,7 @@ def save_evidence_definition(
     db: Session = Depends(get_db),
 ):
     "Publish a collection item and mapping rule in one database transaction."
-    return service.save_evidence_definition(
+    return definitions.save_evidence_definition(
         rule_id=rule_id, payload=payload, user=user, db=db
     )
 
@@ -114,7 +122,7 @@ def save_evidence_definition(
 @router.get("/v1/admin/mapping-rules/export.yaml")
 def export_rules(source: str = "", db: Session = Depends(get_db)):
     """Export effective rules in the same format consumed by KEEN_RULES_PATH."""
-    content, filename = service.export_rules(source=source, db=db)
+    content, filename = rules.export_rules(source=source, db=db)
     return Response(
         content,
         media_type="application/yaml",
@@ -127,7 +135,7 @@ def export_rules(source: str = "", db: Session = Depends(get_db)):
 
 @router.get("/v1/admin/mapping-rules")
 def get_rules(db: Session = Depends(get_db)):
-    return service.get_rules(db=db)
+    return rules.get_rules(db=db)
 
 
 @router.get("/v1/admin/mapping-rules/insights")
@@ -187,7 +195,7 @@ def put_rule(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return service.put_rule(rule_id=rule_id, payload=payload, user=user, db=db)
+    return rules.put_rule(rule_id=rule_id, payload=payload, user=user, db=db)
 
 
 @router.delete("/v1/admin/mapping-rules/{rule_id}")
@@ -197,7 +205,7 @@ def delete_rule(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return service.delete_rule(rule_id=rule_id, version=version, user=user, db=db)
+    return rules.delete_rule(rule_id=rule_id, version=version, user=user, db=db)
 
 
 @router.post("/v1/admin/mapping-rules/preview")
@@ -205,7 +213,7 @@ def preview_rule(
     payload: RuleInput, user=Depends(require_admin), db: Session = Depends(get_db)
 ):
     # Validation also prevents a typo from creating placeholder controls.
-    return service.preview_rule(payload=payload, user=user, db=db)
+    return rules.preview_rule(payload=payload, user=user, db=db)
 
 
 @router.get("/v1/admin/evidence-event-samples")
@@ -218,7 +226,7 @@ def evidence_event_samples(
     db: Session = Depends(get_db),
 ):
     "Expose the event fields used by exact-match rule conditions."
-    return service.evidence_event_samples(
+    return rules.evidence_event_samples(
         source=source,
         collector=collector,
         connection_id=connection_id,
@@ -230,7 +238,7 @@ def evidence_event_samples(
 
 @router.get("/v1/admin/mapping-rules/{rule_id}/revisions")
 def list_rule_revisions(rule_id: str, db: Session = Depends(get_db)):
-    return service.list_rule_revisions(rule_id=rule_id, db=db)
+    return history.list_rule_revisions(rule_id=rule_id, db=db)
 
 
 @router.post("/v1/admin/mapping-rules/{rule_id}/revisions/{revision}/restore")
@@ -241,36 +249,36 @@ def restore_rule_revision(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return service.restore_rule_revision(
+    return history.restore_rule_revision(
         rule_id=rule_id, revision=revision, payload=payload, user=user, db=db
     )
 
 
 @router.get("/v1/admin/rule-backfills/{job_id}")
 def get_rule_backfill(job_id: str, db: Session = Depends(get_db)):
-    return service.get_rule_backfill(job_id=job_id, db=db)
+    return history.get_rule_backfill(job_id=job_id, db=db)
 
 
 @router.post("/v1/admin/rule-backfills/{job_id}/cancel")
 def cancel_rule_backfill(job_id: str, db: Session = Depends(get_db)):
-    return service.cancel_rule_backfill(job_id=job_id, db=db)
+    return history.cancel_rule_backfill(job_id=job_id, db=db)
 
 
 @router.post("/v1/admin/mapping-rules/{rule_id}/backfill")
 def start_rule_backfill(
     rule_id: str, user=Depends(require_admin), db: Session = Depends(get_db)
 ):
-    return service.start_rule_backfill(rule_id=rule_id, user=user, db=db)
+    return history.start_rule_backfill(rule_id=rule_id, user=user, db=db)
 
 
 @router.get("/v1/admin/rule-backfills")
 def list_rule_backfills(rule_id: str | None = None, db: Session = Depends(get_db)):
-    return service.list_rule_backfills(rule_id=rule_id, db=db)
+    return history.list_rule_backfills(rule_id=rule_id, db=db)
 
 
 @router.get("/v1/admin/evidence-connections/{key}/removal")
 def preview_connection_removal(key: str, db: Session = Depends(get_db)):
-    return service.preview_connection_removal(key=key, db=db)
+    return connections.preview_connection_removal(key=key, db=db)
 
 
 @router.post("/v1/admin/evidence-connections/{key}/remove")
@@ -280,7 +288,7 @@ def remove_evidence_connection(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return service.remove_evidence_connection(
+    return connections.remove_evidence_connection(
         key=key, payload=payload, user=user, db=db
     )
 
@@ -292,6 +300,6 @@ def set_source_ingestion_state(
     db: Session = Depends(get_db),
     user=Depends(require_admin),
 ):
-    return service.set_source_ingestion_state(
+    return connections.set_source_ingestion_state(
         source=source, payload=payload, db=db, user=user
     )

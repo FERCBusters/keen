@@ -30,8 +30,8 @@ from app.schemas import (
     PermissionOut,
     UpstreamUrlPayload,
 )
-from app.services import admin as service
 from app.services import cloud_posture, control_owners
+from app.services.admin import audit_trail, diary, framework_records, groups, ingestion
 from app.services.presentation import (
     normalize_diary_details as _normalize_diary_details,
 )
@@ -49,7 +49,7 @@ def admin_update_control_clauses(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return service.admin_update_control_clauses(
+    return framework_records.admin_update_control_clauses(
         context=change_context(request),
         control_id=control_id,
         payload=payload,
@@ -104,7 +104,7 @@ def admin_update_control_upstream_url(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return service.admin_update_control_upstream_url(
+    return framework_records.admin_update_control_upstream_url(
         context=change_context(request),
         control_id=control_id,
         payload=payload,
@@ -121,7 +121,7 @@ def admin_update_clause_upstream_url(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return service.admin_update_clause_upstream_url(
+    return framework_records.admin_update_clause_upstream_url(
         context=change_context(request),
         clause_id=clause_id,
         payload=payload,
@@ -138,7 +138,7 @@ def admin_update_clause_evidence_urls(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return service.admin_update_clause_evidence_urls(
+    return framework_records.admin_update_clause_evidence_urls(
         context=change_context(request),
         clause_id=clause_id,
         payload=payload,
@@ -155,7 +155,7 @@ def admin_update_clause_controls(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return service.admin_update_clause_controls(
+    return framework_records.admin_update_clause_controls(
         context=change_context(request),
         clause_id=clause_id,
         payload=payload,
@@ -168,7 +168,7 @@ def admin_update_clause_controls(
 def admin_run_ingest(
     source: str, user=Depends(require_admin), db: Session = Depends(get_db)
 ):
-    return service.admin_run_ingest(source=source, user=user, db=db)
+    return ingestion.admin_run_ingest(source=source, user=user, db=db)
 
 
 @router.post("/v1/admin/ingest/loki/reset")
@@ -179,7 +179,7 @@ def admin_reset_loki_cursors(
     db: Session = Depends(get_db),
 ):
     "Reset Loki ingestion cursors to now.\n\n    If query_name is omitted, reset all configured Loki query cursors plus any\n    existing cursors for the selected connections. This retains events and\n    moves the checkpoint so future runs start from the reset time.\n"
-    return service.admin_reset_loki_cursors(
+    return ingestion.admin_reset_loki_cursors(
         query_name=query_name, connection_id=connection_id, user=user, db=db
     )
 
@@ -196,7 +196,7 @@ def admin_run_cloud_posture(
 @router.get("/v1/admin/ingest/status")
 def admin_ingest_status(user=Depends(require_admin)):
     'Return runtime enablement for ingestion plugins.\n\n    Used by the Admin UI to hide "Run" buttons for disabled providers.\n'
-    return service.admin_ingest_status(user=user)
+    return ingestion.admin_ingest_status(user=user)
 
 
 # -----------------------------------------------------------------------------
@@ -208,7 +208,7 @@ def admin_ingest_status(user=Depends(require_admin)):
 def admin_list_permissions(
     user=Depends(require_admin), db: Session = Depends(get_db)
 ) -> list[PermissionOut]:
-    return service.admin_list_permissions(user=user, db=db)
+    return groups.admin_list_permissions(user=user, db=db)
 
 
 @router.post("/v1/admin/permissions", response_model=PermissionOut)
@@ -217,14 +217,14 @@ def admin_create_permission(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> PermissionOut:
-    return service.admin_create_permission(payload=payload, user=user, db=db)
+    return groups.admin_create_permission(payload=payload, user=user, db=db)
 
 
 @router.get("/v1/admin/groups", response_model=list[GroupOut])
 def admin_list_groups(
     user=Depends(require_admin), db: Session = Depends(get_db)
 ) -> list[GroupOut]:
-    return service.admin_list_groups(user=user, db=db)
+    return groups.admin_list_groups(user=user, db=db)
 
 
 @router.post("/v1/admin/groups", response_model=GroupOut)
@@ -233,7 +233,7 @@ def admin_create_group(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> GroupOut:
-    return service.admin_create_group(payload=payload, user=user, db=db)
+    return groups.admin_create_group(payload=payload, user=user, db=db)
 
 
 @router.get("/v1/admin/groups/{group_id}", response_model=GroupDetailOut)
@@ -242,7 +242,7 @@ def admin_get_group(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> GroupDetailOut:
-    return service.admin_get_group(group_id=group_id, user=user, db=db)
+    return groups.admin_get_group(group_id=group_id, user=user, db=db)
 
 
 @router.patch("/v1/admin/groups/{group_id}", response_model=GroupDetailOut)
@@ -252,7 +252,7 @@ def admin_update_group(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> GroupDetailOut:
-    return service.admin_update_group(
+    return groups.admin_update_group(
         group_id=group_id, payload=payload, user=user, db=db
     )
 
@@ -263,7 +263,7 @@ def admin_delete_group(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
-    return service.admin_delete_group(group_id=group_id, user=user, db=db)
+    return groups.admin_delete_group(group_id=group_id, user=user, db=db)
 
 
 @router.put("/v1/admin/groups/{group_id}/members", response_model=GroupDetailOut)
@@ -273,7 +273,7 @@ def admin_set_group_members(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> GroupDetailOut:
-    return service.admin_set_group_members(
+    return groups.admin_set_group_members(
         group_id=group_id, payload=payload, user=user, db=db
     )
 
@@ -285,7 +285,7 @@ def admin_set_group_permissions(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> GroupDetailOut:
-    return service.admin_set_group_permissions(
+    return groups.admin_set_group_permissions(
         group_id=group_id, payload=payload, user=user, db=db
     )
 
@@ -367,7 +367,7 @@ async def admin_diary(
     # Storing the entry and its attachments runs in the thread pool.
     return await run_in_threadpool(
         partial(
-            service.admin_diary,
+            diary.admin_diary,
             db=db,
             author=author,
             summary=summary,
@@ -392,7 +392,7 @@ async def admin_update_diary(
     body = await json_object(request)
     return await run_in_threadpool(
         partial(
-            service.admin_update_diary,
+            diary.admin_update_diary,
             event_id=event_id,
             context=change_context(request),
             user=user,
@@ -416,7 +416,7 @@ def admin_remap_run(
     db: Session = Depends(get_db),
 ):
     "(Re)apply rules to existing events.\n\n    By default this targets events with no mappings. When include_mapped=true,\n    it will also process already-mapped events (only adding missing mappings).\n\n    Optional from_date/to_date (YYYY-MM-DD) filter by Event.timestamp.\n    Optional source/system/action/outcome filters allow targeted remapping,\n    for example source=jenkins.\n"
-    return service.admin_remap_run(
+    return ingestion.admin_remap_run(
         limit=limit,
         include_mapped=include_mapped,
         from_date=from_date,
@@ -443,7 +443,7 @@ def admin_audit_trail(
     db: Session = Depends(get_db),
 ):
     "List internal UI->API audit trail entries.\n\n    Records are written by middleware in app/main.py.\n"
-    return service.admin_audit_trail(
+    return audit_trail.admin_audit_trail(
         limit=limit,
         offset=offset,
         username=username,
@@ -468,7 +468,7 @@ def admin_entity_changelog(
     db: Session = Depends(get_db),
 ):
     "List semantic entity changelogs for Admin → Audit trail.\n\n    This complements the lower-level request AuditLog by showing the user-facing\n    before/after diff of every recorded change.\n"
-    return service.admin_entity_changelog(
+    return audit_trail.admin_entity_changelog(
         limit=limit,
         offset=offset,
         entity_type=entity_type,

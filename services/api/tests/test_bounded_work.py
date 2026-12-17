@@ -214,7 +214,7 @@ REVIEWED_RECURSION = {
     "services/clauses.py:sort_children": "framework tree",
     "services/entity_changelog.py:_clean_scalar": "values Keen stored",
     "services/integrations.py:walk": "administrator definitions",
-    "services/managed_configurations.py:walk": "administrator configuration",
+    "services/managed_configurations/store.py:walk": "administrator configuration",
 }
 
 
