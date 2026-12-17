@@ -59,7 +59,7 @@ export const ISMS_MENU = [
   },
   {
     label: 'Licences',
-    href: '/licenses.html',
+    href: '/isms.html?tab=licenses',
     words: 'licenses licence keys subscriptions renewals codes',
   },
   {

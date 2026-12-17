@@ -1,10 +1,10 @@
-// The licence register and a licence's own page: filtering by term, adding a
-// licence, its details and code, the assets naming it, its files, links,
-// comments and history.
+// The licence register, a tab of the ISMS page, and a licence's own page:
+// filtering by term, adding a licence, its details and code, the assets naming
+// it, its files, links, comments and history.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { page, settle } from './support/page-fixture.mjs';
-import { licence } from './support/isms-register-fixture.mjs';
+import { licence, register as ismsPage } from './support/isms-register-fixture.mjs';
 
 const hostile = '<img src=x onerror=alert(1)>';
 const base = '/api/v1/isms/licenses/l1';
@@ -29,15 +29,19 @@ const listed = () => [
   }),
 ];
 
+// The ISMS page opened on its Licences tab. `get` may answer the register's
+// requests first; the page's other requests are the ISMS fixture's.
 async function register(
   t,
-  { items = listed(), me = { is_admin: true }, query = '', fail, post } = {},
+  { items = listed(), me = { is_admin: true }, query = '', fail, post, get } = {},
 ) {
-  const ui = await page(t, 'licenses', {
-    me,
+  return ismsPage(t, {
+    tab: 'licenses',
     query,
+    me,
     get: async (u) => {
-      if (u.pathname !== '/api/v1/isms/licenses') throw new Error('Unexpected GET ' + u);
+      if (u.pathname !== '/api/v1/isms/licenses') return undefined;
+      if (get) return get(u);
       if (fail) throw new Error(fail);
       const term = u.searchParams.get('term');
       const q = u.searchParams.get('q').toLowerCase();
@@ -47,9 +51,8 @@ async function register(
       );
       return { items: structuredClone(found), total: found.length };
     },
-    post,
+    respond: (method, u, body) => (method === 'POST' ? post(u, body) : undefined),
   });
-  return ui;
 }
 
 const rows = (ui) =>
@@ -112,8 +115,8 @@ test('a slower answer to an earlier filter is not shown over a later one', async
   let release;
   const held = new Promise((resolve) => (release = resolve));
   let asked = 0;
-  const ui = await page(t, 'licenses', {
-    get: async (u) => {
+  const ui = await register(t, {
+    get: async () => {
       asked += 1;
       if (asked === 1) {
         await held;
@@ -198,6 +201,43 @@ test('managers add a licence, and readers only read', async (t) => {
   await settle(
     () => broken.el('status').textContent === 'Failed to load licences: Register offline',
   );
+});
+
+test('the register opens beside the ISMS menu, by its tab or by either spelling in the address', async (t) => {
+  // Opened on the overview, the register waits for its tab.
+  const ui = await ismsPage(t, {
+    get: async (u) =>
+      u.pathname === '/api/v1/isms/licenses' ? { items: [], total: 0 } : undefined,
+  });
+  await settle(() => ui.idle() && ui.requests('/api/v1/isms/summary').length > 0);
+  await new Promise((r) => setTimeout(r, 20));
+  const asked = () => ui.requests('/api/v1/isms/licenses').length;
+  assert.equal(asked(), 0);
+  ui.openTab('licenses');
+  await settle(() => ui.el('licensesRows').textContent === 'No licences match.');
+  assert.equal(asked(), 1);
+  assert.match(ui.window.location.search, /[?&]tab=licenses(&|$)/);
+  // Each opening of the tab reads the register again.
+  ui.openTab('overview');
+  ui.openTab('licenses');
+  await settle(() => asked() === 2);
+  const british = await register(t, { query: '&tab=licences' });
+  await settle(() => rows(british).length === 4);
+  assert.equal(british.el('licensesTab').classList.contains('active'), true);
+});
+
+test('without asset management the register is neither offered nor opened', async (t) => {
+  const ui = await ismsPage(t, {
+    tab: 'licenses',
+    me: { is_admin: true, features: { enabled: { assets: false } } },
+  });
+  await settle(() => ui.el('overviewTab').classList.contains('active'));
+  assert.equal(
+    ui.sent.some((call) => call.url.startsWith('/api/v1/isms/licenses')),
+    false,
+  );
+  assert.equal(ui.el('licensesTab').closest('li').hasAttribute('data-feature-hidden'), true);
+  assert.equal(ui.el('licensesPane').hasAttribute('data-feature-hidden'), true);
 });
 
 // --- A licence's page ---------------------------------------------------------------
@@ -610,7 +650,7 @@ test('deleting asks first, then returns to the register', async (t) => {
   assert.deepEqual(ui.writes(), [
     { method: 'DELETE', url: `${base}?framework=A`, body: undefined },
   ]);
-  assert.deepEqual(assigned, ['/licenses.html?framework=A']);
+  assert.deepEqual(assigned, ['/isms.html?tab=licenses&framework=A']);
 });
 
 test('the Comments and Changelog tabs open from the address', async (t) => {
