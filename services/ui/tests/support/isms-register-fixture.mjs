@@ -406,6 +406,7 @@ const tabIds = {
   documents: 'documentsTab',
   org: 'orgTab',
   assets: 'assetsTab',
+  licenses: 'licensesTab',
   access: 'accessControlTab',
   effectiveness: 'effectivenessTab',
   meetings: 'meetingsTab',

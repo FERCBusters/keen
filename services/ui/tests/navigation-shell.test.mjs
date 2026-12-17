@@ -259,7 +259,7 @@ test('risk and ISMS pages are grouped into menus that keep the framework', async
     ['Policies & processes', '/isms.html?tab=documents&framework=A'],
     ['Organisation chart', '/isms.html?tab=org&framework=A'],
     ['Asset matrix', '/isms.html?tab=assets&framework=A'],
-    ['Licences', '/licenses.html?framework=A'],
+    ['Licences', '/isms.html?tab=licenses&framework=A'],
     ['People & vendors / 3rd parties', '/assurance.html?framework=A'],
     ['Access control matrix', '/isms.html?tab=access&framework=A'],
     ['Minutes of meetings', '/isms.html?tab=meetings&framework=A'],

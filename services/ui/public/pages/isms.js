@@ -43,6 +43,7 @@ import { renderBoard, renderTimeline, normalise, statuses, label } from '/pages/
 import { mountMeasurementExamples } from '/pages/measurement-examples.js';
 import { clauseBadges, controlBadges } from '/pages/isms-detail-common.js';
 import { licenseHref, termBadge } from '/pages/license-common.js';
+import { createLicenseRegister } from '/pages/license-register.js';
 
 const me = await initNavbar();
 const framework = getCurrentFramework();
@@ -52,6 +53,7 @@ enableTableSorting();
 const status = document.getElementById('status');
 const $ = (id) => document.getElementById(id);
 const metaEl = document.getElementById('ismsMeta');
+const licenseRegister = createLicenseRegister({ me, framework, status });
 
 let meta = {
   users: [],
@@ -282,6 +284,7 @@ const tabIdBySection = {
   documents: 'documentsTab',
   org: 'orgTab',
   assets: 'assetsTab',
+  licenses: 'licensesTab',
   access: 'accessControlTab',
   effectiveness: 'effectivenessTab',
   meetings: 'meetingsTab',
@@ -307,6 +310,10 @@ const sectionAliases = {
   org_nodes: 'org',
   asset: 'assets',
   assets: 'assets',
+  license: 'licenses',
+  licenses: 'licenses',
+  licence: 'licenses',
+  licences: 'licenses',
   access: 'access',
   accesscontrol: 'access',
   access_control: 'access',
@@ -610,7 +617,7 @@ function installAssetActions(header) {
       { class: 'dropdown-menu dropdown-menu-end', 'aria-labelledby': 'assetSettings' },
       item('Categories and subcategories', { 'data-isms-toggle-card': 'assetCategoryCard' }),
       item('Locations', { 'data-isms-toggle-card': 'locationCard' }),
-      item('Licences', { href: withFramework('/licenses.html', framework) }, 'a'),
+      item('Licences', { href: withFramework('/isms.html?tab=licenses', framework) }, 'a'),
     ),
   );
   sectionActions(header).append(link, settings);
@@ -1306,7 +1313,7 @@ function attentionCard({ total, items }) {
         node('a', { href: withFramework('/isms.html?tab=assets&attention=1', framework) }, more),
         node(
           'a',
-          { href: withFramework('/licenses.html?term=attention', framework) },
+          { href: withFramework('/isms.html?tab=licenses&term=attention', framework) },
           'Licences due or expired',
         ),
       ),
@@ -2535,6 +2542,7 @@ $('swotNext').addEventListener('click', () => {
 async function ensureSection(section, { force = false } = {}) {
   const target = normaliseIsmsSection(section);
   if (target === 'swot') return loadSwotOverview();
+  if (target === 'licenses') return licenseRegister.load();
   if (target === 'soa') {
     renderMetaSummary();
     return;

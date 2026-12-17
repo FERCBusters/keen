@@ -455,7 +455,6 @@ test('the ISMS menu folds down to its icons, and names each entry on hover', asy
       link.hasAttribute('data-bs-toggle'),
     ]),
     [
-      ['/licenses.html', '1', false],
       ['/legal-register.html', '1', false],
       ['/assurance.html', '1', false],
       ['/quizzes.html', '1', false],

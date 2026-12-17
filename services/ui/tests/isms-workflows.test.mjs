@@ -642,7 +642,7 @@ test('the asset matrix shows each asset’s owner, licence, stock and what needs
     [
       ['Categories and subcategories', 'assetCategoryCard'],
       ['Locations', 'locationCard'],
-      ['Licences', '/licenses.html?framework=A'],
+      ['Licences', '/isms.html?tab=licenses&framework=A'],
     ],
   );
   assert.equal(ui.document.querySelector('[data-isms-add="asset"]'), null);
@@ -901,7 +901,7 @@ test('the overview lists the assets needing attention, with the filtered registe
     ]),
     [
       ['View all 3 in the asset matrix', '/isms.html?tab=assets&attention=1&framework=A'],
-      ['Licences due or expired', '/licenses.html?term=attention&framework=A'],
+      ['Licences due or expired', '/isms.html?tab=licenses&term=attention&framework=A'],
     ],
   );
 

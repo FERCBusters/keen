@@ -222,7 +222,7 @@ $('deleteLicense').addEventListener('click', async () => {
     return;
   try {
     await apiDelete(`${base}?${fw}`);
-    location.assign(withFramework('/licenses.html', framework));
+    location.assign(withFramework('/isms.html?tab=licenses', framework));
   } catch (e) {
     toast(status, errorText(e), 'danger');
   }
