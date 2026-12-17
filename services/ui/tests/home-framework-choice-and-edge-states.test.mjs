@@ -18,9 +18,14 @@ const overview = (extra = {}) => ({
 // the framework list, or a failure when `catalog` is an Error.
 async function home(t, { catalog, data = overview(), location } = {}) {
   const requests = [];
+  // What the page leaves in the browser's debug log.
+  const logged = [];
   const ui = await page(t, 'home', {
     htmlName: 'index',
-    globals: location ? { location } : {},
+    globals: {
+      ...(location ? { location } : {}),
+      console: { ...console, debug: (...args) => logged.push(args) },
+    },
     setup(window) {
       window.matchMedia = () => ({
         matches: true,
@@ -45,7 +50,7 @@ async function home(t, { catalog, data = overview(), location } = {}) {
     },
   });
   const overviewRequest = requests.find((url) => url.pathname === '/api/v1/home');
-  return { ui, requests, framework: overviewRequest.searchParams.get('framework') };
+  return { ui, requests, logged, framework: overviewRequest.searchParams.get('framework') };
 }
 
 test('without a chosen framework the home page follows the catalogue to a framework', async (t) => {
@@ -79,12 +84,17 @@ test('without a chosen framework the home page follows the catalogue to a framew
 
 test('with no framework to choose the home page loads the overview without one', async (t) => {
   for (const catalog of [{ items: [] }, new Error('Offline')]) {
-    const { ui, framework } = await home(t, { catalog });
+    const { ui, framework, logged } = await home(t, { catalog });
     assert.equal(framework, null);
     assert.equal(ui.el('homeFrameworkName').textContent, 'No framework selected');
     // The workspace stays usable without a framework.
     assert.ok(ui.el('homeTasks').querySelector('a.home-task'));
     assert.match(ui.el('homeKpis').textContent, /Control evidence coverage/);
+    // An unreadable catalogue goes to the debug log; an empty one is no failure.
+    assert.deepEqual(
+      logged.map(([message, error]) => [message, error.message]),
+      catalog instanceof Error ? [['Home load failed: /api/v1/frameworks', 'Offline']] : [],
+    );
   }
 });
 

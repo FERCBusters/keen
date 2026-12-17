@@ -55,10 +55,7 @@ export async function loadUi(
       return text.length > max ? `${text.slice(0, max - 1)}…` : text;
     },
     toast: unsupported,
-    errorText: (err) => {
-      console.debug('STUB-ERRORTEXT', err);
-      return String(err?.message || err || '');
-    },
+    errorText: (err) => String(err?.message || err || ''),
     initNavbar: unsupported,
     initCollapsibleFilterSections: unsupported,
     ...relatedCardStandIn(window),

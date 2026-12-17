@@ -583,7 +583,7 @@ def test_change_tools_are_offered_only_while_writes_are_enabled(monkeypatch):
     mcp, listed, prompts = _listed(monkeypatch, False)
     assert "create_record" not in listed and "onboard_organisation" not in prompts
     assert "read-only" in mcp.instructions
-    assert all(tool.annotations.readOnlyHint for tool in listed.values())
+    assert all(tool.annotations.read_only_hint for tool in listed.values())
 
     mcp, listed, prompts = _listed(monkeypatch, True)
     assert "onboard_organisation" in prompts
@@ -594,8 +594,8 @@ def test_change_tools_are_offered_only_while_writes_are_enabled(monkeypatch):
     for name in names:
         hints = listed[name].annotations
         reading = name in {tool.__name__ for tool in changes.READING}
-        assert hints.readOnlyHint is reading
-        assert hints.destructiveHint is (
+        assert hints.read_only_hint is reading
+        assert hints.destructive_hint is (
             name in {tool.__name__ for tool in changes.UPDATING}
         )
     assert not any("delete" in name for name in listed)

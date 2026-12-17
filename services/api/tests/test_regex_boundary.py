@@ -406,6 +406,12 @@ def _reads(compile_with, pattern):
     return True
 
 
+# CPython's parser warns that the nested set, set difference and set
+# intersection probes may read differently in a future Python. That reading is
+# what the probes test, so the warnings are expected.
+@pytest.mark.filterwarnings(
+    r"ignore:Possible (nested set|set [a-z ]+) at position:FutureWarning"
+)
 def test_every_match_pattern_the_checks_accept_compiles_in_the_matching_engine():
     """A pattern the rule editor saves must compile where it is matched.
 

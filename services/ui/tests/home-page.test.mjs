@@ -140,15 +140,29 @@ test('the activity band is absent without evidence access and quiet when empty',
   assert.equal(empty.el('homeActivitySources').hidden, true);
 });
 test('the activity band fails quietly without hiding the workspace', async (t) => {
-  const offline = await fixture(t, { timelineFail: true });
+  // What the page leaves in the browser's debug log.
+  const logged = [];
+  const globals = { console: { ...console, debug: (...args) => logged.push(args) } };
+  const offline = await fixture(t, { timelineFail: true, globals });
   assert.equal(offline.el('homeActivity').hidden, false);
   assert.match(offline.el('homeSparkNote').textContent, /could not be loaded/);
   assert.equal(offline.el('homeSpark').childElementCount, 0);
   assert.ok(offline.el('homeTasks').querySelector('a'));
   assert.match(offline.el('homeAttention').textContent, /Audit due/);
+  assert.deepEqual(
+    logged.map(([message, error]) => [message, error.message]),
+    [
+      [
+        'Home load failed: /api/v1/charts/event_volume_timeseries?framework=A&days=30&breakdown=source',
+        'Offline',
+      ],
+    ],
+  );
 
-  const forbidden = await fixture(t, { timelineFail: '403' });
+  const forbidden = await fixture(t, { timelineFail: '403', globals });
   assert.equal(forbidden.el('homeActivity').hidden, true);
+  // A refusal reads like a missing record, so it is not logged as a failure.
+  assert.equal(logged.length, 1);
 });
 test('shortcuts render every role-gated destination in the compact grid', async (t) => {
   const ui = await fixture(t);

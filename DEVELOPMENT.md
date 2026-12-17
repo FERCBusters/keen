@@ -50,7 +50,7 @@ The database must be disposable: the suite creates and drops schemas in it.
 | Everything, as CI runs it | `bash tests.sh` | Backend with coverage, then UI with coverage, then a syntax check of every UI script. About 35 minutes. |
 | Backend only, one file | `poetry run pytest tests/test_features.py -q` from `services/api` | Needs the five `KEEN_*_TEST_DATABASE_URL` variables. `TESTING.md` has the full line. |
 | UI only | `bash tests-ui.sh` | About 8 minutes, with coverage. |
-| UI, one file | `node --experimental-vm-modules --test services/ui/tests/risk-page.test.mjs` | Seconds. Use this while working. |
+| UI, one file | `node --experimental-vm-modules --disable-warning=ExperimentalWarning --test services/ui/tests/risk-page.test.mjs` | Seconds. Use this while working. |
 | Python lint and format | `poetry run ruff check ../..` and `poetry run ruff format ../..` | Run from `services/api`. |
 | Python types | `poetry run mypy` | Checks `app/`. |
 | UI format | `bash format-ui.sh --write` | Prettier. |

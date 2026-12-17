@@ -19,7 +19,7 @@
     "vendor:record": "node scripts/record-git-packages.mjs",
     "build:public": "node scripts/build-public.mjs",
     "build": "npm run vendor && npm run build:public",
-    "test": "node --experimental-vm-modules --test tests/*.test.mjs",
+    "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning --test tests/*.test.mjs",
     "test:coverage": "bash ../../tests-ui.sh",
     "format": "bash ../../format-ui.sh --write",
     "format:check": "bash ../../format-ui.sh --check"
