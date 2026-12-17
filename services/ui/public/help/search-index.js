@@ -249,7 +249,7 @@ window.KEEN_DOC_INDEX = [
     title: 'Browse related controls',
     book: 'Using Keen',
     url: 'using-frameworks-reuse.html#browse-related-controls',
-    text: "On a control page, Related controls has a framework selector. It names each framework that has related controls, with how many, whether or not your organisation uses that framework. Choose one to see its related controls, with pages for longer lists. Expand a relationship to read its rationale, coverage and gaps. The control's Evidence tab lists mapped events, below the Requirements, Evidence, Related controls and Governance tabs. Going deeper: how overlap is found and counted OSA relationships use shared NIST control references to find overlap. Assess that overlap against your own scope and the receiving requirement. Evidence follows one direct cross-framework relationship. Keen counts each event once in the receiving control's totals.",
+    text: "On a control page, Related controls has a framework selector. It names each framework that has related controls, including how many. Choose one to see its related controls, with pages for longer lists. Expand a relationship to read its rationale, coverage and gaps. The control's Evidence tab lists mapped events, below the Requirements, Evidence, Related controls and Governance tabs. Going deeper: how overlap is found and counted OSA relationships use shared NIST control references to find overlap. Assess that overlap against your own scope and the receiving requirement. Evidence follows one direct cross-framework relationship. Keen counts each event once in the receiving control's totals.",
   },
   {
     title: 'The catalogue',

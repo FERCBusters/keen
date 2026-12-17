@@ -25,10 +25,7 @@ class FrameworkListItem(BaseModel):
 
 
 def framework_names(db: Session, slugs: Iterable[str]) -> dict[str, str]:
-    """Each framework's name as people read it, or its slug when it has none.
-
-    Every framework is named, whether or not the organisation uses it.
-    """
+    """Each framework's name as people read it, or its slug when it has none."""
     wanted = set(slugs)
     if not wanted:
         return {}

@@ -39,7 +39,6 @@ def _out(link, source, target, framework_name, *, derived=False):
         "id": str(link.id),
         "source_control_id": str(source.id),
         "source_framework": source.framework_slug,
-        # Named whether or not the organisation uses the framework.
         "source_framework_name": framework_name,
         "source_ref": source.ref,
         "source_title": source.title,

@@ -1520,7 +1520,7 @@ test('source choices use display names, ordered by count and then by name', asyn
   assert.equal(ui.el('sourceFilter').value, 'jira');
 });
 
-test('related controls name each framework from its links, whether the organisation uses it or not', async (t) => {
+test('related controls name each framework from its links', async (t) => {
   const requested = [];
   const ui = await page(t, 'control', {
     query: '&id=c1&tab=related',
