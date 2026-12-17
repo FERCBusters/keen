@@ -768,8 +768,10 @@ test('graph marks open their source, filtered events and clause pages', async (t
     mode: 'graph',
     graph: (u) => (u.pathname.endsWith('/clause_source') ? clauseSources : twoSources),
   });
-  ui.click(ui.titled('#viz g.node-source', 'GitHub\nMapped events: 8'), { ctrlKey: true });
-  ui.click(ui.titled('#viz .links path', 'GitHub × A2\nMapped events: 2'), { ctrlKey: true });
+  ui.click(ui.titled('#viz g.bipartite-left', 'GitHub\nMapped events: 8'), { ctrlKey: true });
+  ui.click(ui.titled('#viz path.bipartite-link', 'GitHub × A2\nMapped events: 2'), {
+    ctrlKey: true,
+  });
   assert.deepEqual(
     ui.opened.map((o) => o.href),
     [
@@ -792,10 +794,12 @@ test('graph marks open their source, filtered events and clause pages', async (t
   assert.ok(!ui.calls.some((c) => c.url.includes('/clause_source')));
   ui.el('vizSelect').value = 'graph_clause_events';
   ui.el('vizSelect').dispatchEvent(new ui.window.Event('change'));
-  await settle(() => ui.titled('#viz .links path', 'GitHub × 5.1\nMapped events: 4'));
+  await settle(() => ui.titled('#viz path.bipartite-link', 'GitHub × 5.1\nMapped events: 4'));
   assert.ok(ui.calls.some((c) => c.url === `/api/v1/graph/clause_source?framework=A&${range}`));
-  ui.click(ui.titled('#viz .links path', 'GitHub × 5.1\nMapped events: 4'), { ctrlKey: true });
-  ui.click(ui.document.querySelector('#viz g.node-control'), { ctrlKey: true });
+  ui.click(ui.titled('#viz path.bipartite-link', 'GitHub × 5.1\nMapped events: 4'), {
+    ctrlKey: true,
+  });
+  ui.click(ui.document.querySelector('#viz g.bipartite-right'), { ctrlKey: true });
   assert.deepEqual(
     ui.opened.slice(2).map((o) => o.href),
     [
@@ -867,16 +871,18 @@ test('a source breaks down into sub-elements that open their own events', async 
 
   ui.el('vizBreakdown').value = 'system';
   ui.el('vizBreakdown').dispatchEvent(new ui.window.Event('change'));
-  await settle(() => ui.titled('#viz g.node-source', 'RSS · NVD\nMapped events: 2'));
+  await settle(() => ui.titled('#viz g.bipartite-left', 'RSS · NVD\nMapped events: 2'));
   assert.deepEqual(requested, [null, 'system']);
   assert.match(new URL(ui.window.location.href).searchParams.get('by'), /^system$/);
 
   // A sub-element has no page of its own: it opens the events behind it, and
   // so does the link to a control; the empty sub-element selects events whose
   // field is not recorded.
-  ui.click(ui.titled('#viz g.node-source', 'RSS · NVD\nMapped events: 2'), { ctrlKey: true });
-  ui.click(ui.titled('#viz .links path', 'RSS · NVD × A1\nMapped events: 2'), { ctrlKey: true });
-  ui.click(ui.titled('#viz .links path', 'RSS · Not recorded × A1\nMapped events: 1'), {
+  ui.click(ui.titled('#viz g.bipartite-left', 'RSS · NVD\nMapped events: 2'), { ctrlKey: true });
+  ui.click(ui.titled('#viz path.bipartite-link', 'RSS · NVD × A1\nMapped events: 2'), {
+    ctrlKey: true,
+  });
+  ui.click(ui.titled('#viz path.bipartite-link', 'RSS · Not recorded × A1\nMapped events: 1'), {
     ctrlKey: true,
   });
   assert.deepEqual(
@@ -970,8 +976,8 @@ test('the clause × control graph ignores the date window and opens clauses', as
   };
   const ui = await viz(t, { mode: 'graph_clause_control', graph: relationships });
   assert.ok(ui.calls.some((c) => c.url === '/api/v1/graph/clause_control?framework=A'));
-  assert.ok(ui.titled('#viz .links path', '5.1 × A1\nLink count: 1'));
-  ui.click(ui.document.querySelector('#viz g.node-source'), { ctrlKey: true });
+  assert.ok(ui.titled('#viz path.bipartite-link', '5.1 × A1\nLink count: 1'));
+  ui.click(ui.document.querySelector('#viz g.bipartite-left'), { ctrlKey: true });
   assert.equal(ui.opened[0].href, '/clause.html?id=k1&framework=A');
   assert.match(ui.el('vizCaption').textContent, /Showing 1 clauses × 1 controls/);
 });
@@ -1389,9 +1395,9 @@ test('graph marks clicked without a modifier open their pages in this tab', asyn
     graph: (u) => (u.pathname.endsWith('/clause_control') ? relationships : twoSources),
     globals: { location: navLocation(assigned, '&mode=graph') },
   });
-  ui.click(ui.titled('#viz g.node-source', 'GitHub\nMapped events: 8'));
-  ui.click(ui.document.querySelector('#viz g.node-control'));
-  ui.click(ui.titled('#viz .links path', 'Okta × A1\nMapped events: 1'));
+  ui.click(ui.titled('#viz g.bipartite-left', 'GitHub\nMapped events: 8'));
+  ui.click(ui.document.querySelector('#viz g.bipartite-right'));
+  ui.click(ui.titled('#viz path.bipartite-link', 'Okta × A1\nMapped events: 1'));
   assert.deepEqual(assigned, [
     '/source.html?source=github&framework=A',
     '/control.html?id=A1-id&framework=A',
@@ -1402,9 +1408,9 @@ test('graph marks clicked without a modifier open their pages in this tab', asyn
   // Relationship edges lead to the control; clause nodes lead to the clause.
   ui.el('vizSelect').value = 'graph_clause_control';
   ui.el('vizSelect').dispatchEvent(new ui.window.Event('change'));
-  await settle(() => ui.titled('#viz .links path', '5.1 × A1\nLink count: 1'));
-  ui.click(ui.titled('#viz .links path', '5.1 × A1\nLink count: 1'));
-  ui.click(ui.document.querySelector('#viz g.node-source'));
+  await settle(() => ui.titled('#viz path.bipartite-link', '5.1 × A1\nLink count: 1'));
+  ui.click(ui.titled('#viz path.bipartite-link', '5.1 × A1\nLink count: 1'));
+  ui.click(ui.document.querySelector('#viz g.bipartite-left'));
   assert.deepEqual(assigned.slice(3), [
     '/control.html?id=c1&framework=A',
     '/clause.html?id=k1&framework=A',
@@ -1786,7 +1792,7 @@ test('with auto-apply, edited heatmap and graph limits redraw without fetching',
 
   ui.el('vizSelect').value = 'graph';
   ui.el('vizSelect').dispatchEvent(new ui.window.Event('change'));
-  const links = () => ui.document.querySelectorAll('#viz .links path').length;
+  const links = () => ui.document.querySelectorAll('#viz path.bipartite-link').length;
   assert.equal(links(), manySources.links.length);
   ui.el('graphMinEdge').value = '100';
   ui.el('graphMinEdge').dispatchEvent(new ui.window.Event('input'));
@@ -1801,10 +1807,10 @@ test('with auto-apply, edited heatmap and graph limits redraw without fetching',
 test('resizing the window redraws the chart it shows', async (t) => {
   const ui = await viz(t, { mode: 'graph', graph: twoSources });
   ui.el('viz').innerHTML = '';
-  assert.equal(ui.document.querySelectorAll('#viz g.node-source').length, 0);
+  assert.equal(ui.document.querySelectorAll('#viz g.bipartite-left').length, 0);
   ui.window.dispatchEvent(new ui.window.Event('resize'));
   // Resizes coalesce redraws into the next animation frame.
-  await settle(() => ui.document.querySelectorAll('#viz g.node-source').length === 2);
+  await settle(() => ui.document.querySelectorAll('#viz g.bipartite-left').length === 2);
 });
 
 test('typing in the gaps filter of an open panel loads the controls first', async (t) => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as d3 from 'd3';
+import { readFile } from 'node:fs/promises';
 import { page, settle } from './support/page-fixture.mjs';
 
 // SWOT workflows on saved items, the workspace list and the Excel export.
@@ -518,9 +518,11 @@ test('an item that cannot be loaded is reported, and an invalid field returns to
 test('a new item draws its draft relationships when the visualisation tab opens', async (t) => {
   const ui = await page(t, 'swot', {
     query: '&new=1',
-    setup(window) {
-      window.d3 = d3;
-    },
+    // The page's vendored D3, loaded in the page as its script tag loads it.
+    scripts: [
+      await readFile(new URL('./node_modules/d3/dist/d3.min.js', import.meta.url), 'utf8'),
+      'window.d3 = d3;',
+    ],
     get: async (u) => {
       if (u.pathname === '/api/v1/isms/meta') return { users: [], controls: [], clauses: [] };
       if (u.pathname === '/api/v1/isms/swot') return { items: [], total: 0 };
@@ -542,9 +544,10 @@ test('a new item draws its draft relationships when the visualisation tab opens'
   const graph = ui.el('graph');
   assert.ok(graph.querySelector('svg'));
   assert.match(graph.textContent, /Draft <title>/);
-  assert.equal(
-    graph.querySelector('svg a').getAttribute('aria-label'),
-    'Document: Continuity plan',
+  const linked = [...graph.querySelectorAll('.bipartite-node')].find(
+    (node) => node.querySelector('text').textContent === 'Continuity plan',
   );
+  assert.equal(linked.style.cursor, 'pointer');
+  assert.match(graph.textContent, /Document \(1\)/);
   assert.equal(ui.calls.filter((c) => c.method !== 'GET').length, 0);
 });

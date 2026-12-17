@@ -245,6 +245,34 @@ def test_crosswalk_crud_scope_conflict_and_admin_permission(api):
     )
 
 
+def test_crosswalk_links_name_their_framework_whether_or_not_it_is_used(api):
+    # B has a name but is not used by the organisation; A has no name.
+    api.db.query(Framework).filter_by(slug="B").one().name = "Beta Standard"
+    api.selection.document = {"enabled": ["A"], "default": "A"}
+    api.db.commit()
+    url = f"/api/v1/controls/{api.a.id}/cross-framework"
+    created = api.client.post(
+        url, json={"source_control_id": str(api.b.id), "rationale": "Reviewed"}
+    )
+    assert created.status_code == 201, created.text
+    assert (
+        created.json()["source_framework"],
+        created.json()["source_framework_name"],
+    ) == (
+        "B",
+        "Beta Standard",
+    )
+    listed = api.client.get(url).json()["items"]
+    assert listed and {
+        (item["source_framework"], item["source_framework_name"]) for item in listed
+    } == {("B", "Beta Standard")}
+    into_b = api.client.get(f"/api/v1/controls/{api.b.id}/cross-framework").json()
+    assert [
+        (item["source_framework"], item["source_framework_name"], item["derived"])
+        for item in into_b["items"]
+    ] == [("A", "A", True)]
+
+
 @pytest.mark.parametrize(
     "kind,status", [("same", 400), ("missing", 404), ("blank", 400), ("invalid", 422)]
 )

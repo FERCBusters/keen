@@ -207,7 +207,7 @@ async function loadLinks() {
   else $('link-control').replaceChildren(new Option('Choose control', ''));
   try {
     const data = await apiGet(`/api/v1/controls/${encodeURIComponent(control.id)}/cross-framework`);
-    if (request === linksRequest) relatedControls.update(data.items, frameworks);
+    if (request === linksRequest) relatedControls.update(data.items);
   } catch (error) {
     if (request === linksRequest)
       relatedControls.showError(`Could not load control links: ${errorText(error)}`);

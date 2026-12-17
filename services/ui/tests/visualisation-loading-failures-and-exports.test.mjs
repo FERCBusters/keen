@@ -89,7 +89,7 @@ test('with both dates cleared, a breakdown loads every date and exports are name
     ui.graphRequests()[1].url,
     '/api/v1/graph/control_source?framework=A&breakdown=actor',
   );
-  await settle(() => ui.document.querySelectorAll('#viz g.node-source').length === 2);
+  await settle(() => ui.document.querySelectorAll('#viz g.bipartite-left').length === 2);
   ui.el('vizExportCsv').click();
   ui.el('vizExportSvg').click();
   await settle(() => ui.files.length === 2);

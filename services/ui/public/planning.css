@@ -46,11 +46,6 @@
   border-left: 2px solid var(--bs-border-color);
   margin-left: 1rem;
 }
-.planning-visual svg {
-  width: 100%;
-  min-width: 850px;
-}
-.planning-visual text,
 .planning-timeline text {
   fill: var(--bs-body-color);
   font-size: 13px;
@@ -59,10 +54,6 @@
   .planning-quadrants {
     grid-template-columns: 1fr;
   }
-}
-
-.planning-visual {
-  overflow-x: auto;
 }
 
 .planning-quadrant-tree,

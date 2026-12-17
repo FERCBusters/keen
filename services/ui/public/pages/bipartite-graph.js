@@ -1,7 +1,9 @@
 // Drawing helpers shared by the bipartite relationship graphs: risks to
-// controls and clauses to PESTLE(E) items. Each graph keeps its own layout,
-// colours and tooltips.
-import { esc } from '/app.js';
+// controls, clauses to PESTLE(E) items, a record and what it is linked to,
+// sources, clauses and controls to each other, and an audit's scope. Each graph
+// keeps its own colours and tooltips; drawBipartiteGraph lays out the graphs
+// that have no layout of their own.
+import { esc, openLink } from '/app.js';
 
 // Wraps a label onto at most `maxLines` lines of about `maxChars`, ending with
 // an ellipsis when words are dropped.
@@ -140,9 +142,15 @@ export function curvedLink(leftX, rightX, leftY, rightY, fallbackY) {
   };
 }
 
-// A node's label: its name (underlined and clickable when it links to a page)
-// and an optional muted second line. Left-column labels sit to the left.
-export function addNodeLabel(group, { left, primaryLines, secondaryLines = [], secondaryY, href }) {
+// A node's label: its name (underlined and clickable when it opens something)
+// and an optional muted second line. Left-column labels sit to the left. A
+// node opens `href`, in a new tab with Ctrl or Cmd held, or calls `open` with
+// the click.
+export function addNodeLabel(
+  group,
+  { left, primaryLines, secondaryLines = [], secondaryY, href, open },
+) {
+  const opens = open || (href ? (ev) => openLink(href, ev) : null);
   const x = left ? -14 : 14;
   const anchor = left ? 'end' : 'start';
   addSvgText(group, primaryLines, {
@@ -152,7 +160,7 @@ export function addNodeLabel(group, { left, primaryLines, secondaryLines = [], s
     fontSize: 12,
     weight: 650,
     lineHeight: 12.5,
-    underline: Boolean(href),
+    underline: Boolean(opens),
   });
   if (secondaryLines.length)
     addSvgText(group, secondaryLines, {
@@ -163,8 +171,125 @@ export function addNodeLabel(group, { left, primaryLines, secondaryLines = [], s
       weight: 400,
       opacity: 0.68,
     });
-  if (href)
-    group.style('cursor', 'pointer').on('click', () => {
-      window.location.href = href;
+  if (opens) group.style('cursor', 'pointer').on('click', opens);
+}
+
+// A graph whose longer column has more rows than this packs them closer and
+// names each node on one line, its detail after its name, so it stays
+// readable before any zoom.
+const DENSE_ROWS = 24;
+
+/**
+ * Draws a many-to-many graph in `el`, laid out as the risk and PESTLE(E)
+ * graphs are: a column of nodes on each side, joined by curves, in a scene
+ * the zoom controls move.
+ *
+ * - svg: an SVG already in `el` to draw in, or null to add one.
+ * - ariaLabel and sceneClass name the SVG and its scene.
+ * - titles: the two column headings; summary: the count line under the left.
+ * - left, right: nodes, each { id, label, detail, colour, title, open }. A
+ *   node without `open` opens nothing; `open` is called with the click.
+ * - links: each { source, target, colour, width, opacity, dashed, title,
+ *   open }, joining a left node's id to a right node's.
+ *
+ * Returns the drawing's own size, for an export of all of it.
+ */
+export function drawBipartiteGraph(
+  el,
+  { svg, ariaLabel, sceneClass, titles, summary, left, right, links },
+) {
+  el.classList.add('bipartite-viz');
+  const compact = el.clientWidth && el.clientWidth < 720;
+  const viewportWidth = Math.max(compact ? 460 : 720, Math.floor(el.clientWidth || 980));
+  const rowCount = Math.max(left.length, right.length, 4);
+  const dense = rowCount > DENSE_ROWS;
+  const rowGap = dense ? 24 : 64;
+  const topPad = 76;
+  const bottomPad = 40;
+  const contentHeight = Math.max(340, rowCount * rowGap + topPad + bottomPad);
+  const viewportHeight = Math.max(520, Math.min(dense ? 1600 : 920, contentHeight));
+  const leftColumnWidth = Math.max(
+    compact ? 180 : 280,
+    Math.min(compact ? 300 : 430, viewportWidth * 0.34),
+  );
+  const rightColumnWidth = Math.max(
+    compact ? 180 : 250,
+    Math.min(compact ? 300 : 380, viewportWidth * 0.3),
+  );
+  const middleWidth = Math.max(compact ? 220 : 330, Math.min(560, viewportWidth * 0.42));
+  const contentWidth = Math.ceil(leftColumnWidth + middleWidth + rightColumnWidth + 56);
+  const leftX = Math.round(leftColumnWidth + 18);
+  const rightX = Math.round(leftX + middleWidth);
+  const column = (nodes) =>
+    d3
+      .scalePoint()
+      .domain(nodes.map((node) => node.id))
+      .range([topPad + 32, contentHeight - bottomPad])
+      .padding(0.6);
+  const leftY = column(left);
+  const rightY = column(right);
+
+  const drawing = (svg || d3.select(el).append('svg'))
+    .attr('width', '100%')
+    .attr('height', viewportHeight)
+    // A height another chart set on a shared SVG would override the attribute.
+    .style('height', null)
+    .attr('viewBox', `0 0 ${viewportWidth} ${viewportHeight}`)
+    .attr('preserveAspectRatio', 'xMidYMid meet')
+    .attr('role', 'img')
+    .attr('aria-label', ariaLabel);
+  const scene = drawing.append('g').attr('class', `bipartite-scene ${sceneClass}`);
+  addZoom(el, drawing, scene, { contentWidth, contentHeight, viewportWidth, viewportHeight });
+  addHeadings(scene, { leftX, rightX, titles, summary });
+  scene
+    .append('g')
+    .attr('fill', 'none')
+    .selectAll('path')
+    .data(links)
+    .join('path')
+    .attr('class', 'bipartite-link')
+    .attr('d', curvedLink(leftX, rightX, leftY, rightY, topPad))
+    .attr('stroke', (link) => link.colour)
+    .attr('stroke-opacity', (link) => link.opacity)
+    .attr('stroke-width', (link) => link.width)
+    .attr('stroke-dasharray', (link) => (link.dashed ? '5 5' : null))
+    .style('cursor', (link) => (link.open ? 'pointer' : null))
+    .on('click', (ev, link) => link.open?.(ev))
+    .append('title')
+    .text((link) => link.title);
+
+  const maxPrimary = compact ? 28 : 40;
+  const maxSecondary = compact ? 28 : 44;
+  const renderNode = (selection, side) => {
+    const isLeft = side === 'left';
+    const y = isLeft ? leftY : rightY;
+    selection
+      .attr('class', `bipartite-node bipartite-${side}`)
+      .attr('transform', (node) => `translate(${isLeft ? leftX : rightX},${y(node.id)})`);
+    selection
+      .append('circle')
+      .attr('r', isLeft ? 7 : 6)
+      .attr('fill', (node) => node.colour)
+      .attr('opacity', isLeft ? 0.85 : 0.62);
+    selection.each(function (node) {
+      const lines = dense
+        ? {
+            primaryLines: splitLabel(
+              node.detail ? `${node.label} · ${node.detail}` : node.label,
+              maxSecondary,
+              1,
+            ),
+          }
+        : {
+            primaryLines: splitLabel(node.label, maxPrimary, 2),
+            secondaryLines: node.detail ? splitLabel(node.detail, maxSecondary, 1) : [],
+            secondaryY: 22,
+          };
+      addNodeLabel(d3.select(this), { left: isLeft, ...lines, open: node.open });
     });
+    selection.append('title').text((node) => node.title);
+  };
+  scene.append('g').selectAll('g').data(left).join('g').call(renderNode, 'left');
+  scene.append('g').selectAll('g').data(right).join('g').call(renderNode, 'right');
+  return { contentWidth, contentHeight };
 }

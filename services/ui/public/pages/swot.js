@@ -26,9 +26,9 @@ import {
   renderBoard,
   renderTimeline,
   renderHierarchy,
-  renderGraph,
 } from '/pages/planning-views.js';
 import { controlBadges, clauseBadges } from '/pages/isms-detail-common.js';
+import { renderRecordLinksGraph } from '/pages/record-links-graph.js';
 import { renderRelatedRecords, storiesCard } from '/pages/related-records.js';
 const $ = (id) => document.getElementById(id),
   params = new URLSearchParams(location.search);
@@ -208,10 +208,36 @@ async function parents() {
 }
 // The stories card is built once and shown again each time the tab is drawn.
 let relatedStories = null;
+const relatedHref = (link) => localPath(withFramework(link.url, framework)) || '';
+// The item and what it is linked to, drawn as every record's links are.
+function renderGraph(current) {
+  const reference = (page) => (record) => ({
+    label: record.ref,
+    detail: record.title || '',
+    href: withFramework(`/${page}.html?id=${encodeURIComponent(record.id)}`, framework),
+  });
+  renderRecordLinksGraph($('graph'), {
+    label: current.title,
+    detail: `${label(current.kind)} · significance ${current.significance}/5`,
+    empty: 'This SWOT item is not linked to any control, clause or related record yet.',
+    groups: [
+      { title: 'Controls', items: current.controls.map(reference('control')) },
+      { title: 'Clauses', items: current.clauses.map(reference('clause')) },
+      ...types.map((type) => ({
+        title: typeLabel(type),
+        items: current.links
+          .filter((link) => link.target_type === type)
+          .map((link) => ({ label: link.title, detail: '', href: relatedHref(link) })),
+      })),
+    ],
+  });
+}
 function renderRelations() {
   const current = isNew
     ? {
         title: $('title').value || 'New SWOT item',
+        kind: $('kind').value,
+        significance: $('significance').value,
         links: draftLinks,
         ...Object.fromEntries(
           ['controls', 'clauses'].map((key) => {
@@ -228,12 +254,12 @@ function renderRelations() {
     types,
     label: typeLabel,
     links: current.links,
-    href: (link) => localPath(withFramework(link.url, framework)) || '',
+    href: relatedHref,
     manage,
     newTab: isNew,
     stories: relatedStories,
   });
-  renderGraph($('graph'), current, framework);
+  renderGraph(current);
 }
 function mappingOptions(id, records = [], selected = [], filter = false) {
   const chosen = new Set(selected.map((record) => String(record.id)));
@@ -577,6 +603,7 @@ window.addEventListener('beforeunload', (event) => {
   }
 });
 
+// Drawn again as the tab opens, at the tab's width and with a draft's latest details.
 $('visualisationTab').addEventListener('shown.bs.tab', () => {
-  if (isNew) renderRelations();
+  if (isNew || row) renderRelations();
 });

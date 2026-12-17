@@ -1,6 +1,7 @@
 // The drawing helpers shared by the bipartite relationship graphs: labels
-// with no readable text, curves for links whose node has no position, and the
-// zoom controls when a click lands between their buttons.
+// with no readable text, curves for links whose node has no position, the
+// zoom controls when a click lands between their buttons, labels opened in a
+// new tab, and a whole graph laid out in a narrow pane.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -98,4 +99,100 @@ test('a node label that links to a record opens it when clicked', async (t) => {
   linked.node().dispatchEvent(new ui.window.MouseEvent('click', { bubbles: true }));
   assert.equal(ui.window.location.hash, '#control-a1');
   assert.equal(plain.style('cursor'), '');
+});
+
+test('a node label opens its record in a new tab with Ctrl or Cmd held', async (t) => {
+  const ui = await helpers(t);
+  const opened = [];
+  ui.window.open = (...args) => void opened.push(args);
+  const svg = ui.d3.select(ui.document.getElementById('graph')).append('svg');
+  const linked = svg.append('g');
+  ui.api.addNodeLabel(linked, {
+    left: false,
+    primaryLines: ['A.5.1'],
+    href: '/control.html?id=c1',
+  });
+  linked.node().dispatchEvent(new ui.window.MouseEvent('click', { bubbles: true, ctrlKey: true }));
+  linked.node().dispatchEvent(new ui.window.MouseEvent('click', { bubbles: true, metaKey: true }));
+  assert.deepEqual(opened, [
+    ['/control.html?id=c1', '_blank', 'noopener'],
+    ['/control.html?id=c1', '_blank', 'noopener'],
+  ]);
+  assert.equal(ui.window.location.hash, '');
+});
+
+test('a graph in a narrow pane is laid out compactly, and opens only what it is given', async (t) => {
+  const ui = await helpers(t);
+  const host = ui.document.getElementById('graph');
+  Object.defineProperty(host, 'clientWidth', { value: 500 });
+  const clicked = [];
+  const extent = ui.api.drawBipartiteGraph(host, {
+    svg: null,
+    ariaLabel: 'Left to right graph',
+    sceneClass: 'test-scene',
+    titles: ['Left', 'Right'],
+    summary: '2 left, 1 right',
+    left: [
+      {
+        id: 'l1',
+        label: 'Opens',
+        detail: 'First',
+        colour: '#123456',
+        title: 'L1',
+        open: () => clicked.push('l1'),
+      },
+      {
+        id: 'l2',
+        label: 'A rather long name that a compact column has to wrap',
+        detail: '',
+        colour: '#654321',
+        title: 'L2',
+      },
+    ],
+    right: [{ id: 'r1', label: 'Target', detail: '', colour: '#475569', title: 'R1' }],
+    links: [
+      {
+        source: 'l1',
+        target: 'r1',
+        colour: '#123456',
+        width: 2,
+        opacity: 0.3,
+        title: 'L1 × R1',
+        open: () => clicked.push('edge'),
+      },
+      {
+        source: 'l2',
+        target: 'r1',
+        colour: '#654321',
+        width: 1,
+        opacity: 0.3,
+        dashed: true,
+        title: 'L2 × R1',
+      },
+    ],
+  });
+  const svg = host.querySelector('svg');
+  assert.ok(host.classList.contains('bipartite-viz'));
+  assert.equal(svg.getAttribute('viewBox'), '0 0 500 520');
+  assert.equal(
+    svg.querySelector('.bipartite-scene').getAttribute('class'),
+    'bipartite-scene test-scene',
+  );
+  // Compact columns: 180 + 220 + 180 + 56.
+  assert.deepEqual([extent.contentWidth, extent.contentHeight], [636, 372]);
+  const [opens, plain] = host.querySelectorAll('g.bipartite-left');
+  assert.equal(opens.style.cursor, 'pointer');
+  assert.equal(plain.style.cursor, '');
+  // A compact name wraps at 28 characters onto at most two lines.
+  assert.deepEqual(
+    [...plain.querySelector('text').querySelectorAll('tspan')].map((x) => x.textContent),
+    ['A rather long name that a', 'compact column has to wrap'],
+  );
+  const [edge, dashed] = host.querySelectorAll('path.bipartite-link');
+  assert.equal(edge.style.cursor, 'pointer');
+  assert.equal(dashed.style.cursor, '');
+  assert.equal(dashed.getAttribute('stroke-dasharray'), '5 5');
+  for (const element of [opens, plain, edge, dashed])
+    element.dispatchEvent(new ui.window.MouseEvent('click', { bubbles: true }));
+  assert.deepEqual(clicked, ['l1', 'edge']);
 });

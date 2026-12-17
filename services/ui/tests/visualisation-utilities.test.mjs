@@ -10,7 +10,7 @@ import {
   isoDateFromUtcMs,
   utcMsFromIsoDate,
 } from '../public/pages/visualisation/dates.js';
-import { truncateMiddleText, wrapLabelLines } from '../public/pages/visualisation/labels.js';
+import { truncateMiddleText } from '../public/pages/visualisation/labels.js';
 import { loadUi } from './support/load-ui.mjs';
 
 test('UTC ranges cross leap days and year boundaries without local timezone drift', () => {
@@ -37,19 +37,9 @@ test('histogram drill-down preserves UTC bucket boundaries', () => {
   assert.ok(Number.isNaN(histBucketToUtcMs('', 'day')));
 });
 
-test('long labels are middle-truncated, and wrapped labels end in one ellipsis', () => {
+test('long labels are middle-truncated', () => {
   assert.equal(truncateMiddleText('abcdefghijk', 7), 'abc…ijk');
   assert.equal(truncateMiddleText('abc', 7), 'abc');
-  assert.deepEqual(wrapLabelLines('  alpha   beta ', 10, 3), ['alpha beta']);
-  assert.deepEqual(wrapLabelLines('', 10), []);
-  const lines = wrapLabelLines('averylongunbrokentoken followed by more words', 8, 2);
-  assert.equal(lines.length, 2);
-  assert.ok(lines.at(-1).endsWith('…'));
-  // A full last line loses its end to the single ellipsis.
-  assert.deepEqual(lines, ['averylon', 'gunbro…']);
-  // Dropping the tail of a split token is marked even though the shown text is
-  // longer than the original once the split adds spaces.
-  assert.deepEqual(wrapLabelLines('aaaabbbbccccd', 4, 3), ['aaaa', 'bbbb', 'cccc…']);
 });
 
 test('embedded markup honors allowed modes, escapes titles, and mounts only once', async (t) => {

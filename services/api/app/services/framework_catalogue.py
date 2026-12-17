@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -20,6 +22,20 @@ class FrameworkListItem(BaseModel):
     has_clauses: bool = False
     control_count: int = 0
     is_default: bool = False
+
+
+def framework_names(db: Session, slugs: Iterable[str]) -> dict[str, str]:
+    """Each framework's name as people read it, or its slug when it has none."""
+    wanted = set(slugs)
+    if not wanted:
+        return {}
+    names = {
+        slug: name
+        for slug, name in db.query(Framework.slug, Framework.name).filter(
+            Framework.slug.in_(wanted)
+        )
+    }
+    return {slug: names.get(slug) or slug for slug in wanted}
 
 
 def _framework_catalog(db: Session):

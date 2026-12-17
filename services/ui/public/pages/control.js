@@ -245,7 +245,6 @@ function openEvidence(source) {
   return ensureEvidence();
 }
 
-let crossFrameworks = [];
 let relatedLoaded = false;
 // Links are managed in the framework editor; here they are only browsed.
 const relatedControls = createRelatedControlsBrowser(document);
@@ -253,15 +252,7 @@ const relatedControls = createRelatedControlsBrowser(document);
 async function loadCrossFrameworkLinks() {
   try {
     const data = await apiGet(`/api/v1/controls/${encodeURIComponent(id)}/cross-framework`);
-    if (!crossFrameworks.length) {
-      try {
-        const frameworks = await apiGet('/api/v1/frameworks');
-        crossFrameworks = frameworks.items.filter((f) => f.slug !== ctrl?.framework);
-      } catch {
-        // Links remain browsable by framework slug when the catalogue is unavailable.
-      }
-    }
-    relatedControls.update(data.items, crossFrameworks);
+    relatedControls.update(data.items);
   } catch (e) {
     relatedControls.showError(`Could not load control links: ${errorText(e)}`);
   }
