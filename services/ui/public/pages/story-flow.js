@@ -3,6 +3,7 @@
 // reports every change so the page can offer to save it. A box's title opens
 // its record in a new tab.
 import { fmtTs, esc, localPath } from '/app.js';
+import { rangeSummary } from '/pages/story-range.js';
 
 export const NODE_WIDTH = 200;
 export const NODE_HEIGHT = 90;
@@ -159,7 +160,8 @@ export function createFlowCanvas({
       : '';
     return `<span class="badge badge-soft story-node-kind">${esc(item.kind_label)}</span>
       <div class="story-node-title">${titleHtml(item, title)}</div>
-      ${subtitle ? `<div class="small-muted story-node-subtitle">${esc(subtitle)}</div>` : ''}${when}`;
+      ${subtitle ? `<div class="small-muted story-node-subtitle">${esc(subtitle)}</div>` : ''}
+      ${item.range ? `<div class="small-muted story-node-subtitle">${esc(rangeSummary(item.range))}</div>` : ''}${when}`;
   }
 
   function drawNodes() {

@@ -1425,6 +1425,54 @@ export function relativeLuminance({ r, g, b }) {
   return 0.2126 * R + 0.7152 * G + 0.0722 * B;
 }
 
+// A CSS colour as { r, g, b, a } with 0-255 channels: rgb(), rgba() or hex,
+// as computed styles and the API give them. Anything else is null.
+export function parseRgbColour(value) {
+  const raw = String(value).trim();
+  const rgb = raw.match(/^rgba?\(([^)]+)\)$/i);
+  if (rgb) {
+    const [r, g, b, a = 1] = rgb[1].split(',').map((part) => Number.parseFloat(part));
+    return [r, g, b, a].every(Number.isFinite) ? { r, g, b, a } : null;
+  }
+  const hex = _hexToRgb(raw);
+  return hex ? { ...hex, a: 1 } : null;
+}
+
+// What a chart is drawn on: the first background, from `node` outwards, that
+// is not see-through. With none, the page shows white.
+export function chartCanvas(node) {
+  for (let el = node; el && el !== document.documentElement; el = el.parentElement) {
+    const bg = parseRgbColour(getComputedStyle(el).backgroundColor);
+    if (bg && bg.a > 0.05) return bg;
+  }
+  return { r: 255, g: 255, b: 255, a: 1 };
+}
+
+// Whether a chart's canvas is dark, so its marks are lightened, not darkened.
+export function isDarkCanvas(canvas) {
+  return relativeLuminance(canvas) < 0.45;
+}
+
+// The theme's ink at `alpha`, for a neutral mark a chart colours in script,
+// such as an "Other" segment or an empty cell.
+export function chartInk(alpha) {
+  const ink = _hexToRgb(
+    getComputedStyle(document.documentElement).getPropertyValue('--keen-ink'),
+  ) || { r: 31, g: 31, b: 42 };
+  return `rgba(${ink.r},${ink.g},${ink.b},${alpha})`;
+}
+
+// The theme's accent as a chart on `node` draws it: on a dark canvas it is
+// lightened the way --keen-chart-accent is, so lines and marks stay visible.
+export function chartAccent(node) {
+  const accent = parseRgbColour(
+    getComputedStyle(document.documentElement).getPropertyValue('--bs-primary').trim(),
+  ) || { r: 13, g: 110, b: 253 };
+  if (!isDarkCanvas(chartCanvas(node))) return `rgb(${accent.r},${accent.g},${accent.b})`;
+  const lift = (c) => Math.round(c * 0.55 + 255 * 0.45);
+  return `rgb(${lift(accent.r)},${lift(accent.g)},${lift(accent.b)})`;
+}
+
 // A source's badge, the one every page shows: its label in its colour,
 // linking to `href`. `meta` holds the source's label and colour as the API
 // gives them; without it the badge shows the source's name in the default

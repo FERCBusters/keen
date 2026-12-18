@@ -58,6 +58,7 @@
 </details>
 <nav aria-label="On this page">
 <a href="#read-one-event">Read one event</a>
+<a href="#open-in-source">Open an event where it happened</a>
 <a href="#chart-events">Chart what you have filtered</a>
 </nav>
 </aside>
@@ -71,6 +72,17 @@
 <p><strong>View full event</strong> opens the event page. It adds the timestamp, source, system, actor, action, outcome, severity and the normalised payload.</p>
 <figure><a href="images/workflow-event.jpg"><img alt="Clicking a summary opens the event beside the list: source, actor, action, outcome, mapped controls and structured fields, with a link to the full event." loading="lazy" src="images/workflow-event.jpg"/></a><figcaption>Clicking a summary opens the event beside the list: source, actor, action, outcome, mapped controls and structured fields, with a link to the full event.</figcaption></figure>
 <p>Open artefacts separately. The summary can leave out detail, and an external link may change or need another system's credentials.</p>
+<h3 id="open-in-source">Open an event where it happened</h3>
+<p>The list's <strong>Links</strong> column and the event page's <strong>Open in source</strong> open the page that shows the event in its own system. You need to be signed in there to see it.</p>
+<ul>
+<li><strong>GitHub, GitLab, Gitea and Forgejo</strong> open the pull request, issue, comment, review, push or release. An event with no page of its own opens its repository or project.</li>
+<li><strong>A GitHub audit log entry</strong> opens the organisation's audit log, searched for its action, actor, repository and day. GitHub has no page for one entry.</li>
+<li><strong>Redmine, Taiga, BookStack and Jenkins</strong> open the issue or change, the story, task, sprint or wiki page, the book page, or the build.</li>
+<li><strong>RSS and Atom feeds</strong> open the feed entry.</li>
+<li><strong>CloudWatch Logs</strong> opens the log stream in the AWS console, at the second the event was logged.</li>
+<li><strong>A custom API source</strong> opens the link its field mapping names.</li>
+</ul>
+<p>Log stores, vendor event logs, email, cloud posture and Keen Agent evidence have no such page, so their events show no link.</p>
 <details class="more"><summary>Going deeper: redaction, masking and rationale links</summary>
 <p>Redaction removes recognised secret-like values as evidence arrives. Optional masking can hide personal data, such as e-mail and IP addresses, in evidence or exports.</p>
 <p>Neither detects every sensitive value, so review what you collect and export.</p>

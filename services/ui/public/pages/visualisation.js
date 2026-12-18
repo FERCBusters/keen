@@ -36,6 +36,9 @@ import {
   showTableLoading,
   initCollapsibleFilterSections,
   relativeLuminance,
+  chartCanvas,
+  chartInk,
+  isDarkCanvas,
 } from '/app.js';
 
 ensureEmbeddedVisualisationMarkup();
@@ -253,6 +256,16 @@ const DEFAULT_NUMERIC = {
 
 const svg = d3.select('#viz');
 const wrap = document.getElementById('vizWrap');
+// What the chart is drawn on, read as each drawing starts: on a dark canvas,
+// colours are lightened where a light one darkens them.
+let canvasRgb = d3.rgb(255, 255, 255);
+let darkCanvas = false;
+
+function readCanvas() {
+  const canvas = chartCanvas(wrap);
+  canvasRgb = d3.rgb(canvas.r, canvas.g, canvas.b);
+  darkCanvas = isDarkCanvas(canvas);
+}
 
 // -------------------------
 // Heatmap colour helpers
@@ -279,20 +292,21 @@ function _mixRgb(a, b, t) {
 const _histogramColorCache = new Map();
 
 function _histFillStrokeForBase(baseHex) {
-  const key = baseHex.trim().toLowerCase();
+  const base = baseHex.trim().toLowerCase();
+  const key = `${base}|${darkCanvas}`;
   if (_histogramColorCache.has(key)) return _histogramColorCache.get(key);
 
   // Special-case neutral "Other" key (kept intentionally grey).
   // We want it to be visible but not compete with the primary source hues.
-  if (key.includes('31,31,42') || key === '__other__' || key === 'other') {
-    const out = { fill: 'rgba(31,31,42,0.30)', stroke: 'rgba(31,31,42,0.55)' };
+  if (base === '__other__' || base === 'other') {
+    const out = { fill: chartInk(0.3), stroke: chartInk(0.55) };
     _histogramColorCache.set(key, out);
     return out;
   }
 
   // Reuse the heatmap "depth" mapper to keep the same hue logic as elsewhere,
   // but pick fixed intensities so the histogram stacks are consistently bold.
-  const f = _heatColorForBase(key);
+  const f = _heatColorForBase(base);
   const out = {
     fill: f(0.72),
     stroke: f(0.9),
@@ -310,14 +324,15 @@ function _heatIntensity(v, vMax) {
 }
 
 function _heatColorForBase(baseHex) {
-  const key =
+  const key = `${
     String(baseHex || '')
       .trim()
-      .toLowerCase() || '__fallback';
+      .toLowerCase() || '__fallback'
+  }|${darkCanvas}`;
   if (_heatmapColorCache.has(key)) return _heatmapColorCache.get(key);
 
   const fallback = d3.color('#004987'); // matches the default Ink accent
-  const base = d3.color(key) || fallback;
+  const base = d3.color(key.split('|')[0]) || fallback;
   const baseRgb = d3.rgb(base);
 
   // Luminance-aware tuning: very light colours (eg yellow) need a tighter
@@ -337,8 +352,12 @@ function _heatColorForBase(baseHex) {
   else if (lum > 0.6) blackMix = 0.72;
   else if (lum < 0.25) blackMix = 0.55;
 
-  const lowRgb = _mixRgb(baseRgb, d3.rgb('#ffffff'), whiteMix);
-  const highRgb = _mixRgb(baseRgb, d3.rgb('#000000'), blackMix);
+  // Few events fade towards the canvas and many stand out from it: on a light
+  // canvas the most are darkest, and on a dark one, brightest.
+  const lowRgb = _mixRgb(baseRgb, darkCanvas ? canvasRgb : d3.rgb('#ffffff'), whiteMix);
+  const highRgb = darkCanvas
+    ? _mixRgb(baseRgb, d3.rgb('#ffffff'), 0.3)
+    : _mixRgb(baseRgb, d3.rgb('#000000'), blackMix);
 
   const lerpLow = d3.interpolateRgb(lowRgb.formatRgb(), baseRgb.formatRgb());
   const lerpHigh = d3.interpolateRgb(baseRgb.formatRgb(), highRgb.formatRgb());
@@ -497,7 +516,7 @@ const VIZ_META = {
   heatmap: {
     title: 'Heatmap: sources × controls',
     subtitle:
-      'Darker cells indicate more mapped events. Click a cell to open matching events. Hover over a heatmap cell to display counters and other info.',
+      'Stronger cells mean more mapped events. Click a cell to open matching events. Hover over a heatmap cell to display counters and other info.',
     caption: 'Showing top sources and controls by mapped events.',
   },
   sunburst_source: {
@@ -519,7 +538,7 @@ const VIZ_META = {
   },
   heatmap_clause_events: {
     title: 'Heatmap: sources × clauses',
-    subtitle: 'Darker cells indicate more mapped events. Click a cell to open matching events.',
+    subtitle: 'Stronger cells mean more mapped events. Click a cell to open matching events.',
     caption: 'Showing top sources and clauses by mapped events.',
   },
   graph_clause_control: {
@@ -1301,6 +1320,7 @@ function applyQueryOverrides() {
 
 function clearSvg() {
   svg.selectAll('*').remove();
+  readCanvas();
   // What a graph adds beside its drawing: the zoom controls and handlers, and
   // the names it gives the SVG.
   wrap.querySelector('.viz-zoom-controls')?.remove();
@@ -1409,13 +1429,21 @@ function selectGraphEdges(minW, topS, topC) {
 }
 
 // Each source's colour in the graph, for its node and its edges: its badge
-// colour, darkened as far as a pale colour needs to show on the page.
+// colour, darkened as far as a pale colour needs to show on a light canvas,
+// or lightened as far as a dark one needs on a dark canvas.
 function sourceColours(sources) {
   const colours = new Map();
   for (const s of sources) {
     const parsed = typeof s.color === 'string' ? d3.color(s.color.trim()) : null;
     const base = parsed || d3.rgb(124, 58, 237);
     const lum = relativeLuminance(base);
+    if (darkCanvas) {
+      let lighten = 0.12;
+      if (lum < 0.08) lighten = 0.45;
+      else if (lum < 0.2) lighten = 0.3;
+      colours.set(s.id, _mixRgb(base, d3.rgb(255, 255, 255), lighten).formatHex());
+      continue;
+    }
     let darken = 0.28;
     if (lum > 0.78) darken = 0.52;
     else if (lum > 0.62) darken = 0.4;
@@ -1610,7 +1638,7 @@ function drawHeatmap() {
         .attr('y', 0)
         .attr('width', 1)
         .attr('height', legendH)
-        .attr('fill', v <= 0 ? 'rgba(31,31,42,0.02)' : exampleLegendColor(_heatIntensity(v, vMax)));
+        .attr('fill', v <= 0 ? chartInk(0.02) : exampleLegendColor(_heatIntensity(v, vMax)));
     }
 
     lg.append('text').attr('x', 0).attr('y', numY).attr('class', 'small-muted').text('0');
@@ -1737,7 +1765,7 @@ function drawHeatmap() {
     .attr('width', cell)
     .attr('height', cell)
     .attr('fill', (d) => {
-      if (!d.v) return 'rgba(31,31,42,0.02)';
+      if (!d.v) return chartInk(0.02);
       const f = _heatColorForBase(d.s?.color);
       return f(_heatIntensity(d.v, vMax));
     })
@@ -2071,7 +2099,7 @@ function _sunburstSourceFill(d) {
 
 function sunburstFill(d) {
   // A slightly stronger neutral so "Other" doesn't look washed out next to bolder colours.
-  if (d?.data?.is_other) return 'rgba(31,31,42,0.28)';
+  if (d?.data?.is_other) return chartInk(0.28);
   return d?.data?.kind === 'source' ? _sunburstSourceFill(d) : _sunburstControlFill(d);
 }
 
@@ -2136,7 +2164,7 @@ function renderSunburstOtherPanel(node, mode) {
     r && r.from && r.to ? `${esc(isoDateToDisplay(r.from))} → ${esc(isoDateToDisplay(r.to))}` : '';
 
   setSunburstOtherPanel(`
-  <div class="border rounded p-2" style="background: rgba(31,31,42,0.03)">
+  <div class="border rounded p-2 bg-body-tertiary">
     <div class="d-flex justify-content-between align-items-baseline">
       <div class="small-muted fw-bold">${title}</div>
       <div class="small-muted">${items.length} segments · ${esc(String(total))} ${countLabel}${rangeTxt ? ` · ${rangeTxt}` : ''}</div>
@@ -2405,9 +2433,6 @@ function drawSunburst(mode, initialFocus = null, drill = null) {
     .datum(root)
     .attr('class', 'sunburst-center-target')
     .attr('r', centerR)
-    .attr('fill', 'rgba(255,255,255,0.95)')
-    .attr('stroke', 'rgba(31,31,42,0.10)')
-    .attr('stroke-width', 1)
     .style('pointer-events', 'all')
     .style('cursor', isDrill && drillBack ? 'pointer' : 'default')
     .on('click', (ev, d) => {
@@ -2927,7 +2952,7 @@ async function drawHistogram() {
   const colorByKey = new Map(primary.map((s) => [String(s.source), String(s.color || '#004987')]));
   if (showOther) {
     labelByKey.set(OTHER_KEY, 'Other');
-    colorByKey.set(OTHER_KEY, 'rgba(31,31,42,0.18)');
+    colorByKey.set(OTHER_KEY, 'other');
   }
 
   // Capture what is actually displayed for exports.

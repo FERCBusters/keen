@@ -15,6 +15,9 @@ import {
   openAuditSampleModal,
   lookupTab,
   setCsvParam,
+  chartCanvas,
+  chartInk,
+  isDarkCanvas,
 } from '/app.js';
 import {
   enhanceFilterPillMultiSelect,
@@ -258,60 +261,11 @@ function pestleRelevanceColour(code) {
   return PESTLE_RELEVANCE_COLOURS[String(code)] || '#64748b';
 }
 
-function pestleParseRgbColour(value) {
-  const raw = String(value).trim();
-  let match = raw.match(/^rgba?\(([^)]+)\)$/i);
-  if (match) {
-    const parts = match[1].split(',').map((part) => part.trim());
-    const r = Number.parseFloat(parts[0]);
-    const g = Number.parseFloat(parts[1]);
-    const b = Number.parseFloat(parts[2]);
-    const a = parts.length >= 4 ? Number.parseFloat(parts[3]) : 1;
-    if ([r, g, b, a].every(Number.isFinite)) return { r, g, b, a };
-  }
-  match = raw.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-  if (!match) return null;
-  let hex = match[1];
-  if (hex.length === 3)
-    hex = hex
-      .split('')
-      .map((ch) => ch + ch)
-      .join('');
-  return {
-    r: Number.parseInt(hex.slice(0, 2), 16),
-    g: Number.parseInt(hex.slice(2, 4), 16),
-    b: Number.parseInt(hex.slice(4, 6), 16),
-    a: 1,
-  };
-}
-
-function pestleEffectiveBackgroundColour(node) {
-  let el = node;
-  while (el && el !== document.documentElement) {
-    if (el.nodeType === Node.ELEMENT_NODE) {
-      const bg = pestleParseRgbColour(window.getComputedStyle(el).backgroundColor);
-      if (bg && bg.a > 0.05) return bg;
-    }
-    el = el.parentElement;
-  }
-  // With no opaque background anywhere, the page itself shows white.
-  return { r: 255, g: 255, b: 255, a: 1 };
-}
-
-function pestleRelativeLuminance({ r, g, b }) {
-  const linear = [r, g, b].map((channel) => {
-    const value = channel / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-}
-
 function pestleReadableTextColours(selection) {
   const host = selection.node().ownerSVGElement.parentElement;
-  const bg = pestleEffectiveBackgroundColour(host);
-  const isLightBackground = pestleRelativeLuminance(bg) >= 0.45;
+  const bg = chartCanvas(host);
   return {
-    fill: isLightBackground ? '#111827' : '#f8fafc',
+    fill: isDarkCanvas(bg) ? '#f8fafc' : '#111827',
     halo: `rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)})`,
   };
 }
@@ -386,6 +340,9 @@ function drawLensTypeViz(data) {
   lenses.forEach((lens) =>
     types.forEach((type) => cells.push({ lens, type, count: Number(counts?.[lens]?.[type] || 0) })),
   );
+  // Empty cells and the gaps between cells follow the chart's canvas.
+  const canvas = chartCanvas(el);
+  const empty = isDarkCanvas(canvas) ? chartInk(0.2) : '#e2e8f0';
   const g = svg.append('g');
   g.selectAll('rect')
     .data(cells)
@@ -395,9 +352,9 @@ function drawLensTypeViz(data) {
     .attr('width', x.bandwidth())
     .attr('height', y.bandwidth())
     .attr('rx', 8)
-    .attr('fill', (d) => (d.count ? lensColour(d.lens) : '#e2e8f0'))
+    .attr('fill', (d) => (d.count ? lensColour(d.lens) : empty))
     .attr('opacity', (d) => (d.count ? opacity(d.count) : 0.45))
-    .attr('stroke', '#fff')
+    .attr('stroke', `rgb(${canvas.r}, ${canvas.g}, ${canvas.b})`)
     .attr('stroke-width', 1.5);
   g.selectAll('text')
     .data(cells)

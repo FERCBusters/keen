@@ -24,6 +24,7 @@ class ForgejoProvenanceTests(unittest.TestCase):
                 ],
                 cursor_name="test",
                 feed_url=feed,
+                base_url="https://git.example.org",
                 host="git.example.org",
                 owner="team",
                 repo="repo",

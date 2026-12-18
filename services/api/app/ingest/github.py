@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit, urlunsplit
 
 import httpx2 as httpx
 from mosp.core.datetime_utils import (
@@ -15,14 +15,17 @@ from mosp.core.datetime_utils import (
 from mosp.security.errors import collection_error
 from mosp.security.json_shape import decode_json
 from mosp.security.redaction import redact_url
+from mosp.security.regex import scan_pattern
 from mosp.security.xml import parse_untrusted_xml
 from sqlalchemy.orm import Session
 
 from app.db.models import IngestionCursor
 from app.ingest.common import RecordReader, fingerprint, store_event_with_artifact
 from app.ingest.connections import connection_runs, load_document, namespace, settings
+from app.ingest.event_api import member
 from app.ingest.http import client as ingestion_client
 from app.ingest.http import require_within, retained_listing, within
+from app.ingest.links import commit_id, record_number, upstream_page
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.services.ingestion_pause import pausable
 
@@ -95,6 +98,142 @@ def _within_api(url: str) -> bool:
     API origin and under its base path.
     """
     return within(url, settings.github_base_url)
+
+
+def _web_root() -> str:
+    """GitHub's web address for the configured API.
+
+    The public API's is github.com, a GHE.com tenant's is its own host
+    without ``api.``, and an Enterprise Server's is the root its ``/api/v3``
+    path sits under.
+    """
+    endpoint = settings.github_base_url.rstrip("/")
+    parts = urlsplit(endpoint)
+    host = parts.hostname or ""
+    if (
+        parts.path == ""
+        and parts.netloc.startswith("api.")
+        and (host == "api.github.com" or host.endswith(".ghe.com"))
+    ):
+        return urlunsplit((parts.scheme, parts.netloc[len("api.") :], "", "", ""))
+    return endpoint.removesuffix("/api/v3")
+
+
+# What GitHub allows in a repository's full name, a login and an audit action.
+# Logins and organisation names may hold underscores on Enterprise (managed
+# users' shortcodes); a repository's name is never "." or "..".
+_REPO_NAME = scan_pattern(
+    r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}/(?!\.\.?$)[A-Za-z0-9_.-]{1,100}"
+)
+_LOGIN = scan_pattern(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}(?:\[bot\])?")
+_AUDIT_ACTION = scan_pattern(r"[A-Za-z0-9_]{1,64}(?:\.[A-Za-z0-9_]{1,64}){0,4}")
+
+
+def _event_link(e: dict[str, Any], repo: str | None) -> str | None:
+    """The page on GitHub that shows an Events API event: its pull request,
+    issue, comment, review, push, release, branch or wiki page, and the
+    repository's own page for an event without one.
+
+    GitHub trims these payloads, leaving numbers and identifiers but not
+    always the web addresses, so each link is built from the repository's
+    name and the identifiers the event holds.
+    """
+    if not isinstance(repo, str) or not _REPO_NAME.fullmatch(repo):
+        return None
+    root = _web_root()
+    payload = member(e, "payload")
+    kind = e.get("type")
+
+    def page(*path: str | int, fragment: str = "") -> str | None:
+        return upstream_page(root, repo, *path, fragment=fragment)
+
+    if kind == "PushEvent":
+        head = commit_id(payload.get("head"))
+        before = commit_id(payload.get("before"))
+        if head and before:
+            return page("compare", f"{before}...{head}")
+        if head:
+            return page("commit", head)
+    elif kind in (
+        "PullRequestEvent",
+        "PullRequestReviewEvent",
+        "PullRequestReviewCommentEvent",
+    ):
+        number = record_number(payload.get("number")) or record_number(
+            member(payload, "pull_request").get("number")
+        )
+        review = record_number(member(payload, "review").get("id"))
+        comment = record_number(member(payload, "comment").get("id"))
+        if number and kind == "PullRequestReviewEvent" and review:
+            return page("pull", number, fragment=f"pullrequestreview-{review}")
+        if number and kind == "PullRequestReviewCommentEvent" and comment:
+            return page("pull", number, fragment=f"discussion_r{comment}")
+        if number:
+            return page("pull", number)
+    elif kind in ("IssuesEvent", "IssueCommentEvent"):
+        number = record_number(member(payload, "issue").get("number"))
+        comment = record_number(member(payload, "comment").get("id"))
+        if number and kind == "IssueCommentEvent" and comment:
+            return page("issues", number, fragment=f"issuecomment-{comment}")
+        if number:
+            return page("issues", number)
+    elif kind == "CommitCommentEvent":
+        remark = member(payload, "comment")
+        sha = commit_id(remark.get("commit_id"))
+        number = record_number(remark.get("id"))
+        if sha:
+            return page(
+                "commit", sha, fragment=f"commitcomment-{number}" if number else ""
+            )
+    elif kind == "ReleaseEvent":
+        tag = member(payload, "release").get("tag_name")
+        if isinstance(tag, str) and tag:
+            return page("releases", "tag", tag)
+    elif kind == "CreateEvent":
+        ref = payload.get("ref")
+        if payload.get("ref_type") in ("branch", "tag") and isinstance(ref, str):
+            return page("tree", ref)
+    elif kind == "DiscussionEvent":
+        number = record_number(member(payload, "discussion").get("number"))
+        if number:
+            return page("discussions", number)
+    elif kind == "GollumEvent":
+        pages = payload.get("pages")
+        first = pages[0] if isinstance(pages, list) and pages else None
+        name = first.get("page_name") if isinstance(first, dict) else None
+        if isinstance(name, str) and name:
+            return page("wiki", name)
+    elif kind == "ForkEvent":
+        fork = member(payload, "forkee").get("full_name")
+        if isinstance(fork, str) and _REPO_NAME.fullmatch(fork):
+            return upstream_page(root, fork)
+    return page()
+
+
+def _audit_link(org: str, entry: dict[str, Any], ts: datetime) -> str | None:
+    """The organisation's audit log on GitHub, searched for the entry's
+    action, actor and repository on the day it happened.
+
+    GitHub has no page for one audit log entry, so this search is the
+    closest view of it.
+    """
+    terms = []
+    for qualifier, value, pattern in (
+        ("action", entry.get("action"), _AUDIT_ACTION),
+        ("actor", entry.get("actor"), _LOGIN),
+        ("repo", entry.get("repo"), _REPO_NAME),
+    ):
+        if isinstance(value, str) and pattern.fullmatch(value):
+            terms.append(f"{qualifier}:{value}")
+    terms.append(f"created:{ts.date().isoformat()}")
+    return upstream_page(
+        _web_root(),
+        "organizations",
+        org,
+        "settings",
+        "audit-log",
+        query={"q": " ".join(terms)},
+    )
 
 
 def _fetch_pages(
@@ -301,6 +440,7 @@ def ingest_github_repo(
                     "id": e.get("id"),
                     "type": etype,
                     "created_at": e.get("created_at"),
+                    "url": _event_link(e, f"{owner}/{repo}"),
                 }
             },
             normalized_payload={"github_event": e},
@@ -444,6 +584,7 @@ def ingest_github_org_events(
                     "id": e.get("id"),
                     "type": etype,
                     "created_at": e.get("created_at"),
+                    "url": _event_link(e, repo),
                 }
             },
             normalized_payload={"github_event": e},
@@ -695,6 +836,7 @@ def ingest_github_org_auditlog(
                             "audit": True,
                             "action": action,
                             "id": entry_id,
+                            "url": _audit_link(org, e, ts),
                         }
                     },
                     normalized_payload={"audit": e},
@@ -749,12 +891,8 @@ def ingest_github_atom_feed(
     """
 
     if _basic_auth():
-        # Public GitHub feeds live on github.com; Enterprise feeds on the web
-        # root its API's /api/v3 path sits under.
-        endpoint = settings.github_base_url.rstrip("/")
-        if endpoint == "https://api.github.com":
-            endpoint = "https://github.com"
-        require_within(feed_url, endpoint.removesuffix("/api/v3"))
+        # Feeds live on GitHub's web address, never on its API's.
+        require_within(feed_url, _web_root())
     # Normalize the cursor name based on the URL path.
     u = urlparse(feed_url)
     cursor_name = namespace(f"github:feed:{u.netloc}{u.path}")

@@ -1277,23 +1277,108 @@ test('right-clicking a bar picks that bar alone, and a full window is reported',
   ui.el('histStoryPanel').querySelector('[data-window-title]').value = 'The spike';
   ui.el('histStoryPanel').querySelector('[data-window-create]').click();
   await settle(() => assigned.length === 1);
+  // More events than a story holds: the window becomes an event range, and
+  // its oldest events are read for the sample beside its newest.
+  const window = {
+    framework: 'A',
+    start_ts: '2026-10-02T00:00:00.000Z',
+    end_ts: '2026-10-03T00:00:00.000Z',
+    source: 'github',
+  };
   assert.deepEqual(requests, [
+    { ...window, limit: '200' },
+    { ...window, limit: '15', offset: '186' },
+  ]);
+  assert.deepEqual(posted, [
     {
-      framework: 'A',
-      start_ts: '2026-10-02T00:00:00.000Z',
-      end_ts: '2026-10-03T00:00:00.000Z',
-      limit: '200',
-      source: 'github',
+      title: 'The spike',
+      items: [
+        {
+          kind: 'event_range',
+          range: {
+            start_ts: '2026-10-02T00:00:00.000Z',
+            end_ts: '2026-10-03T00:00:00.000Z',
+            source: 'github',
+          },
+        },
+        // An event read twice is sampled once.
+        { kind: 'event', entity_id: 'e1' },
+      ],
     },
   ]);
-  assert.deepEqual(posted, [{ title: 'The spike', items: [{ kind: 'event', entity_id: 'e1' }] }]);
   assert.equal(
     ui.el('status').textContent,
-    'The window holds 201 events; the newest 1 were added to the story.',
+    'The window holds 201 events, more than a story holds. The story keeps it as an event range, with 1 of its first and last events.',
   );
   // Cancel hides the panel without a request.
   ui.el('histStoryPanel').querySelector('[data-window-cancel]').click();
   assert.equal(ui.el('histStoryPanel').hidden, true);
+});
+
+test('an annotated window as full as a story keeps its filters in an event range', async (t) => {
+  const start = '2026-10-02T00:00:00.000Z';
+  const end = '2026-10-02T03:00:00.000Z';
+  const assigned = [];
+  const requests = [];
+  const posted = [];
+  const filters = '&source=github&control=A.5.15&f=summary%3Acontains%3Adeploy&unmapped=true';
+  const query = `${filters}&hstart=${start}&hend=${end}&hint=hour`;
+  const newest = Array.from({ length: 200 }, (_, n) => ({ id: `new-${n}` }));
+  const oldest = Array.from({ length: 15 }, (_, n) => ({ id: `old-${n}` }));
+  const ui = await viz(t, {
+    htmlName: 'events',
+    mode: 'histogram',
+    me: { can_view_events: true, can_manage_stories: true },
+    query,
+    series: (u) => (u.searchParams.get('interval') === 'hour' ? hourSeries(start, end) : daySeries),
+    globals: { location: storyLocation(assigned, query) },
+    get: async (u) => {
+      requests.push(Object.fromEntries(u.searchParams));
+      if (u.pathname !== '/api/v1/events') throw new Error('Unexpected GET ' + u);
+      return u.searchParams.get('offset')
+        ? { total: 200, items: oldest }
+        : { total: 200, items: newest };
+    },
+    post: async (u, body) => {
+      posted.push(JSON.parse(JSON.stringify(body)));
+      return { id: 'story-3' };
+    },
+  });
+  await settle(() => bars(ui).length === 3);
+  await settle(() => !ui.el('histStory').classList.contains('d-none'));
+  ui.el('histStory').click();
+  const panel = ui.el('histStoryPanel');
+  panel.querySelector('[data-window-note]').value = 'Release day';
+  panel.querySelector('[data-window-create]').click();
+  await settle(() => assigned.length === 1);
+  // The annotation takes one of the 200 items, so 200 events no longer fit.
+  assert.deepEqual(
+    requests.map((r) => [r.limit, r.offset]),
+    [
+      ['200', undefined],
+      ['15', '185'],
+    ],
+  );
+  const [{ items }] = posted;
+  assert.equal(items.length, 32);
+  assert.deepEqual(items.slice(0, 2), [
+    { kind: 'note', label: 'Annotation', note: 'Release day', occurred_at: start },
+    {
+      kind: 'event_range',
+      range: {
+        start_ts: start,
+        end_ts: end,
+        source: 'github',
+        control: 'A.5.15',
+        f: ['summary:contains:deploy'],
+        unmapped: true,
+      },
+    },
+  ]);
+  assert.deepEqual(
+    items.slice(2).map((item) => item.entity_id),
+    [...newest.slice(0, 15), ...oldest].map((event) => event.id),
+  );
 });
 
 test('readers get no story controls on the histogram', async (t) => {

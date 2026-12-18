@@ -153,7 +153,7 @@ export function ensureEmbeddedVisualisationMarkup() {
                 <button class="btn btn-sm btn-primary" type="button" data-window-create>Create story</button>
                 <button class="btn btn-sm btn-outline-secondary" type="button" data-window-cancel>Cancel</button>
               </div>
-              <div class="small-muted mt-2">Right-click a bar to pick that bar alone, or zoom into a range first. The story takes the window's events under the current filters, newest first, up to 200.</div>
+              <div class="small-muted mt-2">Right-click a bar to pick that bar alone, or zoom into a range first. The story takes the window's events under the current filters, newest first. A window with more events than a story holds becomes an event range, with its first and last events.</div>
             </div>
             <div id="vizWrap">
               <svg id="viz"></svg>

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import boto3
 from mosp.core.datetime_utils import iso_or_none, utc_now_naive
@@ -19,6 +19,7 @@ from app.ingest.connections import (
     namespace,
     settings,
 )
+from app.ingest.links import upstream_page
 from app.ingest.log_pipeline import (
     brief_http_request,
     ensure_utc,
@@ -54,6 +55,42 @@ def _cloudwatch_client(region: str | None = None):
             "CloudWatch endpoint must use HTTPS without embedded credentials or a fragment"
         )
     return client
+
+
+# A region of AWS's commercial partition, whose console is console.aws.amazon.com.
+_COMMERCIAL_REGION = scan_pattern(
+    r"(?!cn-|us-gov-|us-iso)[a-z]{2}(?:-[a-z]{1,16}){1,3}-[0-9]{1,2}"
+)
+
+
+def _console_text(text: str) -> str:
+    """A log group's or stream's name as the CloudWatch console writes it in
+    its page address: percent-encoded twice, with each ``%`` written as ``$``."""
+    return quote(quote(text, safe=""), safe="").replace("%", "$")
+
+
+def _console_link(
+    region: str | None, log_group: str, log_stream: str, ts_ms: int
+) -> str | None:
+    """The CloudWatch console's view of a log stream at the second an event
+    was logged, which shows the event.
+
+    The console's addresses are its own and undocumented, so only a region
+    of AWS's commercial partition gets one.
+    """
+    if not (
+        region and _COMMERCIAL_REGION.fullmatch(region) and log_group and log_stream
+    ):
+        return None
+    window = f"$3Fstart$3D{ts_ms}$26end$3D{ts_ms + 1000}"
+    return upstream_page(
+        f"https://{region}.console.aws.amazon.com/cloudwatch/home",
+        query={"region": region},
+        fragment=(
+            f"logsV2:log-groups/log-group/{_console_text(log_group)}"
+            f"/log-events/{_console_text(log_stream)}{window}"
+        ),
+    )
 
 
 def load_cloudwatch_logs_config(path: str) -> dict[str, Any]:
@@ -233,6 +270,8 @@ def ingest_cloudwatch_logs_once(
         params["logStreamNames"] = [str(x) for x in log_stream_names if str(x).strip()]
 
     client = _cloudwatch_client(region)
+    # The region the SDK resolved, when the source names none.
+    console_region = client.meta.region_name
 
     severity = (
         int(event_defaults.get("severity", 3))
@@ -317,6 +356,7 @@ def ingest_cloudwatch_logs_once(
                     "filter_pattern": filter_pattern,
                     "window_start_ms": params["startTime"],
                     "window_end_ms": params["endTime"],
+                    "url": _console_link(console_region, log_group, log_stream, ts_ms),
                 }
             }
 

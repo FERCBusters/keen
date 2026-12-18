@@ -395,6 +395,8 @@ def test_cloudwatch_direct_insert_scopes_events_cursors_and_artifacts(
     monkeypatch.setattr(sc.deployment_settings, "event_data_masking", "true")
     stamp = int(datetime.now(timezone.utc).timestamp() * 1000)
     client = SimpleNamespace(
+        # The region the SDK resolved, as every boto3 client reports it.
+        meta=SimpleNamespace(region_name="ap-southeast-2"),
         filter_log_events=lambda **kw: {
             "events": [
                 {
@@ -404,7 +406,7 @@ def test_cloudwatch_direct_insert_scopes_events_cursors_and_artifacts(
                     "logStreamName": "stream",
                 }
             ]
-        }
+        },
     )
     monkeypatch.setattr(cw, "_cloudwatch_client", lambda region: client)
     monkeypatch.setattr(common, "apply_rules", lambda *a: 0)

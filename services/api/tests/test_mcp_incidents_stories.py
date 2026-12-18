@@ -380,6 +380,63 @@ def test_a_connection_tells_a_story_of_the_events_it_reads(mcpw):
     assert mcp.db.query(StoryItem).count() == 3
 
 
+def test_a_story_refers_to_a_window_of_events_as_an_event_range(mcpw):
+    """A spike of more events than a story holds is kept as one range item,
+    which reads back with its window and filters and no event of its own."""
+    mcp = mcpw
+    author = mcp.keen.user("stories.manage", "events.read")
+    token = mcp.connect(author, ["stories.manage", "events.read"]).access_token
+    window = {
+        "start_ts": "2026-05-01T09:00:00Z",
+        "end_ts": "2026-05-01T10:00:00Z",
+        "source": "auth-logs",
+    }
+    created = _answer(
+        mcp.tool(
+            token,
+            "create_record",
+            {
+                "kind": "story",
+                "fields": {
+                    "title": "Sign-in spike",
+                    "items": [
+                        {"kind": "event_range", "label": "The spike", "range": window}
+                    ],
+                },
+            },
+        )
+    )
+    (item,) = created["record"]["items"]
+    # The window and filters sit on the item, as they were written, so none of
+    # them is cut off by the answer's depth limit.
+    assert {key: value for key, value in item.items() if key != "id"} == {
+        "kind": "event_range",
+        # A labelled range is titled by its label.
+        "title": "The spike",
+        "label": "The spike",
+        "occurred_at": "2026-05-01T09:00:00",
+        **window,
+        "framework": item["framework"],
+        "event_count": 0,
+    }
+    conditions = {**window, "f": ["summary:contains:root"], "unmapped": True}
+    story_id = created["record"]["id"]
+    _answer(
+        mcp.tool(
+            token,
+            "add_to_story",
+            {
+                "story_id": story_id,
+                "items": [{"kind": "event_range", "range": conditions}],
+                "expected_version": 1,
+            },
+        )
+    )
+    read = _answer(mcp.tool(token, "get_story", {"story_id": story_id}))
+    second = read["items"][1]
+    assert (second["f"], second["unmapped"]) == (["summary:contains:root"], True)
+
+
 def test_a_story_connection_edits_only_its_persons_stories(mcpw):
     mcp = mcpw
     # stories.admin edits every story in Keen; a connection acts as

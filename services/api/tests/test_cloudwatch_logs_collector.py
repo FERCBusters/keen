@@ -118,9 +118,13 @@ def db():
     return db
 
 
-def fake_boto_client(endpoint="https://logs.ap-southeast-2.amazonaws.com"):
+def fake_boto_client(
+    endpoint="https://logs.ap-southeast-2.amazonaws.com", region="ap-southeast-2"
+):
     client = MagicMock()
     client.meta.endpoint_url = endpoint
+    # The region the SDK resolved, named or from its own configuration.
+    client.meta.region_name = region
     factory = patch.object(cl.boto3, "client", return_value=client)
     return {"client": client, "factory": factory}
 

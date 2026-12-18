@@ -168,6 +168,8 @@ def test_org_events_store_new_events_once_in_order_with_provenance(gh):
         "id": "3",
         "type": "PushEvent",
         "created_at": "2026-03-03T09:00:00Z",
+        # A push without its head commit opens the repository.
+        "url": "https://github.com/acme/api",
     }
     artifact = gh.db.query(Artifact).filter_by(event_id=newest.id).one()
     assert artifact.kind == "github_event"
@@ -301,6 +303,10 @@ NOT_HTTPS = "Use an HTTPS feed and connection endpoint"
         ("https://ghe.example/api/v3", "https://ghe.example/acme.atom", None),
         ("https://ghe.example/api/v3/", "https://ghe.example/acme.atom", None),
         ("https://ghe.example/api/v3", "https://github.com/acme.atom", OTHER_ORIGIN),
+        # A GHE.com tenant's feeds live on its own host, and on no other.
+        ("https://api.acme.ghe.com", "https://acme.ghe.com/acme.atom", None),
+        ("https://api.acme.ghe.com", "https://other.ghe.com/acme.atom", OTHER_ORIGIN),
+        ("https://api.acme.ghe.com", "https://ghe.com/acme.atom", OTHER_ORIGIN),
         # Enterprise served under a path keeps its feeds there.
         ("https://example.org/ghe/api/v3", "https://example.org/ghe/acme.atom", None),
         (

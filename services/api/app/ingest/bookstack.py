@@ -31,6 +31,7 @@ from app.ingest.connections import (
 )
 from app.ingest.http import client as ingestion_client
 from app.ingest.http import retained_listing
+from app.ingest.links import upstream_page
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.mapping.targets import resolve_targets
 from app.services.ingestion_pause import pausable
@@ -616,13 +617,12 @@ def _make_preview(page_full: dict[str, Any], preview_chars: int) -> tuple[str, s
 def _page_url(
     base_url: str, book_slug: Optional[str], page_slug: Optional[str]
 ) -> Optional[str]:
-    base = (base_url or "").rstrip("/")
     b = (book_slug or "").strip()
     p = (page_slug or "").strip()
-    if not base or not b or not p:
+    if not b or not p:
         return None
     # This form works for pages even if nested in a chapter (BookStack will route accordingly).
-    return f"{base}/books/{b}/page/{p}"
+    return upstream_page(base_url or "", "books", b, "page", p)
 
 
 def _page_direct_url(base_url: str, page_id: int) -> Optional[str]:
@@ -630,14 +630,13 @@ def _page_direct_url(base_url: str, page_id: int) -> Optional[str]:
 
     BookStack provides direct links in the format <base_url>/link/<page_id>.
     """
-    base = (base_url or "").rstrip("/")
     try:
         pid = int(page_id)
     except Exception:
         return None
-    if not base or pid <= 0:
+    if pid <= 0:
         return None
-    return f"{base}/link/{pid}"
+    return upstream_page(base_url or "", "link", pid)
 
 
 def _ensure_and_add_mappings(

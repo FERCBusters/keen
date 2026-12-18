@@ -58,7 +58,7 @@ Upstream credentials and cached authentication state belong to the selected conn
 
 - GitHub audit-log collection follows upstream pagination links only within the configured API origin and base path, so its token stays with that API. It refuses dot segments, percent-encoded or not, and links still encoded after 16 decodings.
 - Feeds read with a connection's credentials (Forgejo, Gitea, GitHub and RSS) are read only within the connection's base URL (its origin and, below that, its path), by the same rule.
-- A GitHub Enterprise feed sits under the web root that its API's `/api/v3` path names.
+- A GitHub Enterprise feed sits under the web root that its API's `/api/v3` path names. A GHE.com tenant's feeds sit on its own host, the API's host without `api.`.
 
 ### Collectors with fixed destinations
 
@@ -214,6 +214,16 @@ Provider diagnostics are treated as untrusted data.
 Other library wire and debug logging must stay disabled, since it can expose headers, tokens and response bodies. Recheck emitting logger names and actual dependency behaviour during upgrades. Parent-logger filters do not filter descendant records.
 
 These controls do not stop an upstream placing credentials it knows into ordinary evidence under unrecognised keys. Sensitive-key redaction is not a general secret-content detector. Deployment operators can access process memory, environment secrets and encryption keys, so restrict diagnostic tooling, core dumps and access to logs accordingly.
+
+## Links to upstream pages
+
+A collected event may keep the address of the page upstream that shows it, which the Events list's Links column opens. Collecting never requests that page.
+
+- Collectors build the address with `app.ingest.links.upstream_page`, from the connection's own web address and identifiers in the record. Each part is percent-encoded. A part holding an empty or dot segment, or an address outside the connection's, makes no link.
+- Values that name a page (a repository, login, commit, issue number or AWS region) are read against fixed patterns first. A GitHub audit log search names only values that match its patterns.
+- A CloudWatch Logs link names the AWS console only for a region of AWS's commercial partition.
+- A link an upstream supplies itself (a feed entry, a Jenkins build, a custom API source's mapped field) is kept as supplied.
+- Every kept link passes the stored-link check before it is drawn, as [browser.md](browser.md) describes. Redaction and masking apply to it as to the rest of the pointer.
 
 ## Collection outcomes
 
