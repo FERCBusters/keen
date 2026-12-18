@@ -22,6 +22,7 @@ import {
   canSampleIntoAudit,
 } from '/app.js';
 import { createFlowCanvas } from '/pages/story-flow.js';
+import { rangeSummary } from '/pages/story-range.js';
 import { chosenIds, controlsOnly, fillCatalogueSelect } from '/pages/catalogue-options.js';
 import { mountIncidentRelated } from '/pages/incident-related.js';
 
@@ -34,10 +35,17 @@ const base = `/api/v1/stories/${encodeURIComponent(storyId)}`;
 const fw = `framework=${encodeURIComponent(framework)}`;
 let story = null;
 let layoutDirty = false;
+// An item's page here. An event range keeps the framework its filters were
+// chosen in; every other page opens in the story's.
+function itemHref(item) {
+  if (!item.url) return '';
+  return localPath(item.kind === 'event_range' ? item.url : withFramework(item.url, framework));
+}
+
 const flow = createFlowCanvas({
   host: $('flow'),
   editable: false,
-  linkFor: (item) => (item.url ? localPath(withFramework(item.url, framework)) : ''),
+  linkFor: itemHref,
   onChange: (change) => {
     if (change.type === 'select') {
       $('linkEditor').hidden = !change.link;
@@ -66,7 +74,7 @@ export function timelineOrder(items) {
 
 function itemTitleHtml(item) {
   if (item.withheld) return `<span class="small-muted fst-italic">${esc(item.title)}</span>`;
-  const href = item.url ? localPath(withFramework(item.url, framework)) : '';
+  const href = itemHref(item);
   if (!href) return `<span class="fw-semibold">${esc(item.title)}</span>`;
   return `<a class="fw-semibold" href="${esc(href)}">${esc(item.title)}</a>`;
 }
@@ -98,6 +106,7 @@ function itemHtml(item) {
     <div class="story-timeline-body">
       <span class="badge badge-soft me-1">${esc(item.kind_label)}</span>${item.label && item.label !== item.title ? `<span class="fw-semibold">${esc(item.label)}</span> · ` : ''}${itemTitleHtml(item)}
       ${item.source ? `<span class="small-muted ms-1">${esc(item.source)}</span>` : ''}
+      ${item.range ? `<span class="small-muted ms-1">${esc(rangeSummary(item.range))}</span>` : ''}
       ${item.note ? `<p class="mb-0 story-note">${esc(item.note)}</p>` : ''}
       ${controls ? `<div class="mt-1">${controls}</div>` : ''}
       ${editor}

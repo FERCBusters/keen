@@ -239,6 +239,46 @@ test('record links that resolve to another host once the framework is added stay
   assert.equal(login.getAttribute('href'), '/event.html?id=e1&framework=A');
 });
 
+test('an event range shows its count and filters, and opens the Events page in its own framework', async (t) => {
+  const base = story();
+  const range = {
+    id: 'i-range',
+    kind: 'event_range',
+    kind_label: 'Event range',
+    position: 4,
+    x: 40,
+    y: 240,
+    entity_id: null,
+    label: 'The spike',
+    note: '',
+    occurred_at: '2026-05-01T09:00:00',
+    title: 'The spike',
+    url: '/events.html?framework=B&start_ts=2026-05-01T09%3A00%3A00Z&end_ts=2026-05-01T10%3A00%3A00Z&source=github',
+    range: {
+      start_ts: '2026-05-01T09:00:00Z',
+      end_ts: '2026-05-01T10:00:00Z',
+      framework: 'B',
+      filters: { source: 'github' },
+      event_count: 412,
+    },
+    withheld: false,
+  };
+  const ui = await open(t, {
+    detail: story({ items: [...base.items, range], item_count: base.items.length + 1 }),
+  });
+  assert.equal(timeline(ui)[0][0], 'i-range');
+  const row = ui.document.querySelector('#timeline [data-item-id="i-range"]');
+  // The range keeps the framework its filters were chosen in.
+  assert.equal(row.querySelector('a').getAttribute('href'), range.url);
+  assert.match(row.textContent, /412 events · source github/);
+  const node = ui.document.querySelector('#flow [data-item-id="i-range"]');
+  assert.equal(node.querySelector('.story-node-title a').getAttribute('href'), range.url);
+  assert.deepEqual(
+    [...node.querySelectorAll('.story-node-subtitle')].map((el) => el.textContent),
+    ['412 events · source github'],
+  );
+});
+
 test('an author edits the story, adds notes and records, and saves the layout', async (t) => {
   const calls = { post: [], patch: [], put: [] };
   const detail = story({ can_edit: true });

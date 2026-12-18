@@ -16,7 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -65,17 +65,33 @@ class StoryItem(Base):
     label: Mapped[str] = mapped_column(String(256), nullable=False, default="")
     note: Mapped[str] = mapped_column(Text, nullable=False, default="")
     occurred_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # An event range: the events from its start up to its end, under the
+    # Events page filters it keeps, with the framework they were chosen in.
+    range_start: Mapped[datetime | None] = mapped_column(DateTime)
+    range_end: Mapped[datetime | None] = mapped_column(DateTime)
+    range_filters: Mapped[dict | None] = mapped_column(JSONB)
     x: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     y: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     __table_args__ = (
         CheckConstraint(
             "kind in ('event','risk','document','asset','objective','swot','person',"
-            "'vendor','effectiveness_measure','meeting','legal_item','note')",
+            "'vendor','effectiveness_measure','meeting','legal_item','note',"
+            "'event_range')",
             name="ck_story_item_kind",
         ),
         CheckConstraint(
-            "(kind = 'note') = (entity_id IS NULL)", name="ck_story_item_entity"
+            "(kind in ('note','event_range')) = (entity_id IS NULL)",
+            name="ck_story_item_entity",
+        ),
+        CheckConstraint(
+            "(kind = 'event_range') = (range_start IS NOT NULL"
+            " AND range_end IS NOT NULL AND range_filters IS NOT NULL)",
+            name="ck_story_item_range",
+        ),
+        CheckConstraint(
+            "range_start IS NULL OR range_end > range_start",
+            name="ck_story_item_range_order",
         ),
         UniqueConstraint("story_id", "kind", "entity_id", name="uq_story_item_entity"),
         Index("ix_story_items_entity", "kind", "entity_id"),

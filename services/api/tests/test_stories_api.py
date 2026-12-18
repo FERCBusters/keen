@@ -428,8 +428,28 @@ def test_duplicate_records_are_kept_once_and_the_story_is_bounded(world, monkeyp
         headers=unsafe(author),
     )
     assert response.status_code == 400
-    assert response.json()["detail"] == "A story holds up to 4 items"
+    assert response.json()["detail"] == (
+        "Too many items for this story: it holds up to 4, and has room for 1 "
+        "more. Choose fewer events or a shorter range."
+    )
     assert author.get(f"/v1/stories/{story['id']}").json()["item_count"] == 3
+
+
+def test_a_request_with_more_items_than_a_story_holds_says_so(world):
+    author = world.client("stories.manage", "events.read")
+    notes = [world.item("note", label=f"n{n}") for n in range(service.MAX_ITEMS + 1)]
+    response = author.post(
+        f"/v1/stories?framework={FW}",
+        json={"title": "Spike", "items": notes},
+        headers=unsafe(author),
+    )
+    assert response.status_code == 422
+    (problem,) = response.json()["detail"]
+    assert problem["msg"] == (
+        "Too many items for one story: it holds up to 200, and this request has "
+        "201. Choose fewer events or a shorter range."
+    )
+    assert world.db.query(Story).count() == 0
 
 
 def test_timeline_order_uses_the_event_time_unless_the_author_sets_one(world):
@@ -1404,3 +1424,187 @@ def test_stories_include_legal_register_items_for_isms_readers(world):
     assert isms.get("/v1/isms/swot-choices/legal_item").status_code == 200
     assert isms.get("/v1/isms/swot-choices/swot").status_code == 400
     assert isms.get("/v1/isms/legal-register/choices/legal_item").status_code == 400
+
+
+# --- Event ranges ---------------------------------------------------------------
+
+
+def _range(**filters):
+    return {
+        "kind": "event_range",
+        "range": {
+            "start_ts": "2026-05-01T09:00:00Z",
+            "end_ts": "2026-05-01T10:30:00Z",
+            **filters,
+        },
+    }
+
+
+def test_an_event_range_refers_to_a_window_of_events_and_opens_them(world):
+    author = world.client("stories.manage", "events.read")
+    story = world.create(
+        author,
+        items=[
+            _range(),
+            {**_range(source="cloud-logs", control="A.8.13"), "label": "Exports"},
+        ],
+    )
+    whole, exports = story["items"]
+    assert whole["kind"] == "event_range" and whole["kind_label"] == "Event range"
+    assert whole["entity_id"] is None and whole["withheld"] is False
+    assert whole["title"] == "Events from 2026-05-01 09:00 to 2026-05-01 10:30 UTC"
+    assert whole["occurred_at"] == "2026-05-01T09:00:00"
+    # The diary's ISMS link entry stays out of the count for a reader without
+    # ISMS access, as it stays out of their Events list.
+    assert whole["range"] == {
+        "start_ts": "2026-05-01T09:00:00Z",
+        "end_ts": "2026-05-01T10:30:00Z",
+        "framework": FW,
+        "filters": {},
+        "event_count": 2,
+    }
+    assert whole["url"] == (
+        f"/events.html?framework={FW}&start_ts=2026-05-01T09%3A00%3A00Z"
+        "&end_ts=2026-05-01T10%3A30%3A00Z"
+    )
+    assert exports["title"] == "Exports"
+    assert exports["range"]["filters"] == {"source": "cloud-logs", "control": "A.8.13"}
+    assert exports["range"]["event_count"] == 1
+    assert exports["url"].endswith("&source=cloud-logs&control=A.8.13")
+
+    # Each reader's count is of the events they may see.
+    isms_reader = world.client("stories.read", "events.read", "isms.read")
+    seen = isms_reader.get(f"/v1/stories/{story['id']}?framework={FW}").json()
+    assert [i["range"]["event_count"] for i in seen["items"]] == [3, 1]
+    # The filters keep the framework they were chosen in.
+    other = isms_reader.get(f"/v1/stories/{story['id']}?framework=fw-other").json()
+    assert other["items"][1]["range"]["event_count"] == 1
+    assert f"framework={FW}" in other["items"][1]["url"]
+
+    # A reader who cannot read events sees a placeholder.
+    no_events = world.client("stories.read", "isms.read")
+    seen = no_events.get(f"/v1/stories/{story['id']}?framework={FW}").json()
+    placeholder = seen["items"][1]
+    assert placeholder["withheld"] is True and "range" not in placeholder
+    assert (placeholder["title"], placeholder["url"], placeholder["label"]) == (
+        "Event range you cannot view",
+        None,
+        "",
+    )
+    assert "cloud-logs" not in str(seen)
+
+
+def test_an_event_range_with_a_regular_expression_is_not_counted(world):
+    author = world.client("stories.manage", "events.read")
+    story = world.create(author, items=[_range(f=["summary:regex:^Root"])])
+    (item,) = story["items"]
+    assert item["range"]["event_count"] is None
+    assert item["range"]["filters"] == {"f": ["summary:regex:^Root"]}
+    assert item["url"].endswith("&f=summary%3Aregex%3A%5ERoot")
+
+
+@pytest.mark.parametrize(
+    "item,status,detail",
+    [
+        (
+            _range(f=["summary-contains"]),
+            400,
+            "A text filter is written field:operator:value",
+        ),
+        (
+            {
+                "kind": "event_range",
+                "range": {
+                    "start_ts": "2026-05-01T10:00:00Z",
+                    "end_ts": "2026-05-01T10:00:00Z",
+                },
+            },
+            400,
+            "An event range ends after it starts",
+        ),
+        ({"kind": "event_range"}, 400, "An event range needs its start and end"),
+        (
+            {**_range(), "entity_id": str(uuid.uuid4())},
+            400,
+            "An event range has no record",
+        ),
+        (
+            {"kind": "note", "label": "x", "range": _range()["range"]},
+            400,
+            "Only an event range has a range",
+        ),
+    ],
+    ids=["filter", "order", "window", "record", "note"],
+)
+def test_event_ranges_are_checked_as_they_are_added(world, item, status, detail):
+    author = world.client("stories.manage", "events.read")
+    response = author.post(
+        f"/v1/stories?framework={FW}",
+        json={"title": "Spike", "items": [item]},
+        headers=unsafe(author),
+    )
+    assert (response.status_code, response.json()["detail"]) == (status, detail)
+    assert world.db.query(Story).count() == 0
+
+
+def test_adding_an_event_range_needs_evidence_access(world, monkeypatch):
+    author = world.client("stories.manage")
+    response = author.post(
+        f"/v1/stories?framework={FW}",
+        json={"title": "Spike", "items": [_range()]},
+        headers=unsafe(author),
+    )
+    assert response.status_code == 403
+    assert world.db.query(Story).count() == 0
+
+    reader = world.client("stories.manage", "events.read")
+    story = world.create(reader, items=[_range()])
+    monkeypatch.setattr(service, "MAX_RANGES", 2)
+    response = reader.post(
+        f"/v1/stories/{story['id']}/items",
+        json={"items": [_range(), _range()], "expected_version": story["version"]},
+        headers=unsafe(reader),
+    )
+    assert (response.status_code, response.json()["detail"]) == (
+        400,
+        "A story holds up to 2 event ranges",
+    )
+    # A second range over the same window is its own item.
+    response = reader.post(
+        f"/v1/stories/{story['id']}/items",
+        json={"items": [_range()], "expected_version": story["version"]},
+        headers=unsafe(reader),
+    )
+    assert [i["kind"] for i in response.json()["items"]] == ["event_range"] * 2
+
+
+def test_an_event_range_is_edited_and_removed_like_other_items(world):
+    author = world.client("stories.manage", "events.read")
+    story = world.create(author, items=[_range()])
+    (item,) = story["items"]
+    edited = author.patch(
+        f"/v1/stories/{story['id']}/items/{item['id']}",
+        json={
+            "label": "The spike",
+            "note": "Deploy storm",
+            "occurred_at": "2026-05-01T09:40:00Z",
+            "expected_version": story["version"],
+        },
+        headers=unsafe(author),
+    ).json()
+    (item,) = edited["items"]
+    assert (item["title"], item["note"], item["occurred_at"]) == (
+        "The spike",
+        "Deploy storm",
+        "2026-05-01T09:40:00",
+    )
+    assert item["range"]["event_count"] == 2
+    removed = author.delete(
+        f"/v1/stories/{story['id']}/items/{item['id']}?expected_version={edited['version']}",
+        headers=unsafe(author),
+    ).json()
+    assert removed["items"] == []
+    # A range is no record, so no record page lists its stories.
+    reader = world.client("stories.read", "events.read")
+    refused = reader.get(f"/v1/stories/related/event_range/{uuid.uuid4()}")
+    assert refused.status_code == 400

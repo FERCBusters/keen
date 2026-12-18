@@ -272,6 +272,13 @@ Adding an item requires read access to the referenced record. Each item is shown
 
 A story's title, summary, notes and shape are therefore visible to every story reader, while its restricted content is not. A legal register item in a story follows the same rule: adding or seeing it needs ISMS read access and the legal register switched on.
 
+**Event ranges** stand for the events of a window of time, under the Events filters they keep.
+
+- Adding or seeing one needs `events.read` and the evidence feature, as an event does. Other readers see a placeholder without its window, filters, label or note.
+- Its count is each reader's own: the Events list's total for them, diary visibility included. It is cached with that total, per reader scope.
+- Filters are checked as the Events list checks them when the range is added. A range filtered by a regular expression is never counted when its story is read, so reading a story runs no pattern scan.
+- A story holds up to 20 ranges, which bounds the counts each read makes.
+
 **Assigned controls and clauses** belong to the story.
 
 - Only an account that may edit the story changes them.

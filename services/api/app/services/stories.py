@@ -23,6 +23,12 @@ Items a reader cannot see stay in the story as placeholders without the
 record's identifier, label or note, so the shape of the story remains while
 its restricted content does not. Adding an item needs the same read access.
 
+An event range refers to the events of a window of time, under the Events
+page filters it was chosen with, when there are more of them than a story
+holds as items, such as a spike in the histogram. It shows how many of those
+events its reader may see, and opens them on the Events page. Like an event,
+it needs ``events.read`` to see or add.
+
 A story's author also assigns it controls and clauses of a framework. These
 are kept apart from the controls its events map to, which follow the mapping
 rules. Controls and clauses are the framework's catalogue, which every
@@ -34,9 +40,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
+from urllib.parse import urlencode
 
-from mosp.core.datetime_utils import iso_or_none, to_utc_naive
+from mosp.core.datetime_utils import iso_or_none, iso_utc, to_utc_naive
 from mosp.core.datetime_utils import utc_now_naive as _utcnow
 from mosp.core.identifiers import try_uuid
 from mosp.security.permissions import has_permission, permission_refused
@@ -44,7 +51,8 @@ from mosp.services.concurrency import require_version
 from mosp.services.errors import DomainError
 from mosp.services.features import require_entity, state
 from mosp.services.text import clean_text
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic_core import PydanticCustomError
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
@@ -67,6 +75,12 @@ from app.services.entity_changelog import (
     list_entity_changelogs,
     record_change,
 )
+from app.services.event_filters import (
+    MAX_CONDITIONS,
+    EventFilters,
+    parse_event_filters,
+)
+from app.services.events import count_events
 from app.services.framework_assignments import (
     MAX_ASSIGNED,
     Assignments,
@@ -81,6 +95,7 @@ from app.services.isms.related_records import (
     search_targets,
     target_summary,
 )
+from app.services.presentation import local_link
 
 RECORD_KINDS = (
     "risk",
@@ -94,12 +109,16 @@ RECORD_KINDS = (
     "meeting",
     "legal_item",
 )
-KINDS = ("event", *RECORD_KINDS, "note")
+KINDS = ("event", *RECORD_KINDS, "note", "event_range")
+# The kinds that refer to no record of their own.
+UNLINKED_KINDS = ("note", "event_range")
 # What a story is assigned to, as opposed to what it includes.
 LINK_KINDS = {"control": "Control", "clause": "Clause"}
 MAX_FRAMEWORK_LINKS = MAX_ASSIGNED
 STATUSES = ("open", "closed")
 MAX_ITEMS = 200
+# Each event range is counted for its reader whenever the story is read.
+MAX_RANGES = 20
 MAX_LINKS = 400
 MAX_COORDINATE = 20000
 # Boxes a new item lands on before the author arranges the flow chart.
@@ -107,6 +126,15 @@ COLUMNS, COLUMN_WIDTH, ROW_HEIGHT, MARGIN = 4, 240, 130, 40
 KIND_LABELS = {
     **record_types.labels(("event", *RECORD_KINDS)),
     "note": "Note",
+    "event_range": "Event range",
+}
+# The Events page filters an event range keeps, as the page writes them in
+# its address, with the attribute of EventFilters each one fills.
+RANGE_LISTS = {
+    "source": "sources",
+    "control": "controls",
+    "clause": "clauses",
+    "rule": "rules",
 }
 # The stories that include one record are listed on its page, up to this many.
 MAX_RELATED = 200
@@ -124,10 +152,28 @@ Kind = Literal[
     "meeting",
     "legal_item",
     "note",
+    "event_range",
 ]
 Status = Literal["open", "closed"]
 # A control or clause, by its id or its reference in the framework.
 Reference = Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class EventRange(BaseModel):
+    """A window of events, from ``start_ts`` up to ``end_ts``, and the Events
+    page filters it was chosen with, written as the page writes them."""
+
+    model_config = ConfigDict(extra="forbid")
+    start_ts: datetime
+    end_ts: datetime
+    source: str = Field("", max_length=32768)
+    control: str = Field("", max_length=32768)
+    clause: str = Field("", max_length=32768)
+    rule: str = Field("", max_length=32768)
+    f: list[Annotated[str, Field(max_length=1024)]] = Field(
+        default_factory=list, max_length=MAX_CONDITIONS
+    )
+    unmapped: bool = False
 
 
 class DraftItem(BaseModel):
@@ -137,6 +183,20 @@ class DraftItem(BaseModel):
     label: str = Field("", max_length=256)
     note: str = Field("", max_length=4000)
     occurred_at: datetime | None = None
+    # An event range's window and filters; no other kind has one.
+    range: EventRange | None = None
+
+
+def _within_story(items: Any) -> Any:
+    """Refuse more items than a story holds, saying what to do about it."""
+    if isinstance(items, list) and len(items) > MAX_ITEMS:
+        raise PydanticCustomError(
+            "too_many_items",
+            "Too many items for one story: it holds up to {limit}, and this "
+            "request has {count}. Choose fewer events or a shorter range.",
+            {"limit": MAX_ITEMS, "count": len(items)},
+        )
+    return items
 
 
 class StoryPayload(BaseModel):
@@ -151,11 +211,15 @@ class StoryPayload(BaseModel):
     clauses: list[Reference] | None = Field(None, max_length=MAX_FRAMEWORK_LINKS)
     expected_version: int | None = Field(None, ge=1)
 
+    _items_fit = field_validator("items", mode="before")(_within_story)
+
 
 class ItemsPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     items: list[DraftItem] = Field(min_length=1, max_length=MAX_ITEMS)
     expected_version: int = Field(ge=1)
+
+    _items_fit = field_validator("items", mode="before")(_within_story)
 
 
 class ItemPayload(BaseModel):
@@ -285,8 +349,57 @@ def _resolve(db: Session, user: User, kind: str, entity_id):
     return resolve_target(db, user, kind, entity_id, required=False)
 
 
+def _range_filters(span: EventRange, framework: str) -> dict:
+    """An event range's filters as kept: checked as the Events list checks
+    them, in the framework they were chosen in."""
+    if to_utc_naive(span.end_ts) <= to_utc_naive(span.start_ts):
+        raise DomainError(400, "An event range ends after it starts")
+    filters = parse_event_filters(
+        framework=framework,
+        source=span.source,
+        control=span.control,
+        clause=span.clause,
+        rule=span.rule,
+        conditions=span.f,
+        unmapped=span.unmapped,
+    )
+    kept: dict[str, Any] = {"framework": framework}
+    for name, attribute in RANGE_LISTS.items():
+        if getattr(filters, attribute):
+            kept[name] = ",".join(getattr(filters, attribute))
+    if filters.conditions:
+        kept["f"] = [f"{c.field}:{c.op}:{c.value}" for c in filters.conditions]
+    if filters.unmapped:
+        kept["unmapped"] = True
+    return kept
+
+
+def _stored_filters(item: StoryItem) -> EventFilters:
+    """The filters an event range keeps, over its window."""
+    kept = item.range_filters or {}
+    return parse_event_filters(
+        framework=kept["framework"],
+        **{name: kept.get(name) for name in RANGE_LISTS},
+        conditions=kept.get("f", []),
+        unmapped=bool(kept.get("unmapped")),
+        start_ts=item.range_start,
+        end_ts=item.range_end,
+    )
+
+
 def _require_record(db: Session, user: User, draft: DraftItem) -> None:
     """Adding an item needs the record, readable by the author."""
+    if draft.range is not None and draft.kind != "event_range":
+        raise DomainError(400, "Only an event range has a range")
+    if draft.kind == "event_range":
+        if draft.entity_id is not None:
+            raise DomainError(400, "An event range has no record")
+        if draft.range is None:
+            raise DomainError(400, "An event range needs its start and end")
+        require_entity(db, "event")
+        if not has_permission(db, user, "events.read"):
+            raise permission_refused("events.read")
+        return
     if draft.kind == "note":
         if draft.entity_id is not None:
             raise DomainError(400, "A note has no record")
@@ -386,6 +499,18 @@ def _item_out(db, user, item: StoryItem, framework: str, controls_by_event: dict
         "x": item.x,
         "y": item.y,
     }
+    if item.kind == "event_range" and _reads_events(db, user):
+        return {
+            **base,
+            "entity_id": None,
+            "label": item.label,
+            "note": item.note,
+            "occurred_at": iso_or_none(item.occurred_at or item.range_start),
+            "title": item.label or _range_title(item),
+            "url": _range_page(item),
+            "range": _range_out(db, user, item),
+            "withheld": False,
+        }
     if item.kind == "note":
         return {
             **base,
@@ -397,7 +522,11 @@ def _item_out(db, user, item: StoryItem, framework: str, controls_by_event: dict
             "url": None,
             "withheld": False,
         }
-    record = _resolve(db, user, item.kind, item.entity_id)
+    record = (
+        None
+        if item.kind == "event_range"
+        else _resolve(db, user, item.kind, item.entity_id)
+    )
     if record is None:
         return {
             **base,
@@ -430,6 +559,46 @@ def _item_out(db, user, item: StoryItem, framework: str, controls_by_event: dict
         "occurred_at": iso_or_none(occurred),
         "withheld": False,
         **detail,
+    }
+
+
+def _range_title(item: StoryItem) -> str:
+    start, end = item.range_start, item.range_end
+    assert start is not None and end is not None  # ck_story_item_range
+    return f"Events from {start:%Y-%m-%d %H:%M} to {end:%Y-%m-%d %H:%M} UTC"
+
+
+def _range_page(item: StoryItem) -> str | None:
+    """The Events page showing an event range, or None when its address
+    would be longer than a link Keen keeps."""
+    kept = item.range_filters or {}
+    params = [
+        ("framework", kept.get("framework")),
+        ("start_ts", iso_utc(item.range_start)),
+        ("end_ts", iso_utc(item.range_end)),
+        *((name, kept.get(name)) for name in RANGE_LISTS),
+        *(("f", condition) for condition in kept.get("f", [])),
+        ("unmapped", "true" if kept.get("unmapped") else None),
+    ]
+    query = urlencode([(name, value) for name, value in params if value])
+    try:
+        return local_link("/events.html", query, label="Event range link")
+    except DomainError:
+        return None
+
+
+def _range_out(db: Session, user: User, item: StoryItem) -> dict:
+    """An event range's window and filters, and how many of its events the
+    reader may see. A range with a regular expression is left uncounted, so
+    reading its story never runs a pattern scan."""
+    filters = _stored_filters(item)
+    kept = item.range_filters or {}
+    return {
+        "start_ts": iso_utc(item.range_start),
+        "end_ts": iso_utc(item.range_end),
+        "framework": kept.get("framework"),
+        "filters": {name: value for name, value in kept.items() if name != "framework"},
+        "event_count": None if filters.uses_regex else count_events(db, user, filters),
     }
 
 
@@ -598,7 +767,7 @@ def related_stories(*, kind, entity_id, user, db):
     require_read(db, user)
     if kind in LINK_KINDS:
         return _assigned_stories(db, user, kind, entity_id)
-    if kind not in KINDS or kind == "note":
+    if kind not in KINDS or kind in UNLINKED_KINDS:
         raise DomainError(400, "Unknown story item kind")
     record_id = try_uuid(entity_id)
     record = _resolve(db, user, kind, record_id) if record_id else None
@@ -674,29 +843,49 @@ def _next_position(db: Session, story_id) -> int:
     return int(current) + 1 if current is not None else 0
 
 
-def _add_items(db: Session, user: User, row: Story, drafts: list[DraftItem]) -> int:
+def _add_items(
+    db: Session, user: User, row: Story, drafts: list[DraftItem], framework: str
+) -> int:
     """Add the drafts the story lacks; returns how many were added."""
     for draft in drafts:
         _require_record(db, user, draft)
+    ranges = {
+        index: _range_filters(draft.range, framework)
+        for index, draft in enumerate(drafts)
+        if draft.range is not None
+    }
     existing = {
         (kind, entity_id)
         for kind, entity_id in db.query(StoryItem.kind, StoryItem.entity_id)
-        .filter(StoryItem.story_id == row.id, StoryItem.kind != "note")
+        .filter(StoryItem.story_id == row.id, StoryItem.entity_id.is_not(None))
         .all()
     }
     count = (
         db.query(func.count(StoryItem.id)).filter(StoryItem.story_id == row.id).scalar()
     )
+    held_ranges = (
+        db.query(func.count(StoryItem.id))
+        .filter(StoryItem.story_id == row.id, StoryItem.kind == "event_range")
+        .scalar()
+    )
+    if held_ranges + len(ranges) > MAX_RANGES:
+        raise DomainError(400, f"A story holds up to {MAX_RANGES} event ranges")
     position = _next_position(db, row.id)
     added = 0
-    for draft in drafts:
+    for index, draft in enumerate(drafts):
         key = (draft.kind, draft.entity_id)
-        if draft.kind != "note":
+        if draft.entity_id is not None:
             if key in existing:
                 continue
             existing.add(key)
         if count + added >= MAX_ITEMS:
-            raise DomainError(400, f"A story holds up to {MAX_ITEMS} items")
+            raise DomainError(
+                400,
+                f"Too many items for this story: it holds up to {MAX_ITEMS}, "
+                f"and has room for {MAX_ITEMS - count} more. Choose fewer "
+                "events or a shorter range.",
+            )
+        span = draft.range
         db.add(
             StoryItem(
                 story_id=row.id,
@@ -704,7 +893,11 @@ def _add_items(db: Session, user: User, row: Story, drafts: list[DraftItem]) -> 
                 entity_id=draft.entity_id,
                 label=clean_text(draft.label, max_len=256, label="label"),
                 note=clean_text(draft.note, max_len=4000, label="note"),
-                occurred_at=_naive(draft.occurred_at),
+                occurred_at=_naive(draft.occurred_at)
+                or (_naive(span.start_ts) if span else None),
+                range_start=_naive(span.start_ts) if span else None,
+                range_end=_naive(span.end_ts) if span else None,
+                range_filters=ranges.get(index),
                 position=position,
                 x=MARGIN + (position % COLUMNS) * COLUMN_WIDTH,
                 y=MARGIN + (position // COLUMNS) * ROW_HEIGHT,
@@ -742,7 +935,7 @@ def build_story(*, payload: StoryPayload, framework, user, db, context) -> Story
     db.add(row)
     db.flush()
     fw = framework_parameter(framework)
-    added = _add_items(db, user, row, payload.items or [])
+    added = _add_items(db, user, row, payload.items or [], fw)
     _assign(db, row, fw, payload)
     after = _history(db, row, fw, item_count=added)
     record_change(db, "story", row.id, "created", None, after, user, context)
@@ -788,7 +981,7 @@ def delete_story(*, story_id, expected_version, user, db, context):
 def add_items(*, story_id, payload: ItemsPayload, framework, user, db, context):
     row = _editable_story(db, user, story_id)
     require_version(row.version, payload.expected_version, "story")
-    added = _add_items(db, user, row, payload.items)
+    added = _add_items(db, user, row, payload.items, framework_parameter(framework))
     row.version += 1
     row.updated_at = _utcnow()
     _note(

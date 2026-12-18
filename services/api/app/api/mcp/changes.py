@@ -314,8 +314,11 @@ KINDS: dict[str, Kind] = {
         "items, when creating only: each {kind, entity_id, label, note, "
         "occurred_at}, where kind is event (an id from search_evidence), risk, "
         "document, asset, objective, swot, person, vendor, "
-        "effectiveness_measure, meeting or legal_item, or note (with a label "
-        "or note and no entity_id); add items to an existing story with "
+        "effectiveness_measure, meeting or legal_item, note (with a label "
+        "or note and no entity_id), or event_range (no entity_id, and a range "
+        "{start_ts, end_ts, source, control, clause, rule, f, unmapped} naming "
+        "a window of events and the Events filters it keeps, for more events "
+        "than a story holds); add items to an existing story with "
         "add_to_story. A connection updates the stories its person created. "
         "An update needs expected_version, the story's version from "
         "get_story. " + _LINKS,
@@ -1056,7 +1059,8 @@ async def add_to_story(
 ) -> dict:
     """Add items to a story the person created: each {kind, entity_id, label,
     note, occurred_at}, as describe_record('story') explains; a note item has
-    a label or note and no entity_id. Each record must be one this connection
+    a label or note and no entity_id, and an event_range item has a range
+    and no entity_id. Each record must be one this connection
     can read. Confirm with the person first."""
     tools._needs("stories.manage")
     answer = await _send(

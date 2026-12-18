@@ -1,9 +1,30 @@
 // A story from a window of the histogram: the events between two instants,
 // under the page's filters, with the viewer's annotation as the first note.
+// A window with more events than a story holds becomes an event range, which
+// keeps the window and its filters, with a sample of its first and last events.
 import { errorText, apiGet, apiPost, fmtTs, toast, withFramework } from '/app.js';
 import { featureEnabled } from '/pages/feature-availability.js';
 
+// The items a story holds, as the API refuses more.
 export const WINDOW_STORY_LIMIT = 200;
+// How many of a range's newest and of its oldest events the story samples.
+export const RANGE_SAMPLE = 15;
+const RANGE_LISTS = ['source', 'control', 'clause', 'rule'];
+
+// The window and filters an events request names, as an event range keeps them.
+export function rangeOf(url) {
+  const params = url.searchParams;
+  const range = { start_ts: params.get('start_ts'), end_ts: params.get('end_ts') };
+  // The page writes each filter once; a repeated one is read as one list.
+  for (const name of RANGE_LISTS) {
+    const values = params.getAll(name);
+    if (values.length) range[name] = values.join(',');
+  }
+  const conditions = params.getAll('f');
+  if (conditions.length) range.f = conditions;
+  if (params.get('unmapped') === 'true') range.unmapped = true;
+  return range;
+}
 
 export function windowStoryTitle(startTs, endTs) {
   return `Events from ${fmtTs(startTs)} to ${fmtTs(endTs)}`;
@@ -60,17 +81,31 @@ export function createWindowStory({ me, framework, button, panel, statusEl, appl
     if (current.source) url.searchParams.set('source', current.source);
     try {
       const data = await apiGet(url.pathname + url.search);
-      const events = data.items.slice(0, WINDOW_STORY_LIMIT);
-      const items = events.map((event) => ({ kind: 'event', entity_id: event.id }));
+      const items = [];
       const annotation = String(note?.value || '').trim();
       if (annotation) {
-        items.unshift({
+        items.push({
           kind: 'note',
           label: 'Annotation',
           note: annotation,
           occurred_at: current.start_ts,
         });
       }
+      // The annotation takes one of the story's items.
+      const room = WINDOW_STORY_LIMIT - items.length;
+      let events = data.items.slice(0, room);
+      const ranged = data.total > room;
+      if (ranged) {
+        items.push({ kind: 'event_range', range: rangeOf(url) });
+        const oldest = new URL(url);
+        oldest.searchParams.set('limit', String(RANGE_SAMPLE));
+        oldest.searchParams.set('offset', String(Math.max(data.total - RANGE_SAMPLE, 0)));
+        const first = await apiGet(oldest.pathname + oldest.search);
+        const newest = data.items.slice(0, RANGE_SAMPLE);
+        const seen = new Set(newest.map((event) => event.id));
+        events = [...newest, ...first.items.filter((event) => !seen.has(event.id))];
+      }
+      items.push(...events.map((event) => ({ kind: 'event', entity_id: event.id })));
       if (!items.length) {
         toast(
           statusEl,
@@ -84,11 +119,11 @@ export function createWindowStory({ me, framework, button, panel, statusEl, appl
           String(title?.value || '').trim() || windowStoryTitle(current.start_ts, current.end_ts),
         items,
       });
-      if (data.total > events.length) {
+      if (ranged) {
         toast(
           statusEl,
-          `The window holds ${data.total} events; the newest ${events.length} were added to the story.`,
-          'warning',
+          `The window holds ${data.total} events, more than a story holds. The story keeps it as an event range, with ${events.length} of its first and last events.`,
+          'info',
         );
       }
       location.assign(withFramework(`/story.html?id=${encodeURIComponent(story.id)}`, framework));

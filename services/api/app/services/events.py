@@ -103,6 +103,39 @@ def _event_conditions(db: Session, filters: EventFilters, user: User) -> list:
     return [condition for condition in conditions if condition is not True]
 
 
+# Cached list pages and counts carry this, so a change to what they hold
+# leaves the earlier entries unread.
+LIST_QUERY_VERSION = "inherited-controls-v3"
+
+
+def count_events(db: Session, user: User, filters: EventFilters) -> int:
+    """How many events ``user`` may see under ``filters``: the Events list's
+    total, cached with it for each reader's scope."""
+
+    def count() -> int:
+        scan_budget(db, filters)
+        return run_scan(
+            db,
+            filters,
+            lambda: int(
+                db.query(func.count(Event.id))
+                .filter(*_event_conditions(db, filters, user))
+                .scalar()
+                or 0
+            ),
+        )
+
+    return cached_json(
+        "events:list:count",
+        {
+            **filters.cache_parts(),
+            "user": user_cache_scope(user),
+            "query_version": LIST_QUERY_VERSION,
+        },
+        count,
+    )
+
+
 def list_events(
     *,
     filters: EventFilters,
@@ -126,19 +159,12 @@ def list_events(
         "limit": limit,
         "offset": offset,
         "user": user_cache_scope(user),
-        "query_version": "inherited-controls-v3",
+        "query_version": LIST_QUERY_VERSION,
     }
 
     def _load_page() -> dict[str, Any]:
-        count_cache_parts = dict(cache_parts)
-        count_cache_parts.pop("limit", None)
-        count_cache_parts.pop("offset", None)
+        total = count_events(db, user, filters)
         scan_budget(db, filters)
-        total = cached_json(
-            "events:list:count",
-            count_cache_parts,
-            lambda: run_scan(db, filters, lambda: int(qry.order_by(None).count())),
-        )
 
         events = run_scan(
             db,

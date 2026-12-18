@@ -61,6 +61,7 @@ Consistency is a security property: the copy that drifts is the one that fails. 
 
 - `ingest/registry.py`: the source types. Each `app/ingest/<source>.py` declares itself with `register(Source(...))`. Queues, run budgets, schedules, pause switches, connection fields and evidence definitions are read from there. Never add a list of source names elsewhere.
 - `ingest/common.py`: event storage.
+- `ingest/links.py`: `upstream_page`, the link to the page upstream that shows a collected record. A collector keeps it as its pointer's `url`, which the Events list's Links column opens. `tests/test_upstream_links.py` refuses a pointer link built by hand.
 - `ingest/cloud/base.py`.
 - `mapping/rules.py`: `event_fields`, the one view of an event that rules match.
 

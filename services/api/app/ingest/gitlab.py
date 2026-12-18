@@ -12,8 +12,10 @@ from mosp.security.json_shape import decode_json
 from app.db.models import IngestionCursor
 from app.ingest.common import RecordReader, is_safe_url, store_event_with_artifact
 from app.ingest.connections import connection_runs, load_document, namespace, settings
+from app.ingest.event_api import member
 from app.ingest.git_activity import _parse_iso_ts
 from app.ingest.http import client as ingestion_client
+from app.ingest.links import commit_id, record_number, upstream_page
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.services.ingestion_pause import pausable
 
@@ -72,6 +74,67 @@ def _project_reference(project):
     return reference
 
 
+# The pages of the records an activity names, by the type GitLab gives them.
+_RECORD_PAGES = {
+    "Issue": "issues",
+    "MergeRequest": "merge_requests",
+    "Milestone": "milestones",
+    "WorkItem": "work_items",
+}
+_NOTES = ("Note", "DiffNote", "DiscussionNote")
+
+
+def _activity_link(base, project, event):
+    """The page in GitLab that shows an activity: its issue, merge request,
+    milestone, work item, comment, snippet, push, branch, tag or wiki page,
+    and the project's own page for an activity without one."""
+    path = project.get("path_with_namespace")
+    if not isinstance(path, str):
+        return None
+
+    def page(*parts, fragment=""):
+        return upstream_page(base, path, *parts, fragment=fragment)
+
+    target = event.get("target_type")
+    if target in _NOTES:
+        note = member(event, "note")
+        number = record_number(note.get("id"))
+        anchor = f"note_{number}" if number else ""
+        noteable = note.get("noteable_type")
+        iid = record_number(note.get("noteable_iid"))
+        if noteable in _RECORD_PAGES and iid:
+            return page("-", _RECORD_PAGES[noteable], iid, fragment=anchor)
+        sha = commit_id(note.get("commit_id"))
+        if noteable == "Commit" and sha:
+            return page("-", "commit", sha, fragment=anchor)
+        snippet = record_number(note.get("noteable_id"))
+        if noteable == "Snippet" and snippet:
+            return page("-", "snippets", snippet, fragment=anchor)
+    iid = record_number(event.get("target_iid"))
+    if target in _RECORD_PAGES and iid:
+        return page("-", _RECORD_PAGES[target], iid)
+    snippet = record_number(event.get("target_id"))
+    if target == "Snippet" and snippet:
+        return page("-", "snippets", snippet)
+    slug = member(event, "wiki_page").get("slug")
+    if isinstance(slug, str) and slug:
+        return page("-", "wikis", slug)
+    push = member(event, "push_data")
+    if push:
+        head, before = (
+            commit_id(push.get("commit_to")),
+            commit_id(push.get("commit_from")),
+        )
+        ref = push.get("ref")
+        if head and before:
+            return page("-", "compare", f"{before}...{head}")
+        if head:
+            return page("-", "commit", head)
+        if isinstance(ref, str) and ref and push.get("action") != "removed":
+            return page("-", "tags" if push.get("ref_type") == "tag" else "tree", ref)
+    return page()
+
+
 def _project_events(db, client, base, section, key, project, label):
     project_id = int(project["id"])
     identity = json.dumps([base, section, key, project_id], separators=(",", ":"))
@@ -102,7 +165,7 @@ def _project_events(db, client, base, section, key, project, label):
 
     def read(event):
         return _read_project_event(
-            event, since, digest, label, project, project_id, section, key
+            event, since, digest, label, project, project_id, section, key, base
         )
 
     advanced = False
@@ -123,7 +186,9 @@ def _project_events(db, client, base, section, key, project, label):
     }
 
 
-def _read_project_event(event, since, digest, label, project, project_id, section, key):
+def _read_project_event(
+    event, since, digest, label, project, project_id, section, key, base
+):
     """What is stored for one activity, or None when it is older than ``since``."""
     timestamp = _parse_iso_ts(event.get("created_at"))
     if not timestamp or timestamp < since:
@@ -143,7 +208,12 @@ def _read_project_event(event, since, digest, label, project, project_id, sectio
         severity=3,
         summary=f"GitLab {project.get('path_with_namespace', project_id)}: {event.get('action_name', 'activity')} {event.get('target_title') or ''}",
         raw_pointer={
-            "gitlab": {"section": section, "key": key, "project_id": project_id}
+            "gitlab": {
+                "section": section,
+                "key": key,
+                "project_id": project_id,
+                "url": _activity_link(base, project, event),
+            }
         },
         normalized_payload={"activity": event},
         external_id=external_id,

@@ -35,6 +35,7 @@ from app.ingest.common import (
     store_event_with_artifact,
 )
 from app.ingest.connections import load_document, namespace, settings
+from app.ingest.event_api import member
 from app.ingest.git_activity import (
     _classify_from_title,
     _infer_owner_repo_from_feed_url,
@@ -46,6 +47,7 @@ from app.ingest.git_activity import (
 )
 from app.ingest.http import ListingTooLarge, require_within, retained_listing
 from app.ingest.http import client as ingestion_client
+from app.ingest.links import commit_id, record_number, upstream_page
 
 _ACCOUNT_NAME = scan_pattern(r"[A-Za-z0-9_.-]{1,100}")
 
@@ -69,6 +71,96 @@ def _reaches(item, stop_at: datetime | None) -> bool:
     """Whether a newest-first listing has passed ``stop_at`` at ``item``."""
     ts = _activity_time(item)
     return stop_at is not None and ts is not None and ts < stop_at
+
+
+# Activities about an issue or a pull request begin their content with its
+# number, as "12|title".
+_ISSUE_OPS = frozenset({"create_issue", "close_issue", "reopen_issue", "comment_issue"})
+_PULL_OPS = frozenset(
+    {
+        "create_pull_request",
+        "close_pull_request",
+        "reopen_pull_request",
+        "merge_pull_request",
+        "auto_merge_pull_request",
+        "approve_pull_request",
+        "reject_pull_request",
+        "comment_pull",
+        "pull_review_dismissed",
+        "pull_request_ready_for_review",
+    }
+)
+_PUSH_OPS = frozenset({"commit_repo", "mirror_sync_push"})
+_TAG_OPS = frozenset({"push_tag", "publish_release"})
+_INDEX = scan_pattern(r"([0-9]{1,18})\|")
+_COMPARE = scan_pattern(r"([0-9a-f]{7,64})\.\.\.([0-9a-f]{7,64})")
+# A push's content lists a few commits; one longer than this is not read.
+_PUSH_CONTENT_CHARS = 65536
+
+
+def _push_link(page, content: Any, ref: str | None) -> str | None:
+    """A push's comparison, its head commit, or its branch.
+
+    The push's content is JSON the forge wrote; content that is not, or is
+    longer than a push's, leaves the branch.
+    """
+    push = None
+    if isinstance(content, str) and 0 < len(content) <= _PUSH_CONTENT_CHARS:
+        try:
+            push = decode_json(content)
+        except ValueError:
+            push = None
+    push = push if isinstance(push, dict) else {}
+    compare = push.get("CompareURL")
+    found = (
+        _COMPARE.fullmatch(compare.rsplit("/compare/", 1)[-1])
+        if isinstance(compare, str) and "/compare/" in compare
+        else None
+    )
+    if found and commit_id(found[1]) and commit_id(found[2]):
+        return page("compare", found[0])
+    head = commit_id(member(push, "HeadCommit").get("Sha1"))
+    if head:
+        return page("commit", head)
+    if ref:
+        return page("src", "branch", ref)
+    return None
+
+
+def _activity_link(
+    base_url: str, owner: str, repo: str, a: dict[str, Any]
+) -> str | None:
+    """The page on the forge that shows a repository activity: its issue,
+    pull request, comment, push, tag or release, and the repository's own
+    page for an activity without one."""
+
+    def page(*path: str | int, fragment: str = "") -> str | None:
+        return upstream_page(base_url, owner, repo, *path, fragment=fragment)
+
+    op = a.get("op_type")
+    content = a.get("content")
+    raw_ref = a.get("ref_name")
+    ref = (
+        raw_ref.removeprefix("refs/heads/").removeprefix("refs/tags/") or None
+        if isinstance(raw_ref, str)
+        else None
+    )
+    if op in _ISSUE_OPS or op in _PULL_OPS:
+        found = _INDEX.match(content) if isinstance(content, str) else None
+        comment = record_number(a.get("comment_id"))
+        if found:
+            return page(
+                "pulls" if op in _PULL_OPS else "issues",
+                int(found[1]),
+                fragment=f"issuecomment-{comment}" if comment else "",
+            )
+    elif op in _PUSH_OPS:
+        link = _push_link(page, content, ref)
+        if link:
+            return link
+    elif op in _TAG_OPS and ref:
+        return page("releases", "tag", ref)
+    return page()
 
 
 class GiteaCompatibleCollector:
@@ -237,6 +329,7 @@ class GiteaCompatibleCollector:
         all_items: list[dict[str, Any]],
         cursor_name: str,
         feed_url: str,
+        base_url: str,
         host: str,
         owner: str,
         repo: str,
@@ -304,6 +397,7 @@ class GiteaCompatibleCollector:
                         "repo": repo,
                         "host": host,
                         "feed": feed_url,
+                        "url": _activity_link(base_url, owner, repo, a),
                     }
                 },
                 normalized_payload={"activity": a, "feed_url": feed_url},
@@ -375,6 +469,7 @@ class GiteaCompatibleCollector:
                     all_items=items,
                     cursor_name=cursor_name,
                     feed_url=feed_url,
+                    base_url=base_url,
                     host=host,
                     owner=owner,
                     repo=repo,
@@ -482,6 +577,7 @@ class GiteaCompatibleCollector:
                     all_items=all_items,
                     cursor_name=cursor_name,
                     feed_url=feed_url,
+                    base_url=base_url,
                     host=host,
                     owner=owner,
                     repo=repo,

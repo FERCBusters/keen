@@ -24,6 +24,7 @@ from app.ingest.connections import (
     settings,
 )
 from app.ingest.http import client as ingestion_client
+from app.ingest.links import upstream_page
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.services.ingestion_pause import pausable
 
@@ -239,9 +240,12 @@ def _read(base, collection, project, issue, journal=None):
     digest = hashlib.sha256(
         json.dumps([base, identity, record], sort_keys=True).encode()
     ).hexdigest()
-    url = f"{base}/issues/{issue_id}"
-    if journal is not None:
-        url += f"#change-{journal['id']}"
+    url = upstream_page(
+        base,
+        "issues",
+        issue_id,
+        fragment="" if journal is None else f"change-{journal_id}",
+    )
     return dict(
         timestamp=timestamp,
         source="redmine",

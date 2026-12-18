@@ -26,6 +26,7 @@ from app.ingest.connections import (
     settings,
 )
 from app.ingest.http import client as ingestion_client
+from app.ingest.links import upstream_page
 from app.ingest.registry import HTTP_QUEUE, Source, register
 from app.services.ingestion_pause import pausable
 
@@ -133,45 +134,41 @@ def _extract_object(
 
 
 def _taiga_ui_url(base_url: str, data: dict[str, Any]) -> str | None:
-    """Best-effort link to the Taiga UI object.
+    """The Taiga page of the object a timeline entry concerns.
 
-    Taiga's UI URLs are commonly:
+    Taiga's pages are:
       - User story: /project/<project-slug>/us/<ref>
-      - Task:      /project/<project-slug>/task/<ref>
-      - Issue:     /project/<project-slug>/issue/<ref>
-      - Epic:      /project/<project-slug>/epic/<ref>
-
-    If your Taiga instance uses a different URL scheme, you can still use
-    the raw_pointer data to construct links externally.
+      - Task:       /project/<project-slug>/task/<ref>
+      - Issue:      /project/<project-slug>/issue/<ref>
+      - Epic:       /project/<project-slug>/epic/<ref>
+      - Sprint:     /project/<project-slug>/taskboard/<sprint-slug>
+      - Wiki page:  /project/<project-slug>/wiki/<page-slug>
     """
-    base = (base_url or "").rstrip("/")
-    if not base:
-        return None
-
     raw_project = data.get("project")
     project = raw_project if isinstance(raw_project, dict) else {}
     slug = project.get("slug")
-    if not slug:
+    if not isinstance(slug, str):
         return None
 
     obj_type, obj = _extract_object(data)
     if not obj_type or not isinstance(obj, dict):
         return None
 
-    ref = obj.get("ref") or obj.get("id")
-    if not ref:
+    seg: str | None
+    if obj_type in ("milestone", "wiki_page", "wikipage"):
+        name = obj.get("slug")
+        seg = "taskboard" if obj_type == "milestone" else "wiki"
+    else:
+        name = obj.get("ref") or obj.get("id")
+        seg = {
+            "userstory": "us",
+            "task": "task",
+            "issue": "issue",
+            "epic": "epic",
+        }.get(obj_type)
+    if not seg or not isinstance(name, (str, int)):
         return None
-
-    seg = {
-        "userstory": "us",
-        "task": "task",
-        "issue": "issue",
-        "epic": "epic",
-    }.get(obj_type)
-    if not seg:
-        return None
-
-    return f"{base}/project/{slug}/{seg}/{ref}"
+    return upstream_page(base_url, "project", slug, seg, name)
 
 
 def _data(entry: dict[str, Any]) -> dict[str, Any]:

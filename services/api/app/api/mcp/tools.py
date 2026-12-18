@@ -712,6 +712,9 @@ def _story_item(item: dict) -> dict:
     own = compact({key: item.get(key) for key in ("label", "note", "occurred_at")})
     if item.get("kind") == "event":
         return {**_gathered_event(item), **own}
+    if item.get("kind") == "event_range":
+        keys = ("id", "kind", "title", "range")
+        return {**compact({key: item.get(key) for key in keys}), **own}
     keys = ("id", "kind", "entity_id", "title")
     return {**compact({key: item.get(key) for key in keys}), **own}
 
