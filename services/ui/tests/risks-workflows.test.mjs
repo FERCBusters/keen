@@ -726,7 +726,7 @@ test('risk visualisations draw the risk/control graph and a filterable heatmap',
   );
   assert.match(
     ui.el('riskControlsHeatmapMeta').textContent,
-    /Darker cells have higher inherent risk score/,
+    /Stronger cells have higher inherent risk score/,
   );
   const filter = ui.el('riskControlsHeatmap').querySelector('[data-risk-control-matrix-filter]');
   filter.value = 'encryption';

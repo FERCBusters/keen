@@ -454,10 +454,10 @@ function renderCoverageVisualisations(data) {
 
   groups
     .append('rect')
+    .attr('class', 'coverage-track')
     .attr('width', innerWidth)
     .attr('height', barHeight)
-    .attr('rx', 8)
-    .attr('fill', '#f1f5f9');
+    .attr('rx', 8);
 
   groups
     .append('rect')
@@ -485,8 +485,11 @@ function renderCoverageVisualisations(data) {
     )
     .attr('y', barHeight / 2 + 5)
     .attr('text-anchor', (d) => (x(d.included + d.gaps) >= innerWidth - 140 ? 'end' : 'start'))
-    .attr('class', 'coverage-value')
-    .style('fill', (d) => (x(d.included + d.gaps) >= innerWidth - 140 ? '#fff' : '#111827'))
+    .attr('class', (d) =>
+      x(d.included + d.gaps) >= innerWidth - 140
+        ? 'coverage-value coverage-value-inside'
+        : 'coverage-value',
+    )
     .text((d) => `${Math.round(d.pct * 100)}% included · ${d.gaps} gaps`);
 
   const allItems = [

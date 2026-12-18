@@ -1494,6 +1494,22 @@ def test_an_event_range_refers_to_a_window_of_events_and_opens_them(world):
     assert "cloud-logs" not in str(seen)
 
 
+def test_an_unmapped_range_keeps_its_switch_and_one_too_long_to_link_has_no_link(world):
+    author = world.client("stories.manage", "events.read")
+    long_source = ",".join(letter * 500 for letter in "abcde")
+    story = world.create(
+        author, items=[_range(unmapped=True), _range(source=long_source)]
+    )
+    unmapped, too_long = story["items"]
+    assert unmapped["range"]["filters"] == {"unmapped": True}
+    assert unmapped["url"].endswith("&unmapped=true")
+    # The range is kept and counted, but its Events address is longer than a
+    # link Keen keeps, so it has none.
+    assert too_long["range"]["filters"] == {"source": long_source}
+    assert too_long["range"]["event_count"] == 0
+    assert too_long["url"] is None
+
+
 def test_an_event_range_with_a_regular_expression_is_not_counted(world):
     author = world.client("stories.manage", "events.read")
     story = world.create(author, items=[_range(f=["summary:regex:^Root"])])

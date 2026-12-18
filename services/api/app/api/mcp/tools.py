@@ -705,6 +705,9 @@ def _story(item: dict) -> dict:
     return compact({key: item.get(key) for key in _STORY_FIELDS})
 
 
+_RANGE_FIELDS = ("start_ts", "end_ts", "framework", "event_count")
+
+
 def _story_item(item: dict) -> dict:
     """One item of a story; an event's collected text is set apart."""
     if item.get("withheld"):
@@ -713,8 +716,19 @@ def _story_item(item: dict) -> dict:
     if item.get("kind") == "event":
         return {**_gathered_event(item), **own}
     if item.get("kind") == "event_range":
-        keys = ("id", "kind", "title", "range")
-        return {**compact({key: item.get(key) for key in keys}), **own}
+        # The window and its filters sit on the item itself, as a range is
+        # written when it is added, so the answer's depth limit leaves them
+        # whole; event_count is how many of its events this connection sees.
+        span = item.get("range") or {}
+        window = {
+            **{key: span.get(key) for key in _RANGE_FIELDS},
+            **(span.get("filters") or {}),
+        }
+        return {
+            **compact({key: item.get(key) for key in ("id", "kind", "title")}),
+            **compact(window),
+            **own,
+        }
     keys = ("id", "kind", "entity_id", "title")
     return {**compact({key: item.get(key) for key in keys}), **own}
 
@@ -750,9 +764,11 @@ async def list_stories(
 
 
 async def get_story(story_id: Identifier, framework: Framework = None) -> dict:
-    """One story in full: its summary, its items in order (events, records and
-    notes), the links between them, and its controls and clauses. Items this
-    connection cannot read are shown as withheld."""
+    """One story in full: its summary, its items in order (events, records,
+    notes and event ranges, each range with its window, filters and the
+    number of its events this connection reads), the links between them, and
+    its controls and clauses. Items this connection cannot read are shown as
+    withheld."""
     _needs("stories.read")
     answer = await _get(
         f"/v1/stories/{story_id}", framework=await _framework(framework)

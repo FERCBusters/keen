@@ -89,6 +89,17 @@ a:hover {
   --bs-btn-active-border-color: var(--bs-body-color);
 }
 
+/* Charts and graphs draw their accent marks (bars, rings, lines, flow arrows,
+   heatmap cells) in one colour. In the dark themes it is the accent lifted
+   towards white, as links are, so the marks stand out from the dark canvas. */
+:root {
+  --keen-chart-accent: var(--keen-accent);
+}
+
+:root[data-bs-theme='dark'] {
+  --keen-chart-accent: color-mix(in srgb, rgb(var(--keen-accent-rgb)) 55%, white);
+}
+
 /* Bootstrap compiles the focus ring at build time as rgba(13,110,253); derive
    it from the theme accent instead. */
 :root {
@@ -738,6 +749,34 @@ a.schedule-calendar-event {
   font-size: 0.78rem;
 }
 
+/* In the dark themes the zoom buttons sit on the graph's own surfaces. */
+:root[data-bs-theme='dark'] .viz-zoom-controls {
+  background: color-mix(in srgb, var(--bs-tertiary-bg) 92%, transparent);
+  border-color: var(--bs-border-color);
+  box-shadow: none;
+}
+
+:root[data-bs-theme='dark'] .viz-zoom-btn {
+  border-color: var(--bs-border-color);
+  background: var(--bs-secondary-bg);
+}
+
+:root[data-bs-theme='dark'] .viz-zoom-btn:hover {
+  background: var(--bs-body-bg);
+}
+
+/* The sunburst's centre, which zooms back out. */
+.sunburst-center-target {
+  fill: rgba(255, 255, 255, 0.95);
+  stroke: rgba(31, 31, 42, 0.1);
+  stroke-width: 1;
+}
+
+:root[data-bs-theme='dark'] .sunburst-center-target {
+  fill: var(--bs-tertiary-bg);
+  stroke: var(--bs-border-color);
+}
+
 /* Records × controls matrix */
 .record-control-matrix {
   min-width: 0;
@@ -994,6 +1033,22 @@ a.schedule-calendar-event {
 
 .isms-flow-hint-arrow-head {
   fill: var(--keen-flow-hint);
+}
+
+/* In the dark themes the flow's frames, lines and titles take the chart
+   accent: the darker accent shade would barely show on the dark canvas. */
+:root[data-bs-theme='dark']
+  :is(.isms-flow-section-bg, .isms-flow-connector, .isms-flow-inner-connector) {
+  stroke: var(--keen-chart-accent);
+}
+
+:root[data-bs-theme='dark']
+  :is(.isms-flow-section-title, .isms-flow-arrow-head, .isms-flow-caption) {
+  fill: var(--keen-chart-accent);
+}
+
+:root[data-bs-theme='dark'] .isms-org-node {
+  stroke: var(--keen-chart-accent);
 }
 
 .isms-flow-pulse {
@@ -1376,6 +1431,36 @@ a.schedule-calendar-event {
   stroke-width: 2px;
 }
 
+.scope-coverage-chart .coverage-track {
+  fill: #f1f5f9;
+}
+
+/* A bar's label sits inside a long bar, on its colour. */
+.scope-coverage-chart .coverage-value-inside {
+  fill: #fff;
+}
+
+:root[data-bs-theme='dark'] :is(.scope-coverage-chart, .scope-gap-matrix) .coverage-axis-label {
+  fill: var(--keen-muted);
+}
+
+:root[data-bs-theme='dark'] .scope-coverage-chart .coverage-value:not(.coverage-value-inside) {
+  fill: var(--bs-body-color);
+}
+
+:root[data-bs-theme='dark'] .scope-coverage-chart .coverage-track {
+  fill: var(--bs-tertiary-bg);
+}
+
+:root[data-bs-theme='dark'] .scope-gap-matrix .gap-cell {
+  stroke: var(--bs-secondary-bg);
+}
+
+:root[data-bs-theme='dark'] .scope-gap-matrix .gap-cell-link:hover .gap-cell,
+:root[data-bs-theme='dark'] .scope-gap-matrix .gap-cell-link:focus .gap-cell {
+  stroke: var(--bs-body-color);
+}
+
 /* ISMS Access Control Matrix role cells */
 .isms-app-matrix-table .isms-access-cell-linked {
   /* Linked rows read as the selected/accent wash, not a second hue. */
@@ -1470,10 +1555,10 @@ a.eff-metric-value:focus {
   color: var(--bs-body-color);
 }
 .metric-trend-bar {
-  fill: rgba(var(--keen-accent-rgb, 124, 58, 237), 0.45);
+  fill: color-mix(in srgb, var(--keen-chart-accent) 45%, transparent);
 }
 .metric-trend-point {
-  fill: rgba(var(--keen-accent-rgb, 124, 58, 237), 0.9);
+  fill: color-mix(in srgb, var(--keen-chart-accent) 90%, transparent);
 }
 .metric-trend-target {
   stroke: var(--bs-danger);
@@ -1927,7 +2012,7 @@ button.keen-filter-pill-chip:focus-visible {
   stroke: rgba(var(--keen-accent-rgb), 0.4);
 }
 :root[data-bs-theme='dark'] .keen-ring-value {
-  stroke: color-mix(in srgb, rgb(var(--keen-accent-rgb)) 55%, white);
+  stroke: var(--keen-chart-accent);
 }
 .control-ring {
   width: 1.5rem;
@@ -2002,7 +2087,7 @@ button.keen-filter-pill-chip:focus-visible {
   fill: rgba(var(--keen-accent-rgb), 0.28);
 }
 :root[data-bs-theme='dark'] .keen-home .home-spark-line {
-  stroke: color-mix(in srgb, rgb(var(--keen-accent-rgb)) 55%, white);
+  stroke: var(--keen-chart-accent);
 }
 .keen-home .home-source-list {
   display: grid;
@@ -2404,7 +2489,7 @@ html[data-mosp-shell='pending'] [data-feature] {
 .source-insight-bar {
   flex: 1 1 0;
   min-width: 2px;
-  background: var(--bs-primary);
+  background: var(--keen-chart-accent);
   border-radius: 1px 1px 0 0;
   opacity: 0.85;
 }
@@ -2415,7 +2500,7 @@ html[data-mosp-shell='pending'] [data-feature] {
 .source-insight-bar:hover,
 .source-insight-bar:focus-visible {
   opacity: 1;
-  outline: 2px solid var(--bs-primary);
+  outline: 2px solid var(--keen-chart-accent);
 }
 
 /* Quizzes: the sitting, the result with the Mitigator's trophy, and progress. */

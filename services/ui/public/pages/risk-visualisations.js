@@ -319,7 +319,7 @@ function renderRiskControlsHeatmap() {
   el.classList.add('record-control-matrix');
   el.innerHTML = `
     <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3 no-print">
-      <div class="small-muted">${esc(risks.length)} risk(s), ${esc(controlNodes.length)} control(s), ${esc(links.length)} mapping(s). Darker cells have higher ${esc(scoreLabel)}.</div>
+      <div class="small-muted">${esc(risks.length)} risk(s), ${esc(controlNodes.length)} control(s), ${esc(links.length)} mapping(s). Stronger cells have higher ${esc(scoreLabel)}.</div>
       <input class="form-control form-control-sm" data-risk-control-matrix-filter type="search" placeholder="Filter risks or controls" style="max-width:320px;">
     </div>
     <div data-risk-control-matrix-host></div>
@@ -398,7 +398,7 @@ function renderRiskControlsHeatmap() {
                     const title = link.relevance
                       ? `${pair} - relevance ${score}`
                       : `${pair} - ${riskVizScoreShortLabel(scoreMode).toLowerCase()} ${score}, inherent ${link.risk_score}, residual ${link.residual_risk_score}`;
-                    return `<td class="matrix-cell risk-control-heatmap-cell" title="${esc(title)}" style="background:rgba(var(--bs-primary-rgb), ${alpha.toFixed(3)});"><a href="${esc(controlHref(control.control_id))}" aria-label="${esc(title)}">${esc(String(score))}</a></td>`;
+                    return `<td class="matrix-cell risk-control-heatmap-cell" title="${esc(title)}" style="background:color-mix(in srgb, var(--keen-chart-accent) ${(alpha * 100).toFixed(1)}%, transparent);"><a href="${esc(controlHref(control.control_id))}" aria-label="${esc(title)}">${esc(String(score))}</a></td>`;
                   })
                   .join('')}
               </tr>`;
@@ -429,7 +429,7 @@ export function renderRiskVisualisations() {
   if (riskControlsGraphMeta)
     riskControlsGraphMeta.textContent = `${meta} Link thickness follows ${scoreLabel}${pestleNote}.`;
   if (riskControlsHeatmapMeta)
-    riskControlsHeatmapMeta.textContent = `${meta} Darker cells have higher ${scoreLabel}${pestleNote}.`;
+    riskControlsHeatmapMeta.textContent = `${meta} Stronger cells have higher ${scoreLabel}${pestleNote}.`;
 }
 
 export async function loadRiskVisualisations(opts = {}) {

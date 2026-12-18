@@ -96,6 +96,7 @@ def test_pages_are_built_under_the_upstreams_address(base, path, options, expect
         ("https://user:secret@forge.example", ("team",)),
         ("https://forge.example?x=1", ("team",)),
         ("https://forge.example#top", ("team",)),
+        ("https://[::1", ("team",)),
         ("https://forge.example", ("x" * 2100,)),
         ("https://forge.example/git", ("team/./repo",)),
     ],
@@ -197,6 +198,13 @@ def _gh(kind, payload):
         (_gh("IssuesEvent", {"issue": {"number": "7"}}), ""),
         (_gh("PullRequestEvent", "junk"), ""),
         (_gh("GollumEvent", {"pages": "junk"}), ""),
+        (_gh("CommitCommentEvent", {"comment": {"commit_id": "../x", "id": 96}}), ""),
+        (
+            _gh("CommitCommentEvent", {"comment": {"commit_id": SHA_A}}),
+            f"/commit/{SHA_A}",
+        ),
+        (_gh("ReleaseEvent", {"release": {"tag_name": ""}}), ""),
+        (_gh("DiscussionEvent", {"discussion": {"number": None}}), ""),
     ],
 )
 def test_github_events_link_to_what_they_concern(monkeypatch, event, expected):
@@ -305,6 +313,19 @@ PROJECT = {"id": 5, "path_with_namespace": "group/sub/app"}
         ),
         ({"action_name": "joined"}, ""),
         ({"target_type": "Issue", "target_iid": "3"}, ""),
+        # A comment on something without a page of its own, such as a design,
+        # links to the project.
+        (
+            {
+                "target_type": "DiffNote",
+                "note": {
+                    "id": 44,
+                    "noteable_type": "DesignManagement::Design",
+                    "noteable_id": 6,
+                },
+            },
+            "",
+        ),
     ],
 )
 def test_gitlab_activity_links_to_what_it_concerns(event, expected):

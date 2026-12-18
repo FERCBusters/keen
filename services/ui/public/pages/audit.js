@@ -26,6 +26,7 @@ import { createEvidenceSelection } from '/pages/evidence-selection.js';
 let selectedSwotIds = new Set(),
   swotScopeLoaded = false;
 import {
+  chartAccent,
   errorText,
   initNavbar,
   canEditAuditForUser,
@@ -1136,14 +1137,11 @@ function _scopeApplicabilityLabel(value) {
 }
 
 function _scopeApplicabilityColor(value) {
-  const base =
-    getComputedStyle(document.documentElement).getPropertyValue('--bs-primary').trim() || '#0d6efd';
+  const base = chartAccent(document.getElementById('scopeHeatmap'));
   if (String(value) === 'partially_applicable') {
     const c = d3.color(base);
-    if (c) {
-      c.opacity = 0.58;
-      return c.formatRgb();
-    }
+    c.opacity = 0.58;
+    return c.formatRgb();
   }
   return base;
 }

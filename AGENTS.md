@@ -72,6 +72,7 @@ Consistency is a security property: the copy that drifts is the one that fails. 
 - `pages/asset-fields.js`: the lists and checks an asset is described with, in the wizard and on its page.
 - The shared `pages/*-common.js` modules, `pages/license-common.js` among them (a licence's page, term and form).
 - `pages/record-links-graph.js`: draws a record's own links.
+- Chart colours, so a chart reads in light and dark themes alike: in CSS, accent marks take `--keen-chart-accent` and neutral ones the theme's ink; in script, `chartAccent`, `chartInk`, and `chartCanvas` with `isDarkCanvas` for colours worked out against what the chart is drawn on. Never give a chart a fixed light canvas, track or label colour, except in an export, whose page is white.
 
 ## Security invariants
 

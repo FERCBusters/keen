@@ -369,7 +369,7 @@ test('without a selected framework the meta line names the current framework', a
   await settle(() => columns(ui).length === 1);
   assert.equal(
     ui.el('riskControlsHeatmapMeta').textContent,
-    '1 of 1 risks, 1 of 1 controls, 1 visible mappings for the current framework. Darker cells have higher residual risk score.',
+    '1 of 1 risks, 1 of 1 controls, 1 visible mappings for the current framework. Stronger cells have higher residual risk score.',
   );
   assert.ok(ui.calls.some((c) => c.url === '/api/v1/graph/risk_control?framework='));
 });
@@ -464,18 +464,22 @@ test('simple risks, CIA risks and PESTLE(E) items are drawn together, each with 
       [
         '9',
         'Payroll DB × A.5.1 - residual score 9, inherent 16, residual 9',
-        'rgba(var(--bs-primary-rgb), 0.900)',
+        'color-mix(in srgb, var(--keen-chart-accent) 90.0%, transparent)',
       ],
       [
         '2',
         'Laptops × A.5.1 - residual score 2, inherent 6, residual 2',
-        'rgba(var(--bs-primary-rgb), 0.324)',
+        'color-mix(in srgb, var(--keen-chart-accent) 32.4%, transparent)',
       ],
-      ['4 Watch', 'Audit regime × A.5.2 - relevance 4 Watch', 'rgba(var(--bs-primary-rgb), 0.382)'],
+      [
+        '4 Watch',
+        'Audit regime × A.5.2 - relevance 4 Watch',
+        'color-mix(in srgb, var(--keen-chart-accent) 38.2%, transparent)',
+      ],
       [
         '2 Medium',
         'New privacy law × A.5.1 - relevance 2 Medium',
-        'rgba(var(--bs-primary-rgb), 0.604)',
+        'color-mix(in srgb, var(--keen-chart-accent) 60.4%, transparent)',
       ],
     ],
   );
@@ -495,7 +499,7 @@ test('simple risks, CIA risks and PESTLE(E) items are drawn together, each with 
   assert.deepEqual(rows(ui), ['Payroll DB']);
   assert.equal(
     ui.el('riskControlsHeatmapMeta').textContent,
-    '1 of 1 risks, 1 of 2 controls, 1 visible mappings for A. Darker cells have higher residual risk score.',
+    '1 of 1 risks, 1 of 2 controls, 1 visible mappings for A. Stronger cells have higher residual risk score.',
   );
   change(ui, 'riskVizKind', 'general');
   await settle(() => rows(ui)[0] === 'Laptops');
