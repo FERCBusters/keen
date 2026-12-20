@@ -129,35 +129,40 @@ test('an attention observation without a reason is summarised without one', asyn
   );
 });
 
-test('devices page forward and back twenty at a time', async (t) => {
+test('devices page forward and back twenty at a time, from above the list or below it', async (t) => {
   const pages = {
-    0: result({ total: 21, next_offset: 20 }),
-    20: result({ total: 21, offset: 20, devices: [device({ hostname: 'laptop-21' })] }),
+    0: result({ total: 41, next_offset: 20 }),
+    20: result({ total: 41, offset: 20, next_offset: 40 }),
+    40: result({ total: 41, offset: 40, devices: [device({ hostname: 'laptop-41' })] }),
   };
-  const { host, controller, calls } = await fixture(t, async (url) => {
+  const { ui, host, controller, calls } = await fixture(t, async (url) => {
     const offset = Number(new URL(url, 'https://keen.example').searchParams.get('offset'));
     return pages[offset];
   });
-  const buttons = () =>
-    [...host.querySelectorAll('[data-posture-pages] button')].map((b) => b.textContent);
+  const button = (where, name) =>
+    host.querySelector(`[data-posture-pages-${where}] [data-pager="${name}"]`);
+  const requested = () => new URL(calls.at(-1), 'https://keen.example').searchParams.get('offset');
   controller.select({ id: 'p1', name: 'Pat' });
   await tick();
-  assert.deepEqual(buttons(), ['More devices']);
-  host.querySelector('[data-posture-pages] button').click();
+  assert.equal(button('top', 'prev').disabled, true);
+  assert.equal(button('bottom', 'next').disabled, false);
+  button('bottom', 'last').click();
   await tick();
   assert.equal(
     calls.at(-1),
-    '/api/v1/isms/people/p1/workstation-posture?offset=20&include_revoked=false',
+    '/api/v1/isms/people/p1/workstation-posture?offset=40&include_revoked=false',
   );
-  assert.match(host.querySelector('h3').textContent, /laptop-21/);
-  assert.deepEqual(buttons(), ['Previous devices']);
-  host.querySelector('[data-posture-pages] button').click();
+  assert.match(host.querySelector('h3').textContent, /laptop-41/);
+  // The redrawn pager keeps the press in place: Last is off, so Previous.
+  assert.equal(ui.document.activeElement, button('bottom', 'prev'));
+  button('bottom', 'prev').click();
   await tick();
-  assert.equal(
-    calls.at(-1),
-    '/api/v1/isms/people/p1/workstation-posture?offset=0&include_revoked=false',
-  );
-  assert.deepEqual(buttons(), ['More devices']);
+  assert.equal(requested(), '20');
+  assert.equal(ui.document.activeElement, button('bottom', 'prev'));
+  button('top', 'first').click();
+  await tick();
+  assert.equal(requested(), '0');
+  assert.equal(ui.document.activeElement, button('top', 'next'));
 });
 
 test('a load failing after another person was chosen leaves that person shown', async (t) => {

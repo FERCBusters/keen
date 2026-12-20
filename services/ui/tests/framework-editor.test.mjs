@@ -543,9 +543,11 @@ test('catalogue pages and filters preserve selection outside the visible cards',
   const { ui, $, state } = await editor(t, { selection: selection({ items, default: 'f0' }) });
   const visible = () => [...$('organisation-frameworks').children].filter((c) => !c.hidden);
   assert.equal(visible().length, 8);
-  assert.match($('page-status').textContent, /Page 1 of 3/);
-  assert.equal($('page-prev').disabled, true);
-  $('page-next').click();
+  const button = (host, name) => $(host).querySelector(`[data-pager="${name}"]`);
+  assert.equal($('page-status').textContent, 'Showing 1-8 of 19 frameworks');
+  assert.equal($('pager-top').querySelector('.mosp-pager-page').textContent, 'Page 1 of 3');
+  assert.equal(button('pager-top', 'prev').disabled, true);
+  button('pager-top', 'next').click();
   const box = visible()[0].querySelector('input');
   box.checked = true;
   box.dispatchEvent(new ui.window.Event('change', { bubbles: true }));
@@ -569,12 +571,13 @@ test('catalogue pages and filters preserve selection outside the visible cards',
   assert.match($('page-status').textContent, /No frameworks/);
   $('enabled-only').checked = false;
   $('enabled-only').dispatchEvent(new ui.window.Event('input'));
-  $('page-next').click();
-  $('page-next').click();
+  button('pager-bottom', 'last').click();
   assert.equal(visible().length, 3);
-  assert.equal($('page-next').disabled, true);
-  $('page-prev').click();
-  assert.match($('page-status').textContent, /Page 2 of 3/);
+  assert.equal(button('pager-bottom', 'next').disabled, true);
+  button('pager-bottom', 'prev').click();
+  assert.equal($('page-status').textContent, 'Showing 9-16 of 19 frameworks');
+  button('pager-top', 'first').click();
+  assert.equal($('page-status').textContent, 'Showing 1-8 of 19 frameworks');
 });
 
 test('catalogue categories use OSA regions and safely put custom names under Other', async (t) => {

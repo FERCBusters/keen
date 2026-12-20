@@ -7,6 +7,7 @@ import { relatedCardStandIn } from './related-cards.mjs';
 import { folderTreeStandIn } from './folder-tree.mjs';
 import { featureSettingsStandIn } from './feature-settings.mjs';
 import { textDiffStandIn } from './text-diff.mjs';
+import { pagerStandIn } from './pager.mjs';
 const publicRoot = new URL('../../public/', import.meta.url);
 export async function loadUi(
   path,
@@ -62,6 +63,7 @@ export async function loadUi(
     ...folderTreeStandIn(window),
     ...featureSettingsStandIn(window),
     ...textDiffStandIn(window),
+    ...pagerStandIn(window),
     ...vendor,
   };
   const context = vm.createContext({

@@ -2,8 +2,8 @@
   "comment": "Dependencies fetched from a git host, which npm does not checksum: each one's pinned commit and a SHA-256 digest of its fetched tree, recorded when it was reviewed. The image build checks them before running any of their code, and the vendoring before copying any of their files. `built` names the directory a package's own build writes, which the digest leaves out. After reviewing a new pin, run `npm run vendor:record`.",
   "packages": {
     "@fercbusters/mosp-design-system": {
-      "commit": "ce15c3fffd0a3abc7e6d49bd21ad94d438775a44",
-      "tree": "dcd8094cdb690d5ced5902d453bb408871bfc6264fee8d32adbd9e32e927daad",
+      "commit": "75dfd3a6645f50c364cf2134aacc28dd6eca0a51",
+      "tree": "4ea759f2b148b49eb56ad9456c24826cfa34cbeba232c2fa7f54c812ac630669",
       "built": "dist"
     },
     "wysi": {

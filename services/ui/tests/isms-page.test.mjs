@@ -266,7 +266,7 @@ test('SWOT overview is paginated and read only even for managers', async (t) => 
   );
   assert.equal(ui.el('swotEdit').hidden, false);
   assert.equal(new URL(ui.el('swotEdit').href).pathname, '/swot.html');
-  ui.el('swotNext').click();
+  ui.el('swotPagerBottom').querySelector('[data-pager="last"]').click();
   await settle(() => ui.calls.some((call) => call.url.includes('offset=100')));
   assert.equal(
     ui.calls.some((call) => call.method !== 'GET'),

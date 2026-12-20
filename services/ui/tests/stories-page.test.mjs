@@ -151,17 +151,18 @@ test('paging moves through the register and is written to the address', async (t
     },
   });
   await settle(() => ui.el('meta').textContent === '1-50 of 120');
-  assert.equal(ui.el('prev').disabled, true);
-  assert.equal(ui.el('next').disabled, false);
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
+  assert.equal(button('pagerTop', 'prev').disabled, true);
+  assert.equal(button('pagerTop', 'next').disabled, false);
 
-  ui.el('next').click();
+  button('pagerTop', 'next').click();
   await settle(() => ui.el('meta').textContent === '51-100 of 120');
   assert.equal(new URL(ui.window.location.href).searchParams.get('offset'), '50');
-  assert.equal(ui.el('prev').disabled, false);
-  ui.el('next').click();
+  assert.equal(button('pagerBottom', 'prev').disabled, false);
+  button('pagerBottom', 'last').click();
   await settle(() => ui.el('meta').textContent === '101-120 of 120');
-  assert.equal(ui.el('next').disabled, true);
-  ui.el('prev').click();
+  assert.equal(button('pagerBottom', 'next').disabled, true);
+  button('pagerBottom', 'prev').click();
   await settle(() => ui.el('meta').textContent === '51-100 of 120');
   assert.deepEqual(requests, [
     '?limit=50&offset=0',

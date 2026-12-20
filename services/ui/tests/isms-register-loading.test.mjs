@@ -127,8 +127,9 @@ test('reopening SWOT while it loads asks once, and an empty SWOT counts no items
   assert.equal(ui.requests('/api/v1/isms/swot').length, 1);
   slow.resolve({ items: [], total: 0 });
   await settle(() => ui.el('swotSummary').textContent === '0-0 of 0 items.');
-  assert.equal(ui.el('swotNext').disabled, true);
-  assert.equal(ui.el('swotPrevious').disabled, true);
+  // Nothing to page through, so neither pager shows.
+  assert.equal(ui.el('swotPagerTop').hidden, true);
+  assert.equal(ui.el('swotPagerBottom').hidden, true);
 });
 
 test('with the People directory switched off, meetings load without it', async (t) => {

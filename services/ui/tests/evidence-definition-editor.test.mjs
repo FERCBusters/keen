@@ -757,39 +757,42 @@ test('the definition library pages, searches and filters by source', async (t) =
     connections: [{ id: 'gh-one', source: 'github', name: 'Engineering GitHub', inputs: {} }],
     collectors: [collection('github', 'repos', 'octo/keen', entry, 'gh-one')],
   });
-  assert.equal(ui.$('rule-count').textContent, '25 of 25 mapping rules · page 1 of 2');
+  const button = (where, name) =>
+    ui.$(`rules-pager-${where}`).querySelector(`[data-pager="${name}"]`);
+  const page = () => ui.$('rules-pager-bottom').querySelector('.mosp-pager-page').textContent;
+  assert.equal(ui.$('rule-count').textContent, '25 of 25 mapping rules');
+  assert.equal(page(), 'Page 1 of 2');
   assert.equal(ui.library().length, 20);
-  assert.equal(ui.$('previous-rules').hidden, true);
-  assert.equal(ui.$('more-rules').hidden, false);
-  // Previous sits at the left of the page controls and Next at the right, alone or not.
-  const pages = ui.$('previous-rules').parentElement;
-  assert.deepEqual([...pages.children], [ui.$('previous-rules'), ui.$('more-rules')]);
-  assert.ok(pages.classList.contains('d-flex'));
-  assert.ok(ui.$('more-rules').classList.contains('ms-auto'));
+  // The definitions page from above the list or below it.
+  assert.equal(button('top', 'prev').disabled, true);
+  assert.equal(button('bottom', 'next').disabled, false);
 
-  ui.$('more-rules').click();
-  assert.equal(ui.$('rule-count').textContent, '25 of 25 mapping rules · page 2 of 2');
+  button('top', 'next').click();
+  assert.equal(page(), 'Page 2 of 2');
   assert.deepEqual(ui.library().slice(2), [
     [hostile, 'Paused · All rss events · 0 framework targets'],
     ['repo-changes', 'github repository: octo/keen · 1 framework targets · Engineering GitHub'],
     ['retired-connection', 'All rss events · 0 framework targets · gone'],
   ]);
   assert.equal(ui.$('rules').querySelector('img'), null);
-  assert.equal(ui.$('more-rules').hidden, true);
-  ui.$('previous-rules').click();
-  assert.equal(ui.$('rule-count').textContent, '25 of 25 mapping rules · page 1 of 2');
+  assert.equal(button('bottom', 'next').disabled, true);
+  button('bottom', 'first').click();
+  assert.equal(page(), 'Page 1 of 2');
 
   // A search from a later page starts again at its first page.
-  ui.$('more-rules').click();
+  button('bottom', 'last').click();
   ui.$('rule-filter').value = 'definition';
   ui.$('rule-filter').dispatchEvent(new ui.window.Event('input'));
-  assert.equal(ui.$('rule-count').textContent, '22 of 25 mapping rules · page 1 of 2');
+  assert.equal(ui.$('rule-count').textContent, '22 of 25 mapping rules');
+  assert.equal(page(), 'Page 1 of 2');
 
   // Searches also reach collection keys.
-  ui.$('more-rules').click();
+  button('top', 'next').click();
   ui.$('rule-filter').value = 'OCTO/keen';
   ui.$('rule-filter').dispatchEvent(new ui.window.Event('input'));
-  assert.equal(ui.$('rule-count').textContent, '1 of 25 mapping rules · page 1 of 1');
+  assert.equal(ui.$('rule-count').textContent, '1 of 25 mapping rules');
+  // One page: neither pager shows.
+  assert.equal(ui.$('rules-pager-top').hidden, true);
   assert.deepEqual(
     ui.library().map(([title]) => title),
     ['repo-changes'],
@@ -813,7 +816,7 @@ test('the definition library pages, searches and filters by source', async (t) =
 test('an empty library invites the first definition', async (t) => {
   const ui = await editor(t);
   assert.deepEqual(ui.library(), [['No evidence definitions yet. Create one to get started.']]);
-  assert.equal(ui.$('rule-count').textContent, '0 of 0 mapping rules · page 1 of 1');
+  assert.equal(ui.$('rule-count').textContent, '0 of 0 mapping rules');
 });
 
 test('deleting a definition asks first and keeps its collection', async (t) => {

@@ -235,12 +235,16 @@ test('event filters normalise dates, persist in the URL and drive paging', async
     ui.window.location.search,
     /q=deploy.*start_date=2026-05-01.*unmapped=true.*limit=100/,
   );
-  ui.el('eventNext').click();
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
+  // The pager pages what is shown, so it waits for the filtered list.
+  await settle(() => ui.el('eventResultMeta').textContent === '1-100 of 130');
+  button('eventPagerTop', 'next').click();
   await settle(() => lastEvents(ui).searchParams.get('offset') === '100');
   // Previous becomes available once the second page has loaded.
-  await settle(() => !ui.el('eventPrev').disabled);
-  assert.equal(ui.el('eventNext').disabled, true);
-  ui.el('eventPrev').click();
+  await settle(() => !button('eventPagerTop', 'prev').disabled);
+  assert.equal(button('eventPagerBottom', 'next').disabled, true);
+  assert.equal(button('eventPagerBottom', 'last').disabled, true);
+  button('eventPagerBottom', 'first').click();
   await settle(() => lastEvents(ui).searchParams.get('offset') === '0');
   ui.el('eventReset').click();
   await settle(() => !lastEvents(ui).searchParams.has('q'));

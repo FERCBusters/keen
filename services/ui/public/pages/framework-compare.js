@@ -1,4 +1,4 @@
-import { apiGet, diffWords, esc, errorText } from '/app.js';
+import { apiGet, createPager, diffWords, esc, errorText } from '/app.js';
 
 const FIELDS = [
   ['title', 'Title'],
@@ -86,7 +86,8 @@ export function frameworkComparison(host) {
     before,
     after,
     rows = [],
-    offset = 0;
+    offset = 0,
+    pager = null;
   const find = (selector) => host.querySelector(selector);
   // Each entry's fields are compared once a comparison: paging and filtering
   // redraw the page from the same rows.
@@ -102,6 +103,7 @@ export function frameworkComparison(host) {
     rows = [];
     offset = 0;
     find('[data-results]').replaceChildren();
+    pager.update({ total: 0 });
     find('[data-feedback]').textContent = '';
     find('[data-run]').disabled = false;
   }
@@ -133,7 +135,8 @@ export function frameworkComparison(host) {
     );
     const metadata = DETAILS.filter(([field]) => value(before, field) !== value(after, field));
     const result = find('[data-results]');
-    result.innerHTML = `<p role="status"><strong>+ ${counts.added} added · − ${counts.removed} removed · ~ ${counts.changed} changed · = ${counts.unchanged} unchanged</strong></p>${metadata.length ? `<details class="mb-3"><summary>Framework details · ${metadata.length} changed fields</summary>${fieldsTable(before, after, metadata, before.name, after.name)}</details>` : ''}<div data-diff-rows></div><div class="d-flex align-items-center gap-2 mt-3"><button type="button" class="btn btn-sm btn-outline-secondary" data-prev ${offset === 0 ? 'disabled' : ''}>Previous</button><span>${visible.length ? offset + 1 : 0}–${Math.min(offset + PAGE_SIZE, visible.length)} of ${visible.length} matching entries</span><button type="button" class="btn btn-sm btn-outline-secondary" data-next ${offset + PAGE_SIZE >= visible.length ? 'disabled' : ''}>Next</button></div>`;
+    result.innerHTML = `<p role="status"><strong>+ ${counts.added} added · − ${counts.removed} removed · ~ ${counts.changed} changed · = ${counts.unchanged} unchanged</strong></p>${metadata.length ? `<details class="mb-3"><summary>Framework details · ${metadata.length} changed fields</summary>${fieldsTable(before, after, metadata, before.name, after.name)}</details>` : ''}<p class="small-muted">${visible.length ? offset + 1 : 0}–${Math.min(offset + PAGE_SIZE, visible.length)} of ${visible.length} matching entries</p><div data-diff-rows></div>`;
+    pager.update({ total: visible.length, offset, limit: PAGE_SIZE });
     const list = find('[data-diff-rows]');
     if (!visible.length)
       list.textContent =
@@ -158,14 +161,6 @@ export function frameworkComparison(host) {
       item.innerHTML = `<div class="card-header"><span class="badge text-bg-${tone} me-2">${symbol} ${row.status}</span><strong>${esc(row.kind)} ${esc(row.ref)}</strong> · ${esc((row.right || row.left).title)}</div><div class="card-body">${entryTable(row, fields)}</div>`;
       list.append(item);
     }
-    find('[data-prev]').onclick = () => {
-      offset = Math.max(0, offset - PAGE_SIZE);
-      render();
-    };
-    find('[data-next]').onclick = () => {
-      offset += PAGE_SIZE;
-      render();
-    };
   }
 
   async function run(event) {
@@ -206,7 +201,16 @@ export function frameworkComparison(host) {
       rows = [];
       offset = 0;
       host.hidden = false;
-      host.innerHTML = `<div class="card mb-3"><div class="card-header d-flex justify-content-between align-items-center"><h3 class="h5 mb-0">Compare frameworks</h3><button type="button" class="btn btn-sm btn-outline-secondary" data-close>Close comparison</button></div><div class="card-body"><p>Choose the earlier framework on the left and the later framework on the right. Entries match by category and exact reference. Renumbered entries appear as removals and additions; no semantic equivalence is inferred.</p><form data-compare-form><div class="row g-2 align-items-end"><div class="col-md-5"><label for="fc-before" class="form-label">Before</label><select id="fc-before" class="form-select" data-before></select></div><div class="col-md-5"><label for="fc-after" class="form-label">After</label><select id="fc-after" class="form-select" data-after></select></div><div class="col-md-2 d-flex gap-2"><button type="submit" class="btn btn-primary" data-run>Compare</button><button type="button" class="btn btn-outline-secondary" data-swap>Swap</button></div></div></form><p class="small-muted mt-2">Compare saved framework text, hierarchy, clause links, scope and ordering. Evidence, mappings and compliance results are outside this comparison. Red − removes, green + adds, amber ~ changes.</p><div class="d-flex flex-wrap gap-3 my-3"><label class="form-check"><input class="form-check-input" type="checkbox" data-unchanged> Show unchanged</label><label>Filter entries <input class="form-control form-control-sm" type="search" data-search placeholder="Reference, title or description"></label></div><p role="status" data-feedback></p><div data-results></div></div></div>`;
+      host.innerHTML = `<div class="card mb-3"><div class="card-header d-flex justify-content-between align-items-center"><h3 class="h5 mb-0">Compare frameworks</h3><button type="button" class="btn btn-sm btn-outline-secondary" data-close>Close comparison</button></div><div class="card-body"><p>Choose the earlier framework on the left and the later framework on the right. Entries match by category and exact reference. Renumbered entries appear as removals and additions; no semantic equivalence is inferred.</p><form data-compare-form><div class="row g-2 align-items-end"><div class="col-md-5"><label for="fc-before" class="form-label">Before</label><select id="fc-before" class="form-select" data-before></select></div><div class="col-md-5"><label for="fc-after" class="form-label">After</label><select id="fc-after" class="form-select" data-after></select></div><div class="col-md-2 d-flex gap-2"><button type="submit" class="btn btn-primary" data-run>Compare</button><button type="button" class="btn btn-outline-secondary" data-swap>Swap</button></div></div></form><p class="small-muted mt-2">Compare saved framework text, hierarchy, clause links, scope and ordering. Evidence, mappings and compliance results are outside this comparison. Red − removes, green + adds, amber ~ changes.</p><div class="d-flex flex-wrap gap-3 my-3"><label class="form-check"><input class="form-check-input" type="checkbox" data-unchanged> Show unchanged</label><label>Filter entries <input class="form-control form-control-sm" type="search" data-search placeholder="Reference, title or description"></label></div><p role="status" data-feedback></p><div data-pager-top class="mb-3"></div><div data-results></div><div data-pager-bottom class="mt-3"></div></div></div>`;
+      pager = createPager({
+        top: find('[data-pager-top]'),
+        bottom: find('[data-pager-bottom]'),
+        label: 'Comparison pages',
+        onPage: (next) => {
+          offset = next;
+          render();
+        },
+      });
       for (const selector of ['[data-before]', '[data-after]']) {
         for (const item of catalog)
           find(selector).add(new Option(`${item.name} (${item.slug})`, item.slug));

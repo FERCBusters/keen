@@ -36,6 +36,7 @@ import {
   mountFolderTree,
   FOLDER_ALL as ALL,
   FOLDER_UNFILED as UNFILED,
+  createPager,
 } from '/app.js';
 
 import { featureEnabled, sectionFeatures } from '/pages/feature-availability.js';
@@ -2503,42 +2504,40 @@ async function loadSummarySection(section) {
 }
 
 let swotOffset = 0;
+let swotTotal = 0;
 let swotLoading = false;
+// The pager ignores presses while a page loads.
+const swotPager = createPager({
+  top: $('swotPagerTop'),
+  bottom: $('swotPagerBottom'),
+  label: 'SWOT pages',
+  onPage: (offset) => {
+    swotOffset = offset;
+    loadSwotOverview();
+  },
+});
 async function loadSwotOverview() {
   if (swotLoading) return;
   swotLoading = true;
   $('swotEdit').hidden = !canManage;
-  $('swotPrevious').disabled = true;
-  $('swotNext').disabled = true;
+  swotPager.setBusy(true);
   try {
     const result = await apiGet(
       `/api/v1/isms/swot?framework=${encodeURIComponent(framework)}&limit=100&offset=${swotOffset}`,
     );
+    swotTotal = result.total;
     renderBoard($('swotQuadrants'), result.items, { view: 'quadrant', framework });
     $('swotSummary').textContent =
       `${result.total ? swotOffset + 1 : 0}-${swotOffset + result.items.length} of ${result.total} items.`;
-    $('swotPrevious').disabled = swotOffset === 0;
-    $('swotNext').disabled = swotOffset + result.items.length >= result.total;
   } catch (error) {
     $('swotQuadrants').replaceChildren();
     $('swotSummary').textContent = `Unable to load SWOT: ${errorText(error)}`;
-    $('swotPrevious').disabled = swotOffset === 0;
   } finally {
+    // A page that failed to load can still be left for another.
+    swotPager.update({ total: swotTotal, offset: swotOffset, limit: 100 });
     swotLoading = false;
   }
 }
-$('swotPrevious').addEventListener('click', () => {
-  if (!swotLoading) {
-    swotOffset = Math.max(0, swotOffset - 100);
-    loadSwotOverview();
-  }
-});
-$('swotNext').addEventListener('click', () => {
-  if (!swotLoading) {
-    swotOffset += 100;
-    loadSwotOverview();
-  }
-});
 async function ensureSection(section, { force = false } = {}) {
   const target = normaliseIsmsSection(section);
   if (target === 'swot') return loadSwotOverview();

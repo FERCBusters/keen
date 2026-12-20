@@ -607,7 +607,7 @@ test("a person's quiz history shows only the latest page asked for", async (t) =
   );
   await first;
   // Next is asked for, then Previous before Next has answered.
-  host.querySelector('[data-assignment-pages] button').click();
+  host.querySelector('[data-assignment-pages-top] [data-pager="next"]').click();
   await settle(() => answers.length === 2);
   const second = history_.load();
   await settle(() => answers.length === 3);

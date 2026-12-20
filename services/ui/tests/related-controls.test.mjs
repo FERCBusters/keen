@@ -16,6 +16,8 @@ async function fixture(t, canRemove = false, { page = 'control', prefix } = {}) 
     ...ui,
     browser: ui.api.createRelatedControlsBrowser(ui.document, { canRemove, prefix }),
     el: (id) => ui.document.getElementById(id),
+    button: (host, name) =>
+      ui.document.getElementById(host).querySelector(`[data-pager="${name}"]`),
     choose(value) {
       const select = ui.document.getElementById('crossFrameworkView');
       select.value = value;
@@ -56,12 +58,13 @@ test('large frameworks paginate and preserve selection after refresh/removal', a
   ui.browser.update(links);
   ui.choose('A');
   assert.equal(ui.el('crossFrameworkLinks').querySelectorAll('a').length, 10);
-  ui.el('crossFrameworkNext').click();
+  ui.button('crossFrameworkPagerTop', 'last').click();
   assert.equal(ui.el('crossFrameworkLinks').querySelectorAll('a').length, 2);
-  assert.equal(ui.el('crossFrameworkNext').disabled, true);
+  assert.equal(ui.button('crossFrameworkPagerBottom', 'next').disabled, true);
   ui.browser.update(links.slice(0, 10));
   assert.equal(ui.el('crossFrameworkView').value, 'A');
-  assert.equal(ui.el('crossFrameworkPager').hidden, true);
+  assert.equal(ui.el('crossFrameworkPagerTop').hidden, true);
+  assert.equal(ui.el('crossFrameworkPagerBottom').hidden, true);
   assert.match(ui.el('crossFrameworkSummary').textContent, /1-10 of 10/);
   ui.browser.update([link(1, 'B')]);
   assert.equal(ui.el('crossFrameworkView').value, '');
@@ -115,13 +118,14 @@ test('Previous returns to the earlier page of related controls', async (t) => {
   const ui = await fixture(t);
   ui.browser.update(Array.from({ length: 12 }, (_, i) => link(i)));
   ui.choose('A');
-  ui.el('crossFrameworkNext').click();
-  assert.equal(ui.el('crossFrameworkPrevious').disabled, false);
-  assert.equal(ui.el('crossFrameworkPage').textContent, 'Page 2 of 2');
-  ui.el('crossFrameworkPrevious').click();
+  const note = () => ui.el('crossFrameworkPagerBottom').querySelector('.mosp-pager-page');
+  ui.button('crossFrameworkPagerBottom', 'next').click();
+  assert.equal(ui.button('crossFrameworkPagerBottom', 'prev').disabled, false);
+  assert.equal(note().textContent, 'Page 2 of 2');
+  ui.button('crossFrameworkPagerBottom', 'prev').click();
   assert.equal(ui.el('crossFrameworkLinks').querySelectorAll('a').length, 10);
-  assert.equal(ui.el('crossFrameworkPage').textContent, 'Page 1 of 2');
-  assert.equal(ui.el('crossFrameworkPrevious').disabled, true);
+  assert.equal(note().textContent, 'Page 1 of 2');
+  assert.equal(ui.button('crossFrameworkPagerTop', 'prev').disabled, true);
   assert.match(ui.el('crossFrameworkSummary').textContent, /1-10 of 12/);
 });
 

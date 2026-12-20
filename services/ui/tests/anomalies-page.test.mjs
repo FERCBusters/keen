@@ -269,11 +269,15 @@ test('an unknown filter reads as open, paging moves through the register, and fa
   const { ui, requests } = await anomalies(t, { query: '&status=closed&offset=50', total: 120 });
   assert.equal(ui.el('statusFilter').value, 'open');
   assert.ok(requests.includes('/api/v1/anomalies?status=open&limit=50&offset=50'));
-  ui.el('next').click();
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
+  button('pagerTop', 'next').click();
   await settle(() => requests.includes('/api/v1/anomalies?status=open&limit=50&offset=100'));
   assert.match(ui.window.location.search, /offset=100/);
-  ui.el('prev').click();
-  ui.el('prev').click();
+  await settle(() => ui.el('meta').textContent === '101-120 of 120');
+  button('pagerBottom', 'prev').click();
+  await settle(() => /offset=50/.test(ui.window.location.search));
+  await settle(() => ui.el('meta').textContent === '51-100 of 120');
+  button('pagerBottom', 'prev').click();
   await settle(() => !/offset/.test(ui.window.location.search));
   const promoted = await anomalies(t, { query: '&status=promoted' });
   assert.equal(promoted.ui.el('statusFilter').value, 'promoted');

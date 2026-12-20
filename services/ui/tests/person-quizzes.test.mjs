@@ -46,14 +46,23 @@ test('person quiz history escapes content, paginates both lists, and retries fai
   assert.equal(host.querySelector('img,b'), null);
   assert.match(host.textContent, /01\/01\/2026 \/ 01\/02\/2026/);
   assert.match(host.textContent, /85% · No pass mark/);
-  host.querySelector('[data-assignment-pages] button').click();
-  await settle(() => calls.length === 2 && host.querySelector('[data-result-pages]'));
+  const button = (where, name) => host.querySelector(`[data-${where}] [data-pager="${name}"]`);
+  // Each list has its pager above and below it.
+  assert.equal(host.querySelectorAll('[data-pager="last"]').length, 4);
+  assert.equal(button('assignment-pages-top', 'prev').disabled, true);
+  button('assignment-pages-bottom', 'last').click();
+  await settle(() => calls.length === 2 && host.querySelector('[data-result-pages-top]'));
   assert.match(calls[1], /assignments_offset=50/);
-  host.querySelector('[data-assignment-pages] button').click();
-  await settle(() => calls.length === 3 && host.querySelector('[data-result-pages]'));
-  host.querySelector('[data-result-pages] button').click();
-  await settle(() => calls.length === 4 && host.querySelector('[data-result-pages]'));
+  // The redrawn pager keeps the press in place: Last is off, so Previous.
+  assert.equal(ui.document.activeElement, button('assignment-pages-bottom', 'prev'));
+  button('assignment-pages-top', 'first').click();
+  await settle(() => calls.length === 3 && host.querySelector('[data-result-pages-top]'));
+  assert.match(calls[2], /assignments_offset=0/);
+  assert.equal(ui.document.activeElement, button('assignment-pages-top', 'next'));
+  button('result-pages-top', 'next').click();
+  await settle(() => calls.length === 4 && host.querySelector('[data-result-pages-top]'));
   assert.match(calls[3], /\?offset=50/);
+  assert.equal(ui.document.activeElement, button('result-pages-top', 'prev'));
   fail = true;
   await controller.load();
   assert.match(host.textContent, /could not be loaded/);

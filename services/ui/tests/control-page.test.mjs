@@ -695,10 +695,13 @@ test('evidence filters, paging and saved searches use the canonical control URL'
   ui.el('limit').value = '100';
   ui.el('limit').dispatchEvent(new ui.window.Event('change'));
   await settle(() => lastEventsUrl(ui).searchParams.get('limit') === '100');
-  ui.el('next').click();
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
+  await settle(() => ui.el('resultMeta').textContent === '1-100 of 120');
+  button('pagerBottom', 'last').click();
   await settle(() => lastEventsUrl(ui).searchParams.get('offset') === '100');
   assert.match(ui.window.location.search, /offset=100/);
-  ui.el('prev').click();
+  await settle(() => ui.el('resultMeta').textContent === '101-120 of 120');
+  button('pagerTop', 'prev').click();
   await settle(() => lastEventsUrl(ui).searchParams.get('offset') === '0');
 
   ui.el('saveSearch').click();

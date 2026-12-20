@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { page, settle, pickFilter } from './support/page-fixture.mjs';
+import { pagerButton } from './support/pager.mjs';
 const event = {
   id: 'event-1',
   source: 'keen-agent',
@@ -41,8 +42,11 @@ test('events render safe content, bounded control badges and correct paging', as
   assert.equal(ui.el('rows').querySelector('img'), null);
   assert.match(ui.el('rows').textContent, /\+2/);
   assert.match(ui.el('resultMeta').textContent, /1-50 of 101/);
-  assert.equal(ui.el('prev').disabled, true);
-  ui.el('next').click();
+  const button = (host, name) => pagerButton(ui.document, host, name);
+  assert.equal(button('pagerTop', 'prev').disabled, true);
+  assert.equal(button('pagerTop', 'first').disabled, true);
+  assert.equal(button('pagerBottom', 'last').disabled, false);
+  button('pagerTop', 'next').click();
   await settle(() => ui.el('resultMeta').textContent === '51-100 of 101');
   assert.equal(
     new URL(
@@ -51,7 +55,12 @@ test('events render safe content, bounded control badges and correct paging', as
     ).searchParams.get('offset'),
     '50',
   );
-  assert.equal(ui.el('prev').disabled, false);
+  assert.equal(button('pagerTop', 'prev').disabled, false);
+  // Last goes to the final page from the bottom pager.
+  button('pagerBottom', 'last').click();
+  await settle(() => ui.el('resultMeta').textContent === '101-101 of 101');
+  assert.equal(button('pagerBottom', 'next').disabled, true);
+  assert.equal(ui.el('pagerTop').querySelector('.mosp-pager-page').textContent, 'Page 3 of 3');
 });
 test('applying filters resets pagination and preserves framework and clause', async (t) => {
   const ui = await fixture(t, { query: '&offset=50&clause=4.1' });

@@ -252,20 +252,23 @@ test('the search box waits for a pause and the list pages in hundreds', async (t
   const ui = await workspace(t, { items, total: 250 });
   assert.equal(
     ui.el('resultCount').textContent,
-    'Showing 1-100 of 250 matching items. This view includes these items only; use Previous/Next to see more.',
+    'Showing 1-100 of 250 matching items. This view includes these items only; use the page buttons to see more.',
   );
-  assert.equal(ui.el('previous').disabled, true);
-  assert.equal(ui.el('next').disabled, false);
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
+  assert.equal(button('pagerTop', 'prev').disabled, true);
+  assert.equal(button('pagerTop', 'next').disabled, false);
 
-  ui.el('next').click();
+  button('pagerTop', 'next').click();
   await settle(() => ui.lists.length === 2);
   assert.equal(ui.lists[1].get('offset'), '100');
-  await settle(() => ui.el('previous').disabled === false);
-  ui.el('previous').click();
+  await settle(() => button('pagerTop', 'prev').disabled === false);
+  button('pagerBottom', 'prev').click();
   await settle(() => ui.lists.length === 3);
   assert.equal(ui.lists[2].get('offset'), '0');
-  ui.el('next').click();
+  await settle(() => button('pagerBottom', 'last').disabled === false);
+  button('pagerBottom', 'last').click();
   await settle(() => ui.lists.length === 4);
+  assert.equal(ui.lists[3].get('offset'), '200');
 
   for (const text of ['f', 'flo', 'flood']) {
     ui.el('search').value = text;
@@ -283,8 +286,8 @@ test('the search box waits for a pause and the list pages in hundreds', async (t
 test('a list that fits on one page offers no paging', async (t) => {
   const ui = await workspace(t, { items: [swot()], total: 1 });
   assert.equal(ui.el('resultCount').textContent, 'Showing all 1 matching items.');
-  assert.equal(ui.el('previous').disabled, true);
-  assert.equal(ui.el('next').disabled, true);
+  assert.equal(ui.el('pagerTop').hidden, true);
+  assert.equal(ui.el('pagerBottom').hidden, true);
 });
 
 function exportFixture(release) {

@@ -17,7 +17,7 @@ import {
   node,
   toast,
   getCurrentFramework,
-  offsetPagerState,
+  createPager,
   sourceBadge,
   withFramework,
 } from '/app.js';
@@ -149,6 +149,16 @@ function showDismissEnded() {
   $('dismissEndedForm').hidden = !(state.status === 'open-ended' && manager && state.items.length);
 }
 
+const pager = createPager({
+  top: $('pagerTop'),
+  bottom: $('pagerBottom'),
+  label: 'Anomaly pages',
+  onPage: (offset) => {
+    state.offset = offset;
+    reload();
+  },
+});
+
 async function load() {
   const params = new URLSearchParams(FILTERS[state.status].query);
   params.set('limit', String(state.limit));
@@ -158,11 +168,9 @@ async function load() {
     const data = await apiGet(`/api/v1/anomalies?${params}`);
     state.total = data.total;
     state.items = data.items;
-    const page = offsetPagerState(state);
+    const page = pager.update(state);
     $('meta').textContent = `${page.start}-${page.end} of ${page.total}`;
     showTiles(data.counts);
-    $('prev').disabled = state.offset <= 0;
-    $('next').disabled = state.offset + state.limit >= state.total;
     $('rows').replaceChildren(
       ...(data.items.length
         ? data.items.map(row)
@@ -325,14 +333,6 @@ $('filters').addEventListener('submit', (ev) => {
 $('dismissEndedForm').addEventListener('submit', (ev) => {
   ev.preventDefault();
   dismissEnded();
-});
-$('prev').addEventListener('click', () => {
-  state.offset = Math.max(0, state.offset - state.limit);
-  reload();
-});
-$('next').addEventListener('click', () => {
-  state.offset += state.limit;
-  reload();
 });
 
 // A link sent before each anomaly had its own page still opens it.

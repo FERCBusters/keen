@@ -19,6 +19,7 @@ import {
   withFramework,
   entityChangelogHtml,
   userPillHtml,
+  createPager,
 } from '/app.js';
 
 const me = await initNavbar();
@@ -1001,10 +1002,19 @@ const entityChangeMeta = document.getElementById('entityChangeMeta');
 const entityChangeType = document.getElementById('entityChangeType');
 const entityChangeUser = document.getElementById('entityChangeUser');
 const entityChangeQuery = document.getElementById('entityChangeQuery');
-const entityChangePrev = document.getElementById('entityChangePrev');
-const entityChangeNext = document.getElementById('entityChangeNext');
-
 let entityChangeDebouncedApply = null;
+
+// Paging drops a typed filter still waiting to apply, as Apply does.
+const entityChangePager = createPager({
+  top: document.getElementById('entityChangePagerTop'),
+  bottom: document.getElementById('entityChangePagerBottom'),
+  label: 'Changelog pages',
+  onPage: (offset) => {
+    entityChangeDebouncedApply?.cancel?.();
+    entityChangeOffset = offset;
+    refreshEntityChanges();
+  },
+});
 
 function renderEntityChanges(items, total) {
   if (entityChangeRows) {
@@ -1012,14 +1022,13 @@ function renderEntityChanges(items, total) {
       empty: 'No Control, Clause or Risk changes match these filters.',
     });
   }
-  if (entityChangeMeta) {
-    const from = total ? entityChangeOffset + 1 : 0;
-    const to = Math.min(entityChangeOffset + entityChangeLimit, total || 0);
-    entityChangeMeta.textContent = `Showing ${from}-${to} of ${total || 0}`;
-  }
-  if (entityChangePrev) entityChangePrev.disabled = entityChangeOffset <= 0;
-  if (entityChangeNext)
-    entityChangeNext.disabled = entityChangeOffset + entityChangeLimit >= (total || 0);
+  const page = entityChangePager.update({
+    total,
+    offset: entityChangeOffset,
+    limit: entityChangeLimit,
+  });
+  if (entityChangeMeta)
+    entityChangeMeta.textContent = `Showing ${page.start}-${page.end} of ${page.total}`;
 }
 
 async function refreshEntityChanges() {
@@ -1047,18 +1056,6 @@ async function refreshEntityChanges() {
 document.getElementById('entityChangeRefresh')?.addEventListener('click', () => {
   entityChangeDebouncedApply?.cancel?.();
   entityChangeOffset = 0;
-  refreshEntityChanges();
-});
-
-entityChangePrev?.addEventListener('click', () => {
-  entityChangeDebouncedApply?.cancel?.();
-  entityChangeOffset = Math.max(0, entityChangeOffset - entityChangeLimit);
-  refreshEntityChanges();
-});
-
-entityChangeNext?.addEventListener('click', () => {
-  entityChangeDebouncedApply?.cancel?.();
-  entityChangeOffset = entityChangeOffset + entityChangeLimit;
   refreshEntityChanges();
 });
 
@@ -1100,10 +1097,18 @@ const auditMeta = document.getElementById('auditMeta');
 const auditUser = document.getElementById('auditUser');
 const auditPath = document.getElementById('auditPath');
 const auditMethod = document.getElementById('auditMethod');
-const auditPrev = document.getElementById('auditPrev');
-const auditNext = document.getElementById('auditNext');
-
 let auditDebouncedApply = null;
+
+const auditPager = createPager({
+  top: document.getElementById('auditPagerTop'),
+  bottom: document.getElementById('auditPagerBottom'),
+  label: 'Audit trail pages',
+  onPage: (offset) => {
+    auditDebouncedApply?.cancel?.();
+    auditOffset = offset;
+    refreshAudit();
+  },
+});
 
 function renderAudit(items, total) {
   auditRows.innerHTML = items
@@ -1124,14 +1129,8 @@ function renderAudit(items, total) {
     })
     .join('');
 
-  if (auditMeta) {
-    const from = total ? auditOffset + 1 : 0;
-    const to = Math.min(auditOffset + auditLimit, total || 0);
-    auditMeta.textContent = `Showing ${from}-${to} of ${total || 0}`;
-  }
-
-  if (auditPrev) auditPrev.disabled = auditOffset <= 0;
-  if (auditNext) auditNext.disabled = auditOffset + auditLimit >= (total || 0);
+  const page = auditPager.update({ total, offset: auditOffset, limit: auditLimit });
+  if (auditMeta) auditMeta.textContent = `Showing ${page.start}-${page.end} of ${page.total}`;
 }
 
 async function refreshAudit() {
@@ -1162,18 +1161,6 @@ async function refreshAudit() {
 document.getElementById('auditRefresh')?.addEventListener('click', () => {
   auditDebouncedApply?.cancel?.();
   auditOffset = 0;
-  refreshAudit();
-});
-
-auditPrev?.addEventListener('click', () => {
-  auditDebouncedApply?.cancel?.();
-  auditOffset = Math.max(0, auditOffset - auditLimit);
-  refreshAudit();
-});
-
-auditNext?.addEventListener('click', () => {
-  auditDebouncedApply?.cancel?.();
-  auditOffset = auditOffset + auditLimit;
   refreshAudit();
 });
 

@@ -8,7 +8,7 @@ import {
   node,
   toast,
   getCurrentFramework,
-  offsetPagerState,
+  createPager,
 } from '/app.js';
 import { incidentHref, statusBadge } from '/pages/incident-related.js';
 
@@ -63,6 +63,16 @@ function row(incident) {
   );
 }
 
+const pager = createPager({
+  top: $('pagerTop'),
+  bottom: $('pagerBottom'),
+  label: 'Incident pages',
+  onPage: (offset) => {
+    state.offset = offset;
+    reload();
+  },
+});
+
 async function load() {
   const params = new URLSearchParams(query().filter(([, value]) => value));
   params.set('limit', String(state.limit));
@@ -71,10 +81,8 @@ async function load() {
   try {
     const data = await apiGet(`/api/v1/incidents?${params}`);
     state.total = data.total;
-    const page = offsetPagerState(state);
+    const page = pager.update(state);
     $('meta').textContent = `${page.start}-${page.end} of ${page.total}`;
-    $('prev').disabled = state.offset <= 0;
-    $('next').disabled = state.offset + state.limit >= state.total;
     $('rows').replaceChildren(
       ...(data.items.length
         ? data.items.map(row)
@@ -114,14 +122,6 @@ $('reset').addEventListener('click', () => {
   $('statusFilter').value = '';
   $('mine').checked = false;
   Object.assign(state, { q: '', status: '', mine: false, offset: 0 });
-  reload();
-});
-$('prev').addEventListener('click', () => {
-  state.offset = Math.max(0, state.offset - state.limit);
-  reload();
-});
-$('next').addEventListener('click', () => {
-  state.offset += state.limit;
   reload();
 });
 $('showCreate').hidden = !(me?.is_admin || me?.can_manage_incidents);

@@ -333,8 +333,9 @@
           <p class="small-muted">Choose the frameworks offered in workspace selectors. Existing controls, evidence, audits and mapping rules are retained. This selection is independent of access permissions.</p>
           <div class="row g-2 align-items-end mb-3"><div class="col-sm-8"><label class="form-label" for="fe-catalogue-search">Find a framework</label><input id="fe-catalogue-search" type="search" class="form-control" placeholder="Search titles and descriptions"></div><div class="col-sm-4"><label class="form-check mb-2"><input id="fe-enabled-only" class="form-check-input" type="checkbox"> Enabled only</label></div></div>
           <div id="fe-categories" class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Framework regions"></div>
+<div id="fe-pager-top" class="justify-content-end mb-2"></div>
 <div id="fe-organisation-frameworks" class="row g-2"></div>
-          <div class="d-flex align-items-center justify-content-between gap-2 mt-3"><span id="fe-page-status" class="small-muted" role="status"></span><nav class="d-flex gap-2" aria-label="Framework catalogue pages"><button id="fe-page-prev" type="button" class="btn btn-sm btn-outline-secondary">Previous</button><button id="fe-page-next" type="button" class="btn btn-sm btn-outline-secondary">Next</button></nav></div>
+          <div class="d-flex align-items-center justify-content-between gap-2 mt-3"><span id="fe-page-status" class="small-muted" role="status"></span><div id="fe-pager-bottom"></div></div>
           <details class="mt-3"><summary class="small-muted">Catalogue sources and bulk selection</summary><p class="small-muted mt-2">Framework data and crosswalks from <a href="https://www.opensecurityarchitecture.org/" target="_blank" rel="noopener noreferrer">Open Security Architecture</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Regional categories use the bundled OSA jurisdictions; other catalogues and custom frameworks appear under Other. Keen derives related-control links through shared NIST controls. Linked evidence needs review.</p><div class="d-flex gap-2"><button id="fe-select-all" type="button" class="btn btn-outline-secondary btn-sm">Select all available frameworks</button><button id="fe-deselect-all" type="button" class="btn btn-outline-secondary btn-sm">Deselect all frameworks</button></div><p class="small-muted mt-2">These actions apply across all pages and filters.</p></details>
           <label class="form-label mt-3" for="fe-organisation-default">Organisation default</label><select id="fe-organisation-default" class="form-select" style="max-width:30rem"></select>
           <p id="fe-organisation-note" class="small-muted mt-2" role="status"></p>
@@ -383,12 +384,9 @@
               <select class="form-select mb-2" id="feCrossFrameworkView" aria-describedby="feCrossFrameworkSummary"></select>
               <div id="feCrossFrameworkSummary" class="small-muted" role="status"></div>
             </div>
+            <div id="feCrossFrameworkPagerTop" class="mb-2"></div>
             <div id="feCrossFrameworkLinks" class="mb-2 small-muted">Loading linked controls</div>
-            <nav id="feCrossFrameworkPager" class="d-flex gap-2 align-items-center mb-2" aria-label="Related controls pages" hidden>
-              <button id="feCrossFrameworkPrevious" class="btn btn-sm btn-outline-secondary" type="button">Previous</button>
-              <span id="feCrossFrameworkPage" class="small-muted"></span>
-              <button id="feCrossFrameworkNext" class="btn btn-sm btn-outline-secondary" type="button">Next</button>
-            </nav>
+            <div id="feCrossFrameworkPagerBottom" class="mb-2"></div>
             <form id="fe-link-form" class="row g-2 align-items-end">
               <div class="col-md-6"><label class="form-label" for="fe-link-framework">Source framework</label><select class="form-select" id="fe-link-framework" required></select></div>
               <div class="col-md-6"><label class="form-label" for="fe-link-control">Source control</label><select class="form-select" id="fe-link-control" required></select></div>
@@ -415,7 +413,7 @@
         <div id="ec-status" role="status" hidden></div>
         <div class="card mb-3"><div data-ec-overview class="card-header fw-bold">Create and manage evidence mappings</div><div class="card-body">
           <div id="ec-library"><div class="d-flex justify-content-between align-items-center gap-2 mb-3"><div><h3 class="h6 mb-1">Create a new mapping</h3><p class="small-muted mb-0">Choose matching events and the controls they support.</p></div><div class="d-flex flex-wrap gap-2"><a id="ec-remap-link" href="#remap" class="btn btn-outline-primary">Remap old events</a><button id="ec-new-rule" class="btn btn-primary">Create mapping</button></div></div>
-            <details id="ec-suggestions" class="mb-3"><summary class="fw-semibold mb-2">Suggested rules<span id="ec-suggestions-count" class="small-muted fw-normal"></span></summary><div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2"><p id="ec-suggestions-meta" class="small-muted mb-0" role="status">Loading suggested rules</p><div class="d-flex flex-wrap align-items-center gap-2"><div class="form-check mb-0"><input id="ec-suggestions-dismissed" type="checkbox" class="form-check-input"><label for="ec-suggestions-dismissed" class="form-check-label small">Show dismissed</label></div><button id="ec-suggestions-refresh" type="button" class="btn btn-outline-secondary btn-sm">Check now</button></div></div><div id="ec-suggestions-notice" hidden></div><div id="ec-suggestions-list"></div></details><details id="ec-insights" class="mb-3"><summary class="fw-semibold mb-2">Rule insights<span id="ec-insights-count" class="small-muted fw-normal"></span></summary><p id="ec-insights-meta" class="small-muted" role="status">Loading rule insights</p><div id="ec-insights-attention"></div><h4 id="ec-insights-consolidation-heading" class="h6 mt-3" hidden>Rules that could be consolidated</h4><div id="ec-insights-consolidation"></div><h4 id="ec-insights-overlaps-heading" class="h6 mt-3" hidden>Rules that matched the same events</h4><div id="ec-insights-overlaps"></div></details><details id="ec-browse"><summary class="fw-semibold mb-3">Browse existing mappings</summary><label for="ec-source-filter" class="form-label">Source</label><select id="ec-source-filter" class="form-select mb-2"><option value="">All sources</option></select><button type="button" id="ec-export-rules" class="btn btn-outline-primary mb-2">Export YAML for selected source</button><p class="small-muted">With All sources selected, exports every mapping rule. Search text does not limit the export.</p><label for="ec-rule-filter" class="form-label">Search by name, collection item or framework</label><input id="ec-rule-filter" class="form-control mb-2" placeholder="Search evidence definitions"><div id="ec-rule-count" class="small-muted mb-2" role="status"></div><div id="ec-rules" class="list-group"></div><nav class="d-flex gap-2 mt-2" aria-label="Mapping rule pages"><button id="ec-previous-rules" type="button" class="btn btn-outline-secondary" hidden><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Previous page</button><button id="ec-more-rules" type="button" class="btn btn-outline-secondary ms-auto" hidden>Next page<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button></nav></details></div>
+            <details id="ec-suggestions" class="mb-3"><summary class="fw-semibold mb-2">Suggested rules<span id="ec-suggestions-count" class="small-muted fw-normal"></span></summary><div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2"><p id="ec-suggestions-meta" class="small-muted mb-0" role="status">Loading suggested rules</p><div class="d-flex flex-wrap align-items-center gap-2"><div class="form-check mb-0"><input id="ec-suggestions-dismissed" type="checkbox" class="form-check-input"><label for="ec-suggestions-dismissed" class="form-check-label small">Show dismissed</label></div><button id="ec-suggestions-refresh" type="button" class="btn btn-outline-secondary btn-sm">Check now</button></div></div><div id="ec-suggestions-notice" hidden></div><div id="ec-suggestions-list"></div></details><details id="ec-insights" class="mb-3"><summary class="fw-semibold mb-2">Rule insights<span id="ec-insights-count" class="small-muted fw-normal"></span></summary><p id="ec-insights-meta" class="small-muted" role="status">Loading rule insights</p><div id="ec-insights-attention"></div><h4 id="ec-insights-consolidation-heading" class="h6 mt-3" hidden>Rules that could be consolidated</h4><div id="ec-insights-consolidation"></div><h4 id="ec-insights-overlaps-heading" class="h6 mt-3" hidden>Rules that matched the same events</h4><div id="ec-insights-overlaps"></div></details><details id="ec-browse"><summary class="fw-semibold mb-3">Browse existing mappings</summary><label for="ec-source-filter" class="form-label">Source</label><select id="ec-source-filter" class="form-select mb-2"><option value="">All sources</option></select><button type="button" id="ec-export-rules" class="btn btn-outline-primary mb-2">Export YAML for selected source</button><p class="small-muted">With All sources selected, exports every mapping rule. Search text does not limit the export.</p><label for="ec-rule-filter" class="form-label">Search by name, collection item or framework</label><input id="ec-rule-filter" class="form-control mb-2" placeholder="Search evidence definitions"><div id="ec-rule-count" class="small-muted mb-2" role="status"></div><div id="ec-rules-pager-top" class="mb-2"></div><div id="ec-rules" class="list-group"></div><div id="ec-rules-pager-bottom" class="mt-2"></div></details></div>
           <div id="ec-editor" hidden>
             <div class="d-flex flex-wrap gap-2 align-items-start justify-content-between mb-3">
               <div>
@@ -762,12 +760,10 @@
             </div>
             <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-3">
               <div id="entityChangeMeta" class="small-muted">Loading</div>
-              <div class="d-flex gap-2">
-                <button id="entityChangePrev" class="btn btn-outline-primary btn-sm">Prev</button>
-                <button id="entityChangeNext" class="btn btn-outline-primary btn-sm">Next</button>
-              </div>
+              <div id="entityChangePagerTop"></div>
             </div>
             <div id="entityChangeRows" class="border rounded mt-2 small-muted">Loading changelog</div>
+            <div id="entityChangePagerBottom" class="justify-content-end mt-2"></div>
           </div>
         </div>
         </div>
@@ -806,10 +802,7 @@
 
             <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-3">
               <div id="auditMeta" class="small-muted">Loading</div>
-              <div class="d-flex gap-2">
-                <button id="auditPrev" class="btn btn-outline-primary btn-sm">Prev</button>
-                <button id="auditNext" class="btn btn-outline-primary btn-sm">Next</button>
-              </div>
+              <div id="auditPagerTop"></div>
             </div>
 
             <div class="table-responsive mt-2" tabindex="0" role="region" aria-label="Request audit trail table">
@@ -829,6 +822,7 @@
                 <tbody id="auditRows"></tbody>
               </table>
             </div>
+            <div id="auditPagerBottom" class="justify-content-end mt-2"></div>
           </div>
         </div>
         </div>

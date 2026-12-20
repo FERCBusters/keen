@@ -28,6 +28,7 @@ import {
   openAuditSampleModal,
   canSampleIntoAudit,
   safeExternalHref,
+  createPager,
 } from '/app.js';
 
 const $ = (id) => document.getElementById(id),
@@ -216,8 +217,7 @@ async function loadList(at = offset) {
   $('resultCount').textContent = data.items.length
     ? `Showing ${offset + 1}-${offset + data.items.length} of ${total} items.`
     : 'No items match.';
-  $('previous').disabled = offset === 0;
-  $('next').disabled = offset + PAGE >= total;
+  pager.update({ total, offset, limit: PAGE });
 }
 
 let filterTimer;
@@ -235,8 +235,13 @@ $('search').addEventListener('input', () => {
   clearTimeout(filterTimer);
   filterTimer = setTimeout(applyFilters, 250);
 });
-$('previous').addEventListener('click', () => loadList(offset - PAGE).catch(fail));
-$('next').addEventListener('click', () => loadList(offset + PAGE).catch(fail));
+// A failed page turn is reported and leaves the pager on the page in view.
+const pager = createPager({
+  top: $('registerPagerTop'),
+  bottom: $('registerPagerBottom'),
+  label: 'Legal register pages',
+  onPage: (at) => loadList(at).catch(fail),
+});
 
 $('manageCategories').addEventListener('click', () => {
   const panel = $('categoryPanel');

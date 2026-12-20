@@ -7,6 +7,7 @@ import {
   refreshFrameworkNavigation,
   refreshPicker,
   errorText,
+  createPager,
 } from '/app.js';
 
 import { frameworkRegions } from './framework-regions.js';
@@ -50,11 +51,14 @@ function filterCatalogue() {
     matches.slice(cataloguePage * catalogueSize, (cataloguePage + 1) * catalogueSize),
   );
   for (const card of cards) card.hidden = !visible.has(card);
+  const page = cataloguePager.update({
+    total: matches.length,
+    offset: cataloguePage * catalogueSize,
+    limit: catalogueSize,
+  });
   $('page-status').textContent = matches.length
-    ? `Page ${cataloguePage + 1} of ${Math.ceil(matches.length / catalogueSize)} · ${matches.length} frameworks`
+    ? `Showing ${page.start}-${page.end} of ${page.total} frameworks`
     : 'No frameworks match these filters.';
-  $('page-prev').disabled = cataloguePage === 0;
-  $('page-next').disabled = (cataloguePage + 1) * catalogueSize >= matches.length;
   for (const button of $('categories').children) {
     const active = button.dataset.category === catalogueCategory;
     button.setAttribute('aria-pressed', String(active));
@@ -81,14 +85,15 @@ for (const id of ['catalogue-search', 'enabled-only'])
     cataloguePage = 0;
     filterCatalogue();
   });
-$('page-prev').onclick = () => {
-  cataloguePage--;
-  filterCatalogue();
-};
-$('page-next').onclick = () => {
-  cataloguePage++;
-  filterCatalogue();
-};
+const cataloguePager = createPager({
+  top: $('pager-top'),
+  bottom: $('pager-bottom'),
+  label: 'Framework catalogue pages',
+  onPage: (offset) => {
+    cataloguePage = offset / catalogueSize;
+    filterCatalogue();
+  },
+});
 const message = (value) => {
   $('message').textContent = value;
 };

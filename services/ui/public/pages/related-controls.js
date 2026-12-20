@@ -1,4 +1,4 @@
-import { esc, withFramework } from '/app.js';
+import { createPager, esc, withFramework } from '/app.js';
 
 // Local browsing changes only presentation, never evidence inheritance.
 // The browser's elements share an id prefix: the control page uses the
@@ -13,17 +13,21 @@ export function createRelatedControlsBrowser(
   const select = el('View');
   const summary = el('Summary');
   const list = el('Links');
-  const pager = el('Pager');
-  const previous = el('Previous');
-  const next = el('Next');
-  const pageLabel = el('Page');
   const pageSize = 10;
   let items = [];
   let page = 0;
+  const pager = createPager({
+    top: el('PagerTop'),
+    bottom: el('PagerBottom'),
+    label: 'Related controls pages',
+    onPage: (offset) => {
+      page = offset / pageSize;
+      render();
+    },
+  });
 
   function hidePager() {
-    pager.hidden = true;
-    pager.classList.remove('d-flex');
+    pager.update({ total: 0 });
   }
 
   function render() {
@@ -55,25 +59,11 @@ export function createRelatedControlsBrowser(
       </div>`,
       )
       .join('');
-    if (matches.length > pageSize) {
-      pager.hidden = false;
-      pager.classList.add('d-flex');
-      previous.disabled = page === 0;
-      next.disabled = start + pageSize >= matches.length;
-      pageLabel.textContent = `Page ${page + 1} of ${Math.ceil(matches.length / pageSize)}`;
-    }
+    pager.update({ total: matches.length, offset: start, limit: pageSize });
   }
 
   select.addEventListener('change', () => {
     page = 0;
-    render();
-  });
-  previous.addEventListener('click', () => {
-    page = Math.max(0, page - 1);
-    render();
-  });
-  next.addEventListener('click', () => {
-    page += 1;
     render();
   });
 

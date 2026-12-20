@@ -179,7 +179,7 @@ test('register paging is bounded and load failures offer retry', async (t) => {
     })),
   });
   assert.equal(ui.el('peopleList').children.length, 50);
-  ui.document.querySelector('[data-page-next="people"]').click();
+  ui.el('peoplePagerBottom').querySelector('[data-pager="last"]').click();
   assert.equal(ui.el('peopleList').children.length, 2);
   const failed = await register(t, { fail: true });
   assert.equal(failed.ui.el('retryRegister').hidden, false);

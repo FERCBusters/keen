@@ -879,11 +879,12 @@ test('the entity changelog pages and filters', async (t) => {
   const changelog = () => calls('GET', '/api/v1/admin/entity-changelog');
   assert.equal(changelog()[0].url, '/api/v1/admin/entity-changelog?limit=25&offset=0');
   assert.equal(el('entityChangeMeta').textContent, 'Showing 1-25 of 30');
-  assert.equal(el('entityChangePrev').disabled, true);
-  el('entityChangeNext').click();
+  const button = (host, name) => el(host).querySelector(`[data-pager="${name}"]`);
+  assert.equal(button('entityChangePagerTop', 'prev').disabled, true);
+  button('entityChangePagerTop', 'next').click();
   await settle(() => el('entityChangeMeta').textContent === 'Showing 26-30 of 30');
-  assert.equal(el('entityChangeNext').disabled, true);
-  el('entityChangePrev').click();
+  assert.equal(button('entityChangePagerBottom', 'last').disabled, true);
+  button('entityChangePagerBottom', 'first').click();
   await settle(() => changelog().at(-1).url.endsWith('offset=0'));
   el('entityChangeType').value = 'risk';
   el('entityChangeType').dispatchEvent(new ui.window.Event('change'));
@@ -909,7 +910,8 @@ test('a changelog failure is reported', async (t) => {
     () => el('status').textContent === 'Failed to load entity changelog: Changelog offline',
   );
   assert.equal(el('entityChangeMeta').textContent, 'Showing 0-0 of 0');
-  assert.equal(el('entityChangeNext').disabled, true);
+  assert.equal(el('entityChangePagerTop').hidden, true);
+  assert.equal(el('entityChangePagerBottom').hidden, true);
 });
 
 test('the audit trail renders requests as text and pages through results', async (t) => {
@@ -924,12 +926,13 @@ test('the audit trail renders requests as text and pages through results', async
   assert.match(rows[1].textContent, /-[\s\S]*GET[\s\S]*\/api\/v1\/me\s[\s\S]*-[\s\S]*-/);
   assert.equal(el('auditMeta').textContent, 'Showing 1-50 of 120');
   const audit = () => calls('GET', '/api/v1/admin/audit');
-  el('auditNext').click();
+  const button = (host, name) => el(host).querySelector(`[data-pager="${name}"]`);
+  button('auditPagerTop', 'next').click();
   await settle(() => el('auditMeta').textContent === 'Showing 51-100 of 120');
-  el('auditNext').click();
+  button('auditPagerBottom', 'last').click();
   await settle(() => el('auditMeta').textContent === 'Showing 101-120 of 120');
-  assert.equal(el('auditNext').disabled, true);
-  el('auditPrev').click();
+  assert.equal(button('auditPagerTop', 'next').disabled, true);
+  button('auditPagerBottom', 'prev').click();
   await settle(() => audit().at(-1).url.endsWith('offset=50'));
   el('auditUser').value = 'dana';
   el('auditPath').value = '/api/v1/users';

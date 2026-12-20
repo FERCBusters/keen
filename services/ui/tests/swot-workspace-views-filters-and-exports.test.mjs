@@ -168,15 +168,18 @@ test('a later page emptied by deletions elsewhere reports its position without a
         : // Fifty items were deleted between the two requests.
           { items: [], total: 100, limit: 100, offset: 100 },
   });
-  ui.el('next').click();
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
+  button('pagerTop', 'next').click();
   await settle(() => ui.lists.length === 2);
   await settle(() => /of 100/.test(ui.el('resultCount').textContent));
   assert.equal(
     ui.el('resultCount').textContent,
-    'Showing 100-100 of 100 matching items. This view includes these items only; use Previous/Next to see more.',
+    'Showing 100-100 of 100 matching items. This view includes these items only; use the page buttons to see more.',
   );
-  assert.equal(ui.el('next').disabled, true);
-  assert.equal(ui.el('previous').disabled, false);
+  // The empty page keeps its pagers, so the way back stays.
+  assert.equal(ui.el('pagerBottom').hidden, false);
+  assert.equal(button('pagerBottom', 'next').disabled, true);
+  assert.equal(button('pagerBottom', 'prev').disabled, false);
 });
 
 function exportGet(release) {

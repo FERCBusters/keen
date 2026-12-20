@@ -8,6 +8,7 @@ import {
   errorText,
   getCurrentFramework,
   unsavedGuard,
+  createPager,
 } from '/app.js';
 import {
   enhanceFilterPillMultiSelect,
@@ -15,6 +16,16 @@ import {
 } from '/pages/filter-pill-multiselect.js';
 
 const $ = (suffix) => document.getElementById(`ec-${suffix}`);
+// The evidence definitions page by twenty, above the list and below it.
+const rulePager = createPager({
+  top: $('rules-pager-top'),
+  bottom: $('rules-pager-bottom'),
+  label: 'Mapping rule pages',
+  onPage: (offset) => {
+    rulePage = offset / 20;
+    renderRules();
+  },
+});
 const unsaved = unsavedGuard({ root: $('editor'), hint: $('unsaved') });
 let statusTimer = null;
 function status(message, tone = 'danger') {
@@ -1208,10 +1219,8 @@ function renderRules() {
   );
   rulePage = Math.min(rulePage, Math.max(0, Math.ceil(filtered.length / 20) - 1));
   const visibleRules = (rulePage + 1) * 20;
-  $('previous-rules').hidden = rulePage === 0;
-  $('rule-count').textContent =
-    `${filtered.length} of ${entries.length} mapping rules · page ${rulePage + 1} of ${Math.max(1, Math.ceil(filtered.length / 20))}`;
-  $('more-rules').hidden = filtered.length <= visibleRules;
+  rulePager.update({ total: filtered.length, offset: rulePage * 20, limit: 20 });
+  $('rule-count').textContent = `${filtered.length} of ${entries.length} mapping rules`;
   if (!filtered.length) {
     const empty = document.createElement('p');
     empty.className = 'small-muted';
@@ -1833,14 +1842,6 @@ $('rule-filter').addEventListener('input', () => {
   rulePage = 0;
   renderRules();
 });
-$('more-rules').addEventListener('click', () => {
-  rulePage++;
-  renderRules();
-});
-$('previous-rules').onclick = () => {
-  rulePage = Math.max(0, rulePage - 1);
-  renderRules();
-};
 $('close-editor').addEventListener('click', showLibrary);
 $('prev-step').addEventListener('click', () => goToStep(step - 1));
 // Step pills and the review's Change buttons go back to an earlier step.

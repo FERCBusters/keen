@@ -6,6 +6,7 @@ import {
   errorText,
   withFramework,
   getCurrentFramework,
+  createPager,
 } from '/app.js';
 import { featureEnabled } from './feature-availability.js';
 
@@ -16,7 +17,8 @@ const manage = !!(me?.is_admin || me?.can_manage_isms || me?.can_manage_risks);
 const enabled = (kind) => featureEnabled(me, kind);
 const params = new URLSearchParams(location.search);
 const data = { people: [], vendors: [] },
-  offsets = { people: 0, vendors: 0 };
+  offsets = { people: 0, vendors: 0 },
+  pagers = {};
 const pageSize = 50;
 function activate(kind) {
   if (!enabled(kind)) return;
@@ -61,14 +63,15 @@ for (const kind of ['people', 'vendors']) {
     offsets[kind] = 0;
     render(kind);
   };
-  document.querySelector(`[data-page-prev="${kind}"]`).onclick = () => {
-    offsets[kind] = Math.max(0, offsets[kind] - pageSize);
-    render(kind);
-  };
-  document.querySelector(`[data-page-next="${kind}"]`).onclick = () => {
-    offsets[kind] += pageSize;
-    render(kind);
-  };
+  pagers[kind] = createPager({
+    top: $(kind + 'PagerTop'),
+    bottom: $(kind + 'PagerBottom'),
+    label: kind === 'people' ? 'People pages' : 'Vendor pages',
+    onPage: (offset) => {
+      offsets[kind] = offset;
+      render(kind);
+    },
+  });
 }
 function render(kind) {
   const person = kind === 'people',
@@ -96,9 +99,7 @@ function render(kind) {
       .join('') || '<tr><td colspan="4" class="p-4 small-muted">No matching records.</td></tr>';
   $(kind + 'Count').textContent =
     `${rows.length ? offsets[kind] + 1 : 0}–${Math.min(offsets[kind] + pageSize, rows.length)} of ${rows.length}`;
-  document.querySelector(`[data-page-prev="${kind}"]`).disabled = offsets[kind] === 0;
-  document.querySelector(`[data-page-next="${kind}"]`).disabled =
-    offsets[kind] + pageSize >= rows.length;
+  pagers[kind].update({ total: rows.length, offset: offsets[kind], limit: pageSize });
 }
 async function load() {
   $('retryRegister').hidden = true;

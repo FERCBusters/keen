@@ -847,20 +847,22 @@ test('a SWOT page that cannot load says so, and paging back returns to the start
   });
   ui.el('swotTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
   await settle(() => ui.el('swotSummary').textContent === '1-1 of 201 items.');
-  assert.equal(ui.el('swotPrevious').disabled, true);
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
+  assert.equal(button('swotPagerTop', 'prev').disabled, true);
 
   fail = true;
-  ui.el('swotNext').click();
+  button('swotPagerTop', 'next').click();
 
   await settle(() => ui.el('swotSummary').textContent.includes('SWOT offline'));
   assert.equal(ui.el('swotSummary').textContent, 'Unable to load SWOT: SWOT offline');
   assert.equal(ui.el('swotQuadrants').childElementCount, 0);
   // The failed page can still be left for the one before it.
-  assert.equal(ui.el('swotPrevious').disabled, false);
+  assert.equal(button('swotPagerBottom', 'prev').disabled, false);
   fail = false;
-  ui.el('swotPrevious').click();
+  button('swotPagerBottom', 'prev').click();
   await settle(() => ui.el('swotSummary').textContent === '1-1 of 201 items.');
-  assert.equal(ui.el('swotPrevious').disabled, true);
+  assert.equal(button('swotPagerTop', 'prev').disabled, true);
+  assert.equal(button('swotPagerTop', 'last').disabled, false);
   assert.match(ui.el('swotQuadrants').textContent, /Stable team/);
   assert.deepEqual(
     ui.sent

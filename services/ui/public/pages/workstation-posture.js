@@ -1,4 +1,4 @@
-import { apiGet, apiPost, esc, fmtTs, getCurrentFramework } from '/app.js';
+import { apiGet, apiPost, createPager, esc, fmtTs, getCurrentFramework } from '/app.js';
 import { openState, platformIcon } from './platform.js';
 import {
   OPERATORS,
@@ -34,7 +34,9 @@ export function workstationPosture(host, allowed) {
     owners = null,
     // Revoked devices keep their evidence; they are left out of the list unless asked for.
     showRevoked = false,
-    toggled = false;
+    toggled = false,
+    // The pager button last pressed, focused again once the list is redrawn.
+    pressed = null;
   async function ownerOptions() {
     owners ??= apiGet('/api/v1/risks/users').then((d) => d.items);
     return owners;
@@ -88,7 +90,7 @@ export function workstationPosture(host, allowed) {
       const hiddenNote = hidden
         ? ` · ${revoked} revoked ${revoked === 1 ? 'device' : 'devices'} hidden`
         : '';
-      host.innerHTML = `<div class="card"><div class="card-header d-flex justify-content-between align-items-center gap-2"><h2 class="h5 mb-0">Workstation posture · ${esc(person.name)}</h2><button type="button" class="btn btn-sm btn-outline-primary" data-posture-refresh>Refresh</button></div><div class="card-body"><p>${target ? `<strong>${Number(met)} / ${Number(target)} checks met</strong> across ${devices.length} devices on this page · ` : ''}${Number(data.total)} devices linked${hiddenNote}.</p><p class="small-muted">Targets: encrypted disks, automatic screen locking, an antivirus component, an enabled firewall and automatic update installation. Reports stay current for ${Number(data.freshness_hours)} hours. Results describe the collected scopes; they are reported by the device. ${esc(targets(data.targets))} Rules: ${esc(data.rules_version || '')}.</p>${revoked ? `<div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="posture-show-revoked" data-posture-show-revoked${showRevoked ? ' checked' : ''}><label class="form-check-label" for="posture-show-revoked">Show revoked agents (${revoked})</label></div>` : ''}<div class="alert alert-success" role="status" data-posture-notice hidden></div><div data-posture-devices></div><div class="d-flex gap-2 mt-3" data-posture-pages></div></div></div>`;
+      host.innerHTML = `<div class="card"><div class="card-header d-flex justify-content-between align-items-center gap-2"><h2 class="h5 mb-0">Workstation posture · ${esc(person.name)}</h2><button type="button" class="btn btn-sm btn-outline-primary" data-posture-refresh>Refresh</button></div><div class="card-body"><p>${target ? `<strong>${Number(met)} / ${Number(target)} checks met</strong> across ${devices.length} devices on this page · ` : ''}${Number(data.total)} devices linked${hiddenNote}.</p><p class="small-muted">Targets: encrypted disks, automatic screen locking, an antivirus component, an enabled firewall and automatic update installation. Reports stay current for ${Number(data.freshness_hours)} hours. Results describe the collected scopes; they are reported by the device. ${esc(targets(data.targets))} Rules: ${esc(data.rules_version || '')}.</p>${revoked ? `<div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="posture-show-revoked" data-posture-show-revoked${showRevoked ? ' checked' : ''}><label class="form-check-label" for="posture-show-revoked">Show revoked agents (${revoked})</label></div>` : ''}<div class="alert alert-success" role="status" data-posture-notice hidden></div><div data-posture-pages-top class="mb-2"></div><div data-posture-devices></div><div data-posture-pages-bottom class="mt-3"></div></div></div>`;
       const container = host.querySelector('[data-posture-devices]');
       if (!devices.length)
         container.textContent = hidden
@@ -133,22 +135,20 @@ export function workstationPosture(host, allowed) {
       // The list is drawn afresh, so focus returns to the box that redrew it.
       if (toggled) show?.focus();
       toggled = false;
-      const pages = host.querySelector('[data-posture-pages]');
-      for (const [title, next] of [
-        ['Previous devices', offset ? Math.max(0, offset - 20) : null],
-        ['More devices', data.next_offset],
-      ]) {
-        if (next == null) continue;
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'btn btn-sm btn-outline-secondary';
-        b.textContent = title;
-        b.addEventListener('click', () => {
+      // The API pages devices by twenty.
+      const pager = createPager({
+        top: host.querySelector('[data-posture-pages-top]'),
+        bottom: host.querySelector('[data-posture-pages-bottom]'),
+        label: 'Device pages',
+        onPage: (next, name, end) => {
           offset = next;
+          pressed = { name, end };
           load();
-        });
-        pages.append(b);
-      }
+        },
+      });
+      pager.update({ total: data.total, offset, limit: 20 });
+      if (pressed) pager.focus(pressed.name, pressed.end);
+      pressed = null;
     } catch {
       if (request !== generation) return;
       toggled = false;

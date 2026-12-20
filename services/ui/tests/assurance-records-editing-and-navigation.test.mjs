@@ -676,17 +676,18 @@ test('register pages move back as well as forward', async (t) => {
     name: 'Person ' + String(i).padStart(2, '0'),
   }));
   const { ui } = await register(t, { people });
-  const prev = ui.document.querySelector('[data-page-prev="people"]');
-  const next = ui.document.querySelector('[data-page-next="people"]');
-  assert.equal(prev.disabled, true);
-  next.click();
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
+  assert.equal(button('peoplePagerTop', 'prev').disabled, true);
+  button('peoplePagerTop', 'next').click();
   assert.equal(ui.el('peopleCount').textContent, '51–51 of 51');
-  assert.equal(prev.disabled, false);
-  assert.equal(next.disabled, true);
-  prev.click();
+  assert.equal(button('peoplePagerBottom', 'prev').disabled, false);
+  assert.equal(button('peoplePagerBottom', 'last').disabled, true);
+  button('peoplePagerBottom', 'prev').click();
   assert.equal(ui.el('peopleCount').textContent, '1–50 of 51');
   assert.equal(ui.el('peopleList').children.length, 50);
-  assert.equal(prev.disabled, true);
+  assert.equal(button('peoplePagerTop', 'first').disabled, true);
+  // A short vendor list needs no pager.
+  assert.equal(ui.el('vendorsPagerTop').hidden, true);
 });
 
 test('a legacy edit link opens the matching vendor, and an unknown one stays on the register', async (t) => {

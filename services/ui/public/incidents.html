@@ -49,13 +49,14 @@
     </form>
 
     <div class="card">
-      <div class="card-header d-flex justify-content-between align-items-center"><span id="meta" class="small-muted">Loading</span><div class="d-flex gap-2"><button id="prev" class="btn btn-sm btn-outline-primary" type="button">Prev</button><button id="next" class="btn btn-sm btn-outline-primary" type="button">Next</button></div></div>
+      <div class="card-header d-flex justify-content-between align-items-center"><span id="meta" class="small-muted">Loading</span><div id="pagerTop"></div></div>
       <div class="table-responsive">
         <table class="table table-hover mb-0">
           <thead><tr><th>Title</th><th style="width:140px;">Status</th><th style="width:170px;">Coordinator</th><th style="width:90px;">Events</th><th style="width:90px;">Stories</th><th style="width:170px;">Updated</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
+      <div id="pagerBottom" class="card-footer justify-content-end"></div>
     </div>
   </main>
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>

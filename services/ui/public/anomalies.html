@@ -42,13 +42,14 @@
     </form>
 
     <div class="card mb-3">
-      <div class="card-header d-flex justify-content-between align-items-center"><span id="meta" class="small-muted">Loading</span><div class="d-flex gap-2"><button id="prev" class="btn btn-sm btn-outline-primary" type="button">Prev</button><button id="next" class="btn btn-sm btn-outline-primary" type="button">Next</button></div></div>
+      <div class="card-header d-flex justify-content-between align-items-center"><span id="meta" class="small-muted">Loading</span><div id="pagerTop"></div></div>
       <div class="table-responsive">
         <table class="table table-hover mb-0">
           <thead><tr><th>Anomaly</th><th style="width:120px;">Direction</th><th style="width:170px;">Started</th><th style="width:150px;">Lasted</th><th style="width:170px;">Detected</th><th style="width:140px;">Status</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
+      <div id="pagerBottom" class="card-footer justify-content-end"></div>
     </div>
 
     <section class="card" aria-labelledby="watchesTitle">

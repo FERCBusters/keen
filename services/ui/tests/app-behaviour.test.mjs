@@ -6,40 +6,6 @@ const ui = await loadUi('app.js');
 const a = ui.api;
 test.after(() => ui.close());
 
-for (const [label, input, expected] of [
-  ['empty', { total: 0 }, [0, 0, true, true]],
-  ['first', { total: 101, limit: 50 }, [1, 50, true, false]],
-  ['middle', { total: 101, limit: 50, offset: 50 }, [51, 100, false, false]],
-  ['last', { total: 101, limit: 50, offset: 100 }, [101, 101, false, true]],
-  ['exact', { total: 100, limit: 50, offset: 50 }, [51, 100, false, true]],
-  ['negative offset', { total: 5, offset: -20 }, [1, 5, true, true]],
-])
-  test('pagination ' + label, () => {
-    const s = a.offsetPagerState(input);
-    assert.deepEqual([s.start, s.end, s.prevDisabled, s.nextDisabled], expected);
-    assert.ok(s.prevOffset >= 0 && s.nextOffset > s.offset);
-  });
-
-test('both pagers reflect limits and disabled buttons cannot paginate', () => {
-  const doc = ui.document;
-  doc.body.innerHTML =
-    '<button id="p"></button><button id="n"></button><button id="p2"></button><button id="n2"></button>';
-  const pager = {
-    prev: [doc.getElementById('p'), doc.getElementById('p2')],
-    next: [doc.getElementById('n'), doc.getElementById('n2')],
-  };
-  const calls = [];
-  a.wireOffsetPagerButtons(pager, (d) => calls.push(d));
-  a.setOffsetPagerDisabled(pager, { total: 51, limit: 50, offset: 0 });
-  pager.prev[0].click();
-  pager.next[1].click();
-  assert.deepEqual(calls, ['next']);
-  a.setOffsetPagerDisabled(pager, { total: 51, limit: 50, offset: 50 });
-  pager.next[0].click();
-  pager.prev[1].click();
-  assert.deepEqual(calls, ['next', 'prev']);
-});
-
 for (const status of ['open', 'in_progress', 'completed', 'archived', 'unknown'])
   test('audit status ' + status, () => {
     assert.equal(a.isAuditActive({ status }), ['open', 'in_progress'].includes(status));

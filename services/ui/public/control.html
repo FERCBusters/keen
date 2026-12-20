@@ -92,8 +92,7 @@
                 <option>100</option>
                 <option>200</option>
               </select>
-              <button id="prev" data-pager="prev" class="btn btn-sm btn-outline-primary">Prev</button>
-              <button id="next" data-pager="next" class="btn btn-sm btn-outline-primary">Next</button>
+              <div id="pagerTop" class="no-print"></div>
             </div>
           </div>
           <div class="card-body p-0">
@@ -109,10 +108,7 @@
                 </thead>
                 <tbody id="rows"><tr class="table-loading-row"><td colspan="4" class="p-4"><div class="loading-state d-flex gap-2 align-items-center justify-content-center text-center small-muted"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span>Loading evidence</span></div></td></tr></tbody>
               </table>
-              <div class="card-footer d-flex justify-content-end gap-2 align-items-center no-print">
-                <button id="prevBottom" data-pager="prev" class="btn btn-sm btn-outline-primary">Prev</button>
-                <button id="nextBottom" data-pager="next" class="btn btn-sm btn-outline-primary">Next</button>
-              </div>
+              <div id="pagerBottom" class="card-footer justify-content-end no-print"></div>
             </div>
           </div>
         </div>
@@ -160,12 +156,9 @@
               <select class="form-select mb-2" id="crossFrameworkView" aria-describedby="crossFrameworkSummary"></select>
               <div id="crossFrameworkSummary" class="small-muted" role="status"></div>
             </div>
+            <div id="crossFrameworkPagerTop" class="mb-2"></div>
             <div id="crossFrameworkLinks" class="mb-3 small-muted">Loading linked controls</div>
-            <nav id="crossFrameworkPager" class="d-flex gap-2 align-items-center mb-3" aria-label="Related controls pages" hidden>
-              <button id="crossFrameworkPrevious" class="btn btn-sm btn-outline-secondary" type="button">Previous</button>
-              <span id="crossFrameworkPage" class="small-muted"></span>
-              <button id="crossFrameworkNext" class="btn btn-sm btn-outline-secondary" type="button">Next</button>
-            </nav>
+            <div id="crossFrameworkPagerBottom" class="mb-3"></div>
           </div>
         </div>
       </section>

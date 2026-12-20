@@ -95,12 +95,14 @@ test('large comparisons paginate and filtering includes unchanged entries only o
       : [node('same'), ...Array.from({ length: 105 }, (_, i) => node(String(i)))],
   }));
   ui.run();
-  await settle(() => ui.$('[data-next]'));
+  await settle(() => ui.$('article'));
+  const button = (host, name) => ui.$(`[${host}] [data-pager="${name}"]`);
   assert.equal(ui.host.querySelectorAll('article').length, 50);
-  ui.$('[data-next]').click();
+  button('data-pager-top', 'next').click();
   assert.match(ui.host.textContent, /51–100 of 105/);
-  ui.$('[data-next]').click();
+  button('data-pager-bottom', 'last').click();
   assert.equal(ui.host.querySelectorAll('article').length, 5);
+  assert.equal(button('data-pager-top', 'next').disabled, true);
   const search = ui.$('[data-search]');
   search.value = 'same';
   search.dispatchEvent(new ui.window.Event('input'));
@@ -125,8 +127,8 @@ test('identical selections are refused and failed comparisons can retry', async 
   await settle(() => ui.host.textContent.includes('Comparison failed'));
   fail = false;
   ui.run();
-  await settle(() => ui.$('[data-next]'));
-  assert.match(ui.host.textContent, /No clause or control differences/);
+  await settle(() => ui.host.textContent.includes('No clause or control differences'));
+  assert.equal(ui.$('[data-pager-top]').hidden, true);
 });
 
 test('late responses cannot fill a closed or reselected comparison', async (t) => {
@@ -226,16 +228,17 @@ test('frameworks with the same details compare without a details section, and Pr
   host
     .querySelector('[data-compare-form]')
     .dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
-  await settle(() => host.querySelector('[data-next]'));
+  await settle(() => host.querySelector('article'));
+  const button = (name) => host.querySelector(`[data-pager-bottom] [data-pager="${name}"]`);
   assert.equal(host.querySelector('details'), null);
-  assert.equal(host.querySelector('[data-prev]').disabled, true);
-  host.querySelector('[data-next]').click();
-  assert.equal(host.querySelector('[data-prev]').disabled, false);
+  assert.equal(button('prev').disabled, true);
+  button('next').click();
+  assert.equal(button('prev').disabled, false);
   assert.match(host.textContent, /51–51 of 51/);
-  host.querySelector('[data-prev]').click();
+  button('prev').click();
   assert.match(host.textContent, /1–50 of 51/);
   assert.equal(host.querySelectorAll('article').length, 50);
-  assert.equal(host.querySelector('[data-prev]').disabled, true);
+  assert.equal(button('prev').disabled, true);
 });
 
 test('a comparison that fails after the selection changed reports nothing', async (t) => {

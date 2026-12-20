@@ -1955,63 +1955,6 @@ export async function getFrameworkCatalog(cfgOverrides = null) {
   return apiGet(ep, cfgOverrides);
 }
 
-// The pager buttons above and below a paged list, marked with data-pager.
-export function collectOffsetPagerButtons() {
-  return {
-    prev: [...document.querySelectorAll('[data-pager="prev"]')],
-    next: [...document.querySelectorAll('[data-pager="next"]')],
-  };
-}
-
-export function offsetPagerState({ total = 0, offset = 0, limit = 50 } = {}) {
-  const safeTotal = Math.max(0, Number(total || 0));
-  const safeLimit = Math.max(1, Number(limit || 50));
-  const safeOffset = Math.max(0, Number(offset || 0));
-  const start = safeTotal ? Math.min(safeOffset + 1, safeTotal) : 0;
-  const end = Math.min(safeTotal, safeOffset + safeLimit);
-  const prevOffset = Math.max(0, safeOffset - safeLimit);
-  const nextOffset = safeOffset + safeLimit;
-  return {
-    total: safeTotal,
-    limit: safeLimit,
-    offset: safeOffset,
-    start,
-    end,
-    prevOffset,
-    nextOffset,
-    prevDisabled: safeOffset <= 0,
-    nextDisabled: nextOffset >= safeTotal,
-  };
-}
-
-export function setOffsetPagerDisabled(pager, state = {}) {
-  const s = offsetPagerState(state);
-  const prev = Array.isArray(pager?.prev) ? pager.prev : [];
-  const next = Array.isArray(pager?.next) ? pager.next : [];
-  for (const btn of prev) btn.disabled = s.prevDisabled;
-  for (const btn of next) btn.disabled = s.nextDisabled;
-  return s;
-}
-
-export function wireOffsetPagerButtons(pager, onPage) {
-  const prev = Array.isArray(pager?.prev) ? pager.prev : [];
-  const next = Array.isArray(pager?.next) ? pager.next : [];
-  for (const btn of prev) {
-    btn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      if (btn.disabled) return;
-      onPage?.('prev', btn, ev);
-    });
-  }
-  for (const btn of next) {
-    btn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      if (btn.disabled) return;
-      onPage?.('next', btn, ev);
-    });
-  }
-}
-
 // A progress ring in the theme accent, described for screen readers. The
 // caller's class sizes it.
 export function progressRing(percent, label, className = '') {

@@ -30,10 +30,7 @@ import {
   getCurrentFramework,
   withFramework,
   showTableLoading,
-  collectOffsetPagerButtons,
-  setOffsetPagerDisabled,
-  offsetPagerState,
-  wireOffsetPagerButtons,
+  createPager,
   loadEntityChangelog,
   node,
   refreshPicker,
@@ -187,9 +184,17 @@ const canViewIsms = !!(
   me?.can_manage_risks
 );
 
-// One shared offset-pager wiring path covers header buttons (#prev/#next)
-// and footer buttons ([data-pager]).
-const pagerButtons = collectOffsetPagerButtons();
+// The design system's pager sits above the evidence and below it.
+const pager = createPager({
+  top: document.getElementById('pagerTop'),
+  bottom: document.getElementById('pagerBottom'),
+  label: 'Evidence pages',
+  onPage: (offset) => {
+    state.offset = offset;
+    applyFromInputs(false);
+    loadEvents();
+  },
+});
 
 let sourceMeta = {};
 let ctrl = null;
@@ -882,12 +887,10 @@ async function loadEvents() {
     const data = await apiGet(`/api/v1/events?${p.toString()}`);
     state.total = data.total || 0;
 
-    const page = offsetPagerState(state);
+    const page = pager.update(state);
     if (meta) meta.textContent = `${page.start}-${page.end} of ${page.total}`;
 
     renderRows(data.items);
-
-    setOffsetPagerDisabled(pagerButtons, state);
   } catch (e) {
     toast(status, `Failed to load evidence: ${errorText(e)}`, 'danger');
     if (meta) meta.textContent = '-';
@@ -968,14 +971,6 @@ document.getElementById('clearFilters')?.addEventListener('click', (ev) => {
   if (selLimit) selLimit.value = '50';
   state = { ...state, q: '', source: '', limit: 50, offset: 0 };
   reload(true);
-});
-
-// Pager listeners (bind to BOTH top + bottom)
-wireOffsetPagerButtons(pagerButtons, (direction) => {
-  state.offset =
-    direction === 'prev' ? Math.max(0, state.offset - state.limit) : state.offset + state.limit;
-  applyFromInputs(false);
-  loadEvents();
 });
 
 // Toggle editing of the control's clause applicability.

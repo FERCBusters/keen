@@ -23,10 +23,7 @@ import {
   getCurrentFramework,
   withFramework,
   showTableLoading,
-  collectOffsetPagerButtons,
-  setOffsetPagerDisabled,
-  offsetPagerState,
-  wireOffsetPagerButtons,
+  createPager,
   splitList,
 } from '/app.js';
 import {
@@ -142,11 +139,17 @@ const exportCsvBtn = document.getElementById('exportCsv');
 const exportJsonBtn = document.getElementById('exportJson');
 const exportNdjsonBtn = document.getElementById('exportNdjson');
 
-// One shared offset-pager wiring path covers header buttons (#prev/#next)
-// and footer buttons ([data-pager]). This keeps Events aligned with the
-// homepage Evidence explorer pagination instead of relying on page-specific
-// button discovery.
-const pagerButtons = collectOffsetPagerButtons();
+// The design system's pager sits above the events and below them.
+const pager = createPager({
+  top: document.getElementById('pagerTop'),
+  bottom: document.getElementById('pagerBottom'),
+  label: 'Event pages',
+  onPage: (offset) => {
+    state.offset = offset;
+    applyFromInputs(false);
+    loadEvents();
+  },
+});
 
 // A link from the navbar or Home search carries its text as q; it becomes a
 // text filter over any field, which is what the former search box did.
@@ -563,7 +566,7 @@ async function loadEvents() {
     const data = await apiGet(`/api/v1/events?${p.toString()}`);
     state.total = data.total || 0;
 
-    const page = offsetPagerState(state);
+    const page = pager.update(state);
     // A window may be open-ended, as an anomaly that continues links here.
     const timeNote = state.start_ts
       ? state.end_ts
@@ -574,8 +577,6 @@ async function loadEvents() {
     meta.textContent = `${page.start}-${page.end} of ${page.total}${timeNote}${limitNote}`;
 
     renderRows(data.items);
-
-    setOffsetPagerDisabled(pagerButtons, state);
   } catch (e) {
     toast(status, `Failed to load events: ${errorText(e)}`, 'danger');
     meta.textContent = '-';
@@ -818,14 +819,6 @@ document.getElementById('saveSearch').addEventListener('click', async () => {
   } catch (e) {
     toast(status, `Failed to save: ${errorText(e)}`, 'danger');
   }
-});
-
-// Pager listeners (bind to BOTH top + bottom)
-wireOffsetPagerButtons(pagerButtons, (direction) => {
-  state.offset =
-    direction === 'prev' ? Math.max(0, state.offset - state.limit) : state.offset + state.limit;
-  applyFromInputs(false);
-  loadEvents();
 });
 
 selLimit.addEventListener('change', () => {

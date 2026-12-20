@@ -269,9 +269,11 @@ test('paging or refreshing the changelog drops a typed filter still waiting to a
     el('entityChangeUser').value = value;
     el('entityChangeUser').dispatchEvent(new ui.window.Event('input'));
   };
+  const button = (name) =>
+    el('entityChangePagerTop').querySelector(`[data-pager="${name}"]`).click();
   for (const act of [
-    () => el('entityChangeNext').click(),
-    () => el('entityChangePrev').click(),
+    () => button('next'),
+    () => button('prev'),
     () => el('entityChangeRefresh').click(),
     () =>
       el('entityChangeQuery').dispatchEvent(
@@ -293,11 +295,16 @@ test('paging or refreshing the changelog drops a typed filter still waiting to a
 test('paging or refreshing the audit trail drops a typed filter still waiting to apply', async (t) => {
   const { ui, el, calls, flush } = await admin(t, { autoApply: true });
   const audit = () => calls('GET', '/api/v1/admin/audit');
-  for (const button of ['auditNext', 'auditPrev', 'auditRefresh']) {
+  const press = {
+    next: () => el('auditPagerBottom').querySelector('[data-pager="next"]').click(),
+    prev: () => el('auditPagerBottom').querySelector('[data-pager="prev"]').click(),
+    auditRefresh: () => el('auditRefresh').click(),
+  };
+  for (const button of ['next', 'prev', 'auditRefresh']) {
     el('auditPath').value = '/api/v1/users';
     el('auditPath').dispatchEvent(new ui.window.Event('input'));
     const before = audit().length;
-    el(button).click();
+    press[button]();
     await settle(() => audit().length === before + 1);
     flush();
     await new Promise((r) => setTimeout(r, 5));

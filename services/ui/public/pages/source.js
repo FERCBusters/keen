@@ -22,10 +22,7 @@ import {
   relatedCard,
   relatedCards,
   updateRelatedCard,
-  collectOffsetPagerButtons,
-  setOffsetPagerDisabled,
-  offsetPagerState,
-  wireOffsetPagerButtons,
+  createPager,
 } from '/app.js';
 
 import { createEventSelection } from '/pages/event-selection.js';
@@ -97,7 +94,16 @@ const insightsEl = document.getElementById('sourceInsights');
 const insightsMeta = document.getElementById('sourceInsightsMeta');
 const insightsBadge = document.getElementById('sourceInsightsBadge');
 const insightsDays = document.getElementById('sourceInsightsDays');
-const pagerButtons = collectOffsetPagerButtons();
+const pager = createPager({
+  top: document.getElementById('eventPagerTop'),
+  bottom: document.getElementById('eventPagerBottom'),
+  label: 'Event pages',
+  onPage: (offset) => {
+    state.offset = offset;
+    updateQuery();
+    loadEvents();
+  },
+});
 
 let sourceMeta = {};
 let effectivenessLoaded = false;
@@ -272,10 +278,9 @@ async function loadEvents() {
     p.set('offset', String(state.offset));
     const data = await apiGet(`/api/v1/events?${p.toString()}`);
     state.total = Number(data.total);
-    const page = offsetPagerState(state);
+    const page = pager.update(state);
     eventResultMeta.textContent = `${page.start}-${page.end} of ${page.total}`;
     renderEvents(data.items);
-    setOffsetPagerDisabled(pagerButtons, state);
   } catch (e) {
     toast(status, `Failed to load source events: ${errorText(e)}`, 'danger');
     eventResultMeta.textContent = '-';
@@ -671,13 +676,6 @@ document.getElementById('eventReset')?.addEventListener('click', () => {
   updateQuery();
   loadEvents();
 });
-wireOffsetPagerButtons(pagerButtons, (direction) => {
-  const page = offsetPagerState(state);
-  state.offset = direction === 'prev' ? page.prevOffset : page.nextOffset;
-  updateQuery();
-  loadEvents();
-});
-
 relatedTab.addEventListener('shown.bs.tab', () => {
   setActiveTabQuery('related');
   loadEffectiveness();

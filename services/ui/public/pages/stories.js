@@ -9,7 +9,7 @@ import {
   toast,
   getCurrentFramework,
   withFramework,
-  offsetPagerState,
+  createPager,
 } from '/app.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,6 +61,17 @@ function renderRows(items) {
     : '<tr><td colspan="5" class="small-muted p-4">No stories match the current filters.</td></tr>';
 }
 
+const pager = createPager({
+  top: $('pagerTop'),
+  bottom: $('pagerBottom'),
+  label: 'Story pages',
+  onPage: (offset) => {
+    state.offset = offset;
+    syncUrl();
+    load();
+  },
+});
+
 async function load() {
   const params = new URLSearchParams();
   if (state.q) params.set('q', state.q);
@@ -71,10 +82,8 @@ async function load() {
   try {
     const data = await apiGet(`/api/v1/stories?${params}`);
     state.total = data.total;
-    const page = offsetPagerState(state);
+    const page = pager.update(state);
     $('meta').textContent = `${page.start}-${page.end} of ${page.total}`;
-    $('prev').disabled = state.offset <= 0;
-    $('next').disabled = state.offset + state.limit >= state.total;
     renderRows(data.items);
   } catch (error) {
     toast($('status'), `Failed to load stories: ${errorText(error)}`, 'danger');
@@ -96,16 +105,6 @@ $('reset').addEventListener('click', () => {
   state.q = '';
   state.status = '';
   state.offset = 0;
-  syncUrl();
-  load();
-});
-$('prev').addEventListener('click', () => {
-  state.offset = Math.max(0, state.offset - state.limit);
-  syncUrl();
-  load();
-});
-$('next').addEventListener('click', () => {
-  state.offset += state.limit;
   syncUrl();
   load();
 });

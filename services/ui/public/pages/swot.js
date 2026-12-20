@@ -17,6 +17,7 @@ import {
   loadEntityChangelog,
   openAuditSampleModal,
   canSampleIntoAudit,
+  createPager,
 } from '/app.js';
 import {
   statuses,
@@ -189,9 +190,8 @@ function showList(data, requestedOffset) {
   $('resultCount').textContent =
     total === data.items.length && requestedOffset === 0
       ? `Showing all ${total} matching items.`
-      : `Showing ${requestedOffset + (data.items.length ? 1 : 0)}-${requestedOffset + data.items.length} of ${total} matching items. This view includes these items only; use Previous/Next to see more.`;
-  $('previous').disabled = offset === 0;
-  $('next').disabled = offset + 100 >= total;
+      : `Showing ${requestedOffset + (data.items.length ? 1 : 0)}-${requestedOffset + data.items.length} of ${total} matching items. This view includes these items only; use the page buttons to see more.`;
+  pager.update({ total, offset: requestedOffset, limit: 100 });
   draw();
 }
 async function parents() {
@@ -352,13 +352,14 @@ $('search').addEventListener('input', () => {
   filterTimer = setTimeout(applyFilters, 250);
 });
 $('view').addEventListener('change', draw);
-$('previous').addEventListener('click', () => {
-  offset = Math.max(0, offset - 100);
-  loadList().catch(fail);
-});
-$('next').addEventListener('click', () => {
-  offset += 100;
-  loadList().catch(fail);
+const pager = createPager({
+  top: $('pagerTop'),
+  bottom: $('pagerBottom'),
+  label: 'SWOT item pages',
+  onPage: (at) => {
+    offset = at;
+    loadList().catch(fail);
+  },
 });
 $('relatedType').addEventListener('change', () => {
   choices('relatedType', 'relatedItem').catch(fail);

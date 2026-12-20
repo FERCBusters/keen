@@ -71,8 +71,9 @@ test('incidents list with their status, coordinator and counts', async (t) => {
   );
   assert.equal(ui.el('meta').textContent, '1-2 of 2');
   assert.equal(ui.el('showCreate').hidden, true);
-  assert.equal(ui.el('prev').disabled, true);
-  assert.equal(ui.el('next').disabled, true);
+  // One page: neither pager shows.
+  assert.equal(ui.el('pagerTop').hidden, true);
+  assert.equal(ui.el('pagerBottom').hidden, true);
 });
 
 test('filters are read from and written to the URL', async (t) => {
@@ -101,13 +102,14 @@ test('filters are read from and written to the URL', async (t) => {
 test('an unknown status in the address is ignored and paging moves through the register', async (t) => {
   const { ui, requests } = await register(t, { query: '&status=closed', total: 120 });
   assert.equal(ui.el('statusFilter').value, '');
-  assert.equal(ui.el('next').disabled, false);
-  ui.el('next').click();
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
+  assert.equal(button('pagerTop', 'next').disabled, false);
+  button('pagerTop', 'next').click();
   await settle(() => requests.length === 2);
   assert.equal(requests[1], '?limit=50&offset=50');
   assert.match(ui.window.location.search, /offset=50/);
   await settle(() => ui.el('meta').textContent === '51-100 of 120');
-  ui.el('prev').click();
+  button('pagerBottom', 'first').click();
   await settle(() => requests.length === 3);
   assert.equal(requests[2], '?limit=50&offset=0');
 });

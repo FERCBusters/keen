@@ -266,12 +266,17 @@ test('cancelling the name prompt saves nothing', async (t) => {
   assert.equal(ui.calls.filter((c) => c.method === 'POST').length, 0);
 });
 
-test('Prev goes back one page and stops at the first', async (t) => {
+test('Previous goes back one page and stops at the first; First goes straight there', async (t) => {
   const ui = await events(t, { query: '&offset=70', total: 200 });
-  ui.el('prev').click();
-  await settle(() => ui.requests.events.length === 2);
-  assert.equal(ui.lastEvents().get('offset'), '20');
-  ui.el('prevBottom').click();
-  await settle(() => ui.requests.events.length === 3);
-  assert.equal(ui.lastEvents().get('offset'), '0');
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
+  // Each press waits for the page it asked for, as a person would.
+  const press = async (host, name, meta) => {
+    button(host, name).click();
+    await settle(() => ui.el('resultMeta').textContent.startsWith(meta));
+    return ui.lastEvents().get('offset');
+  };
+  assert.equal(await press('pagerTop', 'prev', '21-70 of 200'), '20');
+  assert.equal(await press('pagerBottom', 'prev', '1-50 of 200'), '0');
+  assert.equal(await press('pagerTop', 'last', '151-200 of 200'), '150');
+  assert.equal(await press('pagerBottom', 'first', '1-50 of 200'), '0');
 });

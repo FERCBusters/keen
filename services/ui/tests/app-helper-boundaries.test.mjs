@@ -331,39 +331,6 @@ test('titled links accept a single address or records naming it as url, href or 
   assert.equal(a.titledLinksHtml(null, { empty: '<span>-</span>' }), '<span>-</span>');
 });
 
-test('a page size of zero or none pages by 50', () => {
-  for (const limit of [0, null, '']) {
-    const s = a.offsetPagerState({ total: 120, limit });
-    assert.deepEqual([s.limit, s.end, s.nextOffset], [50, 50, 50], String(limit));
-  }
-});
-
-test('pagers without buttons are left alone', () => {
-  for (const pager of [null, {}, { prev: 'prev', next: 3 }]) {
-    assert.equal(a.setOffsetPagerDisabled(pager, { total: 5 }).total, 5);
-    assert.doesNotThrow(() => a.wireOffsetPagerButtons(pager, () => assert.fail('paged')));
-  }
-});
-
-test('a click that reaches a disabled pager button does not change the page', () => {
-  doc.body.innerHTML = '<button id="p"></button><button id="n"></button>';
-  const prev = doc.getElementById('p');
-  const next = doc.getElementById('n');
-  const pages = [];
-  a.wireOffsetPagerButtons({ prev: [prev], next: [next] }, (direction) => pages.push(direction));
-  prev.disabled = true;
-  next.disabled = true;
-  // A click dispatched by script reaches the listener on a disabled button.
-  for (const button of [prev, next])
-    button.dispatchEvent(new ui.window.MouseEvent('click', { bubbles: true, cancelable: true }));
-  assert.deepEqual(pages, []);
-  prev.disabled = false;
-  next.disabled = false;
-  for (const button of [prev, next])
-    button.dispatchEvent(new ui.window.MouseEvent('click', { bubbles: true, cancelable: true }));
-  assert.deepEqual(pages, ['prev', 'next']);
-});
-
 test('a metric without a target shows its value without a threshold state', () => {
   for (const target_value of [null, undefined, '']) {
     const measure = { threshold_operator: 'gte', target_value };

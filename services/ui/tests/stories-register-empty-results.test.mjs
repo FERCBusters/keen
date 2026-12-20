@@ -18,6 +18,7 @@ test('a register with no matching stories says so and offers no paging', async (
   assert.equal(ui.el('rows').querySelector('[data-story-id]'), null);
   assert.equal(ui.el('q').value, '<b>flood</b>');
   assert.deepEqual(searches, [{ q: '<b>flood</b>', status: 'closed', limit: '50', offset: '0' }]);
-  assert.equal(ui.el('prev').disabled, true);
-  assert.equal(ui.el('next').disabled, true);
+  // Nothing to page through, so neither pager shows.
+  assert.equal(ui.el('pagerTop').hidden, true);
+  assert.equal(ui.el('pagerBottom').hidden, true);
 });

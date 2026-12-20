@@ -221,8 +221,9 @@ test('the register lists items as text with their scope, status and dates', asyn
   assert.match(rows[0].cells[5].querySelector('.badge').className, /text-bg-warning/);
   assert.match(rows[1].cells[4].querySelector('.badge').className, /text-bg-light/);
   assert.equal(ui.el('resultCount').textContent, 'Showing 1-2 of 2 items.');
-  assert.equal(ui.el('previous').disabled, true);
-  assert.equal(ui.el('next').disabled, true);
+  // One page: neither pager shows.
+  assert.equal(ui.el('registerPagerTop').hidden, true);
+  assert.equal(ui.el('registerPagerBottom').hidden, true);
   assert.deepEqual(lastList(ui), { framework: 'A', limit: '100', offset: '0' });
   assert.equal(ui.el('exportCsv').getAttribute('href'), BASE + '/export.csv?framework=A');
   // An administrator may add items and manage categories.
@@ -248,19 +249,26 @@ test('filters narrow the register and its export, and pages follow the total', a
   // A reader sees the register without the actions that change it.
   assert.equal(ui.el('newItem').hidden, true);
   assert.equal(ui.el('manageCategories').hidden, true);
-  assert.equal(ui.el('next').disabled, false);
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
+  assert.equal(button('registerPagerTop', 'next').disabled, false);
 
-  ui.el('next').click();
+  button('registerPagerTop', 'next').click();
   await settle(() => ui.el('resultCount').textContent === 'Showing 101-102 of 250 items.');
   assert.equal(lastList(ui).offset, '100');
-  assert.equal(ui.el('previous').disabled, false);
-  ui.el('previous').click();
+  assert.equal(button('registerPagerTop', 'prev').disabled, false);
+  button('registerPagerBottom', 'prev').click();
   await settle(() => ui.el('resultCount').textContent === 'Showing 1-2 of 250 items.');
   assert.equal(lastList(ui).offset, '0');
-  assert.equal(ui.el('previous').disabled, true);
+  assert.equal(button('registerPagerTop', 'prev').disabled, true);
+  // Last goes to the final page, which starts at a whole page.
+  button('registerPagerBottom', 'last').click();
+  await settle(() => ui.el('resultCount').textContent === 'Showing 201-202 of 250 items.');
+  assert.equal(lastList(ui).offset, '200');
+  button('registerPagerTop', 'first').click();
+  await settle(() => ui.el('resultCount').textContent === 'Showing 1-2 of 250 items.');
 
-  ui.el('next').click();
-  await settle(() => ui.el('previous').disabled === false);
+  button('registerPagerTop', 'next').click();
+  await settle(() => button('registerPagerTop', 'prev').disabled === false);
   changed(ui, 'categoryFilter', 'c1');
   // A new filter starts again from the first page.
   await settle(() => lastList(ui).category_id === 'c1');
@@ -369,20 +377,21 @@ test('a register that cannot be loaded says why', async (t) => {
   submit(ui, 'filters');
   await settle(() => ui.el('registerRows').rows.length === 2);
   // A failed page turn is reported, and leaves the pager on the page in view.
+  const button = (host, name) => ui.el(host).querySelector(`[data-pager="${name}"]`);
   world.list = () => {
     throw new Error('Page offline');
   };
-  ui.el('next').click();
+  button('registerPagerTop', 'next').click();
   await settle(() => ui.el('status').textContent === 'Page offline');
-  assert.equal(ui.el('previous').disabled, true);
+  assert.equal(button('registerPagerTop', 'prev').disabled, true);
   world.list = () => ({ items: copy(ROWS), total: 150 });
-  ui.el('next').click();
-  await settle(() => ui.el('previous').disabled === false);
+  button('registerPagerTop', 'next').click();
+  await settle(() => button('registerPagerTop', 'prev').disabled === false);
   assert.equal(lastList(ui).offset, '100');
   world.list = () => {
     throw new Error('Still offline');
   };
-  ui.el('previous').click();
+  button('registerPagerBottom', 'prev').click();
   await settle(() => ui.el('status').textContent === 'Still offline');
   assert.equal(ui.el('resultCount').textContent, 'Showing 101-102 of 150 items.');
 });
