@@ -23,10 +23,10 @@ jobs:
     timeout-minutes: 75
     # Images are pinned by digest; tools/docker_image_pins.py keeps them current.
     container:
-      image: docker.io/library/debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+      image: docker.io/library/debian:13@sha256:a6a49c76a9f57125e5351d1fabd20e68b6ee5a0d4a2346dc95e793f240f081c9
     services:
       postgres:
-        image: docker.io/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+        image: docker.io/library/postgres:16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
         env:
           POSTGRES_USER: keen_test
           POSTGRES_PASSWORD: keen_test
