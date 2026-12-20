@@ -127,7 +127,9 @@ function chipHtml(option, { selected = false, removable = false } = {}) {
   const label = String(option.label).trim();
   const title = String(option.title).trim();
   const tag = removable ? 'span' : 'button';
-  const attrs = removable ? '' : ' type="button"';
+  // A value in the grid toggles, so it says whether it is pressed; a
+  // removable chip is always selected and carries its own remove button.
+  const attrs = removable ? '' : ` type="button" aria-pressed="${selected}"`;
   return `<${tag}${attrs} class="keen-filter-pill-chip${selected ? ' selected' : ''}${removable ? ' removable' : ''}" data-value="${esc(value)}" title="${esc(title)}">
     <span class="keen-filter-pill-chip-text">${esc(label)}</span>
     ${removable ? `<button type="button" class="keen-filter-pill-remove" data-remove-value="${esc(value)}" aria-label="Remove ${esc(label)}"><i class="bi bi-x" aria-hidden="true"></i></button>` : ''}

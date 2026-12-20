@@ -76,7 +76,7 @@
   cursor: grabbing;
 }
 .planning-kanban .planning-drop-target {
-  outline: 3px solid var(--bs-primary);
+  outline: 3px solid var(--keen-chart-accent);
   outline-offset: -3px;
 }
 .planning-kanban[aria-busy='true'] {

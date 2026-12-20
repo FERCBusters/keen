@@ -395,9 +395,10 @@ test('a CIA risk needs at least one property, and a template fills the blanks', 
   assert.equal(ui.document.querySelector('input[name="riskMethod"]:checked').value, 'cia');
   ui.el('templateList').querySelector('[data-template="tpl1"]').click();
   assert.match(ui.el('status').textContent, /Template loaded/);
-  assert.ok(
-    ui.el('templateList').querySelector('[data-template="tpl1"]').classList.contains('active'),
-  );
+  const chosen = ui.el('templateList').querySelector('[data-template="tpl1"]');
+  assert.ok(chosen.classList.contains('active'));
+  // The choice is announced as well as shown.
+  assert.equal(chosen.getAttribute('aria-pressed'), 'true');
   next(ui);
   // The template's example asset matched an existing one.
   assert.match(ui.el('selectedAssetSummary').textContent, /Using existing asset Payroll DB/);
@@ -457,6 +458,7 @@ test('a template can be deselected, and changing method clears a template of the
   ui.el('templateList').querySelector('[data-template="tpl1"]').click();
   ui.el('templateList').querySelector('[data-template="tpl1"]').click();
   assert.equal(ui.el('templateList').querySelector('.active'), null);
+  assert.equal(ui.el('templateList').querySelector('[aria-pressed="true"]'), null);
   input(ui, 'templateSearch', 'zzz');
   await tick();
   assert.match(ui.el('templateList').textContent, /No risk templates match/);

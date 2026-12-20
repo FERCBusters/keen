@@ -171,13 +171,27 @@ a:hover {
    compile to Bootstrap blue; selected state belongs to the accent family. */
 .list-group-item.active {
   background-color: rgba(var(--keen-accent-rgb), 0.16);
-  color: var(--keen-accent-700);
+  color: var(--bs-link-color);
   border-color: rgba(var(--keen-accent-rgb), 0.24);
 }
 
 .list-group-item.active:hover,
 .list-group-item.active:focus {
   background-color: rgba(var(--keen-accent-rgb), 0.22);
+}
+
+/* The design system repaints every list-group item in the dark themes, which
+   left the selected one (a chat, a risk template or asset in the wizard)
+   looking like the rest. It keeps a wash and border of the lifted accent. */
+:root[data-bs-theme='dark'] .list-group-item.active {
+  background-color: color-mix(in srgb, var(--keen-chart-accent) 10%, var(--bs-secondary-bg));
+  color: var(--bs-link-color);
+  border-color: var(--bs-link-color);
+}
+
+:root[data-bs-theme='dark'] .list-group-item.active:hover,
+:root[data-bs-theme='dark'] .list-group-item.active:focus {
+  background-color: color-mix(in srgb, var(--keen-chart-accent) 16%, var(--bs-secondary-bg));
 }
 
 /* Navbar controls sit on the solid accent bar; their focus ring kept the
@@ -255,7 +269,7 @@ a:hover {
 }
 .admin-tab-nav .nav-link.active {
   background: rgba(var(--keen-accent-rgb), 0.16);
-  color: var(--keen-accent-700);
+  color: var(--bs-link-color);
   box-shadow: none;
 }
 /* The ISMS menu folds down to its icons on wide screens; a narrow screen has
@@ -1465,9 +1479,9 @@ a.schedule-calendar-event {
 .isms-app-matrix-table .isms-access-cell-linked {
   /* Linked rows read as the selected/accent wash, not a second hue. */
   --bs-table-bg: rgba(var(--keen-accent-rgb), 0.1);
-  --bs-table-color: var(--keen-accent-700);
+  --bs-table-color: var(--bs-link-color);
   background-color: rgba(var(--keen-accent-rgb), 0.1) !important;
-  color: var(--keen-accent-700) !important;
+  color: var(--bs-link-color) !important;
   font-weight: 700;
 }
 
@@ -1502,7 +1516,9 @@ a.schedule-calendar-event {
   overflow-wrap: anywhere;
 }
 
-/* ISMS Effectiveness Measures: colour current metric values by threshold result. */
+/* ISMS Effectiveness Measures: colour current metric values by threshold result.
+   The text takes Bootstrap's emphasis shades, as the outline status buttons do:
+   the plain success and danger colours measure 3.1:1 to 4:1 on their washes. */
 .eff-metric-value {
   display: inline-flex;
   align-items: center;
@@ -1516,14 +1532,14 @@ a.schedule-calendar-event {
   text-decoration: none;
 }
 .eff-metric-value-ok {
-  color: var(--bs-success);
-  background: rgba(var(--bs-success-rgb), 0.12);
-  border-color: rgba(var(--bs-success-rgb), 0.35);
+  color: var(--bs-success-text-emphasis);
+  background: var(--bs-success-bg-subtle);
+  border-color: var(--bs-success-border-subtle);
 }
 .eff-metric-value-bad {
-  color: var(--bs-danger);
-  background: rgba(var(--bs-danger-rgb), 0.12);
-  border-color: rgba(var(--bs-danger-rgb), 0.35);
+  color: var(--bs-danger-text-emphasis);
+  background: var(--bs-danger-bg-subtle);
+  border-color: var(--bs-danger-border-subtle);
 }
 a.eff-metric-value:hover,
 a.eff-metric-value:focus {
@@ -1538,10 +1554,10 @@ a.eff-metric-value:focus {
   vertical-align: middle;
 }
 .eff-metric-threshold-label-ok {
-  color: var(--bs-success);
+  color: var(--bs-success-text-emphasis);
 }
 .eff-metric-threshold-label-bad {
-  color: var(--bs-danger);
+  color: var(--bs-danger-text-emphasis);
 }
 
 /* ISMS effectiveness metric trend visualisation. */
@@ -1927,6 +1943,27 @@ button.keen-filter-pill-chip:focus-visible {
   background: rgba(255, 255, 255, 0.45);
 }
 
+/* The chips' slate and blue are light-mode colours: on the dark canvases their
+   text measured 1.6:1 and 2.4:1, and the two states shared one background. In
+   the dark themes a chip takes the body text, and a selected chip the lifted
+   accent with a border, as a selected list item does. */
+:root[data-bs-theme='dark'] .keen-filter-pill-chip {
+  border-color: var(--bs-border-color);
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+}
+
+:root[data-bs-theme='dark'] .keen-filter-pill-chip.selected {
+  border-color: var(--bs-link-color);
+  background: color-mix(in srgb, var(--keen-chart-accent) 10%, var(--bs-secondary-bg));
+  color: var(--bs-link-color);
+}
+
+:root[data-bs-theme='dark'] .keen-filter-pill-remove:hover,
+:root[data-bs-theme='dark'] .keen-filter-pill-remove:focus-visible {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
 @media (max-width: 767.98px) {
   .keen-filter-pill-picker,
   .keen-filter-pill-picker-toolbar,
@@ -2070,7 +2107,7 @@ button.keen-filter-pill-chip:focus-visible {
   border-radius: var(--bs-border-radius-sm);
 }
 .keen-home .home-spark-link:focus-visible {
-  outline: 2px solid var(--keen-accent);
+  outline: 2px solid var(--keen-chart-accent);
   outline-offset: 2px;
 }
 .keen-home .home-spark-link.home-spark-selecting {
@@ -2138,7 +2175,7 @@ button.keen-filter-pill-chip:focus-visible {
 }
 .keen-home .home-task:hover,
 .keen-home .home-task:focus-visible {
-  outline: 2px solid var(--bs-primary);
+  outline: 2px solid var(--keen-chart-accent);
   outline-offset: 1px;
 }
 .keen-home .home-attention-item {
@@ -2149,7 +2186,7 @@ button.keen-filter-pill-chip:focus-visible {
   text-decoration: none;
 }
 .keen-home .home-attention-item:hover {
-  color: var(--bs-primary);
+  color: var(--bs-link-color);
 }
 .keen-home .home-attention-items {
   max-height: 22rem;
@@ -2364,7 +2401,7 @@ html[data-mosp-shell='pending'] [data-feature] {
   cursor: pointer;
 }
 .story-flow-links .story-link.selected line:not(.story-link-hit) {
-  stroke: var(--bs-primary);
+  stroke: var(--keen-chart-accent);
   stroke-width: 3;
 }
 .story-flow-links marker path {
@@ -2407,7 +2444,7 @@ html[data-mosp-shell='pending'] [data-feature] {
   cursor: crosshair;
 }
 .story-node-linking {
-  outline: 2px solid var(--bs-primary);
+  outline: 2px solid var(--keen-chart-accent);
 }
 .story-node-withheld {
   border-style: dashed;

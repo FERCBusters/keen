@@ -22,13 +22,19 @@ test('clicking values selects and deselects them and emits one change per edit',
   const { document, select, instance } = await fixture(t);
   let changes = 0;
   select.addEventListener('change', () => changes++);
-  const click = () => document.querySelector('.keen-filter-pill-grid [data-value="ossec"]').click();
-  click();
+  const chip = (value) => document.querySelector(`.keen-filter-pill-grid [data-value="${value}"]`);
+  const pressed = (value) => chip(value).getAttribute('aria-pressed');
+  assert.equal(pressed('ossec'), 'false');
+  chip('ossec').click();
   assert.deepEqual(Array.from(instance.getValues()), ['ossec']);
   assert.equal(changes, 1);
-  click();
+  // Each value in the grid announces whether it is selected.
+  assert.equal(pressed('ossec'), 'true');
+  assert.equal(pressed('journal'), 'false');
+  chip('ossec').click();
   assert.deepEqual(Array.from(instance.getValues()), []);
   assert.equal(changes, 2);
+  assert.equal(pressed('ossec'), 'false');
 });
 test('removing a selected chip updates backing filter', async (t) => {
   const { document, select, instance } = await fixture(t, { selectedValues: ['ossec', 'journal'] });

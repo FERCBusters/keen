@@ -266,11 +266,13 @@ test('clicking the chosen asset again clears it, and clicks beside the list or t
   next(ui);
   const a1 = () => ui.el('assetList').querySelector('[data-asset="a1"]');
   a1().click();
+  assert.equal(a1().getAttribute('aria-pressed'), 'true');
   ui.el('selectedAssetSummary').querySelector('strong').click();
   assert.match(ui.el('selectedAssetSummary').textContent, /Using existing asset Payroll DB/);
   a1().click();
   assert.equal(ui.el('selectedAssetSummary').hidden, true);
   assert.equal(a1().classList.contains('active'), false);
+  assert.equal(a1().getAttribute('aria-pressed'), 'false');
 
   const empty = await wizard(t, { assets: [] });
   next(empty.ui);

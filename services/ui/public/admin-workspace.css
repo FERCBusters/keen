@@ -63,7 +63,7 @@ body[data-page='admin'] .container-tight {
 }
 .ig-state.busy {
   background: rgba(var(--keen-accent-rgb), 0.14);
-  color: var(--keen-accent-700);
+  color: var(--bs-link-color);
 }
 .ig-field {
   display: grid;

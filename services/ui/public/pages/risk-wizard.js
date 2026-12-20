@@ -252,7 +252,7 @@ function renderTemplates() {
         .map(
           (
             item,
-          ) => `<button class="list-group-item list-group-item-action ${state.template?.id === item.id ? 'active' : ''}" type="button" data-template="${esc(item.id)}">
+          ) => `<button class="list-group-item list-group-item-action ${state.template?.id === item.id ? 'active' : ''}" type="button" aria-pressed="${state.template?.id === item.id}" data-template="${esc(item.id)}">
         <div class="d-flex flex-wrap justify-content-between gap-2">
           <span class="fw-semibold">${esc(item.name)}</span>
           <span class="small">${esc(item.method === 'pestle' ? `${item.pestle_type} · ${item.lens}` : item.risk_types.join(', ') || 'General risk')}</span>
@@ -327,7 +327,7 @@ function renderAssets() {
       .map(
         (
           a,
-        ) => `<button class="list-group-item list-group-item-action d-flex justify-content-between gap-2 ${state.asset?.id === a.id ? 'active' : ''}" type="button" data-asset="${esc(a.id)}">
+        ) => `<button class="list-group-item list-group-item-action d-flex justify-content-between gap-2 ${state.asset?.id === a.id ? 'active' : ''}" type="button" aria-pressed="${state.asset?.id === a.id}" data-asset="${esc(a.id)}">
       <span><span class="fw-semibold">${esc(a.name)}</span> <span class="small ${state.asset?.id === a.id ? '' : 'small-muted'}">${esc([a.category?.name, a.subcategory?.name].filter(Boolean).join(' › '))}</span></span>
       ${state.asset?.id === a.id ? '<i class="bi bi-check2" aria-hidden="true"></i>' : ''}
     </button>`,

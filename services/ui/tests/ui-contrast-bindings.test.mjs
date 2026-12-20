@@ -189,6 +189,72 @@ test('app-owned danger literals reuse the bound danger token', async () => {
   assert.match(planning, /\.quadrant-threat \{\s*border-top: 4px solid var\(--bs-danger\);/);
 });
 
+// Every rule in a stylesheet, comments removed, as [selector list, body].
+const rules = (css) =>
+  [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [
+    m[1].trim().replace(/\s+/g, ' '),
+    m[2],
+  ]);
+const DARK = ":root[data-bs-theme='dark'] ";
+
+// Text and focus or selection outlines drawn in the darker accent shades (the
+// raw accent, Bootstrap's primary that the design system binds to it, and its
+// 700 shade) measure 1.4:1 to 2:1 on the dark canvases. Such a rule takes a
+// mode-aware token (--bs-link-color for text, --keen-chart-accent for outlines)
+// or comes with a dark-theme rule of its own. Status colours used as text sit
+// at 3.1:1 to 4:1 on their washes, so text takes the emphasis shades.
+function darkUnsafeColours(sheets) {
+  const failures = [];
+  for (const [name, css] of Object.entries(sheets)) {
+    const all = rules(css);
+    const darkSelectors = new Set(
+      all.flatMap(([selectors]) => selectors.split(/\s*,\s*/)).filter((s) => s.startsWith(DARK)),
+    );
+    for (const [selectors, body] of all) {
+      for (const [, property, value] of body.matchAll(/(?:^|;)\s*([a-z-]+)\s*:\s*([^;]+)/g)) {
+        if (/var\(--bs-(success|danger|warning|info)\)/.test(value) && property === 'color')
+          failures.push(`${name} ${selectors} ${property} takes a raw status colour`);
+        if (!['color', '--bs-table-color', 'outline', 'outline-color'].includes(property)) continue;
+        if (!/var\(--(keen-accent-700|keen-accent|bs-primary)\)/.test(value)) continue;
+        for (const selector of selectors.split(/\s*,\s*/)) {
+          if (selector.startsWith(DARK) || darkSelectors.has(DARK + selector)) continue;
+          failures.push(`${name} ${selector} ${property} has no dark-theme colour`);
+        }
+      }
+    }
+  }
+  return failures;
+}
+
+test('accent and status colours stay legible on the dark canvases', async () => {
+  const sheets = Object.fromEntries(
+    await Promise.all(
+      ['styles.css', 'planning.css', 'admin-workspace.css'].map(async (name) => [
+        name,
+        await readPublic(name),
+      ]),
+    ),
+  );
+  assert.deepEqual(darkUnsafeColours(sheets), []);
+  // The rules this check was written for, as they were, all fail it.
+  assert.deepEqual(
+    darkUnsafeColours({
+      'admin-workspace.css': '.ig-state.busy { color: var(--keen-accent-700); }',
+      'styles.css':
+        '.eff-metric-value-ok { color: var(--bs-success); }\n' +
+        '.keen-home .home-task:hover,\n.keen-home .home-task:focus-visible { outline: 2px solid var(--bs-primary); }\n' +
+        '.keen-home .home-source-list a:hover { color: var(--keen-accent-700); }\n' +
+        ":root[data-bs-theme='dark'] .keen-home .home-source-list a:hover { color: var(--bs-link-color); }",
+    }),
+    [
+      'admin-workspace.css .ig-state.busy color has no dark-theme colour',
+      'styles.css .eff-metric-value-ok color takes a raw status colour',
+      'styles.css .keen-home .home-task:hover outline has no dark-theme colour',
+      'styles.css .keen-home .home-task:focus-visible outline has no dark-theme colour',
+    ],
+  );
+});
+
 test('alert strips hidden until a status arrives carry a live role', async () => {
   const names = (await readdir(new URL('.', publicRoot)))
     .filter((name) => name.endsWith('.html'))
