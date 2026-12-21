@@ -212,6 +212,11 @@ async function loadClauseChangelog() {
   );
 }
 
+// A linked ISMS record opens on its own page; one without an id, on its ISMS tab.
+function ismsRecordHref(page, tab) {
+  return (x) => (x.id ? `/${page}?id=${encodeURIComponent(x.id)}` : `/isms.html?tab=${tab}`);
+}
+
 function _ismsEntityRows(data) {
   const groups = [
     ['SWOT', data.swot, (x) => x.title, (x) => `/swot.html?id=${encodeURIComponent(x.id)}`],
@@ -225,12 +230,22 @@ function _ismsEntityRows(data) {
       'Objectives',
       data.objectives,
       (x) => x.goal || x.requirement || 'Objective',
-      () => '/isms.html?tab=objectives',
+      ismsRecordHref('isms-objective.html', 'objectives'),
     ],
-    ['Documents', data.documents, (x) => x.title || 'Document', () => '/isms.html?tab=documents'],
+    [
+      'Documents',
+      data.documents,
+      (x) => x.title || 'Document',
+      ismsRecordHref('isms-document.html', 'documents'),
+    ],
     ['Organisation chart', data.org_nodes, (x) => x.name || 'Org node', () => '/isms.html?tab=org'],
-    ['Assets', data.assets, (x) => x.asset || 'Asset', () => '/isms.html?tab=assets'],
-    ['Meetings', data.meetings, (x) => x.title || 'Meeting', () => '/isms.html?tab=meetings'],
+    ['Assets', data.assets, (x) => x.asset || 'Asset', ismsRecordHref('isms-asset.html', 'assets')],
+    [
+      'Meetings',
+      data.meetings,
+      (x) => x.title || 'Meeting',
+      ismsRecordHref('isms-meeting.html', 'meetings'),
+    ],
   ];
   const rows = [];
   for (const [label, items, titleFn, hrefFn] of groups) {

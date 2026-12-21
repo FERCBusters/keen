@@ -105,11 +105,11 @@ async function clausePage(t, options = {}) {
         return {
           swot: [{ id: 's1', title: 'Weak <b>backups</b>' }],
           legal_items: [{ id: 'l1', title: 'Data <b>Act</b>' }],
-          objectives: [{ goal: 'Zero breaches' }],
+          objectives: [{ id: 'o1', goal: 'Zero breaches' }],
           documents: [{}],
           org_nodes: [{ name: 'CISO' }],
-          assets: [{ asset: 'DB' }],
-          meetings: [{ title: 'Board', updated_at: '2026-01-01' }],
+          assets: [{ id: 'a1', asset: 'DB' }],
+          meetings: [{ id: 'mt1', title: 'Board', updated_at: '2026-01-01' }],
         };
       }
       throw new Error('Unexpected GET ' + u);
@@ -396,7 +396,18 @@ test('the Related items tab loads PESTLE(E) items and ISMS references on demand'
     '/legal-register.html?id=l1&framework=A',
   );
   assert.equal(rows[1].querySelector('b'), null);
-  assert.match(rows[2].querySelector('a').getAttribute('href'), /isms\.html\?tab=objectives/);
+  // Objectives, documents, assets and meetings open their own records;
+  // organisation roles, and a record without an id, open their ISMS tab.
+  assert.deepEqual(
+    rows.slice(2).map((row) => row.querySelector('a').getAttribute('href')),
+    [
+      '/isms-objective.html?id=o1&framework=A',
+      '/isms.html?tab=documents&framework=A',
+      '/isms.html?tab=org&framework=A',
+      '/isms-asset.html?id=a1&framework=A',
+      '/isms-meeting.html?id=mt1&framework=A',
+    ],
+  );
   tab(ui, 'clauseChangelogTab');
   assert.match(ui.window.location.search, /tab=changelog/);
   tab(ui, 'clauseControlsTab');

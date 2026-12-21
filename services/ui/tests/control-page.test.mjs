@@ -161,7 +161,7 @@ async function controlPage(t, options = {}) {
         return {
           swot: [{ id: 's1', title: 'Strength <b>x</b>', updated_at: '2026-01-01' }],
           legal_items: [{ id: 'l1', title: 'Data <b>Act</b>', updated_at: '2026-01-02' }],
-          objectives: [{ requirement: 'Reduce incidents' }],
+          objectives: [{ id: 'o1', requirement: 'Reduce incidents' }],
           documents: empty.documents
             ? []
             : [
@@ -184,7 +184,7 @@ async function controlPage(t, options = {}) {
                 { id: 'd4', title: 'Draft' },
               ],
           org_nodes: [{}],
-          assets: [{ asset: 'Laptop' }],
+          assets: [{ id: 'a1', asset: 'Laptop' }],
           effectiveness_measures: [{ id: 'm1', summary: 'MTTR' }],
           meetings: [{ id: 'mt1', title: 'Review' }, { title: 'No id' }],
         };
@@ -504,8 +504,15 @@ test('Related items and Changelog load on demand and each tab updates the URL', 
   // A legal register item opens its own page, with its title shown as text.
   assert.equal(hrefs[1], '/legal-register.html?id=l1&framework=A');
   assert.equal(rows[1].cells[1].textContent, 'Data <b>Act</b>');
-  assert.match(hrefs[5], /isms-meeting\.html\?id=mt1/);
-  assert.match(hrefs[6], /isms\.html\?tab=meetings/);
+  // Objectives, assets and meetings open their own records; organisation
+  // roles, and a record without an id, open their ISMS tab.
+  assert.deepEqual(hrefs.slice(2), [
+    '/isms-objective.html?id=o1&framework=A',
+    '/isms.html?tab=org&framework=A',
+    '/isms-asset.html?id=a1&framework=A',
+    '/isms-meeting.html?id=mt1&framework=A',
+    '/isms.html?tab=meetings&framework=A',
+  ]);
   // The changelog waits for its own tab.
   assert.equal(ui.el('controlChangelog').textContent, 'Loading changelog');
   ui.el('controlChangelogTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
