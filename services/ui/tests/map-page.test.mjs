@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { page, settle } from './support/page-fixture.mjs';
+import { accountValue } from './support/account-storage.mjs';
 
 const d3 = await readFile(new URL('./node_modules/d3/dist/d3.min.js', import.meta.url), 'utf8');
 const HOSTILE = '<img src=x onerror="alert(1)">';
@@ -52,11 +53,12 @@ function overview(extra = {}) {
   };
 }
 
-async function map(t, { data = overview(), neighbours, query = '', scripts, me } = {}) {
+async function map(t, { data = overview(), neighbours, query = '', scripts, me, globals } = {}) {
   const requests = [];
   const ui = await page(t, 'map', {
     query,
     me,
+    globals,
     scripts: scripts ?? [d3, 'window.d3 = d3;'],
     get: async (url) => {
       requests.push(url.pathname + url.search);
@@ -91,7 +93,7 @@ async function map(t, { data = overview(), neighbours, query = '', scripts, me }
 
 test('the map draws the linked records, coloured by kind, and counts them', async (t) => {
   const { ui, requests, group, drawn, kind } = await map(t);
-  assert.deepEqual(requests, ['/api/v1/map?framework=A']);
+  assert.deepEqual(requests, ['/api/v1/map?framework=A&evidence=true']);
   // A record nothing links to waits until it is asked for.
   assert.deepEqual(drawn().sort(), ['4.1', 'A.1', 'Ada', 'Backup policy', 'Outage']);
   assert.equal(ui.el('mapMeta').textContent, '5 records and 5 links shown');
@@ -441,7 +443,7 @@ test('a record is found by name and shown even when its kind is hidden', async (
   assert.equal(ui.el('mapMeta').textContent, '1 record and 0 links shown');
 });
 
-test('evidence sources are loaded on request and starting again clears the map', async (t) => {
+test('evidence sources are on when the map opens, can be switched off, and starting again clears the map', async (t) => {
   let fail = false;
   const { ui, requests, group, drawn, fire, kind, panel } = await map(t, {
     data: (url) =>
@@ -456,17 +458,10 @@ test('evidence sources are loaded on request and starting again clears the map',
           : overview(),
     neighbours: () => ({ ...overview(), nodes: [A2], links: [link(A2.id, C41.id, 'applies')] }),
   });
-  // A record that only an expansion brought is forgotten when the map reloads.
-  fire(group(C41.id), 'dblclick');
-  await settle(() => drawn().includes('A.2'));
-  fire(group(A2.id), 'click');
-  assert.equal(panel().querySelector('h2').textContent, 'A.2');
-  ui.el('mapEvidence').checked = true;
-  ui.el('mapEvidence').dispatchEvent(new ui.window.Event('change'));
-  await settle(() => drawn().includes('Jenkins'));
-  assert.equal(requests.at(-1), '/api/v1/map?framework=A&evidence=true');
-  assert.ok(!drawn().includes('A.2'));
-  assert.match(panel().textContent, /Choose a record/);
+  // The sources and the controls they supply are drawn from the start.
+  assert.equal(ui.el('mapEvidence').checked, true);
+  assert.deepEqual(requests, ['/api/v1/map?framework=A&evidence=true']);
+  assert.ok(drawn().includes('Jenkins'));
   assert.equal(
     ui.el('mapMeta').textContent,
     '6 records and 6 links shown. The map shows part of what there is: the best connected records, within the most Keen reads at once.',
@@ -476,6 +471,19 @@ test('evidence sources are loaded on request and starting again clears the map',
   const lines = [...ui.document.querySelectorAll('line.map-link')];
   assert.ok(width(ui.document.querySelector('line.map-link-evidence')) > width(lines[0]));
   assert.equal(kind('source').textContent, 'Evidence sources 1');
+
+  // A record that only an expansion brought is forgotten when the map reloads.
+  fire(group(C41.id), 'dblclick');
+  await settle(() => drawn().includes('A.2'));
+  fire(group(A2.id), 'click');
+  assert.equal(panel().querySelector('h2').textContent, 'A.2');
+  ui.el('mapEvidence').checked = false;
+  ui.el('mapEvidence').dispatchEvent(new ui.window.Event('change'));
+  await settle(() => !drawn().includes('Jenkins'));
+  assert.equal(requests.at(-1), '/api/v1/map?framework=A');
+  assert.ok(!drawn().includes('A.2'));
+  assert.match(panel().textContent, /Choose a record/);
+  assert.equal(ui.el('mapMeta').textContent, '5 records and 5 links shown');
 
   // Starting again shows every kind, forgets the chosen record and reloads.
   kind('risk').click();
@@ -498,7 +506,7 @@ test('a link to the map starts from the record it names', async (t) => {
   const onMap = await map(t, { query: `&focus=${encodeURIComponent(OUTAGE.id)}` });
   await settle(() => onMap.panel().querySelector('h2'));
   assert.equal(onMap.panel().querySelector('h2').textContent, 'Outage');
-  assert.deepEqual(onMap.requests, ['/api/v1/map?framework=A']);
+  assert.deepEqual(onMap.requests, ['/api/v1/map?framework=A&evidence=true']);
   assert.deepEqual(onMap.related(), [
     ['Ada', 'Affects · People'],
     ['A.1', 'Mitigated by · Controls'],
@@ -641,4 +649,56 @@ test('the map is drawn in the proportions of its canvas', async (t) => {
     ui.document.querySelector('g.map-scene').getAttribute('transform'),
     /^translate\(-?[\d.]+,-?[\d.]+\) scale\([\d.]+\)$/,
   );
+});
+
+test('the details panel can be put away for the map to take the width, and stays away in the tab', async (t) => {
+  // The tab's storage, which outlasts each page.
+  const tab = {};
+  const sessionStorage = {
+    getItem: (key) => (key in tab ? tab[key] : null),
+    setItem: (key, value) => void (tab[key] = String(value)),
+    removeItem: (key) => void delete tab[key],
+  };
+  const { ui, drawn } = await map(t, { globals: { sessionStorage } });
+  const toggle = ui.el('mapPanelToggle');
+  const closed = (page) => page.el('mapLayout').classList.contains('map-panel-closed');
+  assert.equal(closed(ui), false);
+  assert.equal(toggle.getAttribute('aria-controls'), 'mapPanelColumn');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(toggle.textContent.trim(), 'Hide details');
+  // Across and down, the space the records take.
+  const extent = () => {
+    const at = [...ui.document.querySelectorAll('g.map-node')].map((g) =>
+      /translate\(([-\d.e]+),([-\d.e]+)\)/.exec(g.getAttribute('transform')).slice(1).map(Number),
+    );
+    const span = (i) => Math.max(...at.map((p) => p[i])) - Math.min(...at.map((p) => p[i]));
+    return span(0) / span(1);
+  };
+  const before = { records: drawn(), shape: extent() };
+  // The canvas the panel leaves is wider: the map is laid out again to fill it.
+  Object.defineProperty(ui.el('mapCanvas'), 'clientWidth', { value: 1600 });
+  Object.defineProperty(ui.el('mapCanvas').querySelector('svg'), 'clientHeight', { value: 400 });
+  toggle.click();
+  assert.equal(closed(ui), true);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(toggle.textContent.trim(), 'Show details');
+  assert.equal(accountValue(tab, 'map.panel'), 'closed');
+  assert.deepEqual(drawn(), before.records);
+  assert.ok(extent() > before.shape * 1.2, `${extent()} against ${before.shape}`);
+  assert.equal(ui.el('mapCanvas').querySelector('svg').getAttribute('viewBox'), '0 0 1600 400');
+  toggle.click();
+  assert.equal(closed(ui), false);
+  assert.equal(accountValue(tab, 'map.panel'), 'open');
+
+  // Put away earlier in the tab, the next Map starts put away.
+  toggle.click();
+  const again = await map(t, { globals: { sessionStorage } });
+  assert.equal(closed(again.ui), true);
+  assert.equal(again.ui.el('mapPanelToggle').textContent.trim(), 'Show details');
+
+  // With nothing drawn there is nothing to lay out again.
+  const empty = await map(t, { data: overview({ nodes: [], links: [] }) });
+  empty.ui.el('mapPanelToggle').click();
+  assert.equal(closed(empty.ui), true);
+  assert.match(empty.ui.el('mapCanvas').textContent, /no records to show/);
 });

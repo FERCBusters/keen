@@ -32,12 +32,13 @@
         </div>
         <div>
           <div class="form-label">Show</div>
-          <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="mapEvidence"><label class="form-check-label" for="mapEvidence">Evidence sources</label></div>
+          <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="mapEvidence" checked><label class="form-check-label" for="mapEvidence">Evidence sources</label></div>
           <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="mapUnlinked"><label class="form-check-label" for="mapUnlinked">Records with no links</label></div>
         </div>
         <div class="ms-auto d-flex gap-2 align-self-end">
           <button id="mapFit" class="btn btn-outline-secondary" type="button"><i class="bi bi-arrows-fullscreen me-1" aria-hidden="true"></i>Fit to view</button>
           <button id="mapReset" class="btn btn-outline-secondary" type="button"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Start again</button>
+          <button id="mapPanelToggle" class="btn btn-outline-secondary d-none d-lg-inline-block" type="button" aria-controls="mapPanelColumn" aria-expanded="true"><i class="bi bi-layout-sidebar-reverse me-1" aria-hidden="true"></i><span>Hide details</span></button>
         </div>
       </div>
       <div class="card-footer">
@@ -45,8 +46,8 @@
       </div>
     </div>
 
-    <div class="row g-3">
-      <div class="col-lg-9">
+    <div id="mapLayout" class="row g-3">
+      <div id="mapCanvasColumn" class="col-lg-9">
         <div class="card">
           <div id="mapCanvas" class="map-canvas" aria-live="off"></div>
           <div class="card-footer small-muted d-flex flex-wrap justify-content-between gap-2">
@@ -55,7 +56,7 @@
           </div>
         </div>
       </div>
-      <div class="col-lg-3">
+      <div id="mapPanelColumn" class="col-lg-3">
         <div class="card">
           <div id="mapPanel" class="card-body map-panel"><p class="small-muted mb-0">Choose a record to see what it is and what it is linked to.</p></div>
         </div>

@@ -1,13 +1,16 @@
 // The Map: the records a person can open and how they relate, drawn as one
-// graph. The page starts from an overview without events, and a record's
-// related records are added when it is asked for, so a thread can be followed
-// from any record to the controls, clauses and evidence sources around it.
+// graph. The page starts from an overview with the evidence sources and the
+// controls they supply (a switch leaves them out), and a record's related
+// records are added when it is asked for, so a thread can be followed from any
+// record to the controls, clauses and evidence sources around it.
 import {
   apiGet,
   errorText,
   getCurrentFramework,
   initNavbar,
   node,
+  readForAccount,
+  storeForAccount,
   toast,
   withFramework,
 } from '/app.js';
@@ -90,6 +93,8 @@ const state = {
   expanded: new Set(),
   selected: null,
   truncated: false,
+  // The stretch the records on the map were drawn with (see layout).
+  aspect: null,
 };
 let svg = null;
 let scene = null;
@@ -172,12 +177,32 @@ function kindAnchors(nodes, spread) {
   return anchors;
 }
 
+// How much wider than tall the records are drawn: the canvas's proportions,
+// within reason, so a wide canvas is used in full rather than a round map
+// sitting in the middle of it.
+function canvasAspect() {
+  return Math.min(2.5, Math.max(0.5, view.width / view.height));
+}
+
 // Places the records. The layout is computed in one go rather than animated,
 // so the map is still while it is read; `settled` keeps the records already
-// placed close to where they were.
+// placed close to where they were. The forces work in a square, and the
+// result is stretched across to the canvas's proportions; records already
+// placed are taken back into the square by the stretch they were drawn with,
+// so a canvas that changes shape (the details panel put away) is filled again
+// without the map being rearranged.
 function layout(nodes, links, settled) {
-  // A map of more records is given more room, so it stays as open as a small one.
-  const spread = Math.min(3, Math.max(1, Math.sqrt(nodes.length / 60)));
+  const centre = WIDTH / 2;
+  const before = state.aspect || canvasAspect();
+  for (const record of nodes)
+    if (record.x !== undefined) record.x = centre + (record.x - centre) / before;
+  // A map of more records, or of more links between them (each evidence
+  // source supplies many controls), is given more room, so it stays as open
+  // as a small one.
+  const spread = Math.min(
+    3,
+    Math.max(1, Math.sqrt(Math.max(nodes.length / 60, links.length / 120))),
+  );
   const anchors = kindAnchors(nodes, spread);
   const simulation = window.d3
     .forceSimulation(nodes)
@@ -210,6 +235,8 @@ function layout(nodes, links, settled) {
     .stop();
   const steps = settled ? 60 : nodes.length > 800 ? 120 : 300;
   for (let step = 0; step < steps; step += 1) simulation.tick();
+  state.aspect = canvasAspect();
+  for (const record of nodes) record.x = centre + (record.x - centre) * state.aspect;
 }
 
 function place() {
@@ -628,6 +655,32 @@ async function load() {
     toast($('status'), `Could not load the map: ${errorText(error)}`, 'danger');
   }
 }
+
+// The details panel can be put away on a wide screen, so the map takes the
+// page's width; the choice is kept for the account in this tab. On a narrow
+// screen the panel sits under the map and stays (styles.css).
+const PANEL_STORE = 'map.panel';
+
+function setPanel(open) {
+  $('mapLayout').classList.toggle('map-panel-closed', !open);
+  const button = $('mapPanelToggle');
+  button.setAttribute('aria-expanded', String(open));
+  button.querySelector('span').textContent = open ? 'Hide details' : 'Show details';
+}
+
+$('mapPanelToggle').addEventListener('click', () => {
+  const open = $('mapLayout').classList.contains('map-panel-closed');
+  setPanel(open);
+  storeForAccount(PANEL_STORE, open ? 'open' : 'closed');
+  // The canvas has a new shape: the map is laid out again to fill it, from
+  // where its records are.
+  if (svg) {
+    measure();
+    draw();
+    fit();
+  }
+});
+setPanel(readForAccount(PANEL_STORE) !== 'closed');
 
 $('mapSearch').addEventListener('input', renderMatches);
 $('mapEvidence').addEventListener('change', load);

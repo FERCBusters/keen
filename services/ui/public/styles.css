@@ -2857,6 +2857,18 @@ dialog.keen-confirm [data-message] {
   overflow-y: auto;
 }
 
+/* With the details panel put away, the map takes the row. Below the large
+   breakpoint the panel sits under the map, takes no width from it, and stays. */
+@media (min-width: 992px) {
+  .map-panel-closed > #mapPanelColumn {
+    display: none;
+  }
+
+  .map-panel-closed > #mapCanvasColumn {
+    width: 100%;
+  }
+}
+
 /* The two actions of a record's Stories card are as wide as their words need,
    and as wide as each other, so the fields beside them end in line. */
 .story-related-action {
