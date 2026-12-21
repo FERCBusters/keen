@@ -246,7 +246,7 @@ test('risk and ISMS pages are grouped into menus that keep the framework', async
   assert.deepEqual(ui.menu('riskAssessmentsDropdown'), [
     ['Risks dashboard', '/risks.html?framework=A'],
     ['Add a risk', '/risk-wizard.html?framework=A'],
-    ['PESTLE(E) method', '/risks.html?tab=pestle&framework=A'],
+    ['PESTLE(E) method', '/pestle.html?framework=A'],
     ['Keen Mitigator', '/mitigator.html?framework=A'],
   ]);
   assert.deepEqual(ui.menu('ismsDropdown'), [
@@ -300,6 +300,21 @@ test('risk and ISMS pages are grouped into menus that keep the framework', async
   assert.equal(await ui.api.initNavbar(), ui.me);
   assert.equal(ui.nav.querySelectorAll('[data-keen-documentation]').length, 1);
   assert.equal(ui.nav.querySelectorAll('#ismsDropdown').length, 1);
+});
+
+test('the PESTLE(E) link is hidden with the PESTLE(E) feature, not with CIA risks', async (t) => {
+  const item = (ui) =>
+    [...ui.nav.querySelectorAll('[aria-labelledby="riskAssessmentsDropdown"] a')].find(
+      (a) => a.textContent.trim() === 'PESTLE(E) method',
+    ).parentElement;
+  const noPestle = await shell(t, {
+    me: { is_admin: true, user: 'a', features: { enabled: { pestle: false } } },
+  });
+  assert.ok(item(noPestle).hasAttribute('data-feature-hidden'));
+  const noCia = await shell(t, {
+    me: { is_admin: true, user: 'a', features: { enabled: { risk_cia: false } } },
+  });
+  assert.ok(!item(noCia).hasAttribute('data-feature-hidden'));
 });
 
 test('without risk access the ISMS menu still joins the navigation', async (t) => {

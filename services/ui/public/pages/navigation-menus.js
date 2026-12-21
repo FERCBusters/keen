@@ -12,7 +12,7 @@ export const RISK_MENU = [
   { label: 'Add a risk', href: '/risk-wizard.html', words: 'new create wizard' },
   {
     label: 'PESTLE(E) method',
-    href: '/risks.html?tab=pestle',
+    href: '/pestle.html',
     words: 'pestlee political economic social technological legal environmental ethical context',
   },
   {
