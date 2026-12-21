@@ -50,7 +50,7 @@ from app.db.models import (
     Story,
     User,
 )
-from app.services import incidents, stories
+from app.services import inbox, incidents, stories
 from app.services.anomalies.access import can_manage, require_manage, require_read
 from app.services.disclosure import Reader
 from app.services.entity_changelog import list_entity_changelogs, record_change
@@ -495,9 +495,6 @@ def _notifications_read(db: Session, user: User, anomaly_ids: list[uuid.UUID]) -
     """Whoever settles anomalies has dealt with what they asked: that
     person's notifications about them are read, as opening each would have
     made them, however they were settled. Other people's stay as they were."""
-    # The inbox reads anomaly titles from this module, so it is imported here.
-    from app.services import inbox
-
     inbox.mark_records_read(db, user, "anomaly", anomaly_ids)
 
 
