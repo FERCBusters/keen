@@ -292,10 +292,14 @@ test('a reviewer dismisses an anomaly, then reopens it', async (t) => {
       return { ...DISMISSED, dismissal: 'expected', decided_by: null, broad: true };
     },
   });
+  let bells = 0;
+  ui.window.keenRefreshBell = () => (bells += 1);
   ui.el('dismissal').value = 'expected';
   ui.el('dismissNote').value = '  Planned migration ';
   ui.el('dismissForm').dispatchEvent(new ui.window.Event('submit', { cancelable: true }));
   await settle(() => ui.el('status').textContent === 'Anomaly dismissed.');
+  // Its notifications were read for the person who dismissed it.
+  assert.equal(bells, 1);
   assert.deepEqual(posted[0], [
     '/api/v1/anomalies/a1/dismiss',
     { dismissal: 'expected', note: 'Planned migration', expected_version: 1 },

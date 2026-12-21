@@ -326,6 +326,8 @@ test('managers dismiss the anomalies awaiting review together, or none of them',
       return { dismissed: 2 };
     },
   });
+  let bells = 0;
+  ui.window.keenRefreshBell = () => (bells += 1);
   assert.equal(ui.el('dismissEndedForm').hidden, false);
   // The button says what it does; the confirmation counts what it dismisses.
   assert.equal(ui.el('dismissEnded').textContent, 'Dismiss');
@@ -347,6 +349,8 @@ test('managers dismiss the anomalies awaiting review together, or none of them',
     ],
   ]);
   assert.equal(ui.el('endedNote').value, '');
+  // Their notifications were read for the person who dismissed them.
+  assert.equal(bells, 1);
   // The list loads again from its first page.
   await settle(() =>
     requests.includes('/api/v1/anomalies?status=open&ended=true&limit=50&offset=0'),
@@ -361,6 +365,7 @@ test('managers dismiss the anomalies awaiting review together, or none of them',
     'Failed to dismiss the anomalies: This anomaly is still going',
   );
   assert.equal(ui.el('endedNote').value, 'Again');
+  assert.equal(bells, 1);
   // Declined, nothing is sent.
   const declined = await anomalies(t, {
     query: '&status=open-ended',

@@ -823,14 +823,14 @@ def mark_read(*, item_id: str, db: Session, user: User) -> dict[str, int]:
     return {"unread_count": unread_count(db, user)}
 
 
-def _subject_is(record_id: uuid.UUID) -> Any:
-    return InboxItem.subject_id == record_id
+def _subject_in(record_ids: list[uuid.UUID]) -> Any:
+    return InboxItem.subject_id.in_(record_ids)
 
 
-def _entry_of_measure(record_id: uuid.UUID) -> Any:
+def _entry_of_measures(record_ids: list[uuid.UUID]) -> Any:
     return InboxItem.subject_id.in_(
         select(IsmsEffectivenessMetricEntry.id).where(
-            IsmsEffectivenessMetricEntry.measure_id == record_id
+            IsmsEffectivenessMetricEntry.measure_id.in_(record_ids)
         )
     )
 
@@ -838,16 +838,30 @@ def _entry_of_measure(record_id: uuid.UUID) -> Any:
 # For each record a page opens, the notification kinds about it and how an
 # item's subject belongs to it: a measure's notifications name its entries.
 OPENED_BY = {
-    "audit": ((AUDIT_STARTED,), _subject_is),
-    "quiz_round": ((QUIZ_ROUND,), _subject_is),
-    "meeting": ((MEETING_MINUTES,), _subject_is),
-    "effectiveness_measure": ((MEASURE_OUTSIDE,), _entry_of_measure),
-    "anomaly": ((ANOMALY_OPENED, ANOMALY_CORRELATED), _subject_is),
-    "license": ((LICENSE_EXPIRING,), _subject_is),
-    "asset": ((ASSET_STOCK_LOW,), _subject_is),
-    "document": ((DOCUMENT_REVIEW,), _subject_is),
-    "legal_item": ((LEGAL_ASSESSMENT,), _subject_is),
+    "audit": ((AUDIT_STARTED,), _subject_in),
+    "quiz_round": ((QUIZ_ROUND,), _subject_in),
+    "meeting": ((MEETING_MINUTES,), _subject_in),
+    "effectiveness_measure": ((MEASURE_OUTSIDE,), _entry_of_measures),
+    "anomaly": ((ANOMALY_OPENED, ANOMALY_CORRELATED), _subject_in),
+    "license": ((LICENSE_EXPIRING,), _subject_in),
+    "asset": ((ASSET_STOCK_LOW,), _subject_in),
+    "document": ((DOCUMENT_REVIEW,), _subject_in),
+    "legal_item": ((LEGAL_ASSESSMENT,), _subject_in),
 }
+
+
+def mark_records_read(
+    db: Session, user: User, record_type: str, record_ids: list[uuid.UUID]
+) -> int:
+    """Mark as read the person's notifications about these records, as
+    opening each would, and say how many. The caller commits, so a change that
+    settles the records and the marks are kept or lost together."""
+    kinds, belongs = OPENED_BY[record_type]
+    return (
+        _mine(db, user, unread=True)
+        .filter(InboxItem.kind.in_(kinds), belongs(record_ids))
+        .update({InboxItem.read_at: utc_now_naive()}, synchronize_session=False)
+    )
 
 
 def mark_record_read(
@@ -858,18 +872,12 @@ def mark_record_read(
     Like every inbox figure, this covers only notifications the person can
     open, so the count says nothing about records they may not read.
     """
-    opened = OPENED_BY.get(record_type)
-    if opened is None:
+    if record_type not in OPENED_BY:
         raise DomainError(status_code=404, detail="Unknown record type")
     key = try_uuid(record_id)
     if key is None:
         return {"marked": 0}
-    kinds, belongs = opened
-    marked = (
-        _mine(db, user, unread=True)
-        .filter(InboxItem.kind.in_(kinds), belongs(key))
-        .update({InboxItem.read_at: utc_now_naive()}, synchronize_session=False)
-    )
+    marked = mark_records_read(db, user, record_type, [key])
     db.commit()
     return {"marked": marked}
 

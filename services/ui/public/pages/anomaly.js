@@ -167,6 +167,9 @@ async function change(action, body, done) {
       }),
     );
     toast($('status'), done, 'success');
+    // Settling it reads its notifications for whoever settled it, including
+    // any that arrived while the page was open.
+    window.keenRefreshBell?.();
     await loadChangelog();
   } catch (error) {
     toast($('status'), `Failed to change the anomaly: ${errorText(error)}`, 'danger');

@@ -213,6 +213,9 @@ async function dismissEnded() {
       anomalies: listed.map((anomaly) => ({ id: anomaly.id, expected_version: anomaly.version })),
     });
     toast($('status'), `${anomaliesText(result.dismissed)} dismissed.`, 'success');
+    // Their notifications are read for whoever dismissed them, so the bell
+    // counts again.
+    window.keenRefreshBell?.();
     $('endedNote').value = '';
     state.offset = 0;
   } catch (error) {

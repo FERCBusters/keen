@@ -523,6 +523,66 @@ def test_notifications_name_the_anomaly_for_its_readers_only(world):
     )
 
 
+def test_settling_anomalies_marks_the_settlers_notifications_read_and_no_one_elses(
+    world,
+):
+    """Whoever settles anomalies has dealt with their notifications about
+    them, even settling from the list without opening any: dismissing ended
+    ones together, dismissing one, or making a story of one. A colleague's
+    stay unread."""
+    db = world.db
+    third = Anomaly(
+        direction="drop",
+        status="open",
+        started_at=START,
+        detected_at=START + timedelta(hours=3),
+        updated_at=START + timedelta(hours=3),
+    )
+    db.add(third)
+    db.flush()
+    _ended(world, world.drop, third)
+    manager = world.client("anomaly.manage", "stories.manage")
+    colleague = world.client("anomaly.manage")
+    for person in (manager, colleague):
+        for anomaly in (world.anomaly, world.drop, third):
+            for kind in (inbox.ANOMALY_OPENED, inbox.ANOMALY_CORRELATED):
+                db.add(
+                    InboxItem(
+                        user_id=person.account.id, kind=kind, subject_id=anomaly.id
+                    )
+                )
+    db.commit()
+
+    def unread():
+        return tuple(
+            person.get("/v1/me/inbox/summary").json()["unread_count"]
+            for person in (manager, colleague)
+        )
+
+    assert unread() == (6, 6)
+    together = manager.post(
+        f"/v1/anomalies/dismiss-ended?framework={FW}",
+        json={
+            "dismissal": "expected",
+            "anomalies": [{"id": str(world.drop.id), "expected_version": 1}],
+        },
+        headers=unsafe(manager),
+    )
+    assert together.status_code == 200, together.text
+    assert unread() == (4, 6)
+    alone = world.post(
+        manager,
+        "dismiss",
+        {"dismissal": "false_positive", "expected_version": 1},
+        anomaly_id=third.id,
+    )
+    assert alone.status_code == 200, alone.text
+    assert unread() == (2, 6)
+    story = world.post(manager, "promote", {"target": "story", "expected_version": 1})
+    assert story.status_code == 200, story.text
+    assert unread() == (0, 6)
+
+
 def test_each_operation_checks_its_own_permission(world):
     reader = world.keen.user("anomaly.read")
     with pytest.raises(DomainError, match="^anomaly.manage permission required$"):

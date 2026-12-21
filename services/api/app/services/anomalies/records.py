@@ -398,6 +398,7 @@ def dismiss(
         raise DomainError(409, "This anomaly has already been settled")
     note = clean_text(payload.note, max_len=NOTE_MAX, label="note")
     _dismissed(db, row, payload.dismissal, note, user, context)
+    _notifications_read(db, user, [row.id])
     db.commit()
     return output(db, user, row)
 
@@ -436,6 +437,7 @@ def dismiss_ended(
     members = members_of(db, list(versions))
     for row in rows:
         _dismissed(db, row, payload.dismissal, note, user, context, members[row.id])
+    _notifications_read(db, user, list(versions))
     db.commit()
     return {"dismissed": len(rows)}
 
@@ -487,6 +489,16 @@ def reopen(
     )
     db.commit()
     return output(db, user, row)
+
+
+def _notifications_read(db: Session, user: User, anomaly_ids: list[uuid.UUID]) -> None:
+    """Whoever settles anomalies has dealt with what they asked: that
+    person's notifications about them are read, as opening each would have
+    made them, however they were settled. Other people's stay as they were."""
+    # The inbox reads anomaly titles from this module, so it is imported here.
+    from app.services import inbox
+
+    inbox.mark_records_read(db, user, "anomaly", anomaly_ids)
 
 
 def _decided(row: Anomaly, user: User) -> None:
@@ -641,5 +653,6 @@ def promote(
     record_change(
         db, ENTITY, row.id, "updated", before, _history(db, row), user, context
     )
+    _notifications_read(db, user, [row.id])
     db.commit()
     return output(db, user, row)
