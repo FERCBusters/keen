@@ -91,7 +91,6 @@ export function renderRecordLinksGraph(el, { label, detail, groups, empty }) {
     left: true,
     primaryLines: splitLabel(label, 38, 2),
     secondaryLines: splitLabel(detail, 44, 1),
-    secondaryY: 22,
   });
 
   scene

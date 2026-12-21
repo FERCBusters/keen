@@ -142,30 +142,44 @@ export function curvedLink(leftX, rightX, leftY, rightY, fallbackY) {
   };
 }
 
+// Baseline to baseline: between a name's lines, and from its last line to the
+// muted line under it.
+export const LABEL_LINE = 12.5;
+export const LABEL_DETAIL_GAP = 15;
+
+// Where a label's first baseline goes, and its muted line's, so the name's
+// lines and the muted line under them are centred on the node together,
+// however many lines the name takes. Text reaches about 9 pixels above its
+// baseline and 3 below.
+export function labelBaselines(primaryCount, hasDetail) {
+  const last = (Math.max(1, primaryCount) - 1) * LABEL_LINE;
+  const span = last + (hasDetail ? LABEL_DETAIL_GAP : 0);
+  const top = (6 - span) / 2;
+  return { primary: top, detail: hasDetail ? top + last + LABEL_DETAIL_GAP : null };
+}
+
 // A node's label: its name (underlined and clickable when it opens something)
-// and an optional muted second line. Left-column labels sit to the left. A
+// and an optional muted line under it. Left-column labels sit to the left. A
 // node opens `href`, in a new tab with Ctrl or Cmd held, or calls `open` with
 // the click.
-export function addNodeLabel(
-  group,
-  { left, primaryLines, secondaryLines = [], secondaryY, href, open },
-) {
+export function addNodeLabel(group, { left, primaryLines, secondaryLines = [], href, open }) {
   const opens = open || (href ? (ev) => openLink(href, ev) : null);
   const x = left ? -14 : 14;
   const anchor = left ? 'end' : 'start';
+  const at = labelBaselines(primaryLines.length, secondaryLines.length > 0);
   addSvgText(group, primaryLines, {
     x,
-    y: primaryLines.length > 1 ? -10 : -3,
+    y: at.primary,
     anchor,
     fontSize: 12,
     weight: 650,
-    lineHeight: 12.5,
+    lineHeight: LABEL_LINE,
     underline: Boolean(opens),
   });
   if (secondaryLines.length)
     addSvgText(group, secondaryLines, {
       x,
-      y: primaryLines.length > 1 ? secondaryY : 13,
+      y: at.detail,
       anchor,
       fontSize: 10.5,
       weight: 400,
@@ -283,7 +297,6 @@ export function drawBipartiteGraph(
         : {
             primaryLines: splitLabel(node.label, maxPrimary, 2),
             secondaryLines: node.detail ? splitLabel(node.detail, maxSecondary, 1) : [],
-            secondaryY: 22,
           };
       addNodeLabel(d3.select(this), { left: isLeft, ...lines, open: node.open });
     });

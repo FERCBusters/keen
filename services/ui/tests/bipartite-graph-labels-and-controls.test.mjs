@@ -87,7 +87,6 @@ test('a node label that links to a record opens it when clicked', async (t) => {
     left: false,
     primaryLines: ['Access control'],
     secondaryLines: ['Control'],
-    secondaryY: 20,
     href: '/events.html?framework=F1#control-a1',
   });
   const plain = svg.append('g');
@@ -99,6 +98,43 @@ test('a node label that links to a record opens it when clicked', async (t) => {
   linked.node().dispatchEvent(new ui.window.MouseEvent('click', { bubbles: true }));
   assert.equal(ui.window.location.hash, '#control-a1');
   assert.equal(plain.style('cursor'), '');
+});
+
+test('a node label keeps its muted line under the last line of its name, centred on the node', async (t) => {
+  const ui = await helpers(t);
+  const svg = ui.d3.select(ui.document.getElementById('graph')).append('svg');
+  const baselines = (g) => {
+    const [name, detail] = g.selectAll('text').nodes();
+    const first = Number(name.getAttribute('y'));
+    const steps = [...name.querySelectorAll('tspan')].map((span) =>
+      Number(span.getAttribute('dy')),
+    );
+    const last = first + steps.reduce((sum, dy) => sum + dy, 0);
+    return { first, last, steps, detail: detail ? Number(detail.getAttribute('y')) : null };
+  };
+  // A PESTLE(E) item or a risk names itself in up to three lines.
+  for (const lines of [['One'], ['One', 'Two'], ['One', 'Two', 'Three']]) {
+    const g = svg.append('g');
+    ui.api.addNodeLabel(g, {
+      left: false,
+      primaryLines: lines,
+      secondaryLines: ['Social / Internal'],
+    });
+    const at = baselines(g);
+    assert.deepEqual(
+      at.steps,
+      lines.map((_, i) => (i ? 12.5 : 0)),
+    );
+    assert.equal(at.detail, at.last + 15, `${lines.length} lines`);
+    // From about 9 pixels above the first baseline to 3 below the last.
+    assert.equal(at.first - 9 + at.detail + 3, 0, `${lines.length} lines`);
+  }
+  // Without a muted line the name alone is centred.
+  const alone = svg.append('g');
+  ui.api.addNodeLabel(alone, { left: true, primaryLines: ['One', 'Two'] });
+  const at = baselines(alone);
+  assert.equal(at.detail, null);
+  assert.equal(at.first - 9 + at.last + 3, 0);
 });
 
 test('a node label opens its record in a new tab with Ctrl or Cmd held', async (t) => {

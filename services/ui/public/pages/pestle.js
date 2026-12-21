@@ -601,7 +601,6 @@ function drawClauseNetwork(data) {
         left: isClause,
         primaryLines: splitLabel(primary, maxPrimaryChars, isClause ? 2 : 3),
         secondaryLines: node.subtitle ? splitLabel(node.subtitle, maxSecondaryChars, 1) : [],
-        secondaryY: 20,
         href: isClause ? pestleClauseHref(node.id) : pestleHref(node.id, framework),
       });
     });

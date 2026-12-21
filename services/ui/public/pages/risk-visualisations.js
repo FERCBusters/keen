@@ -290,7 +290,6 @@ function renderRiskControlsGraph() {
         left: isRisk,
         primaryLines: splitLabel(primary, maxPrimary, isRisk ? 3 : 2),
         secondaryLines: secondary ? splitLabel(secondary, maxSecondary, 1) : [],
-        secondaryY: 22,
         href: riskVizNodeHref(node),
       });
     });
