@@ -1,7 +1,7 @@
 import { sourceSetupProfile } from './source-setup-profile.js';
 import { editSourceConnection } from './source-connection-editor.js';
 import { confirmEvidenceRemoval } from './evidence-removal.js';
-import { errorText, apiGet, apiPut, apiPost, apiDelete, confirmAction } from '/app.js';
+import { errorText, apiGet, apiPut, apiPost, apiDelete, confirmAction, toast } from '/app.js';
 const root = '/api/v1/admin',
   byId = (id) => document.getElementById('hub-' + id);
 let connectionTypes = [];
@@ -27,11 +27,10 @@ function button(text, action, danger = false) {
   };
   return b;
 }
+// Errors go in the page's status strip, and stay in sight wherever the page is
+// scrolled (the design system's toast).
 function showError(e) {
-  const el = byId('status');
-  el.hidden = false;
-  el.className = 'alert alert-danger';
-  el.textContent = errorText(e);
+  toast(byId('status'), errorText(e), 'danger');
 }
 function go(source, create = false, connection = null, input = null) {
   showSurface('mapping');
@@ -180,9 +179,7 @@ function render() {
         actions.append(
           button('Collect now', async () => {
             await apiPost(root + '/source-connections/' + item.connection.id + '/run', {});
-            byId('status').hidden = false;
-            byId('status').className = 'alert alert-success';
-            byId('status').textContent = 'Collection queued.';
+            toast(byId('status'), 'Collection queued.', 'success');
           }),
         );
     }

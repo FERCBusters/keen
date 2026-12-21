@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadUi } from './load-ui.mjs';
 import { SIGNED_IN } from './account-storage.mjs';
+import { toastStandIn } from './toast.mjs';
 
 export async function settle(check) {
   for (let i = 0; i < 100; i++) {
@@ -135,13 +136,7 @@ export async function page(
       debounce: (fn) => fn,
       shorten: (s, n) => String(s).slice(0, n),
       tsSortKey: (s) => s || '',
-      toast: (el, message, type) => {
-        if (el) {
-          el.textContent = message;
-          el.dataset.alert = type;
-          el.style.display = '';
-        }
-      },
+      ...toastStandIn(),
       withFramework: (path, fw) => {
         const u = new URL(path, 'https://keen.example');
         u.searchParams.set('framework', fw);

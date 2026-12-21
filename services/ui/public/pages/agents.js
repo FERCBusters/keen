@@ -1,6 +1,6 @@
 import { enrollmentProfiles } from './agent-enrollment.js';
 import { openState, platformIcon } from './platform.js';
-import { fmtTs, apiGet, apiPost, apiPatch, confirmAction, errorText, esc } from '/app.js';
+import { fmtTs, apiGet, apiPost, apiPatch, confirmAction, errorText, esc, toast } from '/app.js';
 const root = '/api/v1/admin/agents',
   $ = (id) => document.getElementById('ka-' + id);
 let people = [];
@@ -32,10 +32,11 @@ $('agents').before(profileHost);
 const profiles = enrollmentProfiles(profileHost, () => load());
 const endpoint = location.origin + '/api/v1/otlp/logs';
 $('endpoint').textContent = endpoint;
+// The page's messages go in its status strip, and stay in sight wherever the
+// page is scrolled (the design system's toast). Notes stay until the next
+// message; confirmations go after a few seconds; errors stay.
 function msg(text, tone = 'info') {
-  $('status').textContent = text;
-  $('status').className = 'alert alert-' + tone;
-  $('status').hidden = !text;
+  toast($('status'), text, tone, tone === 'info' ? 0 : undefined);
 }
 function fail(e) {
   msg(errorText(e), 'danger');

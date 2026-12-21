@@ -107,12 +107,6 @@ async function admin(t, options = {}) {
       withFramework: (path, fw) => `${path}${path.includes('?') ? '&' : '?'}framework=${fw}`,
       getCurrentFramework: () => 'A',
       fmtTs: (v) => `ts(${v})`,
-      toast: (el, message, kind) => {
-        if (el) {
-          el.textContent = message;
-          el.dataset.alert = kind;
-        }
-      },
       apiGet: async (url) => {
         record('GET')(url);
         const path = url.split('?')[0];
@@ -610,7 +604,12 @@ test('the access dialog loads groups and permissions and saves the selection', a
     explicit_permission_codes: ['admin.audit_trail'],
   });
   assert.equal(el('userAccessEffective').textContent, 'audits.view');
-  assert.equal(el('userAccessStatus').className, 'alert alert-success mt-3');
+  // The kind's colour; the strip's own spacing stays.
+  assert.deepEqual([...el('userAccessStatus').classList].sort(), [
+    'alert',
+    'alert-success',
+    'mt-3',
+  ]);
 });
 
 test('access dialog load and save failures are reported', async (t) => {

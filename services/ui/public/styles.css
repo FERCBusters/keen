@@ -146,18 +146,8 @@ a:hover {
   border-color: var(--bs-primary);
 }
 
-/* The same compile-time issue hits the range thumb on Firefox. */
-.form-range::-webkit-slider-thumb,
-.form-range::-moz-range-thumb {
-  background-color: var(--bs-primary);
-}
-
-.form-range:focus::-webkit-slider-thumb,
-.form-range:focus::-moz-range-thumb {
-  box-shadow:
-    0 0 0 1px #fff,
-    0 0 0 0.25rem rgba(var(--keen-accent-rgb), 0.25);
-}
+/* Sliders (.form-range) take their track, thumb and focus colours from the
+   design system. */
 
 /* Bootstrap also compiles input focus borders and rings; focus stays visible
    in the accent family. */

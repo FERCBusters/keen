@@ -481,10 +481,11 @@ async function ensureGroupsLoaded() {
   }
 }
 
+// The user-access dialog's messages go in its status strip, and stay in sight
+// wherever it is scrolled (the design system's toast). Notes stay until the
+// next message; confirmations go after a few seconds; errors stay.
 function showUserAccessStatus(msg, kind = 'info') {
-  userAccessStatus.className = `alert alert-${kind} mt-3`;
-  userAccessStatus.textContent = msg;
-  userAccessStatus.style.display = msg ? 'block' : 'none';
+  toast(userAccessStatus, msg, kind, kind === 'info' ? 0 : undefined);
 }
 
 async function openUserAccessModal(userId, username) {
@@ -619,10 +620,12 @@ function openNewGroup() {
   groupName?.focus();
 }
 
+// The Groups tab's messages go in its status strip, at the top of the card,
+// and stay in sight however far down the group's Apply buttons are (the
+// design system's toast). Notes stay until the next message; confirmations go
+// after a few seconds; errors stay.
 function showGroupsStatus(msg, kind = 'info') {
-  groupsStatus.className = `alert alert-${kind}`;
-  groupsStatus.textContent = msg;
-  groupsStatus.style.display = msg ? 'block' : 'none';
+  toast(groupsStatus, msg, kind, kind === 'info' ? 0 : undefined);
 }
 
 function renderGroups(groups) {

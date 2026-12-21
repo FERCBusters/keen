@@ -8,6 +8,7 @@ import {
   errorText,
   esc,
   unsavedGuard,
+  toast,
 } from '/app.js';
 const root = '/api/v1/admin/integrations';
 const $ = (id) => document.getElementById('ig-' + id);
@@ -19,10 +20,11 @@ let data = { connections: [], collectors: [], runs: [], templates: [], measures:
   authorized = false;
 const unsaved = unsavedGuard({ hint: $('unsaved') });
 const labels = ['Connect', 'Request', 'Evidence', 'Schedule', 'Test & publish'];
+// The page's messages go in its status strip, and stay in sight wherever the
+// page is scrolled (the design system's toast). Notes stay until the next
+// message; confirmations go after a few seconds; errors stay.
 function message(text, tone = 'info') {
-  $('status').hidden = !text;
-  $('status').className = `alert alert-${tone}`;
-  $('status').textContent = text;
+  toast($('status'), text, tone, tone === 'info' ? 0 : undefined);
 }
 function error(e) {
   message(errorText(e), 'danger');

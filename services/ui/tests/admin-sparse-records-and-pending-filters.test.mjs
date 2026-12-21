@@ -80,12 +80,6 @@ async function admin(t, options = {}) {
       withFramework: (path, fw) => `${path}${path.includes('?') ? '&' : '?'}framework=${fw}`,
       getCurrentFramework: () => options.framework ?? 'A',
       fmtTs: (v) => `ts(${v})`,
-      toast: (el, message, kind) => {
-        if (el) {
-          el.textContent = message;
-          el.dataset.alert = kind;
-        }
-      },
       apiGet: async (url) => {
         record('GET', url);
         const path = url.split('?')[0];

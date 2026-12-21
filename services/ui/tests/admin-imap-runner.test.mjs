@@ -33,9 +33,6 @@ for (const enabled of [true, false]) {
         withFramework: (path) => path,
         entityChangelogHtml: () => '',
         userPillHtml: () => '',
-        toast: (el, message) => {
-          el.textContent = message;
-        },
       },
     });
     try {

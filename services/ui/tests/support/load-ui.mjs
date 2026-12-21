@@ -8,6 +8,7 @@ import { folderTreeStandIn } from './folder-tree.mjs';
 import { featureSettingsStandIn } from './feature-settings.mjs';
 import { textDiffStandIn } from './text-diff.mjs';
 import { pagerStandIn } from './pager.mjs';
+import { toastStandIn } from './toast.mjs';
 const publicRoot = new URL('../../public/', import.meta.url);
 export async function loadUi(
   path,
@@ -55,7 +56,7 @@ export async function loadUi(
       const text = String(value ?? '');
       return text.length > max ? `${text.slice(0, max - 1)}…` : text;
     },
-    toast: unsupported,
+    ...toastStandIn(),
     errorText: (err) => String(err?.message || err || ''),
     initNavbar: unsupported,
     initCollapsibleFilterSections: unsupported,
