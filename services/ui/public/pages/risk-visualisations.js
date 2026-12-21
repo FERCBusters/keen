@@ -390,9 +390,11 @@ function renderRiskControlsHeatmap() {
                     const score = link.relevance
                       ? link.relevance.label
                       : riskVizScoreValue(link, scoreMode);
+                    // The tint stops at 55%: stronger, the number on it would
+                    // fall below 4.5:1 in some themes, light or dark.
                     const alpha = Math.max(
                       0.18,
-                      Math.min(0.92, 0.16 + linkStrength(link, scoreMode, maxScore) * 0.74),
+                      Math.min(0.55, 0.16 + linkStrength(link, scoreMode, maxScore) * 0.39),
                     );
                     const pair = `${riskVizPrimaryLabel(risk)} × ${riskVizPrimaryLabel(control)}`;
                     const title = link.relevance

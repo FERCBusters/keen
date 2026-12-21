@@ -457,6 +457,7 @@ test('simple risks, CIA risks and PESTLE(E) items are drawn together, each with 
     ],
   );
   // A risk's cell holds its score; a factor's holds its relevance to the control.
+  // The strongest tint is 55%, so the number on it stays readable.
   const cells = [...ui.el('riskControlsHeatmap').querySelectorAll('td.risk-control-heatmap-cell')];
   assert.deepEqual(
     cells.map((td) => [td.textContent, td.title, td.style.background]),
@@ -464,22 +465,22 @@ test('simple risks, CIA risks and PESTLE(E) items are drawn together, each with 
       [
         '9',
         'Payroll DB × A.5.1 - residual score 9, inherent 16, residual 9',
-        'color-mix(in srgb, var(--keen-chart-accent) 90.0%, transparent)',
+        'color-mix(in srgb, var(--keen-chart-accent) 55.0%, transparent)',
       ],
       [
         '2',
         'Laptops × A.5.1 - residual score 2, inherent 6, residual 2',
-        'color-mix(in srgb, var(--keen-chart-accent) 32.4%, transparent)',
+        'color-mix(in srgb, var(--keen-chart-accent) 24.7%, transparent)',
       ],
       [
         '4 Watch',
         'Audit regime × A.5.2 - relevance 4 Watch',
-        'color-mix(in srgb, var(--keen-chart-accent) 38.2%, transparent)',
+        'color-mix(in srgb, var(--keen-chart-accent) 27.7%, transparent)',
       ],
       [
         '2 Medium',
         'New privacy law × A.5.1 - relevance 2 Medium',
-        'color-mix(in srgb, var(--keen-chart-accent) 60.4%, transparent)',
+        'color-mix(in srgb, var(--keen-chart-accent) 39.4%, transparent)',
       ],
     ],
   );

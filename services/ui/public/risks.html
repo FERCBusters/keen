@@ -254,23 +254,30 @@
             </div>
           </div>
         </div>
-        <div class="row g-3">
-          <div class="col-12">
-            <div class="card">
-              <div class="card-header">
-                <div class="fw-bold">Risks × controls graph</div>
-                <div class="small-muted" id="riskControlsGraphMeta">Simple risks, CIA risks and PESTLE(E) items linked to this framework's controls. Link thickness follows the residual risk score.</div>
+        <div class="admin-tab-layout d-flex flex-column flex-lg-row gap-3">
+          <ul class="nav nav-pills flex-column admin-tab-nav risk-viz-ladder no-print" id="riskVizViews" role="tablist" aria-orientation="vertical" aria-label="Risks × controls views">
+            <li class="admin-nav-label" role="presentation">Risks × controls</li>
+            <li class="nav-item" role="presentation"><button class="nav-link active" id="riskVizGraphTab" data-bs-toggle="tab" data-bs-target="#riskVizGraphPane" type="button" role="tab" aria-controls="riskVizGraphPane" aria-selected="true"><i class="bi bi-diagram-3" aria-hidden="true"></i> Graph</button></li>
+            <li class="nav-item" role="presentation"><button class="nav-link" id="riskVizHeatmapTab" data-bs-toggle="tab" data-bs-target="#riskVizHeatmapPane" type="button" role="tab" aria-controls="riskVizHeatmapPane" aria-selected="false" tabindex="-1"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Heatmap</button></li>
+          </ul>
+          <div class="tab-content flex-grow-1">
+            <div class="tab-pane fade show active" id="riskVizGraphPane" role="tabpanel" aria-labelledby="riskVizGraphTab" tabindex="0">
+              <div class="card">
+                <div class="card-header">
+                  <div class="fw-bold">Risks × controls graph</div>
+                  <div class="small-muted" id="riskControlsGraphMeta">Simple risks, CIA risks and PESTLE(E) items linked to this framework's controls. Link thickness follows the residual risk score.</div>
+                </div>
+                <div id="riskControlsGraph" class="card-body pestle-viz-box pestle-viz-box-lg small-muted">Loading visualisation</div>
               </div>
-              <div id="riskControlsGraph" class="card-body pestle-viz-box pestle-viz-box-lg small-muted">Loading visualisation</div>
             </div>
-          </div>
-          <div class="col-12">
-            <div class="card">
-              <div class="card-header">
-                <div class="fw-bold">Risks × controls heatmap</div>
-                <div class="small-muted" id="riskControlsHeatmapMeta">Cells show the same links, weighted by the residual risk score.</div>
+            <div class="tab-pane fade" id="riskVizHeatmapPane" role="tabpanel" aria-labelledby="riskVizHeatmapTab" tabindex="0">
+              <div class="card">
+                <div class="card-header">
+                  <div class="fw-bold">Risks × controls heatmap</div>
+                  <div class="small-muted" id="riskControlsHeatmapMeta">Cells show the same links, weighted by the residual risk score.</div>
+                </div>
+                <div id="riskControlsHeatmap" class="card-body small-muted">Loading visualisation</div>
               </div>
-              <div id="riskControlsHeatmap" class="card-body small-muted">Loading visualisation</div>
             </div>
           </div>
         </div>

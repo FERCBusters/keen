@@ -331,7 +331,7 @@ function renderHeatmap() {
   for (const cell of heatmapCounts[mode])
     byCell.set(`${cell.likelihood}:${cell.impact}`, cell.count);
   let html =
-    '<thead><tr><th scope="col">Likelihood \\ Impact</th>' +
+    '<thead><tr><th scope="col">Likelihood / Impact</th>' +
     [1, 2, 3, 4, 5].map((i) => `<th scope="col">${i}</th>`).join('') +
     '</tr></thead><tbody>';
   for (let likelihood = 5; likelihood >= 1; likelihood--) {
@@ -339,7 +339,7 @@ function renderHeatmap() {
     for (let impact = 1; impact <= 5; impact++) {
       const score = likelihood * impact;
       const amount = byCell.get(`${likelihood}:${impact}`) || 0;
-      html += `<td title="Likelihood ${likelihood}, impact ${impact}: ${amount} risks" style="background-color:${esc(severityBadgeColor(score))}">${amount ? `<strong>${amount}</strong>` : '·'}</td>`;
+      html += `<td class="risk-severity" title="Likelihood ${likelihood}, impact ${impact}: ${amount} risks" style="background-color:${esc(severityBadgeColor(score))}">${amount ? `<strong>${amount}</strong>` : '·'}</td>`;
     }
     html += '</tr>';
   }
@@ -544,13 +544,28 @@ function showTab(tabButton) {
   } catch {}
 }
 
-function setTabQuery(tabName) {
+function setQuery(name, value) {
   const p = new URLSearchParams(location.search);
-  if (!tabName || tabName === 'risks') p.delete('tab');
-  else p.set('tab', tabName);
+  if (value) p.set(name, value);
+  else p.delete(name);
   const qs = p.toString();
   history.replaceState({}, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash || ''}`);
 }
+
+function setTabQuery(tabName) {
+  setQuery('tab', tabName === 'risks' ? '' : tabName);
+  // Only the visualisations have views to name.
+  if (tabName !== 'visualisations') setQuery('view', '');
+}
+
+// The visualisations show their graph or their heatmap; the address names the
+// heatmap, so a link or a reload opens it again.
+const VIZ_VIEWS = new Map([
+  ['graph', 'riskVizGraphTab'],
+  ['heatmap', 'riskVizHeatmapTab'],
+]);
+for (const [view, id] of VIZ_VIEWS)
+  $(id).addEventListener('shown.bs.tab', () => setQuery('view', view === 'graph' ? '' : view));
 
 // Maps, so a tab name from the URL only ever matches a tab defined here.
 const TAB_LOADERS = new Map([
@@ -822,6 +837,8 @@ if (!canViewRisks) {
   if (requestedTab === 'register') setTabQuery('risks');
   if (TAB_BUTTONS.has(requestedTab) && requestedTab !== 'risks') {
     showTab($(TAB_BUTTONS.get(requestedTab)));
+    if (requestedTab === 'visualisations' && params.get('view') === 'heatmap')
+      showTab($(VIZ_VIEWS.get('heatmap')));
     await TAB_LOADERS.get(requestedTab)?.();
   }
 }

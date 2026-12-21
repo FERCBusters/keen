@@ -114,7 +114,9 @@ export function clampScore(value) {
   return Math.max(1, Math.min(5, Math.floor(Number(value))));
 }
 
-// Register thresholds turn a 1-25 score into a severity word and colour.
+// Register thresholds turn a 1-25 score into a severity word and colour. The
+// colours are the same light tints in every theme, so whatever shows one takes
+// the risk-severity class, which keeps its text dark on it.
 export function severityFor(score, thresholds) {
   if (score == null) return { text: 'Needs rating', color: '#eef0f4' };
   if (score <= thresholds.low_max) return { text: 'Low', color: '#d9efde' };
@@ -125,7 +127,7 @@ export function severityFor(score, thresholds) {
 
 export function severityBadge(score, thresholds) {
   const s = severityFor(score, thresholds);
-  return `<span class="badge text-dark" style="background-color:${esc(s.color)}">${score == null ? esc(s.text) : `${esc(String(score))} · ${esc(s.text)}`}</span>`;
+  return `<span class="badge risk-severity" style="background-color:${esc(s.color)}">${score == null ? esc(s.text) : `${esc(String(score))} · ${esc(s.text)}`}</span>`;
 }
 
 export function treatmentLabel(strategy) {

@@ -462,7 +462,7 @@ function ratingHtml(kind) {
       <div class="small-muted" id="${kind}-${field}-help" data-scale-help="${kind}-${field}">${esc(items[rating[field] - 1][2])}</div>
     </div>`;
   return `${scale('likelihood', LIKELIHOOD_SCALE)}${scale('impact', IMPACT_SCALE)}
-    <div class="d-flex align-items-center gap-2"><span class="small-muted">Score</span><span class="${scorePreviewClass(score)}" data-score="${kind}">${score}</span><span class="badge text-dark" style="background-color:${esc(sev.color)}" data-severity="${kind}">${esc(sev.text)}</span></div>`;
+    <div class="d-flex align-items-center gap-2"><span class="small-muted">Score</span><span class="${scorePreviewClass(score)}" data-score="${kind}">${score}</span><span class="badge risk-severity" style="background-color:${esc(sev.color)}" data-severity="${kind}">${esc(sev.text)}</span></div>`;
 }
 
 function renderRatings() {

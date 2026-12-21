@@ -185,6 +185,7 @@ async function dashboard(t, options = {}) {
     confirm: options.confirm,
     setup(window) {
       window.d3 = {};
+      options.setup?.(window);
     },
     get: async (u) => {
       const p = u.pathname;
@@ -369,6 +370,12 @@ test('the Risks tab carries the heatmap and lets managers rate, treat and set th
   assert.equal(cell(ui, 3, 3).textContent, '1');
   assert.equal(cell(ui, 4, 4).textContent, '1');
   assert.equal(cell(ui, 2, 2).textContent, '·');
+  // Its corner names both axes, and every cell keeps dark text on its tint.
+  assert.equal(ui.el('heatmap').querySelector('thead th').textContent, 'Likelihood / Impact');
+  assert.deepEqual(
+    [...new Set([...ui.el('heatmap').querySelectorAll('td')].map((td) => td.className))],
+    ['risk-severity'],
+  );
   ui.document.querySelector('input[name="scoreMode"][value="residual"]').checked = true;
   ui.document
     .querySelector('input[name="scoreMode"][value="residual"]')
@@ -747,6 +754,56 @@ test('risk visualisations draw the risk/control graph and a filterable heatmap',
   await settle(
     () => ui.calls.filter((c) => c.url.startsWith('/api/v1/graph/risk_control')).length === 2,
   );
+});
+
+test('the visualisations switch between graph and heatmap on a rail the address remembers', async (t) => {
+  const shown = [];
+  const { ui } = await dashboard(t, {
+    query: '&tab=visualisations&view=heatmap',
+    setup: (window) => {
+      window.bootstrap = {
+        Tab: { getOrCreateInstance: (button) => ({ show: () => shown.push(button.id) }) },
+      };
+    },
+  });
+  await settle(() => ui.el('riskControlsGraph').querySelector('svg'));
+  // A link to the heatmap opens the visualisations at the heatmap.
+  assert.deepEqual(shown, ['riskVisualisationsTab', 'riskVizHeatmapTab']);
+  // The rail names both views; the graph is the one shown first.
+  const rail = ui.el('riskVizViews');
+  assert.equal(rail.getAttribute('aria-orientation'), 'vertical');
+  assert.deepEqual(
+    [...rail.querySelectorAll('[role="tab"]')].map((tab) => [
+      tab.textContent.trim(),
+      tab.getAttribute('aria-controls'),
+    ]),
+    [
+      ['Graph', 'riskVizGraphPane'],
+      ['Heatmap', 'riskVizHeatmapPane'],
+    ],
+  );
+  ui.el('riskVizGraphTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
+  assert.equal(new URL(ui.window.location.href).searchParams.get('view'), null);
+  ui.el('riskVizHeatmapTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
+  assert.equal(new URL(ui.window.location.href).searchParams.get('view'), 'heatmap');
+  // Another tab has no views, so the address drops it.
+  ui.el('ciaTab').dispatchEvent(new ui.window.Event('shown.bs.tab'));
+  const address = new URL(ui.window.location.href).searchParams;
+  assert.equal(address.get('tab'), 'cia');
+  assert.equal(address.get('view'), null);
+});
+
+test('a view named for another tab opens nothing more', async (t) => {
+  const shown = [];
+  await dashboard(t, {
+    query: '&tab=cia&view=heatmap',
+    setup: (window) => {
+      window.bootstrap = {
+        Tab: { getOrCreateInstance: (button) => ({ show: () => shown.push(button.id) }) },
+      };
+    },
+  });
+  assert.deepEqual(shown, ['ciaTab']);
 });
 
 test('risk graph labels mark every truncation with an ellipsis', async (t) => {

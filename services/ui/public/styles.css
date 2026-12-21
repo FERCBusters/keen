@@ -272,6 +272,25 @@ a:hover {
   color: var(--bs-link-color);
   box-shadow: none;
 }
+/* The Risks visualisations switch between their graph and their heatmap on a
+   short rail like the ISMS menu. Unlike a page's menu, it stays shown on a
+   narrow screen, where the design system lays its two views side by side. */
+.risk-viz-ladder {
+  flex-basis: 180px;
+  min-width: 180px;
+}
+/* A wide heatmap scrolls in its own frame rather than widening the row. */
+.risk-viz-ladder + .tab-content {
+  min-width: 0;
+}
+@media (max-width: 991px) {
+  .admin-tab-nav.risk-viz-ladder:not(.admin-nav-open) {
+    display: grid !important;
+    flex: 0 0 auto;
+    position: static;
+    min-width: 0;
+  }
+}
 /* The ISMS menu folds down to its icons on wide screens; a narrow screen has
    the menu button instead. */
 .isms-rail-bar {
@@ -901,6 +920,15 @@ a.schedule-calendar-event {
 
 .record-control-matrix-table tbody tr:hover .matrix-cell-empty {
   background: var(--bs-tertiary-bg);
+}
+
+/* The risk severity colours (risk-common.js) are the same light tints in every
+   theme, and the dark themes turn .text-dark light, so a badge or heatmap cell
+   painted with one keeps dark text of its own. */
+.risk-severity {
+  --bs-badge-color: #212529;
+  --bs-table-color-state: #212529;
+  color: #212529;
 }
 
 /* Risk/control visualisations */

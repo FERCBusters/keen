@@ -255,6 +255,28 @@ test('accent and status colours stay legible on the dark canvases', async () => 
   );
 });
 
+test('text on the risk severity colours stays dark and readable in every theme', async () => {
+  const [css, common] = await Promise.all([
+    readPublic('styles.css'),
+    readPublic('pages/risk-common.js'),
+  ]);
+  // The colours severityFor gives, and the text the risk-severity class sets
+  // on badges, table cells and anything else.
+  const colours = [...common.matchAll(/color: '(#[0-9a-f]{6})'/g)].map((m) => m[1]);
+  assert.equal(colours.length, 5);
+  const rule = css.match(/\n\.risk-severity \{([^}]*)\}/)[1];
+  const ink = rule.match(/\n\s*color: (#[0-9a-f]{6});/)[1];
+  assert.match(rule, new RegExp(`--bs-badge-color: ${ink};`));
+  assert.match(rule, new RegExp(`--bs-table-color-state: ${ink};`));
+  for (const colour of colours) assert.ok(contrast(ink, colour) >= 4.5, colour);
+  // The design system turns .text-dark light in the dark themes, where it
+  // would leave light text on these light tints.
+  for (const name of (await readdir(new URL('pages/', publicRoot))).filter((n) =>
+    n.endsWith('.js'),
+  ))
+    assert.doesNotMatch(await readPublic(`pages/${name}`), /\btext-dark\b/, name);
+});
+
 test('alert strips hidden until a status arrives carry a live role', async () => {
   const names = (await readdir(new URL('.', publicRoot)))
     .filter((name) => name.endsWith('.html'))
