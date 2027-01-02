@@ -52,9 +52,10 @@ function stepControls(path, source) {
   for (const [, attrs, body] of source.matchAll(
     /<(?:button|a)\b([^>]*)>([\s\S]*?)<\/(?:button|a)>/g,
   )) {
+    // The text between tags and entities, to compare with PAGE_WORDS only.
     const text = body
-      .replace(/<[^>]*>/g, '')
-      .replace(/&[a-z]+;/g, '')
+      .split(/<[^>]*>|&[a-z]+;/)
+      .join('')
       .trim();
     const label = (attrs.match(/aria-label="([^"]*)"/) || [])[1] || '';
     if (!PAGE_WORDS.test(words(text)) && !PAGE_WORDS.test(words(label))) continue;
